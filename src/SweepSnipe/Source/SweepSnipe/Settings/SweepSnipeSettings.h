@@ -1,0 +1,270 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DeveloperSettings.h"
+#include "UObject/SoftObjectPtr.h"
+#include "SweepSnipeSettings.generated.h"
+
+/** Which kind of damage section a capsule is. Damage depends only on this. */
+UENUM(BlueprintType)
+enum class EDamageSection : uint8
+{
+	None,
+	Head,
+	Body,
+	Limb,
+};
+
+/**
+ * One damage section: a capsule between two points. Each point is a bone (or the actor root when the bone is None)
+ * plus an offset in that bone's space. A sphere is a capsule whose two points coincide.
+ */
+USTRUCT(BlueprintType)
+struct FDamageSectionDef
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Section")
+	FName Name;
+
+	UPROPERTY(EditAnywhere, Category = "Section")
+	EDamageSection Type = EDamageSection::Body;
+
+	/** Bone the first end follows; None means the actor's root. */
+	UPROPERTY(EditAnywhere, Category = "Section")
+	FName BoneA;
+
+	/** Offset of the first end in BoneA's space (cm). */
+	UPROPERTY(EditAnywhere, Category = "Section")
+	FVector OffsetA = FVector::ZeroVector;
+
+	/** Bone the second end follows; None means the same as BoneA. */
+	UPROPERTY(EditAnywhere, Category = "Section")
+	FName BoneB;
+
+	/** Offset of the second end in BoneB's space (cm). */
+	UPROPERTY(EditAnywhere, Category = "Section")
+	FVector OffsetB = FVector::ZeroVector;
+
+	/** Capsule radius (cm). */
+	UPROPERTY(EditAnywhere, Category = "Section", meta = (ClampMin = "0.1", Units = "cm"))
+	float Radius = 10.f;
+};
+
+/**
+ * All gameplay tuning for Sweep Snipe. Speeds and ranges are in Halo world units (wu), converted with CmPerWorldUnit.
+ * Lives in Config/DefaultGame.ini under [/Script/SweepSnipe.SweepSnipeSettings].
+ */
+UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Sweep Snipe"))
+class SWEEPSNIPE_API USweepSnipeSettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	USweepSnipeSettings();
+
+	static const USweepSnipeSettings& Get() { return *GetDefault<USweepSnipeSettings>(); }
+
+	virtual FName GetCategoryName() const override { return TEXT("Game"); }
+
+	// ---- Simulation ----
+
+	/** Weapon simulation rate. One tick is the sweep window. */
+	UPROPERTY(Config, EditAnywhere, Category = "Simulation", meta = (ClampMin = "1", ClampMax = "240", Units = "Hz"))
+	float SimTickRateHz = 30.f;
+
+	/** Centimetres per Halo world unit. 304.8 cm means 1 wu = 10 ft. */
+	UPROPERTY(Config, EditAnywhere, Category = "Simulation", meta = (ClampMin = "0.01", Units = "cm"))
+	float CmPerWorldUnit = 304.8f;
+
+	// ---- Rifle: ballistics ----
+
+	/** Shots resolve instantly (and sweep) out to this distance; beyond it the bullet is a projectile. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Ballistics", meta = (ClampMin = "0"))
+	float HitscanRangeWU = 80.f;
+
+	/** Projectile speed past the hitscan range, in wu per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Ballistics", meta = (ClampMin = "1"))
+	float ProjectileSpeedWU = 1200.f;
+
+	/** Total distance a bullet can travel, hitscan segment and bounces included. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Ballistics", meta = (ClampMin = "1"))
+	float MaxRangeWU = 500.f;
+
+	// ---- Rifle: handling ----
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "1"))
+	int32 MagazineSize = 4;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0"))
+	int32 MaxReserveAmmo = 20;
+
+	/** Minimum time between shots (semi-automatic). */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "s"))
+	float FireIntervalSeconds = 0.7f;
+
+	/** Placeholder: Halo 3's reload time is unknown. Tune by feel. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "s"))
+	float ReloadSeconds = 2.5f;
+
+	/** Zoom magnifications, cycled by the zoom input after unscoped. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling")
+	TArray<float> ZoomLevels;
+
+	/** Horizontal field of view unscoped; zoomed FOV is derived from it and the magnification. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "10", ClampMax = "170", Units = "deg"))
+	float BaseFieldOfView = 90.f;
+
+	/** Maximum angle a shot leaves off the aim direction when unscoped. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "deg"))
+	float SpreadUnscopedDegrees = 0.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "deg"))
+	float SpreadScopedDegrees = 0.f;
+
+	/** Pitch kick applied to the view after each shot. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (Units = "deg"))
+	float RecoilDegrees = 0.5f;
+
+	// ---- Input ----
+
+	/** Degrees of view rotation per mouse count. No cap: one tick bounds how far a sweep reaches. */
+	UPROPERTY(Config, EditAnywhere, Category = "Input", meta = (ClampMin = "0.0001"))
+	float MouseSensitivity = 0.07f;
+
+	/** Divide mouse sensitivity by the zoom magnification when scoped. */
+	UPROPERTY(Config, EditAnywhere, Category = "Input")
+	bool bScaleSensitivityWithZoom = true;
+
+	// ---- Damage ----
+
+	/** Damage of a body hit. Default 60 meets the tuning target: two body shots kill 70 shield + 45 health. */
+	UPROPERTY(Config, EditAnywhere, Category = "Damage", meta = (ClampMin = "0"))
+	float BodyDamage = 60.f;
+
+	/** Damage of a limb hit (less than body). */
+	UPROPERTY(Config, EditAnywhere, Category = "Damage", meta = (ClampMin = "0"))
+	float LimbDamage = 40.f;
+
+	/** Multiplier on damage that lands on shields. Halopedia lists 0.5x for the sniper; 1.0 meets the tuning target. */
+	UPROPERTY(Config, EditAnywhere, Category = "Damage", meta = (ClampMin = "0"))
+	float ShieldDamageMultiplier = 1.f;
+
+	/** Headshots kill outright, shields or not. */
+	UPROPERTY(Config, EditAnywhere, Category = "Damage")
+	bool bHeadshotKills = true;
+
+	/** Halopedia's reference figure (80, 0.5x vs shields). Kept for comparison; not used by the damage model. */
+	UPROPERTY(Config, EditAnywhere, Category = "Damage|Reference")
+	float ReferenceDamage = 80.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Damage|Reference")
+	float ReferenceShieldMultiplier = 0.5f;
+
+	// ---- Shields and health ----
+
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0"))
+	float MaxShield = 70.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "1"))
+	float MaxHealth = 45.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
+	float ShieldRegenDelaySeconds = 5.f;
+
+	/** Shield points per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0"))
+	float ShieldRegenRate = 40.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
+	float HealthRegenDelaySeconds = 10.f;
+
+	/** Health points per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0"))
+	float HealthRegenRate = 9.f;
+
+	/** Time before a dead player or dummy comes back. */
+	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
+	float RespawnSeconds = 3.f;
+
+	// ---- Penetration ----
+
+	/** Fraction of damage lost each time the bullet passes through a player (0 = none). */
+	UPROPERTY(Config, EditAnywhere, Category = "Penetration", meta = (ClampMin = "0", ClampMax = "1"))
+	float PenetrationDamageLoss = 0.f;
+
+	/** Maximum players a bullet can pass through; 0 means no limit. */
+	UPROPERTY(Config, EditAnywhere, Category = "Penetration", meta = (ClampMin = "0"))
+	int32 MaxPenetrations = 0;
+
+	// ---- Ricochet ----
+
+	/** A bullet bounces when it meets world geometry at or below this angle from the surface. */
+	UPROPERTY(Config, EditAnywhere, Category = "Ricochet", meta = (ClampMin = "0", ClampMax = "90", Units = "deg"))
+	float RicochetMaxAngleDegrees = 15.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Ricochet", meta = (ClampMin = "0"))
+	int32 MaxRicochets = 2;
+
+	/** Fraction of speed kept per bounce. */
+	UPROPERTY(Config, EditAnywhere, Category = "Ricochet", meta = (ClampMin = "0", ClampMax = "1"))
+	float RicochetSpeedKept = 0.6f;
+
+	// ---- Networking ----
+
+	/** Furthest back the server rewinds targets to match a shooter's view. */
+	UPROPERTY(Config, EditAnywhere, Category = "Networking", meta = (ClampMin = "0", Units = "s"))
+	float MaxRewindSeconds = 0.3f;
+
+	/** How far (cm) a shot's claimed view origin may be from the server's view of the shooter. */
+	UPROPERTY(Config, EditAnywhere, Category = "Networking", meta = (ClampMin = "0", Units = "cm"))
+	float MaxViewOriginErrorCm = 200.f;
+
+	/** Interpolation delay added to the rewind, to match how far behind clients render other players. */
+	UPROPERTY(Config, EditAnywhere, Category = "Networking", meta = (ClampMin = "0", Units = "s"))
+	float ClientInterpDelaySeconds = 0.f;
+
+	// ---- Damage sections ----
+
+	/** Damage sections of players and dummies, attached to the character skeleton. */
+	UPROPERTY(Config, EditAnywhere, Category = "Damage Sections")
+	TArray<FDamageSectionDef> DamageSections;
+
+	// ---- Content (no logic, just which assets to show) ----
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.SkeletalMesh"))
+	FSoftObjectPath CharacterMesh;
+
+	/** Standing pose. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
+	FSoftObjectPath IdleAnimation;
+
+	/** 2D blend space: X = movement direction (-180..180 deg), Y = speed (cm/s). */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.BlendSpace"))
+	FSoftObjectPath MoveBlendSpace;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
+	FSoftObjectPath FallAnimation;
+
+	/** Placeholder rifle shown in first person and in the world. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath RifleMesh;
+
+	// ---- Debug ----
+
+	/** How long the shot debug view (ss.Debug.Shots) keeps each shot on screen. */
+	UPROPERTY(Config, EditAnywhere, Category = "Debug", meta = (ClampMin = "0", Units = "s"))
+	float DebugDrawSeconds = 6.f;
+
+	// ---- Derived values ----
+
+	float WuToCm(float Wu) const { return Wu * CmPerWorldUnit; }
+	float CmToWu(float Cm) const { return Cm / CmPerWorldUnit; }
+	float SimTickSeconds() const { return 1.f / FMath::Max(SimTickRateHz, 1.f); }
+	float HitscanRangeCm() const { return WuToCm(HitscanRangeWU); }
+	float ProjectileSpeedCm() const { return WuToCm(ProjectileSpeedWU); }
+	float MaxRangeCm() const { return WuToCm(MaxRangeWU); }
+	int32 FireIntervalTicks() const { return FMath::Max(1, FMath::CeilToInt(FireIntervalSeconds * SimTickRateHz - KINDA_SMALL_NUMBER)); }
+};

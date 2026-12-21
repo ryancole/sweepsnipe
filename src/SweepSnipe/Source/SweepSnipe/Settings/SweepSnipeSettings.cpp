@@ -1,0 +1,45 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Settings/SweepSnipeSettings.h"
+
+namespace
+{
+	FDamageSectionDef MakeSection(FName Name, EDamageSection Type, FName BoneA, const FVector& OffsetA, FName BoneB, const FVector& OffsetB, float Radius)
+	{
+		FDamageSectionDef Def;
+		Def.Name = Name;
+		Def.Type = Type;
+		Def.BoneA = BoneA;
+		Def.OffsetA = OffsetA;
+		Def.BoneB = BoneB;
+		Def.OffsetB = OffsetB;
+		Def.Radius = Radius;
+		return Def;
+	}
+}
+
+USweepSnipeSettings::USweepSnipeSettings()
+{
+	ZoomLevels = { 4.f, 9.f };
+
+	CharacterMesh = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	IdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));
+	MoveBlendSpace = FSoftObjectPath(TEXT("/Game/SweepSnipe/Animation/BS_Rifle_Move.BS_Rifle_Move"));
+	FallAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jump/MM_Rifle_Jump_Fall_Loop.MM_Rifle_Jump_Fall_Loop"));
+	RifleMesh = FSoftObjectPath(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+
+	// Defaults fit the UE5 mannequin (Manny) skeleton. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
+	DamageSections = {
+		MakeSection(TEXT("Head"), EDamageSection::Head, TEXT("head"), FVector(6.f, 2.f, 0.f), NAME_None, FVector(15.f, 2.f, 0.f), 11.f),
+		MakeSection(TEXT("Neck"), EDamageSection::Body, TEXT("neck_01"), FVector::ZeroVector, TEXT("head"), FVector::ZeroVector, 7.f),
+		MakeSection(TEXT("Torso"), EDamageSection::Body, TEXT("pelvis"), FVector(0.f, 0.f, 0.f), TEXT("spine_05"), FVector(5.f, 0.f, 0.f), 18.f),
+		MakeSection(TEXT("UpperArmL"), EDamageSection::Limb, TEXT("upperarm_l"), FVector::ZeroVector, TEXT("lowerarm_l"), FVector::ZeroVector, 6.f),
+		MakeSection(TEXT("LowerArmL"), EDamageSection::Limb, TEXT("lowerarm_l"), FVector::ZeroVector, TEXT("hand_l"), FVector(8.f, 0.f, 0.f), 5.f),
+		MakeSection(TEXT("UpperArmR"), EDamageSection::Limb, TEXT("upperarm_r"), FVector::ZeroVector, TEXT("lowerarm_r"), FVector::ZeroVector, 6.f),
+		MakeSection(TEXT("LowerArmR"), EDamageSection::Limb, TEXT("lowerarm_r"), FVector::ZeroVector, TEXT("hand_r"), FVector(-8.f, 0.f, 0.f), 5.f),
+		MakeSection(TEXT("ThighL"), EDamageSection::Limb, TEXT("thigh_l"), FVector::ZeroVector, TEXT("calf_l"), FVector::ZeroVector, 9.f),
+		MakeSection(TEXT("CalfL"), EDamageSection::Limb, TEXT("calf_l"), FVector::ZeroVector, TEXT("foot_l"), FVector::ZeroVector, 7.f),
+		MakeSection(TEXT("ThighR"), EDamageSection::Limb, TEXT("thigh_r"), FVector::ZeroVector, TEXT("calf_r"), FVector::ZeroVector, 9.f),
+		MakeSection(TEXT("CalfR"), EDamageSection::Limb, TEXT("calf_r"), FVector::ZeroVector, TEXT("foot_r"), FVector::ZeroVector, 7.f),
+	};
+}
