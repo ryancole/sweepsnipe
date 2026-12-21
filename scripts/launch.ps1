@@ -1,0 +1,110 @@
+<#
+.SYNOPSIS
+    Launches a Sweep Snipe dedicated server and game clients that connect to it, for local testing.
+
+.DESCRIPTION
+    Runs the project through the editor binary (UnrealEditor.exe -server / -game), so it needs the
+    SweepSnipeEditor Development build, not a packaged game. Each process opens its own log window and writes
+    src\SweepSnipe\Saved\Logs\Server.log, Client1.log, and so on.
+    The engine is found from the project's EngineAssociation in the registry unless -EngineDir is given.
+
+.EXAMPLE
+    .\scripts\launch.ps1
+    One server and one client.
+
+.EXAMPLE
+    .\scripts\launch.ps1 -Clients 2 -Build
+    Builds the editor target first, then starts a server and two clients.
+#>
+[CmdletBinding()]
+param(
+    # Number of game clients to start (0 starts only the server).
+    [ValidateRange(0, 8)]
+    [int] $Clients = 1,
+
+    # Map the server loads.
+    [string] $Map = '/Game/Maps/Range',
+
+    [int] $Port = 7777,
+
+    # Client window size.
+    [int] $ResX = 1280,
+    [int] $ResY = 720,
+
+    # Build SweepSnipeEditor Win64 Development before launching (the editor must be closed).
+    [switch] $Build,
+
+    # Engine root (the folder containing Engine\). Found from the registry when omitted.
+    [string] $EngineDir
+)
+
+$ErrorActionPreference = 'Stop'
+
+$ProjectFile = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe\SweepSnipe.uproject')).Path
+
+function Find-EngineDir {
+    $Association = (Get-Content $ProjectFile -Raw | ConvertFrom-Json).EngineAssociation
+    $Candidates = @(
+        (Get-ItemProperty 'HKCU:\SOFTWARE\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue).$Association
+        (Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Association" -ErrorAction SilentlyContinue).InstalledDirectory
+    )
+    foreach ($Candidate in $Candidates) {
+        if ($Candidate -and (Test-Path (Join-Path $Candidate 'Engine\Binaries\Win64\UnrealEditor.exe'))) {
+            return $Candidate
+        }
+    }
+    throw "Couldn't find Unreal Engine $Association in the registry. Pass -EngineDir <engine root>."
+}
+
+if (-not $EngineDir) {
+    $EngineDir = Find-EngineDir
+}
+$Editor = Join-Path $EngineDir 'Engine\Binaries\Win64\UnrealEditor.exe'
+if (-not (Test-Path $Editor)) {
+    throw "UnrealEditor.exe not found under $EngineDir."
+}
+
+if ($Build) {
+    $BuildBat = Join-Path $EngineDir 'Engine\Build\BatchFiles\Build.bat'
+    Write-Host "Building SweepSnipeEditor Win64 Development..."
+    & $BuildBat SweepSnipeEditor Win64 Development "-Project=$ProjectFile" -WaitMutex
+    if ($LASTEXITCODE -ne 0) {
+        throw "Build failed (exit code $LASTEXITCODE)."
+    }
+}
+
+$GameModule = Join-Path (Split-Path $ProjectFile) 'Binaries\Win64\UnrealEditor-SweepSnipe.dll'
+if (-not (Test-Path $GameModule)) {
+    throw "The game module isn't built. Run again with -Build."
+}
+
+Write-Host "Engine:  $EngineDir"
+Write-Host "Server:  $Map on port $Port"
+$Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
+    "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended'
+)
+
+# Give the server a head start so clients don't time out while it loads the map.
+Start-Sleep -Seconds 5
+
+$ClientProcesses = @()
+for ($Index = 0; $Index -lt $Clients; $Index++) {
+    $WinX = 40 + 60 * $Index
+    $WinY = 40 + 60 * $Index
+    Write-Host "Client $($Index + 1): connecting to 127.0.0.1:$Port"
+    $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList @(
+        "`"$ProjectFile`"", "127.0.0.1:$Port", '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
+        "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash'
+    )
+}
+
+Write-Host ""
+Write-Host "Running. Close the client windows when done; press Enter here to stop everything."
+[void] (Read-Host)
+
+foreach ($Process in @($ClientProcesses) + $Server) {
+    if ($Process -and -not $Process.HasExited) {
+        Stop-Process -Id $Process.Id -Force
+    }
+}
+Write-Host "Stopped."
