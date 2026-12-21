@@ -15,6 +15,10 @@
 .EXAMPLE
     .\scripts\launch.ps1 -Clients 2 -Build
     Builds the editor target first, then starts a server and two clients.
+
+.EXAMPLE
+    .\scripts\launch.ps1 -Duel
+    A 1v1 duel: the duel map and two clients.
 #>
 [CmdletBinding()]
 param(
@@ -34,11 +38,19 @@ param(
     # Build SweepSnipeEditor Win64 Development before launching (the editor must be closed).
     [switch] $Build,
 
+    # Play a duel: the duel map and two clients, unless -Map or -Clients say otherwise.
+    [switch] $Duel,
+
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
     [string] $EngineDir
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Duel) {
+    if (-not $PSBoundParameters.ContainsKey('Map')) { $Map = '/Game/Maps/Duel' }
+    if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = 2 }
+}
 
 $ProjectFile = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe\SweepSnipe.uproject')).Path
 
