@@ -28,6 +28,22 @@ USweepSnipeSettings::USweepSnipeSettings()
 	FallAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jump/MM_Rifle_Jump_Fall_Loop.MM_Rifle_Jump_Fall_Loop"));
 	RifleMesh = FSoftObjectPath(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 
+	auto Sound = [](const TCHAR* Name) { return FSoftObjectPath(FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name)); };
+	FireSound = Sound(TEXT("S_RifleReport"));
+	CycleSound = Sound(TEXT("S_RifleCycle"));
+	ZoomInSound = Sound(TEXT("S_ZoomIn"));
+	ZoomOutSound = Sound(TEXT("S_ZoomOut"));
+	ReloadSound = Sound(TEXT("S_RifleReload"));
+	NearMissSound = Sound(TEXT("S_NearMiss"));
+	WorldImpactSound = Sound(TEXT("S_WorldImpact"));
+	RicochetSound = Sound(TEXT("S_Ricochet"));
+	ShieldHitSound = Sound(TEXT("S_ShieldHit"));
+	ShieldBreakSound = Sound(TEXT("S_ShieldBreak"));
+	BodyHitSound = Sound(TEXT("S_BodyHit"));
+	HeadshotSound = Sound(TEXT("S_Headshot"));
+	LowShieldWarningSound = Sound(TEXT("S_LowShieldBeep"));
+	ShieldRechargeSound = Sound(TEXT("S_ShieldRecharge"));
+
 	// Defaults fit the UE5 mannequin (Manny) skeleton. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
 	DamageSections = {
 		MakeSection(TEXT("Head"), EDamageSection::Head, TEXT("head"), FVector(6.f, 2.f, 0.f), NAME_None, FVector(15.f, 2.f, 0.f), 11.f),

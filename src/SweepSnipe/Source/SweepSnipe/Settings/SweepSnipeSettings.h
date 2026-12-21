@@ -252,6 +252,80 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;
 
+	// ---- Audio ----
+	// Cues the world hears play at their location, with each sound's own attenuation. The shooter's own rifle
+	// sounds and the victim's shield cues play 2D. Placeholders come from scripts/editor/create_placeholder_audio.py.
+
+	/** The rifle's report. Loud and far-carrying, so others can tell where a shot came from. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath FireSound;
+
+	/** The bolt cycling after a shot (shooter only). */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath CycleSound;
+
+	/** Delay from the shot to the cycle sound. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
+	float CycleSoundDelaySeconds = 0.3f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath ZoomInSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath ZoomOutSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath ReloadSound;
+
+	/** A bullet passing close to you: you were shot at, even if it missed. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath NearMissSound;
+
+	/** How close another player's bullet has to pass your head for the near-miss crack. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "cm"))
+	float NearMissRadiusCm = 250.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath WorldImpactSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath RicochetSound;
+
+	/** A hit absorbed by the shield. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath ShieldHitSound;
+
+	/** A hit that takes the shield down. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath ShieldBreakSound;
+
+	/** A hit on a target with no shield left. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath BodyHitSound;
+
+	/** A headshot kill. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath HeadshotSound;
+
+	/** The shooter also hears their hits, 2D at this volume, however far away the target is. 0 turns it off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float ShooterHitSoundVolume = 0.6f;
+
+	/** Repeats for the victim while their shield is low. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LowShieldWarningSound;
+
+	/** Shield fraction below which the warning repeats. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", ClampMax = "1"))
+	float LowShieldWarningFraction = 0.25f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0.05", Units = "s"))
+	float LowShieldWarningInterval = 0.45f;
+
+	/** Plays for the victim when their shield starts recharging. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath ShieldRechargeSound;
+
 	// ---- Debug ----
 
 	/** How long the shot debug view (ss.Debug.Shots) keeps each shot on screen. */

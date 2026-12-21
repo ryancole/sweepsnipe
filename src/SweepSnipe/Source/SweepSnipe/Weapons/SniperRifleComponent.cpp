@@ -4,6 +4,7 @@
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "DrawDebugHelpers.h"
+#include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
@@ -12,6 +13,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "TimerManager.h"
 
 using namespace SweepSnipe::Ballistics;
 
@@ -133,6 +135,7 @@ void USniperRifleComponent::RequestReload()
 	ReloadRequestTime = GetWorld()->GetTimeSeconds();
 	ZoomIndex = 0;
 	Server_Reload();
+	ShotAudio::Play2D(GetWorld(), Settings.ReloadSound);
 }
 
 void USniperRifleComponent::CycleZoom()
@@ -141,9 +144,11 @@ void USniperRifleComponent::CycleZoom()
 	{
 		return;
 	}
-	const int32 Levels = USweepSnipeSettings::Get().ZoomLevels.Num();
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const int32 Levels = Settings.ZoomLevels.Num();
 	ZoomIndex = uint8((ZoomIndex + 1) % (Levels + 1));
 	Server_SetZoom(ZoomIndex);
+	ShotAudio::Play2D(GetWorld(), ZoomIndex > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -270,6 +275,12 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 		Sim->FireCosmeticShot(GetOwner(), Surface, true);
 	}
 	ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
+	ShotAudio::Play2D(GetWorld(), Settings.FireSound);
+	FTimerHandle CycleHandle;
+	GetWorld()->GetTimerManager().SetTimer(CycleHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().CycleSound);
+	}), FMath::Max(Settings.CycleSoundDelaySeconds, 0.01f), false);
 
 	Server_Fire(Request);
 
@@ -519,6 +530,8 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 		Path.Add(Point);
 	}
 	ShotEffects::SpawnTrail(World, Path, true);
+	ShotAudio::PlayAt(World, USweepSnipeSettings::Get().FireSound, Start);
+	ShotAudio::PlayNearMiss(World, Path, GetOwner());
 
 	if (Cosmetic.bContinues)
 	{

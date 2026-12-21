@@ -91,7 +91,7 @@ private:
 
 	void StepSimulation(const FSweepSnipeSimTick& SimTick);
 	void StepBullet(FActiveBullet& Active, const FSweepSnipeSimTick& SimTick);
-	void SpawnTracerSegments(const SweepSnipe::Ballistics::FShotRecord& Record, int32 FirstPathPoint, int32 FirstEvent, bool bShowImpacts, bool bFromMuzzle);
+	void SpawnTracerSegments(const SweepSnipe::Ballistics::FShotRecord& Record, int32 FirstPathPoint, int32 FirstEvent, bool bShowImpacts, bool bFromMuzzle, const AActor* Shooter);
 	bool IsServer() const;
 
 	TArray<TWeakObjectPtr<UDamageSectionsComponent>> Targets;

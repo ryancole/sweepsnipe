@@ -1,6 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Combat/VitalsComponent.h"
+#include "Effects/ShotAudio.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Settings/SweepSnipeSettings.h"
 
@@ -26,9 +29,9 @@ void UVitalsComponent::BeginPlay()
 	{
 		ResetVitals();
 	}
-	else
+	else if (!Cast<APawn>(GetOwner()))
 	{
-		SetComponentTickEnabled(false);
+		SetComponentTickEnabled(false); // Clients only tick for a player's own shield cues.
 	}
 }
 
@@ -57,18 +60,45 @@ float UVitalsComponent::GetShieldFraction() const
 void UVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (GetOwner()->HasAuthority() && !State.IsDead())
+	if (GetOwner()->HasAuthority())
 	{
-		State.Regenerate(DeltaTime, GetParams());
-		PushReplicated();
+		if (!State.IsDead())
+		{
+			State.Regenerate(DeltaTime, GetParams());
+			PushReplicated();
+		}
+	}
+	else
+	{
+		TickShieldCues(DeltaTime);
 	}
 }
 
-FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator)
+void UVitalsComponent::TickShieldCues(float DeltaTime)
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	if (!Pawn || !Pawn->IsLocallyControlled())
+	{
+		return;
+	}
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const FShieldCues Cues = ShieldCues.Update(GetShieldFraction(), bDead, DeltaTime, Settings.LowShieldWarningFraction, Settings.LowShieldWarningInterval);
+	if (Cues.bWarning)
+	{
+		ShotAudio::Play2D(GetWorld(), Settings.LowShieldWarningSound);
+	}
+	if (Cues.bRechargeStarted)
+	{
+		ShotAudio::Play2D(GetWorld(), Settings.ShieldRechargeSound);
+	}
+}
+
+FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location)
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
 	PushReplicated();
+	Multicast_HitCue(uint8(HitCueFor(Outcome)), Location, Instigator ? Instigator->GetPawn() : nullptr);
 	if (Outcome.bKilled)
 	{
 		OnDeath.Broadcast(Instigator);
@@ -90,4 +120,9 @@ void UVitalsComponent::PushReplicated()
 void UVitalsComponent::OnRep_Dead()
 {
 	OnDeadChanged.Broadcast();
+}
+
+void UVitalsComponent::Multicast_HitCue_Implementation(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter)
+{
+	ShotAudio::PlayHit(GetWorld(), static_cast<EHitCue>(Cue), Location, Shooter);
 }

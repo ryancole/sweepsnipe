@@ -4,8 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Combat/CombatCues.h"
 #include "Combat/Vitals.h"
+#include "Engine/NetSerialization.h"
 #include "VitalsComponent.generated.h"
+
+class APawn;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnVitalsDeath, AController* /*Killer*/);
 
@@ -24,8 +28,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Server: apply a damage-section hit. */
-	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator);
+	/** Server: apply a damage-section hit at Location, and play its hit cue on every client. */
+	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location);
 
 	/** Server: back to full shield and health. */
 	void ResetVitals();
@@ -54,7 +58,15 @@ private:
 	UFUNCTION()
 	void OnRep_Dead();
 
+	/** Hit sound where the hit landed; the shooter also hears it 2D. Cosmetic, so unreliable. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_HitCue(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter);
+
+	/** Owning client: low-shield warning and recharge sounds from the replicated shield. */
+	void TickShieldCues(float DeltaTime);
+
 	SweepSnipe::FVitals State;
+	SweepSnipe::FShieldCueTracker ShieldCues;
 
 	UPROPERTY(Replicated)
 	float Shield = 0.f;

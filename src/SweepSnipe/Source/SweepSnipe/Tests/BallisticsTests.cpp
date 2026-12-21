@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Combat/BallisticsMath.h"
+#include "Combat/CombatCues.h"
 #include "Combat/ShotSimulation.h"
 #include "Combat/Vitals.h"
 #include "Misc/AutomationTest.h"
@@ -110,7 +111,7 @@ namespace SweepSnipeTests
 
 		virtual TConstArrayView<FSectionCapsule> GetCapsules() override { return Capsules; }
 
-		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale) override
+		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location) override
 		{
 			return Vitals[TargetIndex].ApplyHit(Section, Params, DamageScale);
 		}
@@ -454,6 +455,53 @@ bool FSweepSnipeProjectileTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Ticks to max range"), Ticks, 11);
 	TestNearlyEqual(TEXT("Travelled max range"), Bullet.DistanceTravelled, Params.MaxRange, 1.f);
 	TestEqual(TEXT("Expired"), CountEvents(EmptyRecord, EShotEventType::Expired), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeAudioCuesTest, "SweepSnipe.Combat.AudioCues", TestFlags)
+bool FSweepSnipeAudioCuesTest::RunTest(const FString& Parameters)
+{
+	// Hit cues follow the shield: absorbed, broken, none left; a headshot kill wins over all of them.
+	FVitalsParams Params;
+	Params.MaxShield = 70.f;
+	Params.MaxHealth = 45.f;
+	Params.BodyDamage = 60.f;
+	Params.LimbDamage = 40.f;
+	Params.ShieldDamageMultiplier = 1.f;
+	Params.bHeadshotKills = true;
+
+	FVitals Target = FVitals::Full(Params);
+	TestTrue(TEXT("Body shot on full shield is a shield hit"), HitCueFor(Target.ApplyHit(EDamageSection::Body, Params)) == EHitCue::ShieldHit);
+	TestTrue(TEXT("Shot that empties the shield breaks it"), HitCueFor(Target.ApplyHit(EDamageSection::Limb, Params)) == EHitCue::ShieldBreak);
+	TestTrue(TEXT("Shot with no shield left is a body hit"), HitCueFor(Target.ApplyHit(EDamageSection::Limb, Params)) == EHitCue::BodyHit);
+	FVitals Fresh = FVitals::Full(Params);
+	TestTrue(TEXT("Headshot kill through a full shield"), HitCueFor(Fresh.ApplyHit(EDamageSection::Head, Params)) == EHitCue::Headshot);
+
+	// Near miss: the closest point of the path to the listener, within the radius.
+	const TArray<FVector> Path = { FVector(0.f, 0.f, 0.f), FVector(10000.f, 0.f, 0.f), FVector(10000.f, 5000.f, 0.f) };
+	FVector Point;
+	TestTrue(TEXT("Passes 2 m from the listener"), FindNearMiss(Path, FVector(5000.f, 200.f, 0.f), 250.f, Point));
+	TestTrue(TEXT("Crack at the closest point"), Point.Equals(FVector(5000.f, 0.f, 0.f), 0.01f));
+	TestFalse(TEXT("Passes 3 m away"), FindNearMiss(Path, FVector(5000.f, 300.f, 0.f), 250.f, Point));
+	TestTrue(TEXT("After a ricochet, on the second segment"), FindNearMiss(Path, FVector(10100.f, 2500.f, 0.f), 250.f, Point));
+	TestTrue(TEXT("Closest point on the second segment"), Point.Equals(FVector(10000.f, 2500.f, 0.f), 0.01f));
+
+	// Shield cues: the warning repeats while low and stops once recharging; the recharge cue plays once.
+	FShieldCueTracker Tracker;
+	constexpr float Low = 0.25f;
+	constexpr float Interval = 0.5f;
+	TestFalse(TEXT("Full shield: no warning"), Tracker.Update(1.f, false, 0.1f, Low, Interval).bWarning);
+	TestTrue(TEXT("Dropping low warns at once"), Tracker.Update(0.1f, false, 0.1f, Low, Interval).bWarning);
+	TestFalse(TEXT("Not again before the interval"), Tracker.Update(0.1f, false, 0.2f, Low, Interval).bWarning);
+	TestTrue(TEXT("Again after the interval"), Tracker.Update(0.1f, false, 0.4f, Low, Interval).bWarning);
+	const FShieldCues Rising = Tracker.Update(0.15f, false, 0.1f, Low, Interval);
+	TestTrue(TEXT("Recharge starts"), Rising.bRechargeStarted);
+	TestFalse(TEXT("No warning while recharging"), Rising.bWarning);
+	TestFalse(TEXT("Recharge cue only once"), Tracker.Update(0.3f, false, 0.1f, Low, Interval).bRechargeStarted);
+	Tracker.Update(0.2f, false, 0.1f, Low, Interval); // Hit again mid-recharge.
+	TestTrue(TEXT("A new recharge after another hit"), Tracker.Update(0.25f, false, 0.1f, Low, Interval).bRechargeStarted);
+	Tracker.Update(0.f, true, 0.1f, Low, Interval);
+	TestFalse(TEXT("Respawning with a full shield isn't a recharge"), Tracker.Update(1.f, false, 0.1f, Low, Interval).bRechargeStarted);
 	return true;
 }
 

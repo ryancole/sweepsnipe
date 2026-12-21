@@ -1,0 +1,31 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Combat/CombatCues.h"
+
+class AActor;
+class UWorld;
+
+/**
+ * Combat audio cues. Sounds come from the Audio section of USweepSnipeSettings. Each function does nothing on a
+ * dedicated server or when its sound isn't set.
+ */
+namespace ShotAudio
+{
+	/** At a point in the world, with the sound's own attenuation. */
+	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f);
+
+	/** Not positioned: the local player's own rifle and shield cues. */
+	SWEEPSNIPE_API void Play2D(UWorld* World, const FSoftObjectPath& Sound, float Volume = 1.f);
+
+	/** A bullet hitting the world, or bouncing off it. */
+	SWEEPSNIPE_API void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet);
+
+	/** A hit on a player, where it happened; the shooter, if they're the local player, also hears it 2D. */
+	SWEEPSNIPE_API void PlayHit(UWorld* World, SweepSnipe::EHitCue Cue, const FVector& Location, const AActor* Shooter);
+
+	/** The crack of a bullet passing close to the local player. Not for the player who fired it. */
+	SWEEPSNIPE_API void PlayNearMiss(UWorld* World, TConstArrayView<FVector> Path, const AActor* Shooter);
+}

@@ -4,6 +4,7 @@
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/VitalsComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
@@ -94,7 +95,7 @@ namespace
 
 		virtual TConstArrayView<FSectionCapsule> GetCapsules() override { return Capsules; }
 
-		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale) override
+		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location) override
 		{
 			FHitOutcome Outcome;
 			const UDamageSectionsComponent* Target = Sim.GetTarget(TargetIndex);
@@ -106,7 +107,7 @@ namespace
 			if (bAuthoritative)
 			{
 				const APawn* ShooterPawn = Cast<APawn>(Shooter);
-				return Vitals->ApplyHit(Section, DamageScale, ShooterPawn ? ShooterPawn->GetController() : nullptr);
+				return Vitals->ApplyHit(Section, DamageScale, ShooterPawn ? ShooterPawn->GetController() : nullptr, Location);
 			}
 			// Prediction: use the replicated shield to guess whether the bullet goes through. Nothing is applied.
 			Outcome.ShieldAtImpact = Vitals->GetShield();
@@ -234,7 +235,7 @@ void USweepSnipeSimSubsystem::StepBullet(FActiveBullet& Active, const FSweepSnip
 	}
 	else
 	{
-		SpawnTracerSegments(Active.Record, FirstPathPoint, FirstEvent, true, false);
+		SpawnTracerSegments(Active.Record, FirstPathPoint, FirstEvent, true, false, Active.Shooter.Get());
 		if (IsShotDebugEnabled() && Active.bLocalPrediction)
 		{
 			DebugDrawRecord(GetWorld(), Active.Record, FirstPathPoint, FirstEvent, FColor::Orange, Env.Capsules);
@@ -328,7 +329,7 @@ void USweepSnipeSimSubsystem::FireCosmeticShot(AActor* Shooter, const FSweepSurf
 	Active.bLocalPrediction = bLocalPrediction;
 	Active.Bullet = FireHitscan(Surface, FBallisticsParams::FromSettings(USweepSnipeSettings::Get()), Env, Active.Record);
 
-	SpawnTracerSegments(Active.Record, 0, 0, true, true);
+	SpawnTracerSegments(Active.Record, 0, 0, true, true, Shooter);
 	if (IsShotDebugEnabled() && bLocalPrediction)
 	{
 		DebugDrawSweep(GetWorld(), Surface, FColor::Yellow);
@@ -353,7 +354,7 @@ void USweepSnipeSimSubsystem::ContinueCosmeticShot(AActor* Shooter, const FBulle
 	Bullets.Add(MoveTemp(Active));
 }
 
-void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int32 FirstPathPoint, int32 FirstEvent, bool bShowImpacts, bool bFromMuzzle)
+void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int32 FirstPathPoint, int32 FirstEvent, bool bShowImpacts, bool bFromMuzzle, const AActor* Shooter)
 {
 	UWorld* World = GetWorld();
 	if (World->GetNetMode() == NM_DedicatedServer)
@@ -363,7 +364,9 @@ void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int
 	if (Record.Path.IsValidIndex(FirstPathPoint))
 	{
 		// A new shot starts at the shooter's eye; later progress carries on from the last point.
-		ShotEffects::SpawnTrail(World, TConstArrayView<FVector>(Record.Path).RightChop(FirstPathPoint), bFromMuzzle);
+		const TConstArrayView<FVector> Segment = TConstArrayView<FVector>(Record.Path).RightChop(FirstPathPoint);
+		ShotEffects::SpawnTrail(World, Segment, bFromMuzzle);
+		ShotAudio::PlayNearMiss(World, Segment, Shooter);
 	}
 	if (bShowImpacts)
 	{
@@ -373,6 +376,7 @@ void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int
 			if (Event.Type == EShotEventType::WorldImpact || Event.Type == EShotEventType::Ricochet)
 			{
 				ShotEffects::SpawnWorldImpact(World, Event.Location, Event.Normal);
+				ShotAudio::PlayImpact(World, Event.Location, Event.Type == EShotEventType::Ricochet);
 			}
 		}
 	}
