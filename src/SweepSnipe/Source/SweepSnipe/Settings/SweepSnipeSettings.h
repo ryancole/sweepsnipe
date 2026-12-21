@@ -248,6 +248,22 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
 	FSoftObjectPath FallAnimation;
 
+	/** Crouched and standing still. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
+	FSoftObjectPath CrouchIdleAnimation;
+
+	/** Crouched and moving: a 2D blend space of direction (-180..180) and speed, like MoveBlendSpace. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.BlendSpace"))
+	FSoftObjectPath CrouchMoveBlendSpace;
+
+	/** Played once when crouching while standing still. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
+	FSoftObjectPath CrouchEnterAnimation;
+
+	/** Played once when standing up while still. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
+	FSoftObjectPath CrouchExitAnimation;
+
 	/** Placeholder rifle shown in first person and in the world. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;

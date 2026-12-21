@@ -26,6 +26,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	IdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));
 	MoveBlendSpace = FSoftObjectPath(TEXT("/Game/SweepSnipe/Animation/BS_Rifle_Move.BS_Rifle_Move"));
 	FallAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jump/MM_Rifle_Jump_Fall_Loop.MM_Rifle_Jump_Fall_Loop"));
+	CrouchIdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Crouch/MM_Unarmed_Crouch_Idle.MM_Unarmed_Crouch_Idle"));
+	CrouchMoveBlendSpace = FSoftObjectPath(TEXT("/Game/SweepSnipe/Animation/BS_Rifle_Crouch_Move.BS_Rifle_Crouch_Move"));
+	CrouchEnterAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Crouch/MM_Unarmed_Crouch_Entry.MM_Unarmed_Crouch_Entry"));
+	CrouchExitAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Crouch/MM_Unarmed_Crouch_Exit.MM_Unarmed_Crouch_Exit"));
 	RifleMesh = FSoftObjectPath(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 
 	auto Sound = [](const TCHAR* Name) { return FSoftObjectPath(FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name)); };

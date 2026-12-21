@@ -208,16 +208,38 @@ void ASweepSnipeCharacter::OnReload() { Rifle->RequestReload(); }
 void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
+	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
 	if (IsLocallyControlled())
 	{
 		UpdateCamera(DeltaSeconds);
 	}
 }
 
+FVector ASweepSnipeCharacter::GetPawnViewLocation() const
+{
+	return GetActorLocation() + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset);
+}
+
+void ASweepSnipeCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	// Crouching drops the capsule and the eye height at once; start the eye where it was and ease it down.
+	const float OldEyeHeight = BaseEyeHeight;
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CrouchEyeOffset += OldEyeHeight - BaseEyeHeight + ScaledHalfHeightAdjust;
+}
+
+void ASweepSnipeCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	const float OldEyeHeight = BaseEyeHeight;
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CrouchEyeOffset += OldEyeHeight - BaseEyeHeight - ScaledHalfHeightAdjust;
+}
+
 void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 {
 	// The camera sits exactly at the view origin the rifle fires from.
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset));
 
 	const float TargetFov = Rifle->GetFieldOfView();
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;

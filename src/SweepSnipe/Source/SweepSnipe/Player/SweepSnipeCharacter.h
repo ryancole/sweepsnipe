@@ -31,6 +31,11 @@ public:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
 
+	/** The eye, eased between standing and crouched height; the camera sits here and the rifle fires from here. */
+	virtual FVector GetPawnViewLocation() const override;
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+
 	USniperRifleComponent* GetRifle() const { return Rifle; }
 	UVitalsComponent* GetVitals() const { return Vitals; }
 	UDamageSectionsComponent* GetDamageSections() const { return DamageSections; }
@@ -98,4 +103,11 @@ private:
 	/** Seconds to blend between zoom levels. */
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	float ZoomBlendSeconds = 0.06f;
+
+	/** How quickly the eye eases to its new height after crouching or standing up (higher is faster). */
+	UPROPERTY(EditAnywhere, Category = "First Person", meta = (ClampMin = "0"))
+	float CrouchEyeInterpSpeed = 12.f;
+
+	/** Eye height still to ease out after a crouch change (cm, relative to BaseEyeHeight). */
+	float CrouchEyeOffset = 0.f;
 };

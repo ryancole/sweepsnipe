@@ -12,8 +12,10 @@ class UBlendSpace;
 
 /**
  * Animates character bodies from C++ without an Animation Blueprint: each mesh runs a single-node animation instance
- * playing the idle pose, a 2D movement blend space, or the falling loop, chosen from the owner's velocity.
- * Every mesh added gets the same pose, so the owner's own body matches what others see.
+ * playing an idle pose, a 2D movement blend space or the falling loop, standing or crouched, chosen from the owner's
+ * velocity and crouch state. Crouching or standing up while still plays a transition once.
+ * Every mesh added gets the same pose, so the owner's own body matches what others see; the server animates too, so
+ * damage sections that follow the bones get lower when crouched.
  */
 UCLASS(ClassGroup = (SweepSnipe))
 class SWEEPSNIPE_API UBodyAnimationComponent : public UActorComponent
@@ -37,9 +39,15 @@ private:
 		Idle,
 		Move,
 		Fall,
+		CrouchIdle,
+		CrouchMove,
+		CrouchEnter,
+		CrouchExit,
 	};
 
 	void Play(EState NewState);
+	UAnimationAsset* AssetFor(EState InState) const;
+	void SetBlendPosition(float Direction, float Speed);
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Meshes;
@@ -53,5 +61,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimationAsset> FallAnimation;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimationAsset> CrouchIdleAnimation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBlendSpace> CrouchMoveBlendSpace;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimationAsset> CrouchEnterAnimation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimationAsset> CrouchExitAnimation;
+
 	EState State = EState::None;
+	bool bWasCrouched = false;
+
+	/** Time left in a crouch enter or exit transition. */
+	float TransitionTimeLeft = 0.f;
 };
