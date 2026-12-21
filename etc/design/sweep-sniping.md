@@ -58,6 +58,16 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 - **Reference damage figures** (not yet used): Halopedia lists **80 damage** per shot, **0.5x against shields**, headshot-capable. With the 70 shield / 45 health defaults, that wouldn't give Halo 3's well-known two-body-shot kill, so either the maximums or this figure is off. Until it's resolved, the tuning target stays: **headshot kills, two body shots kill a full-shield player**.
 - Halopedia also lists a **"hitscan range" of 80 wu** for the Halo 3 sniper. That suggests the first stretch of a shot behaves like an instant trace, which fits "technically no hitscan" if it's the first ticks of travel. Worth checking against our first-tick sweep before prototyping.
 
+## First-person body
+
+**Looking down shows your own legs and body**, as in Halo. It's an iconic feature, not optional polish.
+
+- The local player sees their **full body from the neck down**: legs, feet and torso move with the same walk, strafe, jump and crouch animations other players see.
+- The head (and anything that would clip the camera) is hidden for the owning player only.
+- Arms and rifle stay in their usual first-person view position, and should line up with the body well enough that looking down doesn't show a gap or a second pair of arms.
+- Prefer UE 5.9's built-in first-person rendering support (first-person primitives with their own field of view, and a world-space body for the owner) over a hand-rolled setup. Confirm the exact 5.9 API before building it.
+- The body is cosmetic for the owner. Hit detection uses the damage sections, never the first-person mesh.
+
 ## Shields and health
 
 Players have a **regenerating energy shield** over **health**, in the style of Halo 3.
@@ -74,7 +84,7 @@ Players have a **regenerating energy shield** over **health**, in the style of H
   | Health | **10 s** | **9 points/s** |
 
 - **Maximums are config too.** The rates assume Halo 3's point scale; the commonly cited maximums are **70 shield** and **45 health** (unverified), which would refill the shield in about 1.75 s and health in about 5 s. Body and limb damage values use the same point scale.
-- Shield state, damage and regeneration run on the **host** and replicate to clients. The HUD shows **only the shield**, as in Halo 3: health is hidden from the player, though it still exists and regenerates underneath.
+- Shield state, damage and regeneration run on the **server** and replicate to clients. The HUD shows **only the shield**, as in Halo 3: health is hidden from the player, though it still exists and regenerates underneath.
 
 ## Hit detection (from the hit detection handoffs)
 
@@ -107,8 +117,8 @@ This is our inference from all the research, not a confirmed description of Halo
 6. **Hit resolution is geometric.** Whatever the bullet reaches **first** (nearest the shooter along its travel) is the hit. No head-first priority list; a head hit kills because of what the head section does.
 7. **Penetration through unshielded players.** If the player hit has **no shield left** at the moment of impact, the bullet deals its damage and **keeps going** along its path, so one shot can kill several players (multi-kills). A player with any shield left **stops** the bullet, even if the hit kills them (e.g. a headshot through shields). Each player can be hit at most once per bullet. Defaults: no damage lost per penetration and no limit on players passed through; both are config values. A bullet that has penetrated can still ricochet.
 8. **Damage by section only:** **head = kill**, **body = damage**, **limbs = less damage**. Sweeping only decides *what* the bullet reaches, never how much damage it does.
-9. **Networking.** **Listen server** first, server-authoritative so a **dedicated server** works later. The client shows the shot itself (muzzle flash, tracer) immediately; the host re-runs the same ticks with targets rewound to the shooter's view and decides the hit.
-10. **Hit feedback waits for the host.** Blood, hit markers and kill feedback only play once the host confirms the hit, so there are no "bloodshots". Online this adds roughly one round trip of delay to hit feedback.
+9. **Networking: dedicated server from day one.** No player ever hosts; every match, including local testing, runs on a **dedicated server** that is the sole authority (unlike Halo 3's player-hosted games, which gave the host an advantage). The client shows the shot itself (muzzle flash, tracer) immediately; the server re-runs the same ticks with targets rewound to the shooter's view and decides the hit. This needs a `Server` build target, and building one has typically required a source-built engine rather than the launcher install; confirm what 5.9 needs before setting it up.
+10. **Hit feedback waits for the server.** Blood, hit markers and kill feedback only play once the server confirms the hit, so there are no "bloodshots". Online this adds roughly one round trip of delay to hit feedback.
 11. **Bullet speed.** Taken from Halo 3's figure and kept configurable: speed is set in **Halo world units per second** (default **1200 wu/s**, Halopedia's Halo 3 figure), converted with a configurable **centimetres per world unit** (default **304.8 cm**, i.e. 1 wu = 10 ft). That's about **3,660 m/s**, so at 30 Hz the first tick (the sweep) reaches about **122 m** (40 wu).
 12. **Tuning and debugging.** Tick rate, bullet speed and unit scale, ricochet and penetration settings, damage-section sizes and damage values live in C++ settings (`UDeveloperSettings` / config `.ini`). A debug view draws each shot's first-tick sweep surface, its later path and what it hit.
 
@@ -132,8 +142,9 @@ Consequence worth watching: the sweep only covers the bullet's **first tick** of
 | HUD | **Shield bar only.** Health is never shown. |
 | Regen values | **Config, defaulting to Halo 3's:** shield 5 s delay at 40 pts/s; health 10 s delay at 9 pts/s. Max shield/health also config (default 70/45). |
 | Sensitivity | **No artificial cap.** One tick bounds how far a sweep can reach. |
-| Hosting | **Listen server first**, server-authoritative so a **dedicated server** can follow. |
-| Hit feedback | **Wait for the host** to confirm before showing blood or hit markers. No bloodshots. |
+| First-person body | **Legs and body visible when looking down**, head hidden for the owner. |
+| Hosting | **Dedicated server from the start.** No player self-hosts, even in testing. |
+| Hit feedback | **Wait for the server** to confirm before showing blood or hit markers. No bloodshots. |
 | Penetration | **Passes through players with no shield left**, enabling multi-kills. A shielded player stops the bullet. No damage loss or limit by default; both configurable. |
 | Ricochet | **In from the start**, with configurable angle, bounce count and speed loss. |
 | Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is a placeholder. |
