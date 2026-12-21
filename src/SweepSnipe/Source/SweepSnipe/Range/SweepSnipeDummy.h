@@ -1,0 +1,62 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "SweepSnipeDummy.generated.h"
+
+class UDamageSectionsComponent;
+class UVitalsComponent;
+class UBodyAnimationComponent;
+
+/**
+ * A range target with the same body, damage sections and shield/health rules as a player. Can strafe back and forth
+ * to practise sweeping. Respawns where it started after dying.
+ */
+UCLASS()
+class SWEEPSNIPE_API ASweepSnipeDummy : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ASweepSnipeDummy(const FObjectInitializer& ObjectInitializer);
+
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void HandleDeadChanged();
+	void HandleDeath(AController* Killer);
+	void Respawn();
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UDamageSectionsComponent> DamageSections;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UVitalsComponent> Vitals;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
+
+	/** Strafe left and right along the dummy's right vector. */
+	UPROPERTY(EditAnywhere, Category = "Dummy")
+	bool bStrafe = false;
+
+	/** Distance either side of the start point (cm). */
+	UPROPERTY(EditAnywhere, Category = "Dummy", meta = (EditCondition = "bStrafe", ClampMin = "0", Units = "cm"))
+	float StrafeDistance = 400.f;
+
+	/** Strafe speed (cm/s); clamped by the movement component's walk speed. */
+	UPROPERTY(EditAnywhere, Category = "Dummy", meta = (EditCondition = "bStrafe", ClampMin = "0", Units = "cm/s"))
+	float StrafeSpeed = 450.f;
+
+	/** Hold crouch, for practising low targets. */
+	UPROPERTY(EditAnywhere, Category = "Dummy")
+	bool bCrouched = false;
+
+	FTransform SpawnTransform;
+	float StrafeDirection = 1.f;
+};

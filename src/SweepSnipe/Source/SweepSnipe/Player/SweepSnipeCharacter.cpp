@@ -1,0 +1,236 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Player/SweepSnipeCharacter.h"
+#include "Camera/CameraComponent.h"
+#include "Combat/DamageSectionsComponent.h"
+#include "Combat/VitalsComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Game/SweepSnipeGameMode.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "InputActionValue.h"
+#include "Player/BodyAnimationComponent.h"
+#include "Player/SweepSnipeInput.h"
+#include "Player/SweepSnipePlayerController.h"
+#include "Settings/SweepSnipeSettings.h"
+#include "Weapons/SniperRifleComponent.h"
+
+namespace
+{
+	/** Engine basic shapes are 100 cm. The placeholder rifle is a long thin cylinder. */
+	const FVector RifleScale(0.04f, 0.04f, 1.1f);
+
+	void SetupMesh(USkeletalMeshComponent* Mesh, USkeletalMesh* Asset)
+	{
+		if (Mesh && Asset)
+		{
+			Mesh->SetSkeletalMesh(Asset);
+		}
+	}
+}
+
+ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(35.f, 90.f);
+	bUseControllerRotationYaw = true;
+	bUseControllerRotationPitch = false;
+	BaseEyeHeight = 70.f;
+	CrouchedEyeHeight = 40.f;
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
+	Movement->bOrientRotationToMovement = false;
+
+	// The body other players see. It also drives the damage sections, so it animates on the dedicated server too.
+	USkeletalMeshComponent* Body = GetMesh();
+	Body->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, -90.f, 0.f));
+	Body->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
+	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(GetCapsuleComponent());
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
+	Camera->bUsePawnControlRotation = true;
+	Camera->SetEnableFirstPersonFieldOfView(true);
+	Camera->SetFirstPersonFieldOfView(FirstPersonFieldOfView);
+	Camera->SetEnableFirstPersonScale(true);
+	Camera->SetFirstPersonScale(0.6f);
+
+	// The owner's own body: follows the world body (crouch offsets included), sits slightly back from the camera.
+	OwnerBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("OwnerBody"));
+	OwnerBody->SetupAttachment(Body);
+	OwnerBody->SetRelativeLocation(FVector(0.f, -OwnerBodyBackOffset, 0.f)); // Mesh space: -Y is backward.
+	OwnerBody->SetOnlyOwnerSee(true);
+	OwnerBody->SetCastShadow(false);
+	OwnerBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	OwnerBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+
+	ViewRifle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewRifle"));
+	ViewRifle->SetupAttachment(Camera);
+	ViewRifle->SetRelativeLocationAndRotation(FVector(45.f, 14.f, -14.f), FRotator(-90.f, 0.f, 0.f));
+	ViewRifle->SetRelativeScale3D(RifleScale);
+	ViewRifle->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+	ViewRifle->SetOnlyOwnerSee(true);
+	ViewRifle->SetCastShadow(false);
+	ViewRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	WorldRifle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldRifle"));
+	WorldRifle->SetupAttachment(Body); // Moved to the hand socket in BeginPlay, once the mesh is set.
+	WorldRifle->SetRelativeLocationAndRotation(FVector(0.f, 30.f, 0.f), FRotator(0.f, 0.f, 90.f));
+	WorldRifle->SetRelativeScale3D(RifleScale);
+	WorldRifle->SetOwnerNoSee(true);
+	WorldRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
+	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
+	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
+	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
+}
+
+void ASweepSnipeCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	USkeletalMesh* BodyAsset = Cast<USkeletalMesh>(Settings.CharacterMesh.TryLoad());
+	SetupMesh(GetMesh(), BodyAsset);
+	SetupMesh(OwnerBody, BodyAsset);
+	if (UStaticMesh* RifleAsset = Cast<UStaticMesh>(Settings.RifleMesh.TryLoad()))
+	{
+		ViewRifle->SetStaticMesh(RifleAsset);
+		WorldRifle->SetStaticMesh(RifleAsset);
+	}
+
+	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
+
+	// From the neck down: no head (it would fill the camera) and no second pair of arms.
+	OwnerBody->HideBoneByName(TEXT("head"), PBO_None);
+	OwnerBody->HideBoneByName(TEXT("upperarm_l"), PBO_None);
+	OwnerBody->HideBoneByName(TEXT("upperarm_r"), PBO_None);
+
+	BodyAnimation->AddMesh(GetMesh());
+	BodyAnimation->AddMesh(OwnerBody);
+	DamageSections->SetSourceMesh(GetMesh());
+
+	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
+	if (HasAuthority())
+	{
+		Vitals->OnDeath.AddUObject(this, &ASweepSnipeCharacter::HandleDeath);
+	}
+}
+
+void ASweepSnipeCharacter::PawnClientRestart()
+{
+	Super::PawnClientRestart();
+
+	ASweepSnipePlayerController* PC = Cast<ASweepSnipePlayerController>(GetController());
+	if (!PC || !PC->GetInputConfig())
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		Subsystem->ClearAllMappings();
+		Subsystem->AddMappingContext(PC->GetInputConfig()->MouseAndKeyboard, 0);
+	}
+}
+
+void ASweepSnipeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	const ASweepSnipePlayerController* PC = Cast<ASweepSnipePlayerController>(GetController());
+	const USweepSnipeInput* Config = PC ? PC->GetInputConfig() : nullptr;
+	if (!Input || !Config)
+	{
+		return;
+	}
+
+	Input->BindAction(Config->Move, ETriggerEvent::Triggered, this, &ASweepSnipeCharacter::OnMove);
+	Input->BindAction(Config->Look, ETriggerEvent::Triggered, this, &ASweepSnipeCharacter::OnLook);
+	Input->BindAction(Config->Jump, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnJumpStarted);
+	Input->BindAction(Config->Jump, ETriggerEvent::Completed, this, &ASweepSnipeCharacter::OnJumpCompleted);
+	Input->BindAction(Config->Crouch, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnCrouchStarted);
+	Input->BindAction(Config->Crouch, ETriggerEvent::Completed, this, &ASweepSnipeCharacter::OnCrouchCompleted);
+	Input->BindAction(Config->Fire, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnFire);
+	Input->BindAction(Config->Zoom, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnZoom);
+	Input->BindAction(Config->Reload, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnReload);
+}
+
+void ASweepSnipeCharacter::OnMove(const FInputActionValue& Value)
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Axis.Y);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Axis.X);
+}
+
+void ASweepSnipeCharacter::OnLook(const FInputActionValue& Value)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	float Sensitivity = Settings.MouseSensitivity;
+	if (Settings.bScaleSensitivityWithZoom && Rifle)
+	{
+		Sensitivity /= Rifle->GetMagnification();
+	}
+	const FVector2D Axis = Value.Get<FVector2D>();
+	AddControllerYawInput(Axis.X * Sensitivity);
+	AddControllerPitchInput(Axis.Y * Sensitivity);
+}
+
+void ASweepSnipeCharacter::OnJumpStarted() { Jump(); }
+void ASweepSnipeCharacter::OnJumpCompleted() { StopJumping(); }
+void ASweepSnipeCharacter::OnCrouchStarted() { Crouch(); }
+void ASweepSnipeCharacter::OnCrouchCompleted() { UnCrouch(); }
+void ASweepSnipeCharacter::OnFire() { if (!Vitals->IsDead()) { Rifle->PressTrigger(); } }
+void ASweepSnipeCharacter::OnZoom() { Rifle->CycleZoom(); }
+void ASweepSnipeCharacter::OnReload() { Rifle->RequestReload(); }
+
+void ASweepSnipeCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsLocallyControlled())
+	{
+		UpdateCamera(DeltaSeconds);
+	}
+}
+
+void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
+{
+	// The camera sits exactly at the view origin the rifle fires from.
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
+
+	const float TargetFov = Rifle->GetFieldOfView();
+	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
+	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
+	ViewRifle->SetVisibility(!Rifle->IsScoped());
+}
+
+void ASweepSnipeCharacter::HandleDeadChanged()
+{
+	const bool bDead = Vitals->IsDead();
+	DamageSections->SetHittable(!bDead);
+	GetMesh()->SetVisibility(!bDead, true);
+	OwnerBody->SetVisibility(!bDead, true);
+	ViewRifle->SetVisibility(!bDead);
+	GetCharacterMovement()->SetMovementMode(bDead ? MOVE_None : MOVE_Walking);
+	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+}
+
+void ASweepSnipeCharacter::HandleDeath(AController* Killer)
+{
+	if (ASweepSnipeGameMode* GameMode = GetWorld()->GetAuthGameMode<ASweepSnipeGameMode>())
+	{
+		GameMode->OnPlayerKilled(this, Killer);
+	}
+}

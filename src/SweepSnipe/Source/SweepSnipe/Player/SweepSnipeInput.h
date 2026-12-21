@@ -1,0 +1,34 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "SweepSnipeInput.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+
+/**
+ * Enhanced Input actions and the mouse-and-keyboard mapping, built in C++ at runtime so there are no binary input
+ * assets to review. Gamepad comes later with its own tuning.
+ */
+UCLASS(Transient)
+class SWEEPSNIPE_API USweepSnipeInput : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	/** Build the actions and the mapping context. */
+	void Build();
+
+	UPROPERTY() TObjectPtr<UInputAction> Move;
+	UPROPERTY() TObjectPtr<UInputAction> Look;
+	UPROPERTY() TObjectPtr<UInputAction> Jump;
+	UPROPERTY() TObjectPtr<UInputAction> Crouch;
+	UPROPERTY() TObjectPtr<UInputAction> Fire;
+	UPROPERTY() TObjectPtr<UInputAction> Zoom;
+	UPROPERTY() TObjectPtr<UInputAction> Reload;
+
+	UPROPERTY() TObjectPtr<UInputMappingContext> MouseAndKeyboard;
+};

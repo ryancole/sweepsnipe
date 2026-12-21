@@ -1,0 +1,94 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "SweepSnipeCharacter.generated.h"
+
+class UCameraComponent;
+class UStaticMeshComponent;
+class UDamageSectionsComponent;
+class UVitalsComponent;
+class USniperRifleComponent;
+class UBodyAnimationComponent;
+struct FInputActionValue;
+
+/**
+ * The first-person player. Others see the full body (GetMesh); the owner sees their own body from the neck down
+ * (OwnerBody, head and arms hidden) plus the rifle rendered as a first-person primitive with its own field of view.
+ * Hits only ever use the damage sections.
+ */
+UCLASS()
+class SWEEPSNIPE_API ASweepSnipeCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ASweepSnipeCharacter(const FObjectInitializer& ObjectInitializer);
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void PawnClientRestart() override;
+
+	USniperRifleComponent* GetRifle() const { return Rifle; }
+	UVitalsComponent* GetVitals() const { return Vitals; }
+	UDamageSectionsComponent* GetDamageSections() const { return DamageSections; }
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void OnMove(const FInputActionValue& Value);
+	void OnLook(const FInputActionValue& Value);
+	void OnJumpStarted();
+	void OnJumpCompleted();
+	void OnCrouchStarted();
+	void OnCrouchCompleted();
+	void OnFire();
+	void OnZoom();
+	void OnReload();
+
+	void HandleDeadChanged();
+	void HandleDeath(AController* Killer);
+	void UpdateCamera(float DeltaSeconds);
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UCameraComponent> Camera;
+
+	/** The owner's own body: same mesh and animation as GetMesh, head and arms hidden, seen only by the owner. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USkeletalMeshComponent> OwnerBody;
+
+	/** Rifle in the owner's view, drawn as a first-person primitive. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewRifle;
+
+	/** Rifle in the body's hands, for everyone else. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldRifle;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UDamageSectionsComponent> DamageSections;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UVitalsComponent> Vitals;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USniperRifleComponent> Rifle;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
+
+	/** How far behind the camera the owner's body sits, so looking down shows the body instead of its inside (cm). */
+	UPROPERTY(EditAnywhere, Category = "First Person")
+	float OwnerBodyBackOffset = 15.f;
+
+	/** Field of view of first-person primitives (the rifle). */
+	UPROPERTY(EditAnywhere, Category = "First Person")
+	float FirstPersonFieldOfView = 70.f;
+
+	/** Seconds to blend between zoom levels. */
+	UPROPERTY(EditAnywhere, Category = "First Person")
+	float ZoomBlendSeconds = 0.06f;
+};
