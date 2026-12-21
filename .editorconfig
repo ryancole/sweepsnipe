@@ -1,0 +1,24 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Unreal coding standard uses tabs for C++ and C# build scripts
+[*.{cpp,h,hpp,inl,cs}]
+indent_style = tab
+tab_width = 4
+end_of_line = crlf
+
+[*.{ps1,bat,cmd}]
+end_of_line = crlf
+
+[*.{json,uproject,uplugin,yml,yaml}]
+indent_style = tab
+
+[*.md]
+trim_trailing_whitespace = false

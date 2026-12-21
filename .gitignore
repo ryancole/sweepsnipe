@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------
+# Unreal Engine 5 (project lives in src/; patterns match at any depth)
+# ---------------------------------------------------------------
+
+# Build / generated output
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+
+# Plugin build output
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# Packaged builds / staging
+Packaged/
+Archive/
+StagedBuilds/
+*.pak
+*.ucas
+*.utoc
+
+# Generated project files
+*.sln
+*.slnx
+*.code-workspace
+*.xcodeproj
+*.xcworkspace
+Makefile
+CMakeLists.txt
+.vsconfig
+
+# IDE / tool state
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.ipch
+compile_commands.json
+.cache/
+
+# Compiled artifacts (*.obj omitted: it's also a mesh format, tracked via LFS)
+*.o
+*.pdb
+*.lib
+*.a
+*.dll
+*.exe
+*.so
+*.dylib
+*.app
+*.target
+*.modules
+*.exp
+*.ilk
+# Vendored prebuilt libraries are allowed
+!**/ThirdParty/**
+
+# Crash / log output
+*.log
+*.dmp
+crashinfo*
+
+# OS cruft
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
