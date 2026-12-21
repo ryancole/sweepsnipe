@@ -18,13 +18,11 @@
 #include "Player/SweepSnipeInput.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/ScopeDisplayComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 
 namespace
 {
-	/** Engine basic shapes are 100 cm. The placeholder rifle is a long thin cylinder. */
-	const FVector RifleScale(0.04f, 0.04f, 1.1f);
-
 	float GMouseSensitivityOverride = 0.f;
 	FAutoConsoleVariableRef CVarMouseSensitivity(
 		TEXT("ss.MouseSensitivity"),
@@ -63,6 +61,9 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Body->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Glows on rifle thermal screens.
+	Body->SetRenderCustomDepth(true);
+	Body->SetCustomDepthStencilValue(UScopeDisplayComponent::ThermalStencilValue);
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(GetCapsuleComponent());
@@ -83,8 +84,8 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 
 	ViewRifle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewRifle"));
 	ViewRifle->SetupAttachment(Camera);
-	ViewRifle->SetRelativeLocationAndRotation(FVector(45.f, 14.f, -14.f), FRotator(-90.f, 0.f, 0.f));
-	ViewRifle->SetRelativeScale3D(RifleScale);
+	// The rifle mesh's origin is its grip: held low and to the right, stock toward the shoulder.
+	ViewRifle->SetRelativeLocationAndRotation(FVector(58.f, 17.f, -21.f), FRotator(0.f, -2.f, 0.f));
 	ViewRifle->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 	ViewRifle->SetOnlyOwnerSee(true);
 	ViewRifle->SetCastShadow(false);
@@ -92,8 +93,9 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 
 	WorldRifle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldRifle"));
 	WorldRifle->SetupAttachment(Body); // Moved to the hand socket in BeginPlay, once the mesh is set.
-	WorldRifle->SetRelativeLocationAndRotation(FVector(0.f, 30.f, 0.f), FRotator(0.f, 0.f, 90.f));
-	WorldRifle->SetRelativeScale3D(RifleScale);
+	// In hand_r's space: grip in the palm, pointing where the body faces in the rifle idle pose (worked out from
+	// MF_Rifle_Idle_ADS's hand transform).
+	WorldRifle->SetRelativeLocationAndRotation(FVector(-3.94f, -0.78f, 4.23f), FRotator(-8.97f, 168.66f, 17.92f));
 	WorldRifle->SetOwnerNoSee(true);
 	WorldRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
@@ -101,6 +103,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
+	ScopeDisplay = CreateDefaultSubobject<UScopeDisplayComponent>(TEXT("ScopeDisplay"));
 }
 
 void ASweepSnipeCharacter::BeginPlay()
@@ -116,6 +119,8 @@ void ASweepSnipeCharacter::BeginPlay()
 		ViewRifle->SetStaticMesh(RifleAsset);
 		WorldRifle->SetStaticMesh(RifleAsset);
 	}
+
+	ScopeDisplay->Setup(ViewRifle, Camera);
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
 

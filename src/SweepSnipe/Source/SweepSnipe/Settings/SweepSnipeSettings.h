@@ -283,9 +283,39 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))
 	FSoftObjectPath CrouchExitAnimation;
 
-	/** Placeholder rifle shown in first person and in the world. */
+	/**
+	 * The rifle shown in first person and in the world: forward is +X, up is +Z, the origin is the grip and the scale
+	 * is real (cm). Its "Screen" material slot shows the thermal feed. Built by scripts/editor/create_rifle.py.
+	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;
+
+	// ---- Scope screen ----
+	// The rifle's thermal screen, seen by the player holding it: a small capture along the aim, shown on the rifle.
+
+	/** Material on the rifle's Screen slot; its texture parameter "Feed" receives the capture. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath ScopeScreenMaterial;
+
+	/** Post-process material the capture renders through: turns the scene into the heat view. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath ScopeThermalMaterial;
+
+	/** Capture resolution in pixels. Low on purpose: it's a small, chunky display. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen")
+	FIntPoint ScopeFeedResolution = FIntPoint(160, 100);
+
+	/** Horizontal field of view of the capture (degrees). */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (ClampMin = "5", ClampMax = "120"))
+	float ScopeFeedFieldOfView = 40.f;
+
+	/** Captures per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (ClampMin = "1", ClampMax = "60"))
+	float ScopeFeedRate = 15.f;
+
+	/** How far the capture sees (cm); 0 is unlimited. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (ClampMin = "0"))
+	float ScopeFeedRange = 30000.f;
 
 	// ---- Audio ----
 	// Cues the world hears play at their location, with each sound's own attenuation. The shooter's own rifle

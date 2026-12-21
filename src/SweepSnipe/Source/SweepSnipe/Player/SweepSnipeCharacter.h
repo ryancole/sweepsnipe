@@ -12,6 +12,7 @@ class UDamageSectionsComponent;
 class UVitalsComponent;
 class USniperRifleComponent;
 class UBodyAnimationComponent;
+class UScopeDisplayComponent;
 struct FInputActionValue;
 
 /**
@@ -84,6 +85,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
+
+	/** The thermal screen on the owner's rifle. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UScopeDisplayComponent> ScopeDisplay;
 
 	/** How far behind the camera the owner's body sits, so looking down shows the legs in front of you (cm). */
 	UPROPERTY(EditAnywhere, Category = "First Person")

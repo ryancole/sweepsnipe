@@ -10,6 +10,7 @@
 #include "Player/BodyAnimationComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
+#include "Weapons/ScopeDisplayComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeDummy, Log, All);
 
@@ -32,6 +33,9 @@ ASweepSnipeDummy::ASweepSnipeDummy(const FObjectInitializer& ObjectInitializer)
 	Body->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, -90.f, 0.f));
 	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Glows on rifle thermal screens.
+	Body->SetRenderCustomDepth(true);
+	Body->SetCustomDepthStencilValue(UScopeDisplayComponent::ThermalStencilValue);
 
 	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
