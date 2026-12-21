@@ -18,9 +18,10 @@
 *.bat   text eol=crlf
 *.cmd   text eol=crlf
 
-# Unreal assets (Git LFS, lockable for binary merge safety)
-*.uasset  filter=lfs diff=lfs merge=lfs -text lockable
-*.umap    filter=lfs diff=lfs merge=lfs -text lockable
+# Unreal assets (Git LFS). Not lockable: there is no shared LFS server to lock against, and lockable files are
+# made read-only after commit, which stops the editor saving them. Add lockable back if a shared server is used.
+*.uasset  filter=lfs diff=lfs merge=lfs -text
+*.umap    filter=lfs diff=lfs merge=lfs -text
 *.ubulk   filter=lfs diff=lfs merge=lfs -text
 *.uexp    filter=lfs diff=lfs merge=lfs -text
 
