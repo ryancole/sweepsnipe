@@ -234,7 +234,7 @@ void USweepSnipeSimSubsystem::StepBullet(FActiveBullet& Active, const FSweepSnip
 	}
 	else
 	{
-		SpawnTracerSegments(Active.Record, FirstPathPoint, FirstEvent, true);
+		SpawnTracerSegments(Active.Record, FirstPathPoint, FirstEvent, true, false);
 		if (IsShotDebugEnabled() && Active.bLocalPrediction)
 		{
 			DebugDrawRecord(GetWorld(), Active.Record, FirstPathPoint, FirstEvent, FColor::Orange, Env.Capsules);
@@ -328,7 +328,7 @@ void USweepSnipeSimSubsystem::FireCosmeticShot(AActor* Shooter, const FSweepSurf
 	Active.bLocalPrediction = bLocalPrediction;
 	Active.Bullet = FireHitscan(Surface, FBallisticsParams::FromSettings(USweepSnipeSettings::Get()), Env, Active.Record);
 
-	SpawnTracerSegments(Active.Record, 0, 0, true);
+	SpawnTracerSegments(Active.Record, 0, 0, true, true);
 	if (IsShotDebugEnabled() && bLocalPrediction)
 	{
 		DebugDrawSweep(GetWorld(), Surface, FColor::Yellow);
@@ -353,16 +353,17 @@ void USweepSnipeSimSubsystem::ContinueCosmeticShot(AActor* Shooter, const FBulle
 	Bullets.Add(MoveTemp(Active));
 }
 
-void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int32 FirstPathPoint, int32 FirstEvent, bool bShowImpacts)
+void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int32 FirstPathPoint, int32 FirstEvent, bool bShowImpacts, bool bFromMuzzle)
 {
 	UWorld* World = GetWorld();
 	if (World->GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
-	for (int32 Index = FirstPathPoint; Index + 1 < Record.Path.Num(); ++Index)
+	if (Record.Path.IsValidIndex(FirstPathPoint))
 	{
-		ShotEffects::SpawnTracer(World, Record.Path[Index], Record.Path[Index + 1]);
+		// A new shot starts at the shooter's eye; later progress carries on from the last point.
+		ShotEffects::SpawnTrail(World, TConstArrayView<FVector>(Record.Path).RightChop(FirstPathPoint), bFromMuzzle);
 	}
 	if (bShowImpacts)
 	{

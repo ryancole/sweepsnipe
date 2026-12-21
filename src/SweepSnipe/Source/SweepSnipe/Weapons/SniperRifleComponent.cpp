@@ -23,8 +23,6 @@ namespace
 	constexpr int64 TriggerBufferTicks = 6;
 	/** Server tolerance on the fire interval, for network jitter. */
 	constexpr double ServerFireIntervalTolerance = 0.1;
-	/** Forward offset of the muzzle flash from the eye. */
-	constexpr float MuzzleForwardOffset = 60.f;
 
 	uint32 SpreadSeed(int32 ShotId)
 	{
@@ -271,7 +269,7 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 	{
 		Sim->FireCosmeticShot(GetOwner(), Surface, true);
 	}
-	ShotEffects::SpawnMuzzleFlash(GetWorld(), Surface.Cur.Origin + Surface.Cur.Direction * MuzzleForwardOffset - FVector(0, 0, 15.f), Surface.Cur.Direction);
+	ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
 
 	Server_Fire(Request);
 
@@ -513,11 +511,14 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 
 	const FVector Start = Cosmetic.Path[0];
 	const FVector Forward = Cosmetic.Path.Num() > 1 ? (FVector(Cosmetic.Path[1]) - Start).GetSafeNormal() : FVector::ForwardVector;
-	ShotEffects::SpawnMuzzleFlash(World, Start + Forward * MuzzleForwardOffset, Forward);
-	for (int32 Index = 0; Index + 1 < Cosmetic.Path.Num(); ++Index)
+	ShotEffects::SpawnMuzzleFlash(World, ShotEffects::MuzzleLocation(Start, Forward), Forward);
+	TArray<FVector> Path;
+	Path.Reserve(Cosmetic.Path.Num());
+	for (const FVector_NetQuantize& Point : Cosmetic.Path)
 	{
-		ShotEffects::SpawnTracer(World, Cosmetic.Path[Index], Cosmetic.Path[Index + 1]);
+		Path.Add(Point);
 	}
+	ShotEffects::SpawnTrail(World, Path, true);
 
 	if (Cosmetic.bContinues)
 	{
