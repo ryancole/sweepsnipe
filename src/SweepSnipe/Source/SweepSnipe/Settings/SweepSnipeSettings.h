@@ -189,6 +189,25 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
 	float RespawnSeconds = 3.f;
 
+	// ---- Duel ----
+	// Initial values, to tune by play; the design doc doesn't set match rules yet.
+
+	/** Kills to win a duel. */
+	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "1"))
+	int32 DuelKillsToWin = 5;
+
+	/** Before each round both players are at their spawns and can move, but not fire. */
+	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
+	float DuelCountdownSeconds = 3.f;
+
+	/** After a kill, before both players respawn for the next round. */
+	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
+	float DuelRoundOverSeconds = 3.f;
+
+	/** How long the result shows before a new match starts. */
+	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
+	float DuelMatchOverSeconds = 8.f;
+
 	// ---- Penetration ----
 
 	/** Fraction of damage lost each time the bullet passes through a player (0 = none). */

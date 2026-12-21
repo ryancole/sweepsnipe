@@ -6,6 +6,7 @@
 #include "DrawDebugHelpers.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
+#include "Game/SweepSnipeGameState.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
@@ -231,7 +232,8 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 
 bool USniperRifleComponent::CanFireOnTick(int64 TickIndex) const
 {
-	return MagazineAmmo > 0 && !IsReloading() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks();
+	return MagazineAmmo > 0 && !IsReloading() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
+		&& ASweepSnipeGameState::IsCombatAllowed(GetWorld());
 }
 
 FSweepSurface USniperRifleComponent::BuildSurface(const FShotRequest& Request, bool bScoped) const
@@ -321,6 +323,10 @@ void USniperRifleComponent::Server_Fire_Implementation(const FShotRequest& Reque
 	if (bReloading || MagazineAmmo <= 0)
 	{
 		return Reject(TEXT("no ammo or reloading"));
+	}
+	if (!ASweepSnipeGameState::IsCombatAllowed(World))
+	{
+		return Reject(TEXT("firing isn't allowed in this phase of the match"));
 	}
 	if (Now - LastServerFireTime < Settings.FireIntervalSeconds - ServerFireIntervalTolerance)
 	{

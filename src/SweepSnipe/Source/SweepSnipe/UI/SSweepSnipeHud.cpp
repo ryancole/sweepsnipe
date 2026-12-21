@@ -2,7 +2,10 @@
 
 #include "UI/SSweepSnipeHud.h"
 #include "Combat/VitalsComponent.h"
+#include "Fonts/FontMeasure.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Rendering/DrawElements.h"
@@ -39,6 +42,76 @@ namespace
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", Size);
 		FSlateDrawElement::MakeText(Out, Layer, Geometry.ToPaintGeometry(FVector2f(600.f, 100.f), FSlateLayoutTransform(FVector2f(Position))), Text, Font, ESlateDrawEffect::None, Color);
 	}
+
+	/** Text centred horizontally on CenterX, top at Y. */
+	void DrawCenteredText(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FString& Text, double CenterX, double Y, int32 Size, const FLinearColor& Color)
+	{
+		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", Size);
+		const FVector2D Measured = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);
+		FSlateDrawElement::MakeText(Out, Layer, Geometry.ToPaintGeometry(FVector2f(Measured), FSlateLayoutTransform(FVector2f(CenterX - Measured.X * 0.5, Y))), Text, Font, ESlateDrawEffect::None, Color);
+	}
+
+	/** Duel scores under the shield bar and the match phase in the middle of the screen. */
+	int32 PaintDuel(const APlayerController& PC, FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FVector2D& Size)
+	{
+		const ASweepSnipeGameState* State = PC.GetWorld() ? PC.GetWorld()->GetGameState<ASweepSnipeGameState>() : nullptr;
+		const ASweepSnipePlayerState* Mine = PC.GetPlayerState<ASweepSnipePlayerState>();
+		if (!State || !State->IsDuel() || !Mine)
+		{
+			return Layer;
+		}
+		const int32 MySlot = Mine->GetDuelSlot();
+		int32 TheirScore = 0;
+		bool bHasOpponent = false;
+		for (const APlayerState* Other : State->PlayerArray)
+		{
+			const ASweepSnipePlayerState* OtherDuelist = Cast<ASweepSnipePlayerState>(Other);
+			if (OtherDuelist && OtherDuelist != Mine && OtherDuelist->GetDuelSlot() != INDEX_NONE)
+			{
+				TheirScore = FMath::RoundToInt(OtherDuelist->GetScore());
+				bHasOpponent = true;
+			}
+		}
+
+		const FLinearColor Text(0.9f, 0.95f, 1.f, 0.95f);
+		const FLinearColor Good(0.5f, 1.f, 0.6f, 1.f);
+		const FLinearColor Bad(1.f, 0.4f, 0.35f, 1.f);
+		const double CenterX = Size.X * 0.5;
+		const FString Scores = FString::Printf(TEXT("YOU  %d  -  %d  OPPONENT      first to %d"),
+			FMath::RoundToInt(Mine->GetScore()), TheirScore, State->GetKillsToWin());
+		DrawCenteredText(Out, Layer, Geometry, Scores, CenterX, 50.0, 16, Text);
+
+		const int32 Seconds = FMath::CeilToInt(State->GetPhaseTimeLeft());
+		const double MessageY = Size.Y * 0.5 - 140.0;
+		switch (State->GetDuelPhase())
+		{
+		case SweepSnipe::EDuelPhase::WaitingForPlayers:
+			DrawCenteredText(Out, Layer, Geometry, bHasOpponent ? TEXT("Starting") : TEXT("Waiting for an opponent"), CenterX, MessageY, 26, Text);
+			DrawCenteredText(Out, Layer, Geometry, TEXT("Warm-up: kills don't count"), CenterX, MessageY + 40.0, 16, Text);
+			break;
+		case SweepSnipe::EDuelPhase::Countdown:
+			DrawCenteredText(Out, Layer, Geometry, FString::Printf(TEXT("Round starts in %d"), FMath::Max(Seconds, 1)), CenterX, MessageY, 30, Text);
+			break;
+		case SweepSnipe::EDuelPhase::RoundOver:
+		{
+			const int32 Scorer = State->GetLastScorerSlot();
+			const bool bMine = Scorer == MySlot;
+			DrawCenteredText(Out, Layer, Geometry, Scorer == INDEX_NONE ? TEXT("Round over") : (bMine ? TEXT("You scored") : TEXT("Opponent scored")),
+				CenterX, MessageY, 30, Scorer == INDEX_NONE ? Text : (bMine ? Good : Bad));
+			break;
+		}
+		case SweepSnipe::EDuelPhase::MatchOver:
+		{
+			const bool bWon = State->GetWinnerSlot() == MySlot;
+			DrawCenteredText(Out, Layer, Geometry, bWon ? TEXT("YOU WIN") : TEXT("YOU LOSE"), CenterX, MessageY, 44, bWon ? Good : Bad);
+			DrawCenteredText(Out, Layer, Geometry, FString::Printf(TEXT("New match in %d"), FMath::Max(Seconds, 1)), CenterX, MessageY + 60.0, 18, Text);
+			break;
+		}
+		default:
+			break;
+		}
+		return Layer;
+	}
 }
 
 void SSweepSnipeHud::Construct(const FArguments& InArgs)
@@ -51,10 +124,15 @@ int32 SSweepSnipeHud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	const APlayerController* PC = PlayerController.Get();
+	if (PC)
+	{
+		// Drawn even without a pawn (between rounds), above the scope overlay.
+		PaintDuel(*PC, OutDrawElements, LayerId + 4, AllottedGeometry, FVector2D(AllottedGeometry.GetLocalSize()));
+	}
 	const ASweepSnipeCharacter* Character = PC ? Cast<ASweepSnipeCharacter>(PC->GetPawn()) : nullptr;
 	if (!Character || !Character->GetRifle() || !Character->GetVitals())
 	{
-		return LayerId;
+		return LayerId + 4;
 	}
 	const USniperRifleComponent* Rifle = Character->GetRifle();
 	const UVitalsComponent* Vitals = Character->GetVitals();
@@ -132,5 +210,5 @@ int32 SSweepSnipeHud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 		DrawText(OutDrawElements, LayerId + 3, AllottedGeometry, TEXT("DEAD"), Center - FVector2D(40.0, 20.0), 28, FLinearColor(1.f, 0.2f, 0.2f));
 	}
 
-	return LayerId + 3;
+	return LayerId + 4;
 }

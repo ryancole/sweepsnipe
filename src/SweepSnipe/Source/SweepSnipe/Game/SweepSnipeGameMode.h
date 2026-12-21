@@ -17,5 +17,6 @@ class SWEEPSNIPE_API ASweepSnipeGameMode : public AGameModeBase
 public:
 	ASweepSnipeGameMode();
 
-	void OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer);
+	/** A player died. The range respawns them after RespawnSeconds. */
+	virtual void OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer);
 };
