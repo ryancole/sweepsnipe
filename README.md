@@ -6,7 +6,7 @@ An Unreal Engine 5.9.0 game.
 
 | Folder     | Purpose                                                                 |
 |------------|-------------------------------------------------------------------------|
-| `src/`     | The Unreal project: `.uproject`, `Source/`, `Content/`, `Config/`, `Plugins/` |
+| `src/`     | The Unreal project lives in `src/SweepSnipe/` (`SweepSnipe.uproject`, `Source/`, `Content/`, `Config/`, `Plugins/`) |
 | `scripts/` | Helper scripts (launch editor/game, build, package, etc.)              |
 | `etc/`     | Non-game material: design docs, notes, reference art, marketing, tools config |
 
@@ -23,4 +23,4 @@ git lfs install
 git lfs pull
 ```
 
-Then open `src/<Project>.uproject`, or right-click it and choose **Generate Visual Studio project files**.
+Then open `src/SweepSnipe/SweepSnipe.uproject`, or right-click it and choose **Generate Visual Studio project files**.

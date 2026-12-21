@@ -9,9 +9,18 @@ This is an **Unreal Engine 5.9.0** project. Prefer UE 5.9.0 conventions, APIs an
 - If unsure whether a feature or API exists or changed in 5.9, say so rather than guessing from older engine versions.
 - Follow the Epic C++ coding standard (naming prefixes `U`/`A`/`F`/`E`/`I`/`T`, tabs, `UPROPERTY`/`UFUNCTION` reflection, `TObjectPtr` for UObject member pointers).
 
+## C++ only, no Blueprints
+
+This project is written entirely by AI agents, so **all gameplay logic is C++**. Blueprint graphs are binary assets that agents can't read, diff or review.
+
+- Don't create Blueprint classes or put logic in Blueprint graphs (including Level Blueprints and Widget Blueprint graphs).
+- Implement everything in C++ under `src/SweepSnipe/Source/`: actors, components, game modes, UI (Slate/UMG in C++), input, AI, etc.
+- Make behavior configurable through C++ (`UPROPERTY(EditAnywhere)`, config `.ini` files, `UDataAsset`/`UDeveloperSettings`) rather than through Blueprint subclasses.
+- Non-logic content assets (meshes, textures, materials, sounds, maps) are fine; they just shouldn't contain scripted behavior.
+
 ## Repository layout
 
-- `src/` — the Unreal project (`.uproject`, `Source/`, `Content/`, `Config/`, `Plugins/`). All game code goes here.
+- `src/SweepSnipe/` — the Unreal project (`SweepSnipe.uproject`, `Source/`, `Content/`, `Config/`, `Plugins/`). All game code goes in `src/SweepSnipe/Source/SweepSnipe/`.
 - `scripts/` — helper scripts (launching the editor/game, building, packaging).
 - `etc/` — non-game material (design docs, notes, reference art).
 
