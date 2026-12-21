@@ -1,29 +1,20 @@
 <#
 .SYNOPSIS
-    Starts the Sweep Snipe dedicated server in brady-bunch, then game clients that connect to it.
+    Launches a Sweep Snipe dedicated server and game clients that connect to it, for local testing.
 
 .DESCRIPTION
-    The server (and, with -Build, an editor build before it) runs in brady-bunch from brady.toml at the
-    repository root: one window you can watch, and one place to stop it. The game clients are ordinary
-    windows outside brady-bunch. Both run through the editor binaries, so they need the SweepSnipeEditor
-    Development build, not a packaged game.
-
-    The script returns once the clients are started. The server keeps running for more clients; stop it with
-    -Stop, or by closing the brady-bunch window. If the server is already up, the script just starts clients.
-
-    Logs: src\SweepSnipe\Saved\Logs\Server.log, Client1.log, ... and brady-events.log.
+    Runs the project through the editor binary (UnrealEditor.exe -server / -game), so it needs the
+    SweepSnipeEditor Development build, not a packaged game. Each process opens its own log window and writes
+    src\SweepSnipe\Saved\Logs\Server.log, Client1.log, and so on.
+    The engine is found from the project's EngineAssociation in the registry unless -EngineDir is given.
 
 .EXAMPLE
     .\scripts\launch.ps1
-    Server and one client.
+    One server and one client.
 
 .EXAMPLE
     .\scripts\launch.ps1 -Clients 2 -Build
-    Builds the editor target (close the editor first), then starts the server and two clients.
-
-.EXAMPLE
-    .\scripts\launch.ps1 -Stop
-    Stops the server.
+    Builds the editor target first, then starts a server and two clients.
 #>
 [CmdletBinding()]
 param(
@@ -31,34 +22,25 @@ param(
     [ValidateRange(0, 8)]
     [int] $Clients = 1,
 
-    # Map the server loads. Takes effect when the server starts.
+    # Map the server loads.
     [string] $Map = '/Game/Maps/Range',
 
-    # Server port. Takes effect when the server starts.
     [int] $Port = 7777,
 
     # Client window size.
     [int] $ResX = 1280,
     [int] $ResY = 720,
 
-    # Build SweepSnipeEditor Win64 Development first (the editor must be closed). Rebuilds a running server too.
+    # Build SweepSnipeEditor Win64 Development before launching (the editor must be closed).
     [switch] $Build,
 
-    # Stop the server (brady-ctl down) and exit.
-    [switch] $Stop,
-
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
-    [string] $EngineDir,
-
-    # Folder with brady-ctl.exe and brady-bunch.exe. Found on PATH, in the install folder or the local build when omitted.
-    [string] $BradyDir
+    [string] $EngineDir
 )
 
 $ErrorActionPreference = 'Stop'
 
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$ProjectFile = Join-Path $RepoRoot 'src\SweepSnipe\SweepSnipe.uproject'
-$BradyConfig = Join-Path $RepoRoot 'brady.toml'
+$ProjectFile = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe\SweepSnipe.uproject')).Path
 
 function Find-EngineDir {
     $Association = (Get-Content $ProjectFile -Raw | ConvertFrom-Json).EngineAssociation
@@ -74,28 +56,6 @@ function Find-EngineDir {
     throw "Couldn't find Unreal Engine $Association in the registry. Pass -EngineDir <engine root>."
 }
 
-function Find-BradyCtl {
-    if ($BradyDir) {
-        $Path = Join-Path $BradyDir 'brady-ctl.exe'
-        if (Test-Path $Path) { return $Path }
-        throw "brady-ctl.exe not found in $BradyDir."
-    }
-    $OnPath = Get-Command brady-ctl.exe -ErrorAction SilentlyContinue
-    if ($OnPath) { return $OnPath.Source }
-    foreach ($Folder in @("$env:LOCALAPPDATA\Programs\brady-bunch", 'D:\code\brady-bunch\target\release')) {
-        $Path = Join-Path $Folder 'brady-ctl.exe'
-        if (Test-Path $Path) { return $Path }
-    }
-    throw 'brady-ctl.exe not found. Install brady-bunch or pass -BradyDir <folder with brady-ctl.exe>.'
-}
-
-$BradyCtl = Find-BradyCtl
-
-if ($Stop) {
-    & $BradyCtl down $BradyConfig
-    exit $LASTEXITCODE
-}
-
 if (-not $EngineDir) {
     $EngineDir = Find-EngineDir
 }
@@ -104,30 +64,13 @@ if (-not (Test-Path $Editor)) {
     throw "UnrealEditor.exe not found under $EngineDir."
 }
 
-# brady.toml reads these; brady-ctl passes them on to the brady-bunch host it starts.
-$env:UE_ROOT = $EngineDir
-$env:SWEEPSNIPE_PROJECT = $ProjectFile
-$env:SWEEPSNIPE_MAP = $Map
-$env:SWEEPSNIPE_PORT = "$Port"
-
-& $BradyCtl status $BradyConfig *> $null
-$AlreadyRunning = $LASTEXITCODE -eq 0
-
-if ($AlreadyRunning -and $Build) {
-    Write-Host 'Server is running; rebuilding (stops and restarts it)...'
-    & $BradyCtl run build $BradyConfig --timeout 900
-}
-elseif ($AlreadyRunning) {
-    Write-Host 'Server is already running; waiting until it is ready...'
-    & $BradyCtl wait server $BradyConfig --timeout 300
-}
-else {
-    Write-Host "Starting the server in brady-bunch ($Map, port $Port)..."
-    $Selection = if ($Build) { @() } else { @('--profile', 'nobuild') }
-    & $BradyCtl up $BradyConfig @Selection --timeout 900
-}
-if ($LASTEXITCODE -ne 0) {
-    throw "The server didn't come up (brady-ctl exit code $LASTEXITCODE). See the brady-bunch window, or: brady-ctl tail server `"$BradyConfig`""
+if ($Build) {
+    $BuildBat = Join-Path $EngineDir 'Engine\Build\BatchFiles\Build.bat'
+    Write-Host "Building SweepSnipeEditor Win64 Development..."
+    & $BuildBat SweepSnipeEditor Win64 Development "-Project=$ProjectFile" -WaitMutex
+    if ($LASTEXITCODE -ne 0) {
+        throw "Build failed (exit code $LASTEXITCODE)."
+    }
 }
 
 $GameModule = Join-Path (Split-Path $ProjectFile) 'Binaries\Win64\UnrealEditor-SweepSnipe.dll'
@@ -135,15 +78,33 @@ if (-not (Test-Path $GameModule)) {
     throw "The game module isn't built. Run again with -Build."
 }
 
+Write-Host "Engine:  $EngineDir"
+Write-Host "Server:  $Map on port $Port"
+$Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
+    "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended'
+)
+
+# Give the server a head start so clients don't time out while it loads the map.
+Start-Sleep -Seconds 5
+
+$ClientProcesses = @()
 for ($Index = 0; $Index -lt $Clients; $Index++) {
     $WinX = 40 + 60 * $Index
     $WinY = 40 + 60 * $Index
     Write-Host "Client $($Index + 1): connecting to 127.0.0.1:$Port"
-    Start-Process -FilePath $Editor -ArgumentList @(
+    $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList @(
         "`"$ProjectFile`"", "127.0.0.1:$Port", '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
         "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash'
-    ) | Out-Null
+    )
 }
 
-Write-Host ''
-Write-Host 'Running. Close client windows when done; stop the server with: .\scripts\launch.ps1 -Stop'
+Write-Host ""
+Write-Host "Running. Close the client windows when done; press Enter here to stop everything."
+[void] (Read-Host)
+
+foreach ($Process in @($ClientProcesses) + $Server) {
+    if ($Process -and -not $Process.HasExited) {
+        Stop-Process -Id $Process.Id -Force
+    }
+}
+Write-Host "Stopped."
