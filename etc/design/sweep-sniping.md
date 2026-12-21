@@ -36,25 +36,64 @@ Hit registration for precision weapons did not use only the exact aim at the tri
 - Online latency that made pure tracking less reliable.
 - Mid-to-long range map design that rewarded precision engagements.
 
-## How we intend to reproduce it (design notes, not final)
+## Hit detection (from the hit detection handoffs)
 
-1. **Aim history.** Every frame, record the camera's view origin and aim direction with a timestamp in a short ring buffer (a few hundred ms).
-2. **Shot window.** On fire, take the aim samples from `T - PreWindow` to `T + PostWindow` around the trigger time. The post-window means the shot resolves a few frames after the trigger, which should feel invisible to the player.
-3. **Swept detection.** Treat consecutive samples as segments of the reticle's path. Test the path against hitboxes by:
-   - running hitscan traces along interpolated directions between samples (spaced finely enough that a head can't slip between rays at max sweep speed), or
-   - building a thin swept volume (triangle fan from the view origin) and intersecting it with hitboxes.
-   - Decide between the **straight chord** (first sample to last, as the wiki describes it) and the **true path** through every sample. The chord is more faithful and makes circle-sweeps a gamble; the true path makes circle-sweeps reliable.
-   - Test against the target's hitboxes **at each sample's time**, not frozen at trigger time, so a target falling or strafing through the reticle counts the same as the reticle moving across it.
-4. **Hit choice.** If the path crosses several hitboxes, prefer the **head**; otherwise use the hitbox closest to the aim at trigger time. The shot is still blocked by world geometry along the ray that would hit.
-5. **Aim assist.** Optional rifle-specific friction (aim slowdown) and magnetism near heads, tuned so a sweep *passes through* the head instead of sticking to it.
-6. **Networking.** The server re-runs the swept test against hitboxes rewound to the shooter's view time (lag compensation), so the sweep feels the same online as offline.
-7. **Tuning.** Expose window lengths, sample spacing, head-priority rules and assist strength through C++ settings (`UDeveloperSettings` / config `.ini`) for fast iteration, plus a debug view that draws the swept path and hitbox hits.
+- **No hitscan.** Every shot is a real projectile with travel time and continuous collision. The sniper round is very fast: it reaches typical fight ranges in **1–3 simulation ticks**, so it *feels* instant.
+- **Damage sections.** Characters have separate collision regions (head, torso, arms, legs). The bullet only hits a region it actually intersects, so near-misses (fingers, helmet edge) miss cleanly.
+- **Headshots** are a property of the head section (instant kill), not a priority rule.
+- **Host-authoritative with lag compensation.** The shooter predicts the shot locally; the host rewinds targets to the shooter's view (up to ~300 ms) and validates. Disagreements cause "bloodshots": blood shown, no damage.
+- **Tick rate matters.** The original simulation ran at **30 Hz**. When the remaster moved to 60 Hz, the first-tick behavior of projectiles changed and hit registration felt worse.
+- Bullets could **ricochet**.
+
+Caveat: Halo 3's internals aren't public. These handoffs are second-hand and hedge, and their sources haven't been checked.
+
+## Our model: sweep sniping emerges from the simulation tick
+
+There is **no dedicated sweep-sniping code**. Sweeping falls out of how a fixed-rate simulation steps a projectile forward:
+
+- The weapon simulation reads the player's aim **once per tick**.
+- A new bullet's **first tick** of travel covers the area between **last tick's aim** and **this tick's aim**. That area is the "detection line" the research describes: one tick long in time, as wide as the aim moved during that tick.
+- So the **tick rate sets the sweep window** (about 33 ms at 30 Hz). Faster sweeps or higher sensitivity widen the area. A faster tick rate shrinks it, which matches why sweeping felt worse at 60 Hz.
+
+This is our inference from all the research, not a confirmed description of Halo 3. It explains every observation we have: the before-and-after aim line, target motion mattering as much as aim motion, higher sensitivity helping, and the 30 vs 60 Hz difference.
+
+## How we intend to build it (design notes, not final)
+
+1. **Fixed weapon simulation.** Weapons and projectiles run on a fixed simulation step, **30 Hz by default and set in config**, independent of rendering frame rate. Each tick records the shooter's view origin and aim direction.
+2. **Firing.** A trigger press is handled on the next simulation tick. The bullet spawns at the muzzle/view origin.
+3. **First tick: the sweep.** During its first tick, the bullet sweeps the surface between the previous tick's aim ray and the current tick's aim ray, out to the distance it travels in one tick. It tests that surface against world geometry and damage sections, with targets at their positions for that tick.
+4. **Later ticks.** If nothing was hit, the bullet carries on as an ordinary fast projectile along the current aim, with continuous collision against world and damage sections each tick.
+5. **Ricochet (in from the start).** When the bullet hits world geometry at a shallow enough angle, it bounces instead of stopping. Grazing-angle threshold, maximum bounces and speed kept per bounce are config values. A bounced bullet is an ordinary projectile: it doesn't sweep again.
+6. **Hit resolution is geometric.** Whatever the bullet reaches **first** (nearest the shooter along its travel) is the hit. No head-first priority list; a head hit kills because of what the head section does.
+7. **Damage by section only:** **head = kill**, **body = damage**, **limbs = less damage**. Sweeping only decides *what* the bullet reaches, never how much damage it does.
+8. **Networking.** **Listen server** first, server-authoritative so a **dedicated server** works later. The client shows the shot itself (muzzle flash, tracer) immediately; the host re-runs the same ticks with targets rewound to the shooter's view and decides the hit.
+9. **Hit feedback waits for the host.** Blood, hit markers and kill feedback only play once the host confirms the hit, so there are no "bloodshots". Online this adds roughly one round trip of delay to hit feedback.
+10. **Bullet speed.** Taken from Halo 3's figure and kept configurable: speed is set in **Halo world units per second** (default **1100 wu/s**, the middle of the reported 1000–1200), converted with a configurable **centimetres per world unit** (default **304.8 cm**, i.e. 1 wu = 10 ft). That's about **3,350 m/s**, so at 30 Hz the first tick (the sweep) reaches about **112 m**.
+11. **Tuning and debugging.** Tick rate, bullet speed and unit scale, ricochet settings, damage-section sizes and damage values live in C++ settings (`UDeveloperSettings` / config `.ini`). A debug view draws each shot's first-tick sweep surface, its later path and what it hit.
+
+Consequence worth watching: the sweep only covers the bullet's **first tick** of travel. A target further away than one tick's travel distance gets no sweep help. Bullet speed decides where that cutoff falls.
+
+## Decisions
+
+| Question | Decision |
+|---|---|
+| Input tuned first | **Mouse first**; gamepad later with its own tuning. |
+| Sweep mechanism | **Emerges from a fixed simulation tick**: a bullet's first tick sweeps from last tick's aim to this tick's aim. No dedicated sweep logic. |
+| Sweep window | **One simulation tick.** Tick rate defaults to **30 Hz** and is set in config; it's the main dial for the feel. |
+| Sweep shape | **Straight** between the two tick aims (only two samples per tick, so circle-sweeps stay a gamble). |
+| Bullet | **Real projectile**, no hitscan. Very fast: reaches typical fight ranges in 1–3 ticks. |
+| Multiple sections crossed | **Geometric**: the first section the bullet reaches wins. No priority list. |
+| Damage | By section only: **head kills**, **body damages**, **limbs do less**. |
+| Sensitivity | **No artificial cap.** One tick bounds how far a sweep can reach. |
+| Hosting | **Listen server first**, server-authoritative so a **dedicated server** can follow. |
+| Hit feedback | **Wait for the host** to confirm before showing blood or hit markers. No bloodshots. |
+| Ricochet | **In from the start**, with configurable angle, bounce count and speed loss. |
+| Bullet speed | **Halo 3's figure**, configurable: default **1100 wu/s** at **304.8 cm per wu** (about 3,350 m/s). |
 
 ## Open questions
 
-- Input: gamepad first (where the sweep feel comes from), mouse, or both with separate tuning?
-- Exact pre/post window lengths, and whether the window should scale with sweep speed.
-- Straight chord or true sampled path? (Decides whether circle-sweeping works.)
-- How high look sensitivity can go, since it directly lengthens the sweep.
-- Should a sweep be able to hit a body when it misses the head, or only the head?
-- Multiplayer model: listen server or dedicated server for the 1v1?
+None right now.
+
+## Sources
+
+- World unit scale (1 wu = 100 JMS units; HEK tutorial scale gives 1 wu ≈ 10 ft): https://c20.reclaimers.net/general/scale/ (the page notes the real-world size is "up to debate").
