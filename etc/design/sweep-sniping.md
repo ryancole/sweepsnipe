@@ -36,6 +36,24 @@ Hit registration for precision weapons did not use only the exact aim at the tri
 - Online latency that made pure tracking less reliable.
 - Mid-to-long range map design that rewarded precision engagements.
 
+## Shields and health
+
+Players have a **regenerating energy shield** over **health**, in the style of Halo 3.
+
+- **Damage order:** damage drains the **shield first**, then **health**. A player dies when health reaches zero.
+- **Headshots kill through shields.** A sniper headshot kills even at full shields, as the "head = kill" rule says.
+- **Body and limb hits** take shield first, then health. Their damage values are config; a sensible starting point is that two body shots kill a fully shielded player.
+- **Out of combat = no damage taken.** Shield and health each have their own **delay since last damage**. Firing your own rifle doesn't reset them; any damage taken resets both and interrupts any recharge in progress.
+- **Regeneration values are config, defaulting to Halo 3's:**
+
+  | | Delay after last damage | Rate |
+  |---|---|---|
+  | Shield | **5 s** | **40 points/s** |
+  | Health | **10 s** | **9 points/s** |
+
+- **Maximums are config too.** The rates assume Halo 3's point scale; the commonly cited maximums are **70 shield** and **45 health** (unverified), which would refill the shield in about 1.75 s and health in about 5 s. Body and limb damage values use the same point scale.
+- Shield state, damage and regeneration run on the **host** and replicate to clients. The HUD shows **only the shield**, as in Halo 3: health is hidden from the player, though it still exists and regenerates underneath.
+
 ## Hit detection (from the hit detection handoffs)
 
 - **No hitscan.** Every shot is a real projectile with travel time and continuous collision. The sniper round is very fast: it reaches typical fight ranges in **1–3 simulation ticks**, so it *feels* instant.
@@ -84,6 +102,12 @@ Consequence worth watching: the sweep only covers the bullet's **first tick** of
 | Bullet | **Real projectile**, no hitscan. Very fast: reaches typical fight ranges in 1–3 ticks. |
 | Multiple sections crossed | **Geometric**: the first section the bullet reaches wins. No priority list. |
 | Damage | By section only: **head kills**, **body damages**, **limbs do less**. |
+| Shields | **Regenerating shield over health.** Damage drains shield, then health. |
+| Headshot vs shields | **Kills through full shields.** |
+| Regen trigger | **Time since last damage taken.** Firing doesn't reset it. |
+| Health regen | **Yes**, on its own timer. |
+| HUD | **Shield bar only.** Health is never shown. |
+| Regen values | **Config, defaulting to Halo 3's:** shield 5 s delay at 40 pts/s; health 10 s delay at 9 pts/s. Max shield/health also config (default 70/45). |
 | Sensitivity | **No artificial cap.** One tick bounds how far a sweep can reach. |
 | Hosting | **Listen server first**, server-authoritative so a **dedicated server** can follow. |
 | Hit feedback | **Wait for the host** to confirm before showing blood or hit markers. No bloodshots. |
