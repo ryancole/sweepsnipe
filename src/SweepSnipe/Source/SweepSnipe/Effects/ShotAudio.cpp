@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
 
 namespace
 {
@@ -41,6 +42,47 @@ namespace
 		case SweepSnipe::EHitCue::BodyHit:
 		default: return Settings.BodyHitSound;
 		}
+	}
+}
+
+bool UShotAudioSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* World = Cast<UWorld>(Outer);
+	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
+}
+
+void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (!CanPlay(&InWorld))
+	{
+		return;
+	}
+
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const FSoftObjectPath* const Paths[] = {
+		&Settings.FireSound, &Settings.CycleSound, &Settings.ZoomInSound, &Settings.ZoomOutSound, &Settings.ReloadSound,
+		&Settings.NearMissSound, &Settings.WorldImpactSound, &Settings.RicochetSound, &Settings.ShieldHitSound,
+		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
+		&Settings.ShieldRechargeSound,
+	};
+	for (const FSoftObjectPath* Path : Paths)
+	{
+		USoundBase* Sound = LoadSound(*Path);
+		if (!Sound)
+		{
+			continue;
+		}
+		Sounds.AddUnique(Sound);
+		if (USoundWave* Wave = Cast<USoundWave>(Sound))
+		{
+			// Uncooked runs (the editor binary) build a wave's compressed audio from editor data the first time it's
+			// needed, which made the first shot start late. Build it and load it into memory now, while the map loads.
+			const FName Format = Wave->GetRuntimeFormat();
+			Wave->GetCompressedData(Format);
+			Wave->InitAudioResource(Format);
+		}
+		UGameplayStatics::PrimeSound(Sound);
 	}
 }
 

@@ -4,9 +4,30 @@
 
 #include "CoreMinimal.h"
 #include "Combat/CombatCues.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "ShotAudio.generated.h"
 
 class AActor;
+class USoundBase;
 class UWorld;
+
+/**
+ * Loads and primes every combat sound when a game world starts, and keeps them loaded, so the first shot isn't
+ * silent or late while its sound loads. Not created on a dedicated server.
+ */
+UCLASS()
+class SWEEPSNIPE_API UShotAudioSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+
+private:
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundBase>> Sounds;
+};
 
 /**
  * Combat audio cues. Sounds come from the Audio section of USweepSnipeSettings. Each function does nothing on a

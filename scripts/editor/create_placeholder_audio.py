@@ -130,9 +130,10 @@ def make_sounds():
 
 def make_attenuation(name, inner_radius, falloff_distance):
     path = f"{PACKAGE}/{name}"
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
-    asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, PACKAGE, unreal.SoundAttenuation, unreal.SoundAttenuationFactory())
+    # Update in place when it exists: the sounds reference it, so it can't simply be deleted and recreated.
+    asset = unreal.load_asset(f"{path}.{name}")
+    if asset is None:
+        asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, PACKAGE, unreal.SoundAttenuation, unreal.SoundAttenuationFactory())
     settings = asset.get_editor_property("attenuation")
     settings.set_editor_property("attenuate", True)
     settings.set_editor_property("spatialize", True)
@@ -163,10 +164,17 @@ created = []
 for task in tasks:
     name = os.path.splitext(os.path.basename(task.get_editor_property("filename")))[0]
     path = f"{PACKAGE}/{name}"
-    sound = unreal.load_asset(path)
+    # Right after a reimport the new object may not be found by path yet; the task knows what it made.
+    imported = [obj for obj in task.get_editor_property("imported_object_paths")]
+    sound = unreal.load_asset(imported[0]) if imported else unreal.load_asset(f"{path}.{name}")
     if sound is None:
+        unreal.log_warning(f"Couldn't load {path} after import")
         continue
     sound.set_editor_property("attenuation_settings", report_attenuation if name == "S_RifleReport" else impact_attenuation)
+    # Short effects: keep the whole sound in memory instead of streaming it in on first play, uncompressed so the
+    # first play has nothing to decode. They're small enough for that to cost little memory.
+    sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
+    sound.set_editor_property("sound_asset_compression_type", unreal.SoundAssetCompressionType.PCM)
     unreal.EditorAssetLibrary.save_asset(path)
     created.append(name)
 
