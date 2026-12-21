@@ -83,11 +83,12 @@ This is our inference from all the research, not a confirmed description of Halo
 4. **Later ticks.** If nothing was hit, the bullet carries on as an ordinary fast projectile along the current aim, with continuous collision against world and damage sections each tick.
 5. **Ricochet (in from the start).** When the bullet hits world geometry at a shallow enough angle, it bounces instead of stopping. Grazing-angle threshold, maximum bounces and speed kept per bounce are config values. A bounced bullet is an ordinary projectile: it doesn't sweep again.
 6. **Hit resolution is geometric.** Whatever the bullet reaches **first** (nearest the shooter along its travel) is the hit. No head-first priority list; a head hit kills because of what the head section does.
-7. **Damage by section only:** **head = kill**, **body = damage**, **limbs = less damage**. Sweeping only decides *what* the bullet reaches, never how much damage it does.
-8. **Networking.** **Listen server** first, server-authoritative so a **dedicated server** works later. The client shows the shot itself (muzzle flash, tracer) immediately; the host re-runs the same ticks with targets rewound to the shooter's view and decides the hit.
-9. **Hit feedback waits for the host.** Blood, hit markers and kill feedback only play once the host confirms the hit, so there are no "bloodshots". Online this adds roughly one round trip of delay to hit feedback.
-10. **Bullet speed.** Taken from Halo 3's figure and kept configurable: speed is set in **Halo world units per second** (default **1100 wu/s**, the middle of the reported 1000–1200), converted with a configurable **centimetres per world unit** (default **304.8 cm**, i.e. 1 wu = 10 ft). That's about **3,350 m/s**, so at 30 Hz the first tick (the sweep) reaches about **112 m**.
-11. **Tuning and debugging.** Tick rate, bullet speed and unit scale, ricochet settings, damage-section sizes and damage values live in C++ settings (`UDeveloperSettings` / config `.ini`). A debug view draws each shot's first-tick sweep surface, its later path and what it hit.
+7. **Penetration through unshielded players.** If the player hit has **no shield left** at the moment of impact, the bullet deals its damage and **keeps going** along its path, so one shot can kill several players (multi-kills). A player with any shield left **stops** the bullet, even if the hit kills them (e.g. a headshot through shields). Each player can be hit at most once per bullet. Defaults: no damage lost per penetration and no limit on players passed through; both are config values. A bullet that has penetrated can still ricochet.
+8. **Damage by section only:** **head = kill**, **body = damage**, **limbs = less damage**. Sweeping only decides *what* the bullet reaches, never how much damage it does.
+9. **Networking.** **Listen server** first, server-authoritative so a **dedicated server** works later. The client shows the shot itself (muzzle flash, tracer) immediately; the host re-runs the same ticks with targets rewound to the shooter's view and decides the hit.
+10. **Hit feedback waits for the host.** Blood, hit markers and kill feedback only play once the host confirms the hit, so there are no "bloodshots". Online this adds roughly one round trip of delay to hit feedback.
+11. **Bullet speed.** Taken from Halo 3's figure and kept configurable: speed is set in **Halo world units per second** (default **1100 wu/s**, the middle of the reported 1000–1200), converted with a configurable **centimetres per world unit** (default **304.8 cm**, i.e. 1 wu = 10 ft). That's about **3,350 m/s**, so at 30 Hz the first tick (the sweep) reaches about **112 m**.
+12. **Tuning and debugging.** Tick rate, bullet speed and unit scale, ricochet and penetration settings, damage-section sizes and damage values live in C++ settings (`UDeveloperSettings` / config `.ini`). A debug view draws each shot's first-tick sweep surface, its later path and what it hit.
 
 Consequence worth watching: the sweep only covers the bullet's **first tick** of travel. A target further away than one tick's travel distance gets no sweep help. Bullet speed decides where that cutoff falls.
 
@@ -111,6 +112,7 @@ Consequence worth watching: the sweep only covers the bullet's **first tick** of
 | Sensitivity | **No artificial cap.** One tick bounds how far a sweep can reach. |
 | Hosting | **Listen server first**, server-authoritative so a **dedicated server** can follow. |
 | Hit feedback | **Wait for the host** to confirm before showing blood or hit markers. No bloodshots. |
+| Penetration | **Passes through players with no shield left**, enabling multi-kills. A shielded player stops the bullet. No damage loss or limit by default; both configurable. |
 | Ricochet | **In from the start**, with configurable angle, bounce count and speed loss. |
 | Bullet speed | **Halo 3's figure**, configurable: default **1100 wu/s** at **304.8 cm per wu** (about 3,350 m/s). |
 

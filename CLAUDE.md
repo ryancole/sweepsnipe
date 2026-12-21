@@ -2,7 +2,7 @@
 
 ## The game
 
-A first-person shooter where the only weapon is a sniper rifle, starting as a 1v1 duel. The core mechanic is **sweep sniping**: dragging the reticle across a target's head while firing registers the hit. It isn't special-cased: the rifle fires a real, very fast projectile (no hitscan) on a fixed 30 Hz weapon simulation, and a bullet's first tick sweeps the area between last tick's aim and this tick's aim. Hits are geometric (first damage section reached wins). Players have a regenerating shield over health; it recharges after a delay with no damage taken, and a headshot kills through it. Read [etc/design/sweep-sniping.md](etc/design/sweep-sniping.md) before working on aiming, firing, hit registration or aim assist.
+A first-person shooter where the only weapon is a sniper rifle, starting as a 1v1 duel. The core mechanic is **sweep sniping**: dragging the reticle across a target's head while firing registers the hit. It isn't special-cased: the rifle fires a real, very fast projectile (no hitscan) on a fixed 30 Hz weapon simulation, and a bullet's first tick sweeps the area between last tick's aim and this tick's aim. Hits are geometric (first damage section reached wins). Players have a regenerating shield over health; it recharges after a delay with no damage taken, and a headshot kills through it. Bullets pass through players with no shield left, so one shot can kill several. Read [etc/design/sweep-sniping.md](etc/design/sweep-sniping.md) before working on aiming, firing, hit registration or aim assist.
 
 The game is original: take only the mechanic's feel from Halo, never its names, characters, art, maps or audio.
 
