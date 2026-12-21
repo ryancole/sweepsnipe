@@ -36,6 +36,28 @@ Hit registration for precision weapons did not use only the exact aim at the tri
 - Online latency that made pure tracking less reliable.
 - Mid-to-long range map design that rewarded precision engagements.
 
+## The rifle
+
+Halo 3's sniper rifle numbers are the defaults; every value is config.
+
+| Stat | Default | Source |
+|---|---|---|
+| Fire mode | Semi-automatic | Halopedia |
+| Magazine | **4 rounds** | Halopedia (series-wide figure) |
+| Reserve ammo (max) | **20 rounds** (5 magazines) | Halopedia, Halo 3 |
+| Ammo at spawn | Full magazine + full reserve | Our choice; Halo 3's spawn ammo not found |
+| Time between shots | **0.7 s** (~1.4 shots/s) | Halopedia, Halo 3; Bungie GDC talk (raised from 0.5 s during Halo 3's development) |
+| Reload time | **Placeholder, tune by feel** | Not found in any source |
+| Zoom levels | **2: 4x and 9x** | Halopedia, Halo 3 |
+| Projectile speed | **1200 wu/s** | Halopedia, Halo 3 |
+| Max range | **500 wu** (~1.5 km) | Halopedia, Halo 3 |
+| Recoil | 0.5° per shot | Halopedia, Halo 3 |
+| Spread | **0.5° unscoped, 0° scoped** | Halopedia, Halo 3 |
+
+- **Unscoped has a small spread, as in Halo 3:** each unscoped shot leaves up to 0.5° off the aim direction; scoped shots go exactly where you aim. Spread applies to the aim used for the shot, so the first-tick sweep still runs between the two (spread-adjusted) tick aims.
+- **Reference damage figures** (not yet used): Halopedia lists **80 damage** per shot, **0.5x against shields**, headshot-capable. With the 70 shield / 45 health defaults, that wouldn't give Halo 3's well-known two-body-shot kill, so either the maximums or this figure is off. Until it's resolved, the tuning target stays: **headshot kills, two body shots kill a full-shield player**.
+- Halopedia also lists a **"hitscan range" of 80 wu** for the Halo 3 sniper. That suggests the first stretch of a shot behaves like an instant trace, which fits "technically no hitscan" if it's the first ticks of travel. Worth checking against our first-tick sweep before prototyping.
+
 ## Shields and health
 
 Players have a **regenerating energy shield** over **health**, in the style of Halo 3.
@@ -87,7 +109,7 @@ This is our inference from all the research, not a confirmed description of Halo
 8. **Damage by section only:** **head = kill**, **body = damage**, **limbs = less damage**. Sweeping only decides *what* the bullet reaches, never how much damage it does.
 9. **Networking.** **Listen server** first, server-authoritative so a **dedicated server** works later. The client shows the shot itself (muzzle flash, tracer) immediately; the host re-runs the same ticks with targets rewound to the shooter's view and decides the hit.
 10. **Hit feedback waits for the host.** Blood, hit markers and kill feedback only play once the host confirms the hit, so there are no "bloodshots". Online this adds roughly one round trip of delay to hit feedback.
-11. **Bullet speed.** Taken from Halo 3's figure and kept configurable: speed is set in **Halo world units per second** (default **1100 wu/s**, the middle of the reported 1000–1200), converted with a configurable **centimetres per world unit** (default **304.8 cm**, i.e. 1 wu = 10 ft). That's about **3,350 m/s**, so at 30 Hz the first tick (the sweep) reaches about **112 m**.
+11. **Bullet speed.** Taken from Halo 3's figure and kept configurable: speed is set in **Halo world units per second** (default **1200 wu/s**, Halopedia's Halo 3 figure), converted with a configurable **centimetres per world unit** (default **304.8 cm**, i.e. 1 wu = 10 ft). That's about **3,660 m/s**, so at 30 Hz the first tick (the sweep) reaches about **122 m** (40 wu).
 12. **Tuning and debugging.** Tick rate, bullet speed and unit scale, ricochet and penetration settings, damage-section sizes and damage values live in C++ settings (`UDeveloperSettings` / config `.ini`). A debug view draws each shot's first-tick sweep surface, its later path and what it hit.
 
 Consequence worth watching: the sweep only covers the bullet's **first tick** of travel. A target further away than one tick's travel distance gets no sweep help. Bullet speed decides where that cutoff falls.
@@ -114,12 +136,17 @@ Consequence worth watching: the sweep only covers the bullet's **first tick** of
 | Hit feedback | **Wait for the host** to confirm before showing blood or hit markers. No bloodshots. |
 | Penetration | **Passes through players with no shield left**, enabling multi-kills. A shielded player stops the bullet. No damage loss or limit by default; both configurable. |
 | Ricochet | **In from the start**, with configurable angle, bounce count and speed loss. |
-| Bullet speed | **Halo 3's figure**, configurable: default **1100 wu/s** at **304.8 cm per wu** (about 3,350 m/s). |
+| Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is a placeholder. |
+| Unscoped accuracy | **As in Halo 3:** 0.5° spread unscoped, 0° scoped. |
+| Bullet speed | **Halo 3's figure**, configurable: default **1200 wu/s** at **304.8 cm per wu** (about 3,660 m/s). |
 
 ## Open questions
 
 None right now.
 
 ## Sources
+
+- Halo 3 sniper stats (damage, speed, hitscan range, max range, fire recovery, spread, recoil, reserve ammo, zoom): https://www.halopedia.org/Sniper_Rifle_(gameplay) (Halo 3 section)
+- Fire rate change from 0.5 s to 0.7 s (Jaime Griesemer, GDC 2010): https://gdcvault.com/play/1012211/contactUs and https://gamedeveloper.com/design/video-how-changing-i-halo-3-i-s-sniper-rifle-fire-rate-by-0-2-seconds-changed-the-game
 
 - World unit scale (1 wu = 100 JMS units; HEK tutorial scale gives 1 wu ≈ 10 ft): https://c20.reclaimers.net/general/scale/ (the page notes the real-world size is "up to debate").
