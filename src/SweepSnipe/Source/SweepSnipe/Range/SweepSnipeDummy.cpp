@@ -18,6 +18,8 @@ ASweepSnipeDummy::ASweepSnipeDummy(const FObjectInitializer& ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = true;
 	AutoPossessAI = EAutoPossessAI::Disabled;
+	// Sniping reaches far past the default 150 m replication cull distance; every client sees every target.
+	bAlwaysRelevant = true;
 
 	GetCapsuleComponent()->InitCapsuleSize(35.f, 90.f);
 

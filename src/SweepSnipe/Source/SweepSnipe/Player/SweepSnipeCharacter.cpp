@@ -44,6 +44,8 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	: Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// Sniping reaches far past the default 150 m replication cull distance; every client sees every player.
+	bAlwaysRelevant = true;
 
 	GetCapsuleComponent()->InitCapsuleSize(35.f, 90.f);
 	bUseControllerRotationYaw = true;
