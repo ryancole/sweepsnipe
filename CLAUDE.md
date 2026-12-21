@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## The game
+
+A first-person shooter where the only weapon is a sniper rifle, starting as a 1v1 duel. The core mechanic is **sweep sniping**: dragging the reticle across a target's head while firing registers the hit, because hit detection tests the aim's path over a short window around the shot, not a single frame. Read [etc/design/sweep-sniping.md](etc/design/sweep-sniping.md) before working on aiming, firing, hit registration or aim assist.
+
+The game is original: take only the mechanic's feel from Halo, never its names, characters, art, maps or audio.
+
 ## Engine version
 
 This is an **Unreal Engine 5.9.0** project. Prefer UE 5.9.0 conventions, APIs and features wherever they exist:
