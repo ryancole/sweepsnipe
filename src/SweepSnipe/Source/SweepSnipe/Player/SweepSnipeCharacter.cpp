@@ -25,6 +25,12 @@ namespace
 	/** Engine basic shapes are 100 cm. The placeholder rifle is a long thin cylinder. */
 	const FVector RifleScale(0.04f, 0.04f, 1.1f);
 
+	float GMouseSensitivityOverride = 0.f;
+	FAutoConsoleVariableRef CVarMouseSensitivity(
+		TEXT("ss.MouseSensitivity"),
+		GMouseSensitivityOverride,
+		TEXT("Degrees of view rotation per mouse count, for tuning while playing. 0 uses MouseSensitivity from the game settings."));
+
 	void SetupMesh(USkeletalMeshComponent* Mesh, USkeletalMesh* Asset)
 	{
 		if (Mesh && Asset)
@@ -178,7 +184,7 @@ void ASweepSnipeCharacter::OnMove(const FInputActionValue& Value)
 void ASweepSnipeCharacter::OnLook(const FInputActionValue& Value)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	float Sensitivity = Settings.MouseSensitivity;
+	float Sensitivity = GMouseSensitivityOverride > 0.f ? GMouseSensitivityOverride : Settings.MouseSensitivity;
 	if (Settings.bScaleSensitivityWithZoom && Rifle)
 	{
 		Sensitivity /= Rifle->GetMagnification();
