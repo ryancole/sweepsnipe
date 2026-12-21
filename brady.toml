@@ -1,0 +1,27 @@
+# brady-bunch stack for local testing: a dedicated server, plus an optional editor build before it.
+# Start it with scripts\launch.ps1, which sets the variables below and then starts the game clients outside
+# brady-bunch. Running brady-bunch on this file directly needs them set by hand:
+#   UE_ROOT             engine root (the folder containing Engine\)
+#   SWEEPSNIPE_PROJECT  full path to SweepSnipe.uproject
+#   SWEEPSNIPE_MAP      map the server loads, e.g. /Game/Maps/Range
+#   SWEEPSNIPE_PORT     server port, e.g. 7777
+
+title = "Sweep Snipe"
+min_version = "0.10.0"
+event_log = 'src\SweepSnipe\Saved\Logs\brady-events.log'
+
+[profiles]
+# Skip the build; the launch script uses this unless it's given -Build.
+nobuild = { skip = ["build"] }
+
+[[task]]
+name = "build"
+command = '"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" SweepSnipeEditor Win64 Development "-Project=%SWEEPSNIPE_PROJECT%" -WaitMutex'
+# The server holds the game module open, so a rebuild stops it first.
+stops = ["server"]
+
+[[app]]
+name = "server"
+command = '"%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "%SWEEPSNIPE_PROJECT%" %SWEEPSNIPE_MAP% -server -port=%SWEEPSNIPE_PORT% -stdout -FullStdOutLogOutput -NoSplash -Unattended LOG=Server.log'
+# Ready once the game net driver accepts connections (UDP, so there's no port to probe).
+ready = { log = 'IpNetDriver listening on port', timeout_ms = 120000 }
