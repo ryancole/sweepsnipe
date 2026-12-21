@@ -78,10 +78,14 @@ if (-not (Test-Path $GameModule)) {
     throw "The game module isn't built. Run again with -Build."
 }
 
+# The editor binary also loads the editor's MCP plugin, whose server would try the port the open editor
+# already holds and log errors. These processes don't need it, so don't let it auto-start.
+$NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False'
+
 Write-Host "Engine:  $EngineDir"
 Write-Host "Server:  $Map on port $Port"
 $Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
-    "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended'
+    "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer
 )
 
 # Give the server a head start so clients don't time out while it loads the map.
@@ -94,7 +98,7 @@ for ($Index = 0; $Index -lt $Clients; $Index++) {
     Write-Host "Client $($Index + 1): connecting to 127.0.0.1:$Port"
     $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList @(
         "`"$ProjectFile`"", "127.0.0.1:$Port", '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
-        "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash'
+        "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash', $NoMcpServer
     )
 }
 
