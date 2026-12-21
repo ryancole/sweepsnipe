@@ -74,7 +74,6 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	// The owner's own body: follows the world body (crouch offsets included), sits slightly back from the camera.
 	OwnerBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("OwnerBody"));
 	OwnerBody->SetupAttachment(Body);
-	OwnerBody->SetRelativeLocation(FVector(0.f, -OwnerBodyBackOffset, 0.f)); // Mesh space: -Y is backward.
 	OwnerBody->SetOnlyOwnerSee(true);
 	OwnerBody->SetCastShadow(false);
 	OwnerBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -118,10 +117,12 @@ void ASweepSnipeCharacter::BeginPlay()
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
 
-	// From the neck down: no head (it would fill the camera) and no second pair of arms.
-	OwnerBody->HideBoneByName(TEXT("head"), PBO_None);
-	OwnerBody->HideBoneByName(TEXT("upperarm_l"), PBO_None);
-	OwnerBody->HideBoneByName(TEXT("upperarm_r"), PBO_None);
+	// Only the hips and legs: the upper body would clip through the camera, and the arms would double the rifle's.
+	OwnerBody->SetRelativeLocation(FVector(0.f, -OwnerBodyBackOffset, 0.f)); // Mesh space: -Y is backward.
+	for (const FName Bone : OwnerBodyHiddenBones)
+	{
+		OwnerBody->HideBoneByName(Bone, PBO_None);
+	}
 
 	BodyAnimation->AddMesh(GetMesh());
 	BodyAnimation->AddMesh(OwnerBody);

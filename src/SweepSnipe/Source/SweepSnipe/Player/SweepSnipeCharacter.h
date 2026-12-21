@@ -80,9 +80,16 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
 
-	/** How far behind the camera the owner's body sits, so looking down shows the body instead of its inside (cm). */
+	/** How far behind the camera the owner's body sits, so looking down shows the legs in front of you (cm). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
-	float OwnerBodyBackOffset = 15.f;
+	float OwnerBodyBackOffset = 30.f;
+
+	/**
+	 * Bones hidden (with everything below them in the hierarchy) on the body only you see. The camera sits inside the
+	 * upper body, so by default only the hips and legs are left.
+	 */
+	UPROPERTY(EditAnywhere, Category = "First Person")
+	TArray<FName> OwnerBodyHiddenBones = { TEXT("spine_03") };
 
 	/** Field of view of first-person primitives (the rifle). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
