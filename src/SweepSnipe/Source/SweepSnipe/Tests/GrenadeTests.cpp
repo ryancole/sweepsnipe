@@ -5,11 +5,13 @@
 #include "Combat/Vitals.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Corpse.h"
 #include "Effects/PlasmaSmokeMath.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -263,6 +265,54 @@ bool FSweepSnipeGrenadeWorldTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Fell to the ground"), Grenade->GetPhase() != EGrenadePhase::Stuck && Grenade->GetSimPosition().Z < 30.0);
 		Test.Run(1.4f);
 		TestTrue(TEXT("Exploded on the first fuse"), Grenade->GetPhase() == EGrenadePhase::Exploded);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeCorpseKnockbackTest, "SweepSnipe.Corpses.Knockback", TestFlags)
+bool FSweepSnipeCorpseKnockbackTest::RunTest(const FString& Parameters)
+{
+	// Only a killing shot moves anyone, and it throws the corpse the way the bullet was flying.
+	for (const EDamageSection Section : { EDamageSection::Head, EDamageSection::Body })
+	{
+		for (const FVector& Direction : { FVector::ForwardVector, FVector::RightVector, -FVector::ForwardVector })
+		{
+			FTestWorld Test;
+			ASweepSnipeDummy* Target = Test.Dummy(FVector::ZeroVector);
+			Test.Run(0.5f);
+			const FVector Start = Target->GetActorLocation();
+			const FVector HitLocation = Start + FVector(0, 0, Section == EDamageSection::Head ? 75 : 30);
+
+			VitalsOf(Target)->ApplyHit(EDamageSection::Body, 1.f, nullptr, HitLocation, Direction);
+			TestFalse(TEXT("Survives a body shot"), VitalsOf(Target)->IsDead());
+			TestTrue(TEXT("No push on a survivor"), Target->GetVelocity().IsNearlyZero());
+			Test.Run(0.5f);
+			TestTrue(TEXT("A survivor stays put"), Target->GetActorLocation().Equals(Start, 0.5));
+
+			for (int32 Shots = 0; Shots < 10 && !VitalsOf(Target)->IsDead(); ++Shots)
+			{
+				VitalsOf(Target)->ApplyHit(Section, 1.f, nullptr, HitLocation, Direction);
+			}
+			TActorIterator<ACorpse> Corpse(Test.World);
+			if (!TestTrue(TEXT("Leaves a corpse"), VitalsOf(Target)->IsDead() && bool(Corpse)))
+			{
+				return false;
+			}
+			const FVector Before = Corpse->GetCenter();
+			double Highest = Before.Z;
+			for (int32 Frame = 0; Frame < 150; ++Frame)
+			{
+				Test.Run(1.f / 120.f);
+				Highest = FMath::Max(Highest, Corpse->GetCenter().Z);
+			}
+			const FVector Moved = Corpse->GetCenter() - Before;
+			const double Along = FVector::DotProduct(Moved, Direction);
+			const double Aside = (Moved - Direction * Along).Size2D();
+			AddInfo(FString::Printf(TEXT("%s shot along %s: %.0f cm along, %.0f cm aside, rose %.0f cm"),
+				Section == EDamageSection::Head ? TEXT("Head") : TEXT("Body"), *Direction.ToCompactString(), Along, Aside, Highest - Before.Z));
+			TestTrue(TEXT("Thrown back a few metres"), Along > 120.0 && Along < 500.0);
+			TestTrue(TEXT("Along the shot"), Aside < Along * 0.5);
+		}
 	}
 	return true;
 }

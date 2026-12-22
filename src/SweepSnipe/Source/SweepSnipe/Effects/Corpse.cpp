@@ -214,7 +214,7 @@ void ACorpse::Push(const FVector& Velocity, const FDeathBlow& Blow)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const FVector Direction = FVector(Blow.Direction).GetSafeNormal();
-	Mesh->SetAllPhysicsLinearVelocity(Velocity + Direction * Settings.CorpsePushSpeed);
+	Mesh->SetAllPhysicsLinearVelocity(Velocity + Direction * Settings.CorpsePushSpeed + FVector::UpVector * Settings.CorpseLiftSpeed);
 
 	// The part that was hit is thrown harder. The hit was found on rewound targets, so a moving body may be a little
 	// away from it: a headshot always takes the head, anything else the nearest bone.

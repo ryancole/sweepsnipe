@@ -303,9 +303,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "s"))
 	float CorpseSeconds = 10.f;
 
-	/** Speed the killing bullet adds to the whole body, along its flight. */
+	/** Speed the killing hit adds to the whole body, along the bullet's flight or away from the explosion. */
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
-	float CorpsePushSpeed = 150.f;
+	float CorpsePushSpeed = 350.f;
+
+	/** Upward speed the killing hit adds as well, so the body leaves the ground instead of friction stopping it at once. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
+	float CorpseLiftSpeed = 180.f;
 
 	/** Extra speed for the part of the body that was hit. */
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
