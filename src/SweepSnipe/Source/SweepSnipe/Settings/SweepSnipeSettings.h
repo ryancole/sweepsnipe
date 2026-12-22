@@ -566,9 +566,9 @@ public:
 	// Cues the world hears play at their location, with each sound's own attenuation. The shooter's own rifle
 	// sounds and the victim's shield cues play 2D. Placeholders come from scripts/editor/create_placeholder_audio.py.
 
-	/** The rifle's report. Loud and far-carrying, so others can tell where a shot came from. */
+	/** The rifle's reports, cycled through shot by shot. Loud and far-carrying, so others can tell where a shot came from. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	FSoftObjectPath FireSound;
+	TArray<FSoftObjectPath> FireSounds;
 
 	/** The bolt cycling after a shot (shooter only). */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))

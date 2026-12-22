@@ -271,6 +271,12 @@ FSweepSurface USniperRifleComponent::BuildSurface(const FShotRequest& Request, b
 	return Surface;
 }
 
+FSoftObjectPath USniperRifleComponent::NextFireSound()
+{
+	const TArray<FSoftObjectPath>& Sounds = USweepSnipeSettings::Get().FireSounds;
+	return Sounds.IsEmpty() ? FSoftObjectPath() : Sounds[FireSoundIndex++ % Sounds.Num()];
+}
+
 void USniperRifleComponent::FireLocal(int64 TickIndex)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
@@ -298,7 +304,7 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 		Sim->FireCosmeticShot(GetOwner(), Surface, true);
 	}
 	ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
-	ShotAudio::Play2D(GetWorld(), Settings.FireSound);
+	ShotAudio::Play2D(GetWorld(), NextFireSound());
 	FTimerHandle CycleHandle;
 	GetWorld()->GetTimerManager().SetTimer(CycleHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
@@ -561,7 +567,7 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 		Path.Add(Point);
 	}
 	ShotEffects::SpawnTrail(World, Path, true);
-	ShotAudio::PlayAt(World, USweepSnipeSettings::Get().FireSound, Start);
+	ShotAudio::PlayAt(World, NextFireSound(), Start);
 	ShotAudio::PlayNearMiss(World, Path, GetOwner());
 	ACorpse::PushAlongPath(World, Path);
 

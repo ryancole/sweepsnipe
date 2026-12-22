@@ -1,6 +1,6 @@
 """Creates placeholder combat sounds in /Game/SweepSnipe/Audio, synthesized here so no outside audio is used.
 
-Each cue is a short mono WAV generated with plain Python (written under Saved/PlaceholderAudio), imported as a
+Each cue is a short WAV (mono, except the stereo rifle reports) generated with plain Python (written under Saved/PlaceholderAudio), imported as a
 SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Impact for
 everything that happens at a point in the world. Owner-only cues (cycle, zoom, reload, shield warning, recharge)
 are played 2D by the game, so their attenuation is ignored. Rerunning replaces the assets.
@@ -165,6 +165,97 @@ def scope_sound(zoom_in):
     )
 
 
+# How a rifle shot's loudness moves in each frequency band, in dB, at the times in SHOT_TIMES. The blast stays near full
+# level for half a second, losing its top first, then rolls away as a low-mid rumble off the landscape.
+SHOT_TIMES = (0.0, 0.05, 0.12, 0.24, 0.42, 0.65, 1.0, 1.5, 2.2, 3.2)
+SHOT_BANDS = [
+    # (low hz, high hz, levels, stereo width)
+    (28, 60, (-20, -14, -17, -17, -20, -21, -28, -36, -45, -60), 0.0),
+    (60, 120, (-17, -15, -16, -16, -20, -22, -28, -34, -42, -57), 0.0),
+    (120, 250, (-15, -16, -17, -17, -20, -21, -22, -28, -36, -50), 0.4),
+    (250, 500, (-14, -16, -17, -17, -21, -22, -22, -28, -37, -53), 0.6),
+    (500, 1000, (-13, -16, -19, -19, -21, -21, -23, -29, -38, -57), 0.7),
+    (1000, 2000, (-13, -18, -21, -20, -23, -24, -29, -37, -49, -70), 0.8),
+    (2000, 4000, (-12, -19, -22, -21, -24, -28, -35, -45, -60, -80), 0.8),
+    (4000, 9000, (-12, -21, -25, -26, -33, -41, -50, -62, -80, -90), 0.8),
+]
+RIFLE_REPORTS = 4
+
+
+def band_noise(rng, count, low_hz, high_hz):
+    """Noise limited to a band, at an RMS level of 1."""
+    center = math.sqrt(low_hz * high_hz)
+    angle = 2.0 * math.pi * center / RATE
+    alpha = math.sin(angle) * (high_hz - low_hz) / center / 2.0
+    b0, a1, a2 = alpha / (1.0 + alpha), -2.0 * math.cos(angle) / (1.0 + alpha), (1.0 - alpha) / (1.0 + alpha)
+    track = [rng.uniform(-1.0, 1.0) for _ in range(count)]
+    for _ in range(2):
+        out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+        for x in track:
+            y = b0 * (x - x2) - a1 * y1 - a2 * y2
+            x1, x2, y1, y2 = x, x1, y, y1
+            out.append(y)
+        track = out
+    rms = math.sqrt(sum(v * v for v in track) / count)
+    return [v / rms for v in track]
+
+
+def rifle_report(variant):
+    """One rifle shot, as (left, right): a crack, a deep falling punch, the barrel ringing, and a long blast of noise
+    shaped by SHOT_BANDS with a few echoes in it, all pushed into saturation so it sounds too big for the speaker.
+    Each variant has its own noise, punch, ring and echoes, so a string of shots doesn't sound like a recording.
+    """
+    rng = random.Random(100 + variant)
+    count = int(3.4 * RATE)
+
+    # Echoes: swells in the blast, each with a quick rise and a slower fall.
+    echoes = [(at + rng.uniform(-0.03, 0.03), gain * rng.uniform(0.7, 1.2)) for at, gain in ((0.19, 0.5), (0.36, 0.5), (0.58, 0.6))]
+    swell = []
+    for i in range(count):
+        t = i / RATE
+        swell.append(1.0 + sum(gain * min(1.0, (t - at) / 0.012) * math.exp(-(t - at) / 0.07) for at, gain in echoes if t > at))
+
+    left, right = [0.0] * count, [0.0] * count
+    for low_hz, high_hz, levels, width in SHOT_BANDS:
+        trim = rng.uniform(-1.5, 1.5)
+        middle = band_noise(rng, count, low_hz, high_hz)
+        side = band_noise(rng, count, low_hz, high_hz) if width else None
+        scale = 1.0 / math.sqrt(1.0 + width * width)
+        point = 0
+        for i in range(count):
+            t = i / RATE
+            while point < len(SHOT_TIMES) - 2 and t >= SHOT_TIMES[point + 1]:
+                point += 1
+            x = (t - SHOT_TIMES[point]) / (SHOT_TIMES[point + 1] - SHOT_TIMES[point])
+            level = 10.0 ** ((levels[point] + (levels[point + 1] - levels[point]) * x + trim) / 20.0) * swell[i] * scale
+            spread = side[i] * width if side else 0.0
+            left[i] += (middle[i] + spread) * level
+            right[i] += (middle[i] - spread) * level
+
+    # What hits first is the same in both ears: the punch, dropping in pitch, the ringing barrel, and the crack.
+    punch_hz, punch_decay, phase = rng.uniform(125, 160), rng.uniform(0.07, 0.10), 0.0
+    front = []
+    for i in range(int(0.6 * RATE)):
+        t = i / RATE
+        phase += 2.0 * math.pi * (44 + punch_hz * math.exp(-t / 0.035)) / RATE
+        front.append(0.75 * math.sin(phase) * min(1.0, t / 0.001) * math.exp(-t / punch_decay))
+    tuning = rng.uniform(0.93, 1.07)
+    barrel = ring([rng.uniform(-1.0, 1.0) for _ in range(int(0.004 * RATE))],
+        [(470 * tuning, 0.045, 0.7), (815 * tuning, 0.035, 0.8), (1390 * tuning, 0.020, 0.6), (2270 * tuning, 0.012, 0.5)], tail=0.25)
+    top = max(abs(v) for v in barrel)
+    crack_decay = rng.uniform(0.006, 0.010)
+    crack = high_pass([rng.uniform(-1.0, 1.0) * 1.3 * math.exp(-i / RATE / crack_decay) for i in range(int(0.08 * RATE))], 0.8)
+    front = mix(front, [v * 0.30 / top for v in barrel], crack)
+
+    for channel in (left, right):
+        for i, value in enumerate(front):
+            channel[i] += value
+        for i in range(count):
+            fade = min(1.0, (count - i) / (0.3 * RATE))
+            channel[i] = math.tanh(1.5 * channel[i]) * fade
+    return low_pass(left, 13000, 1), low_pass(right, 13000, 1)
+
+
 def normalize(track, peak=0.9):
     top = max(abs(v) for v in track) or 1.0
     return [v * peak / top for v in track]
@@ -175,11 +266,14 @@ PEAKS = {"S_ZoomIn": 0.4, "S_ZoomOut": 0.4}
 
 
 def write_wav(name, track):
+    """Writes a mono track, or a (left, right) pair as stereo."""
     os.makedirs(OUT_DIR, exist_ok=True)
     path = os.path.join(OUT_DIR, f"{name}.wav")
-    data = normalize(track, PEAKS.get(name, 0.9))
+    channels = track if isinstance(track, tuple) else (track,)
+    # Normalized together, so a stereo sound keeps its balance.
+    data = normalize([v for frame in zip(*channels) for v in frame], PEAKS.get(name, 0.9))
     with wave.open(path, "wb") as out:
-        out.setnchannels(1)
+        out.setnchannels(len(channels))
         out.setsampwidth(2)
         out.setframerate(RATE)
         out.writeframes(b"".join(struct.pack("<h", int(max(-1.0, min(1.0, v)) * 32767)) for v in data))
@@ -188,12 +282,9 @@ def write_wav(name, track):
 
 def make_sounds():
     sounds = {}
-    # Rifle report: a sharp crack, a low thump and a long rolling tail.
-    sounds["S_RifleReport"] = mix(
-        high_pass(noise(0.08, 0.012, cutoff=1.0, gain=1.0), 0.8),
-        tone(0.5, 90, 40, 0.12, gain=0.9),
-        noise(1.8, 0.45, cutoff=0.08, gain=0.6),
-    )
+    # Rifle reports: the rifle cycles through these.
+    for variant in range(1, RIFLE_REPORTS + 1):
+        sounds[f"S_RifleReport{variant}"] = rifle_report(variant)
     # Bolt cycling between shots: back, then forward.
     sounds["S_RifleCycle"] = mix(click(0.7), offset(click(0.9), 0.16), offset(tone(0.05, 300, 200, 0.02, 0.2), 0.16))
     sounds["S_ZoomIn"] = low_pass(scope_sound(zoom_in=True), 11000)
@@ -277,7 +368,7 @@ for task in tasks:
     if sound is None:
         unreal.log_warning(f"Couldn't load {path} after import")
         continue
-    sound.set_editor_property("attenuation_settings", report_attenuation if name in ("S_RifleReport", "S_GrenadeExplosion") else impact_attenuation)
+    sound.set_editor_property("attenuation_settings", report_attenuation if name.startswith("S_RifleReport") or name == "S_GrenadeExplosion" else impact_attenuation)
     # Short effects: keep the whole sound in memory instead of streaming it in on first play, uncompressed so the
     # first play has nothing to decode. They're small enough for that to cost little memory.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)

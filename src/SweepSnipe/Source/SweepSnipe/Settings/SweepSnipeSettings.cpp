@@ -56,7 +56,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	ScopeThermalMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_ThermalFeed.M_ThermalFeed"));
 
 	auto Sound = [](const TCHAR* Name) { return FSoftObjectPath(FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name)); };
-	FireSound = Sound(TEXT("S_RifleReport"));
+	FireSounds = { Sound(TEXT("S_RifleReport1")), Sound(TEXT("S_RifleReport2")), Sound(TEXT("S_RifleReport3")), Sound(TEXT("S_RifleReport4")) };
 	CycleSound = Sound(TEXT("S_RifleCycle"));
 	ZoomInSound = Sound(TEXT("S_ZoomIn"));
 	ZoomOutSound = Sound(TEXT("S_ZoomOut"));

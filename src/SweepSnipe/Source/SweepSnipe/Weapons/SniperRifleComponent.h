@@ -125,6 +125,11 @@ private:
 	UPROPERTY(Replicated)
 	uint8 ZoomIndex = 0;
 
+	/** The report for this rifle's next shot, stepping through FireSounds. Each machine keeps its own place. */
+	FSoftObjectPath NextFireSound();
+
+	int32 FireSoundIndex = 0;
+
 	// Owning client
 	FViewSample LastFrameView;
 	FViewSample ThisFrameView;
