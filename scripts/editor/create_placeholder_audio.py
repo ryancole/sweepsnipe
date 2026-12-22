@@ -81,15 +81,103 @@ def click(gain=0.6):
     return high_pass(noise(0.012, 0.003, cutoff=0.9, gain=gain), 0.9)
 
 
+def low_pass(track, hz, passes=3):
+    """A steep low-pass at hz: a second-order Butterworth filter run several times."""
+    k = math.tan(math.pi * hz / RATE)
+    norm = 1.0 / (1.0 + math.sqrt(2.0) * k + k * k)
+    b0, a1, a2 = k * k * norm, 2.0 * (k * k - 1.0) * norm, (1.0 - math.sqrt(2.0) * k + k * k) * norm
+    for _ in range(passes):
+        out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+        for x in track:
+            y = b0 * (x + 2.0 * x1 + x2) - a1 * y1 - a2 * y2
+            x1, x2, y1, y2 = x, x1, y, y1
+            out.append(y)
+        track = out
+    return track
+
+
+def ring(track, modes, tail=0.12):
+    """Runs a track through ringing metal parts: a two-pole resonator per (hz, decay seconds, gain), summed."""
+    source = track + silence(tail)
+    out = [0.0] * len(source)
+    for hz, decay, gain in modes:
+        radius = math.exp(-1.0 / (decay * RATE))
+        angle = 2.0 * math.pi * hz / RATE
+        a1, a2, scale = 2.0 * radius * math.cos(angle), -radius * radius, gain * math.sin(angle)
+        y1 = y2 = 0.0
+        for i, value in enumerate(source):
+            y1, y2 = value * scale + a1 * y1 + a2 * y2, y1
+            out[i] += y1
+    return out
+
+
+# The scope's zoom motor under load: gear noise ringing the housing, as (hz, decay seconds, gain). The long-ringing
+# mode near 2.7 kHz is the whine that carries it; the short ones only shape the hiss around it. Nothing down low: it's
+# a small motor, not a bolt.
+SCOPE_DRIVE = [
+    (2680, 0.0100, 0.27), (2920, 0.0040, 0.24), (3950, 0.0030, 0.30), (1350, 0.0016, 0.26), (1900, 0.0010, 0.30),
+    (3300, 0.0010, 0.36), (5400, 0.0006, 0.55), (7600, 0.0006, 0.65), (9900, 0.0012, 0.60),
+]
+
+
+def scope_sound(zoom_in):
+    """The scope's zoom motor: a fine, grainy servo whir that spins up under load, then coasts on a thin clean whine.
+    In is one push that ends on a small tick as the lens reaches its stop, and coasts out. Out is longer: it pulls
+    back, coasts for a moment, and pulls again to settle.
+    """
+    # Its own random stream, so changing this doesn't change the other sounds.
+    rng = random.Random(11 if zoom_in else 12)
+
+    def drive(seconds, attack, release):
+        """The motor under load. The gears catch unevenly, so the level jumps from one few-millisecond grain to the next."""
+        count = int(seconds * RATE)
+        source, level, target, left = [], 0.5, 0.5, 0
+        for i in range(count):
+            if left == 0:
+                target, left = rng.uniform(0.2, 1.0), int(rng.uniform(0.003, 0.012) * RATE)
+            left -= 1
+            level += 0.01 * (target - level)
+            t = i / RATE
+            source.append(rng.uniform(-1.0, 1.0) * level * min(1.0, t / attack, (seconds - t) / release))
+        out = high_pass(high_pass(ring(source, SCOPE_DRIVE, tail=0.03), 0.88), 0.88)
+        rms = math.sqrt(sum(v * v for v in out[:count]) / count)
+        return [v / rms for v in out]
+
+    def coast(seconds, attack, release, gain):
+        """The motor spinning free: a whine and its overtones, creeping up in pitch as the load comes off."""
+        out, phase = [], 0.0
+        for i in range(int(seconds * RATE)):
+            t = i / RATE
+            phase += 2.0 * math.pi * (1655 - 75 * math.exp(-t / 0.018)) / RATE
+            value = sum(g * math.sin(n * phase) for n, g in ((1, 0.3), (2, 0.7), (3, 0.55), (4, 0.65), (5, 0.3), (6, 0.5)))
+            value += rng.uniform(-0.5, 0.5)
+            out.append(value * gain * min(1.0, t / attack) * min(1.0, (seconds - t) / release))
+        return out
+
+    if zoom_in:
+        tick = ring([rng.uniform(-1.0, 1.0) for _ in range(int(0.004 * RATE))], [(2690, 0.005, 0.5), (3900, 0.002, 0.5), (1400, 0.002, 0.4)], tail=0.03)
+        top = max(abs(v) for v in tick)
+        return mix(drive(0.168, 0.035, 0.012), offset([v * 3.6 / top for v in tick], 0.150), offset(coast(0.085, 0.012, 0.070, 0.24), 0.155))
+    return mix(
+        drive(0.220, 0.070, 0.022),
+        offset(coast(0.095, 0.015, 0.035, 0.42), 0.200),
+        offset([v * 0.85 for v in drive(0.110, 0.030, 0.025)], 0.262),
+    )
+
+
 def normalize(track, peak=0.9):
     top = max(abs(v) for v in track) or 1.0
     return [v * peak / top for v in track]
 
 
+# Peak levels for sounds that shouldn't be as loud as the rest: the scope is used constantly and is right at the ear.
+PEAKS = {"S_ZoomIn": 0.4, "S_ZoomOut": 0.4}
+
+
 def write_wav(name, track):
     os.makedirs(OUT_DIR, exist_ok=True)
     path = os.path.join(OUT_DIR, f"{name}.wav")
-    data = normalize(track)
+    data = normalize(track, PEAKS.get(name, 0.9))
     with wave.open(path, "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
@@ -108,8 +196,8 @@ def make_sounds():
     )
     # Bolt cycling between shots: back, then forward.
     sounds["S_RifleCycle"] = mix(click(0.7), offset(click(0.9), 0.16), offset(tone(0.05, 300, 200, 0.02, 0.2), 0.16))
-    sounds["S_ZoomIn"] = tone(0.07, 900, 1800, 0.05, gain=0.5)
-    sounds["S_ZoomOut"] = tone(0.07, 1800, 900, 0.05, gain=0.5)
+    sounds["S_ZoomIn"] = low_pass(scope_sound(zoom_in=True), 11000)
+    sounds["S_ZoomOut"] = low_pass(scope_sound(zoom_in=False), 11000)
     # Reload: magazine out, magazine in, bolt. Spread over the placeholder 2.5 s reload.
     sounds["S_RifleReload"] = mix(offset(click(0.6), 0.2), offset(click(0.8), 1.3), offset(click(0.7), 2.1), offset(click(0.9), 2.25))
     # Near miss: a sharp supersonic crack with a short whiz.
