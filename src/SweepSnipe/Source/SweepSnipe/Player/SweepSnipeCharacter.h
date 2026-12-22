@@ -15,6 +15,7 @@ class UVitalsComponent;
 class USniperRifleComponent;
 class UGrenadeComponent;
 class UBodyAnimationComponent;
+class UFootstepComponent;
 class UScopeDisplayComponent;
 class ULensReflectionComponent;
 struct FInputActionValue;
@@ -101,6 +102,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UFootstepComponent> Footsteps;
 
 	/** The thermal screen on the owner's rifle. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")

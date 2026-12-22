@@ -651,6 +651,18 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> BodyThudSounds;
 
+	/** Footsteps, cycled through step by step. How far they carry is set by the sounds' attenuation. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> FootstepSounds;
+
+	/** Your own footsteps, next to how loud others' are up close. Barely there: it's others you need to hear. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float FootstepOwnVolume = 0.02f;
+
+	/** Crouched footsteps, next to running ones. 0 makes them silent. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float FootstepCrouchVolume = 0.3f;
+
 	/** Throwing a grenade. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath GrenadeThrowSound;

@@ -62,6 +62,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	for (int32 Index = 1; Index <= 6; ++Index)
 	{
 		BodyThudSounds.Add(Sound(*FString::Printf(TEXT("S_BodyThud%d"), Index)));
+		FootstepSounds.Add(Sound(*FString::Printf(TEXT("S_Footstep%d"), Index)));
 	}
 	CasingBounceSound = Sound(TEXT("S_CasingBounce"));
 	ZoomInSound = Sound(TEXT("S_ZoomIn"));

@@ -10,6 +10,7 @@ class UCapsuleComponent;
 class UDamageSectionsComponent;
 class UVitalsComponent;
 class UBodyAnimationComponent;
+class UFootstepComponent;
 
 /**
  * A range target with the same body, damage sections and shield/health rules as a player. Can strafe back and forth
@@ -45,6 +46,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UFootstepComponent> Footsteps;
 
 	/** Strafe left and right along the dummy's right vector. */
 	UPROPERTY(EditAnywhere, Category = "Dummy")

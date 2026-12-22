@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Effects/Corpse.h"
+#include "Effects/FootstepComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/BodyAnimationComponent.h"
@@ -44,6 +45,7 @@ ASweepSnipeDummy::ASweepSnipeDummy(const FObjectInitializer& ObjectInitializer)
 	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
+	Footsteps = CreateDefaultSubobject<UFootstepComponent>(TEXT("Footsteps"));
 }
 
 void ASweepSnipeDummy::BeginPlay()

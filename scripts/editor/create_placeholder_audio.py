@@ -2,7 +2,7 @@
 
 Each cue is a short WAV (mono, except the stereo rifle reports) generated with plain Python (written under Saved/PlaceholderAudio), imported as a
 SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Casing (heard
-only close by) for a spent casing landing, SA_Impact for
+only close by) for a spent casing landing, SA_Footstep for footsteps, SA_Impact for
 everything that happens at a point in the world. Owner-only cues (cycle, zoom, reload, shield warning, recharge)
 are played 2D by the game, so their attenuation is ignored. Rerunning replaces the assets.
 Arguments, if any, are the names of the only sounds to import (S_GrenadeThrow ...).
@@ -290,14 +290,36 @@ def body_thud(variant):
     return [math.tanh(1.6 * v) * min(1.0, (count - i) / (0.06 * RATE)) for i, v in enumerate(out)]
 
 
+FOOTSTEPS = 6
+
+
+def footstep(variant):
+    """A boot coming down: one short, soft thud with a little grit. Each variant differs slightly in pitch and grit."""
+    rng = random.Random(400 + variant)
+    count = int(rng.uniform(0.12, 0.15) * RATE)
+    low, drop, decay = rng.uniform(58, 72), rng.uniform(40, 65), rng.uniform(0.020, 0.027)
+    out, phase = [], 0.0
+    for i in range(count):
+        t = i / RATE
+        phase += 2.0 * math.pi * (low + drop * math.exp(-t / 0.012)) / RATE
+        out.append(math.sin(phase) * min(1.0, t / 0.002) * math.exp(-t / decay))
+    for low_hz, high_hz, level, fade in ((150, 400, -14, 0.016), (400, 1200, -20, 0.013), (1200, 5000, -27, 0.018)):
+        gain = 10.0 ** ((level + rng.uniform(-2.0, 2.0)) / 20.0)
+        for i, value in enumerate(band_noise(rng, count, low_hz, high_hz)):
+            t = i / RATE
+            out[i] += value * gain * min(1.0, t / 0.002) * math.exp(-t / fade)
+    return [math.tanh(1.3 * v) * min(1.0, (count - i) / (0.04 * RATE)) for i, v in enumerate(out)]
+
+
 def normalize(track, peak=0.9):
     top = max(abs(v) for v in track) or 1.0
     return [v * peak / top for v in track]
 
 
-# Peak levels for sounds that shouldn't be as loud as the rest: a casing is small, and the scope is used constantly and is
-# right at the ear.
-PEAKS = {"S_CasingBounce": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4}
+# Peak levels for sounds that shouldn't be as loud as the rest: a casing is small, footsteps never stop, and the scope is
+# used constantly and is right at the ear.
+PEAKS = {"S_CasingBounce": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4,
+    **{f"S_Footstep{variant}": 0.45 for variant in range(1, FOOTSTEPS + 1)}}
 
 
 def write_wav(name, track):
@@ -342,6 +364,9 @@ def make_sounds():
     # Ragdolls landing: one of these at random for each body part.
     for variant in range(1, BODY_THUDS + 1):
         sounds[f"S_BodyThud{variant}"] = body_thud(variant)
+    # Footsteps: each character cycles through these.
+    for variant in range(1, FOOTSTEPS + 1):
+        sounds[f"S_Footstep{variant}"] = footstep(variant)
     # Victim cues: the low-shield beep and the rising recharge.
     sounds["S_LowShieldBeep"] = tone(0.09, 880, 880, 0.2, gain=0.6, square=True)
     sounds["S_ShieldRecharge"] = tone(1.0, 300, 1200, 0.6, gain=0.5, attack=0.25)
@@ -383,11 +408,14 @@ M = 100.0
 report_attenuation = make_attenuation("SA_Report", 30 * M, 500 * M)
 impact_attenuation = make_attenuation("SA_Impact", 3 * M, 60 * M)
 casing_attenuation = make_attenuation("SA_Casing", 2 * M, 15 * M)
+footstep_attenuation = make_attenuation("SA_Footstep", 2 * M, 25 * M)
 
 
 def attenuation_for(name):
     if name.startswith("S_RifleReport") or name == "S_GrenadeExplosion":
         return report_attenuation
+    if name.startswith("S_Footstep"):
+        return footstep_attenuation
     return casing_attenuation if name == "S_CasingBounce" else impact_attenuation
 
 

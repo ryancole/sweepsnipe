@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Corpse.h"
+#include "Effects/FootstepComponent.h"
 #include "Effects/ShellCasing.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -114,6 +115,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
 	Grenades = CreateDefaultSubobject<UGrenadeComponent>(TEXT("Grenades"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
+	Footsteps = CreateDefaultSubobject<UFootstepComponent>(TEXT("Footsteps"));
 	ScopeDisplay = CreateDefaultSubobject<UScopeDisplayComponent>(TEXT("ScopeDisplay"));
 	LensReflection = CreateDefaultSubobject<ULensReflectionComponent>(TEXT("LensReflection"));
 }

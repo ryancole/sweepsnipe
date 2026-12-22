@@ -77,6 +77,10 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		Paths.Add(&ThudSound);
 	}
+	for (const FSoftObjectPath& StepSound : Settings.FootstepSounds)
+	{
+		Paths.Add(&StepSound);
+	}
 	for (const FSoftObjectPath* Path : Paths)
 	{
 		USoundBase* Sound = LoadSound(*Path);

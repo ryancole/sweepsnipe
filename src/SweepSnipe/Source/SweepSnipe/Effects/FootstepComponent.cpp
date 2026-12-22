@@ -1,0 +1,122 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Effects/FootstepComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Effects/ShotAudio.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Settings/SweepSnipeSettings.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogFootstep, Log, All);
+
+namespace
+{
+	/**
+	 * Height of the foot bone (the ankle) above the ground: a foot has been picked up above the first and is down again
+	 * below the second. It rests at 7 to 10 and swings through 19 to 40, less when crouched; the heel alone lifting
+	 * doesn't come back below the second.
+	 */
+	constexpr float LiftedHeightCm = 17.f;
+	constexpr float PlantedHeightCm = 12.5f;
+
+	/** Drops slower than this (cm/s) make no landing sound: small steps down, and settling after a spawn. */
+	constexpr float MinLandingSpeed = 200.f;
+
+	/** Stopping drops both feet almost together: steps closer than this are one. Running steps are 0.2 s apart or more. */
+	constexpr double MinStepInterval = 0.12;
+
+	/** Below this speed (cm/s) a foot is only being put down after stopping, which is softer. */
+	constexpr float StoppedSpeed = 50.f;
+	constexpr float StoppedVolume = 0.5f;
+
+	/** How much louder a landing is than a running step. */
+	constexpr float LandingVolume = 1.5f;
+}
+
+UFootstepComponent::UFootstepComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickGroup = TG_PostPhysics; // After the body's pose for this frame.
+}
+
+void UFootstepComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		SetComponentTickEnabled(false);
+	}
+}
+
+void UFootstepComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const UCharacterMovementComponent* Movement = Character ? Character->GetCharacterMovement() : nullptr;
+	const USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
+	if (!Movement || !Body)
+	{
+		return;
+	}
+	if (!Movement->IsMovingOnGround())
+	{
+		// In the air, or dead. The feet start over on landing, which has its own sound.
+		FallSpeed = Movement->IsFalling() ? FMath::Max(-Character->GetVelocity().Z, 0.f) : 0.f;
+		for (FFoot& Foot : Feet)
+		{
+			Foot.bLifted = false;
+		}
+		return;
+	}
+
+	const FVector Ground = Body->GetComponentLocation();
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	float Volume = Character->bIsCrouched ? Settings.FootstepCrouchVolume : 1.f;
+	if (FallSpeed >= MinLandingSpeed)
+	{
+		PlayStep(Ground, Volume * LandingVolume);
+		FallSpeed = 0.f;
+		return;
+	}
+	FallSpeed = 0.f;
+	if (Character->GetVelocity().Size2D() < StoppedSpeed)
+	{
+		Volume *= StoppedVolume;
+	}
+
+	for (FFoot& Foot : Feet)
+	{
+		const FVector Location = Body->GetSocketLocation(Foot.Bone);
+		const float Height = Location.Z - Ground.Z;
+		if (Height > LiftedHeightCm)
+		{
+			Foot.bLifted = true;
+		}
+		else if (Foot.bLifted && Height < PlantedHeightCm)
+		{
+			Foot.bLifted = false;
+			PlayStep(Location, Volume);
+		}
+	}
+}
+
+void UFootstepComponent::PlayStep(const FVector& Location, float Volume)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Settings.FootstepSounds.IsEmpty() || Now - LastStepTime < MinStepInterval)
+	{
+		return;
+	}
+	LastStepTime = Now;
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	if (Pawn && Pawn->IsLocallyControlled())
+	{
+		Volume *= Settings.FootstepOwnVolume;
+	}
+	const int32 Index = SoundIndex++ % Settings.FootstepSounds.Num();
+	UE_LOG(LogFootstep, Verbose, TEXT("%s step %d at volume %.2f, %.2f s"), *GetNameSafe(GetOwner()), Index + 1, Volume, Now);
+	ShotAudio::PlayAt(GetWorld(), Settings.FootstepSounds[Index], Location, Volume, FMath::FRandRange(0.95f, 1.05f));
+}
