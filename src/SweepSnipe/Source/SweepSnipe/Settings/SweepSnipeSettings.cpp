@@ -39,7 +39,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 		MakeMap(TEXT("/Game/Maps/Basin.Basin"), NSLOCTEXT("SweepSnipeMaps", "Basin", "Basin"), NSLOCTEXT("SweepSnipeMaps", "BasinDetail", "Two bases, a ridge and a colonnade"), true),
 	};
 
-	CharacterMesh = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));
 	IdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));
 	MoveBlendSpace = FSoftObjectPath(TEXT("/Game/SweepSnipe/Animation/BS_Rifle_Move.BS_Rifle_Move"));
 	FallAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jump/MM_Rifle_Jump_Fall_Loop.MM_Rifle_Jump_Fall_Loop"));
@@ -67,9 +67,9 @@ USweepSnipeSettings::USweepSnipeSettings()
 	LowShieldWarningSound = Sound(TEXT("S_LowShieldBeep"));
 	ShieldRechargeSound = Sound(TEXT("S_ShieldRecharge"));
 
-	// Defaults fit the UE5 mannequin (Manny) skeleton. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
+	// Defaults fit the UE5 mannequin (Manny) skeleton, and the head fits SKM_Soldier's helmet. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
 	DamageSections = {
-		MakeSection(TEXT("Head"), EDamageSection::Head, TEXT("head"), FVector(6.f, 2.f, 0.f), NAME_None, FVector(15.f, 2.f, 0.f), 11.f),
+		MakeSection(TEXT("Head"), EDamageSection::Head, TEXT("head"), FVector(6.f, 2.5f, 0.f), NAME_None, FVector(13.5f, 2.5f, 0.f), 13.f),
 		MakeSection(TEXT("Neck"), EDamageSection::Body, TEXT("neck_01"), FVector::ZeroVector, TEXT("head"), FVector::ZeroVector, 7.f),
 		MakeSection(TEXT("Torso"), EDamageSection::Body, TEXT("pelvis"), FVector(0.f, 0.f, 0.f), TEXT("spine_05"), FVector(5.f, 0.f, 0.f), 18.f),
 		MakeSection(TEXT("UpperArmL"), EDamageSection::Limb, TEXT("upperarm_l"), FVector::ZeroVector, TEXT("lowerarm_l"), FVector::ZeroVector, 6.f),

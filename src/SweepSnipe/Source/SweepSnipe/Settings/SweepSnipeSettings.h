@@ -336,6 +336,10 @@ public:
 
 	// ---- Content (no logic, just which assets to show) ----
 
+	/**
+	 * The body of players and dummies. It must use the mannequin's skeleton and rest pose, which the animations and damage
+	 * sections are made for. Modelled by scripts/blender/create_soldier.py and imported by scripts/editor/create_soldier.py.
+	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.SkeletalMesh"))
 	FSoftObjectPath CharacterMesh;
 
