@@ -16,11 +16,28 @@ namespace
 		Def.Radius = Radius;
 		return Def;
 	}
+
+	FPlayableMap MakeMap(const TCHAR* Path, const FText& DisplayName, const FText& Description, bool bDuel)
+	{
+		FPlayableMap Map;
+		Map.Map = FSoftObjectPath(Path);
+		Map.DisplayName = DisplayName;
+		Map.Description = Description;
+		Map.bDuel = bDuel;
+		return Map;
+	}
 }
 
 USweepSnipeSettings::USweepSnipeSettings()
 {
 	ZoomLevels = { 4.f, 9.f };
+
+	MainMenuMap = FSoftObjectPath(TEXT("/Game/Maps/MainMenu.MainMenu"));
+	Maps = {
+		MakeMap(TEXT("/Game/Maps/Range.Range"), NSLOCTEXT("SweepSnipeMaps", "Range", "Range"), NSLOCTEXT("SweepSnipeMaps", "RangeDetail", "Targets at every distance"), false),
+		MakeMap(TEXT("/Game/Maps/Duel.Duel"), NSLOCTEXT("SweepSnipeMaps", "Duel", "Arena"), NSLOCTEXT("SweepSnipeMaps", "DuelDetail", "A walled lane with pillars and low cover"), true),
+		MakeMap(TEXT("/Game/Maps/Basin.Basin"), NSLOCTEXT("SweepSnipeMaps", "Basin", "Basin"), NSLOCTEXT("SweepSnipeMaps", "BasinDetail", "Two bases, a ridge and a colonnade"), true),
+	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
 	IdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));

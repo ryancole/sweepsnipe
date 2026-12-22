@@ -23,6 +23,10 @@
 .EXAMPLE
     .\scripts\launch.ps1 -Duel -Map /Game/Maps/Basin
     A 1v1 duel on the Basin map.
+
+.EXAMPLE
+    .\scripts\launch.ps1 -Menu
+    The game as a player starts it: one client at the main menu and no server. -Clients 2 opens two, to host and join.
 #>
 [CmdletBinding()]
 param(
@@ -44,6 +48,9 @@ param(
 
     # Play a duel: the duel map and two clients, unless -Map or -Clients say otherwise.
     [switch] $Duel,
+
+    # Start clients at the main menu, with no server.
+    [switch] $Menu,
 
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
     [string] $EngineDir
@@ -99,21 +106,26 @@ if (-not (Test-Path $GameModule)) {
 $NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False'
 
 Write-Host "Engine:  $EngineDir"
-Write-Host "Server:  $Map on port $Port"
-$Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
-    "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer
-)
+$Server = $null
+if (-not $Menu) {
+    Write-Host "Server:  $Map on port $Port"
+    $Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
+        "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer
+    )
 
-# Give the server a head start so clients don't time out while it loads the map.
-Start-Sleep -Seconds 5
+    # Give the server a head start so clients don't time out while it loads the map.
+    Start-Sleep -Seconds 5
+}
 
 $ClientProcesses = @()
 for ($Index = 0; $Index -lt $Clients; $Index++) {
     $WinX = 40 + 60 * $Index
     $WinY = 40 + 60 * $Index
-    Write-Host "Client $($Index + 1): connecting to 127.0.0.1:$Port"
+    # Named explicitly: without a map or address the engine opens the default map, which is the menu.
+    $Target = if ($Menu) { '/Game/Maps/MainMenu' } else { "127.0.0.1:$Port" }
+    Write-Host "Client $($Index + 1): $Target"
     $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList @(
-        "`"$ProjectFile`"", "127.0.0.1:$Port", '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
+        "`"$ProjectFile`"", $Target, '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
         "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash', $NoMcpServer
     )
 }

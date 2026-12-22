@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "SweepSnipePlayerController.generated.h"
 
+class SPauseMenu;
 class USweepSnipeInput;
 
 UCLASS()
@@ -22,8 +23,16 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void SetupInputComponent() override;
 
 private:
+	void OpenMenu();
+	void CloseMenu();
+	void RemoveMenuWidget();
+
+	TSharedPtr<SPauseMenu> Menu;
+
 	UPROPERTY(Transient)
 	mutable TObjectPtr<USweepSnipeInput> InputConfig;
 };

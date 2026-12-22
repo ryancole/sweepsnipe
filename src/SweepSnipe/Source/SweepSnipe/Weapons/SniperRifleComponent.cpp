@@ -258,7 +258,10 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	LastFireTick = TickIndex;
-	--MagazineAmmo; // Predicted; the server's value replaces it.
+	if (!GetOwner()->HasAuthority())
+	{
+		--MagazineAmmo; // Predicted; the server's value replaces it. Offline or hosting, Server_Fire below takes the round.
+	}
 
 	FShotRequest Request;
 	Request.ShotId = NextShotId++;

@@ -69,10 +69,7 @@ void UVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 			PushReplicated();
 		}
 	}
-	else
-	{
-		TickShieldCues(DeltaTime);
-	}
+	TickShieldCues(DeltaTime); // Only does anything for the local player, who may also be the server.
 }
 
 void UVitalsComponent::TickShieldCues(float DeltaTime)

@@ -1,0 +1,86 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "UI/MenuStyle.h"
+#include "Styling/CoreStyle.h"
+#include "Styling/SlateTypes.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+
+using namespace SweepSnipe;
+
+FSlateFontInfo MenuStyle::Font(int32 Size, bool bBold)
+{
+	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
+}
+
+const FSlateBrush* MenuStyle::White()
+{
+	return FCoreStyle::Get().GetBrush(TEXT("GenericWhiteBox"));
+}
+
+namespace
+{
+	/** A button without Slate's focus outline: the row shows focus itself. */
+	class SPlainButton : public SButton
+	{
+	public:
+		virtual const FSlateBrush* GetFocusBrush() const override { return nullptr; }
+	};
+}
+
+void SMenuButton::Construct(const FArguments& InArgs)
+{
+	OnClicked = InArgs._OnClicked;
+
+	auto LitColor = [this](const FLinearColor& Lit, const FLinearColor& Unlit)
+	{
+		return TAttribute<FSlateColor>::CreateLambda([this, Lit, Unlit]() { return FSlateColor(IsLit() ? Lit : Unlit); });
+	};
+
+	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(22)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Text))
+		];
+	if (!InArgs._Detail.IsEmpty())
+	{
+		Lines->AddSlot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text(InArgs._Detail).Font(MenuStyle::Font(12, false)).ColorAndOpacity(LitColor(MenuStyle::Text, MenuStyle::Dim))
+		];
+	}
+
+	ChildSlot
+	[
+		SAssignNew(Button, SPlainButton)
+		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+		.ContentPadding(FMargin(0.f, 7.f))
+		.OnClicked_Lambda([this]()
+		{
+			OnClicked.ExecuteIfBound();
+			return FReply::Handled();
+		})
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(4.f)
+				[
+					SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(LitColor(MenuStyle::Accent, FLinearColor::Transparent))
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(16.f, 2.f, 0.f, 2.f)
+			[
+				Lines
+			]
+		]
+	];
+}
+
+bool SMenuButton::IsLit() const
+{
+	return Button.IsValid() && (Button->IsHovered() || Button->HasAnyUserFocus().IsSet());
+}

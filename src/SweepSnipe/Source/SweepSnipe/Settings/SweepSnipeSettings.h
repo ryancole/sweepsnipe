@@ -53,6 +53,26 @@ struct FDamageSectionDef
 	float Radius = 10.f;
 };
 
+/** A level the main menu offers. */
+USTRUCT(BlueprintType)
+struct FPlayableMap
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Map")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, Category = "Map")
+	FText Description;
+
+	UPROPERTY(EditAnywhere, Category = "Map", meta = (AllowedClasses = "/Script/Engine.World"))
+	FSoftObjectPath Map;
+
+	/** A duel map to host, rather than one to practise on alone. */
+	UPROPERTY(EditAnywhere, Category = "Map")
+	bool bDuel = false;
+};
+
 /**
  * All gameplay tuning for Sweep Snipe. Speeds and ranges are in Halo world units (wu), converted with CmPerWorldUnit.
  * Lives in Config/DefaultGame.ini under [/Script/SweepSnipe.SweepSnipeSettings].
@@ -249,6 +269,23 @@ public:
 	/** How long the result shows before a new match starts. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelMatchOverSeconds = 8.f;
+
+	// ---- Menu and loading ----
+
+	/** The main menu level. Must also be the project's Game Default Map, where the engine goes after a disconnect. */
+	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (AllowedClasses = "/Script/Engine.World"))
+	FSoftObjectPath MainMenuMap;
+
+	/** Levels the main menu offers, in order. Add new ones to MapsToCook in DefaultGame.ini too. */
+	UPROPERTY(Config, EditAnywhere, Category = "Menu")
+	TArray<FPlayableMap> Maps;
+
+	/** The loading screen stays at least this long, so quick loads don't flash it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (ClampMin = "0", Units = "s"))
+	float LoadingScreenMinSeconds = 0.75f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (ClampMin = "0", Units = "s"))
+	float LoadingScreenFadeSeconds = 0.25f;
 
 	// ---- Penetration ----
 

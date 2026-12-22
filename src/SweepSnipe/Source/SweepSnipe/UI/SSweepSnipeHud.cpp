@@ -2,10 +2,12 @@
 
 #include "UI/SSweepSnipeHud.h"
 #include "Combat/VitalsComponent.h"
+#include "Engine/GameInstance.h"
 #include "Fonts/FontMeasure.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Game/SweepSnipeGameState.h"
+#include "Game/SweepSnipeTravelSubsystem.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Rendering/DrawElements.h"
@@ -88,6 +90,10 @@ namespace
 		case SweepSnipe::EDuelPhase::WaitingForPlayers:
 			DrawCenteredText(Out, Layer, Geometry, bHasOpponent ? TEXT("Starting") : TEXT("Waiting for an opponent"), CenterX, MessageY, 26, Text);
 			DrawCenteredText(Out, Layer, Geometry, TEXT("Warm-up: kills don't count"), CenterX, MessageY + 40.0, 16, Text);
+			if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(PC.GetGameInstance()); Travel && !Travel->GetHostAddress().IsEmpty())
+			{
+				DrawCenteredText(Out, Layer, Geometry, TEXT("Opponents join at ") + Travel->GetHostAddress(), CenterX, MessageY + 66.0, 16, Text);
+			}
 			break;
 		case SweepSnipe::EDuelPhase::Countdown:
 			DrawCenteredText(Out, Layer, Geometry, FString::Printf(TEXT("Round starts in %d"), FMath::Max(Seconds, 1)), CenterX, MessageY, 30, Text);
