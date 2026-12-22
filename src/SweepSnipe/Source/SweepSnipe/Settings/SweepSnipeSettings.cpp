@@ -69,6 +69,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	GrenadeStickSound = Sound(TEXT("S_GrenadeStick"));
 	GrenadeFuseSound = Sound(TEXT("S_GrenadeFuse"));
 	GrenadeExplosionSound = Sound(TEXT("S_GrenadeExplosion"));
+	GrenadePickupSound = Sound(TEXT("S_GrenadePickup"));
 	LowShieldWarningSound = Sound(TEXT("S_LowShieldBeep"));
 	ShieldRechargeSound = Sound(TEXT("S_ShieldRecharge"));
 

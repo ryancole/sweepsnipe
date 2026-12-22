@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/GrenadePickup.h"
 #include "Weapons/StickyGrenade.h"
 
 using namespace SweepSnipe;
@@ -171,7 +172,9 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 
 void ASweepSnipeDuelGameMode::RespawnDuelists()
 {
-	AStickyGrenade::RemoveAll(*GetWorld()); // None carry over into the next round.
+	// Every round starts with the same grenades: none lying armed, every pickup in place.
+	AStickyGrenade::RemoveAll(*GetWorld());
+	AGrenadePickup::RestoreAll(*GetWorld());
 
 	TArray<APlayerController*> Duelists;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)

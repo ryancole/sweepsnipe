@@ -4,7 +4,8 @@ A thrown grenade that sticks to players and bounces off everything else. It play
 
 ## Rules
 
-- **Two per spawn.** No pickups yet, so they come back only on respawning.
+- **Two per spawn, two at most.**
+- **Pickups on the map** give one each to a player with room, by walking over them. Each comes back 30 s after it's taken (5 s on the range), and every one is back for each new round of a duel. If two players reach one together, the closer gets it. They glow steadily; a thrown grenade pulses.
 - **E throws.** It drops you out of the scope and keeps your hands off the rifle for 0.8 s; the grenade leaves the hand 0.25 s in. Not while reloading, dead, or in a phase of the match where firing isn't allowed.
 - **Sticks to anything with damage sections** (players and dummies), at the point it touched, and moves with that body part. Never to the thrower, and never to the world.
 - **Bounces** off world geometry, then slides to a stop.
@@ -29,5 +30,7 @@ The fuse and radii come from the brief for this feature (second-hand Halo 3 figu
 - `AStickyGrenade` is the replicated grenade. The server decides every bounce, stick and explosion and sends its state only when one happens; clients run the same steps in between, and ease out any difference. A client that sees a grenade touch a player holds it there for a few ticks until the server confirms.
 - **No rewinding.** Unlike a bullet, the grenade itself comes from the server, so the thrower sees it and its target equally late: what they see meet, meets.
 - `UGrenadeComponent` holds the count and throws. **The throw hides the latency:** the thrower's screen starts it at once, and the server takes the round trip out of the 0.25 s before release, so the grenade appears on time up to that much ping. The server launches it from its own view of the thrower, so clients send no positions.
+
+`AGrenadePickup` is the pickup. `scripts/editor/place_grenade_pickups.py` places them on the maps: fair to both ends in the duel maps, some near cover on each side and some contested in the middle. Its positions are initial values, to tune by play.
 
 The look (a glowing orange ball, `scripts/editor/create_grenade_material.py`) and sounds (`scripts/editor/create_placeholder_audio.py`) are placeholders. There's no third-person throw animation yet: others see and hear only the grenade.

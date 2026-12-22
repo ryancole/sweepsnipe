@@ -144,6 +144,23 @@ void UGrenadeComponent::Release()
 	AStickyGrenade::Throw(*GetWorld(), Pawn, Start, Velocity);
 }
 
+bool UGrenadeComponent::HasRoom() const
+{
+	const UVitalsComponent* Vitals = GetOwner()->FindComponentByClass<UVitalsComponent>();
+	return Count < USweepSnipeSettings::Get().MaxGrenades && (!Vitals || !Vitals->IsDead());
+}
+
+void UGrenadeComponent::PickUp()
+{
+	++Count;
+	Client_PickedUp();
+}
+
+void UGrenadeComponent::Client_PickedUp_Implementation()
+{
+	ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().GrenadePickupSound);
+}
+
 void UGrenadeComponent::ConfirmHit(bool bKilled)
 {
 	Client_HitConfirmed(bKilled);

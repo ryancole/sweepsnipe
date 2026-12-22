@@ -31,6 +31,11 @@ public:
 
 	int32 GetCount() const { return Count; }
 
+	/** Server: alive, and carrying fewer than the most allowed. */
+	bool HasRoom() const;
+	/** Server: take one off the ground. */
+	void PickUp();
+
 	/** Hands busy throwing, so the rifle can't be used. Known to the owning client and the server. */
 	bool IsThrowing() const;
 	/** The same on the server, a little lenient about when the throw ends, for checking requests. */
@@ -57,6 +62,9 @@ private:
 
 	UFUNCTION(Client, Unreliable)
 	void Client_HitConfirmed(bool bKilled);
+
+	UFUNCTION(Client, Unreliable)
+	void Client_PickedUp();
 
 	UPROPERTY(Replicated)
 	int32 Count = 0;

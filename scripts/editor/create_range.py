@@ -1,6 +1,7 @@
 """Build the greybox shooting range map (/Game/Maps/Range) in the Unreal Editor.
 
-Run inside the editor (Python). Re-running rebuilds the map from scratch. No logic is placed in the map: it holds
+Run inside the editor (Python). Re-running rebuilds the map from scratch; run place_grenade_pickups.py after it.
+No logic is placed in the map: it holds
 geometry, lights, a player start and ASweepSnipeDummy actors configured through their C++ properties.
 Distances: 1 wu = 304.8 cm; the rifle's hitscan range is 80 wu (~244 m).
 """

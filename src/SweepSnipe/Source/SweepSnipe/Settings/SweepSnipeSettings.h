@@ -156,6 +156,18 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
 	int32 GrenadesAtSpawn = 2;
 
+	/** The most a player can carry; pickups are left on the ground beyond this. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	int32 MaxGrenades = 2;
+
+	/** Before a pickup that was taken comes back. A pickup can have its own time, and all come back for a duel's next round. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
+	float GrenadePickupRespawnSeconds = 30.f;
+
+	/** A pickup is taken when a player's middle is within this distance of it, measured along the ground. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "cm"))
+	float GrenadePickupReachCm = 80.f;
+
 	/** From sticking or coming to rest to the explosion. */
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
 	float GrenadeFuseSeconds = 3.f;
@@ -606,6 +618,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath GrenadeExplosionSound;
+
+	/** Taking a grenade off the ground (taker only). */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath GrenadePickupSound;
 
 	/** The shooter also hears their hits, 2D at this volume, however far away the target is. 0 turns it off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))

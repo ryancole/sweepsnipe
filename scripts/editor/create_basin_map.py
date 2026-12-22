@@ -1,6 +1,7 @@
 """Build the greybox Basin map (/Game/Maps/Basin) in the Unreal Editor.
 
-Run inside the editor (Python). Re-running rebuilds the map from scratch. No logic is placed in the map: it holds
+Run inside the editor (Python). Re-running rebuilds the map from scratch; run place_grenade_pickups.py after it.
+No logic is placed in the map: it holds
 geometry, lights and two player starts tagged Slot0 and Slot1, and its World Settings select ASweepSnipeDuelGameMode.
 
 An original two-base arena, 120 m x 70 m, mirrored across x = 0 so both bases match. Each base is a raised platform

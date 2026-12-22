@@ -11,8 +11,11 @@
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Player/SweepSnipeCharacter.h"
 #include "Range/SweepSnipeDummy.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/GrenadeComponent.h"
+#include "Weapons/GrenadePickup.h"
 #include "Weapons/StickyGrenade.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -259,6 +262,44 @@ bool FSweepSnipeGrenadeWorldTest::RunTest(const FString& Parameters)
 		Test.Run(1.4f);
 		TestTrue(TEXT("Exploded on the first fuse"), Grenade->GetPhase() == EGrenadePhase::Exploded);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadePickupTest, "SweepSnipe.Grenades.Pickup", TestFlags)
+bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
+{
+	USweepSnipeSettings& Settings = *GetMutableDefault<USweepSnipeSettings>();
+	const TGuardValue<int32> AtSpawn(Settings.GrenadesAtSpawn, 1);
+	const TGuardValue<int32> Most(Settings.MaxGrenades, 2);
+	const TGuardValue<float> Respawn(Settings.GrenadePickupRespawnSeconds, 2.f);
+
+	FTestWorld Test;
+	ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	AGrenadePickup* Pickup = Test.World->SpawnActor<AGrenadePickup>(FVector(300, 0, 9), FRotator::ZeroRotator);
+	Test.Run(0.3f);
+	TestTrue(TEXT("Out of reach"), Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 1);
+
+	Player->SetActorLocation(FVector(250, 0, 500));
+	Test.Run(0.3f);
+	TestTrue(TEXT("Not from above"), Pickup->IsAvailable());
+
+	Player->SetActorLocation(FVector(250, 0, 91));
+	Test.Run(0.3f);
+	TestTrue(TEXT("Taken"), !Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 2);
+	Test.Run(1.f);
+	TestFalse(TEXT("Not back yet"), Pickup->IsAvailable());
+	Test.Run(1.5f);
+	TestTrue(TEXT("Back, and left alone by a full player"), Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 2);
+
+	Settings.MaxGrenades = 3;
+	VitalsOf(Player)->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector);
+	Test.Run(0.3f);
+	TestTrue(TEXT("The dead take nothing"), Pickup->IsAvailable());
+	VitalsOf(Player)->ResetVitals();
+	Test.Run(0.3f);
+	TestTrue(TEXT("Taken with room again, without moving"), !Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 3);
+	AGrenadePickup::RestoreAll(*Test.World);
+	TestTrue(TEXT("A new round puts it back"), Pickup->IsAvailable());
 	return true;
 }
 

@@ -1,6 +1,7 @@
 """Build the greybox 1v1 duel map (/Game/Maps/Duel) in the Unreal Editor.
 
-Run inside the editor (Python). Re-running rebuilds the map from scratch. No logic is placed in the map: it holds
+Run inside the editor (Python). Re-running rebuilds the map from scratch; run place_grenade_pickups.py after it.
+No logic is placed in the map: it holds
 geometry, lights and two player starts tagged Slot0 and Slot1 (one per duelist), and its World Settings select
 ASweepSnipeDuelGameMode, which reads those tags.
 

@@ -66,7 +66,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.NearMissSound, &Settings.WorldImpactSound, &Settings.RicochetSound, &Settings.ShieldHitSound,
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
 		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,
-		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound,
+		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound, &Settings.GrenadePickupSound,
 	};
 	for (const FSoftObjectPath* Path : Paths)
 	{

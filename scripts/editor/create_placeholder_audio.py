@@ -140,6 +140,8 @@ def make_sounds():
     sounds["S_GrenadeFuse"] = fuse[:int(3.0 * RATE)]
     # Explosion: a crack, a deep falling thump and a rumbling tail.
     sounds["S_GrenadeExplosion"] = mix(high_pass(noise(0.1, 0.02), 0.8), tone(0.9, 110, 28, 0.3, gain=1.2), noise(2.0, 0.4, cutoff=0.06, gain=1.5))
+    # Pickup: a clip snapping shut and a short rising chirp.
+    sounds["S_GrenadePickup"] = mix(click(0.8), offset(click(0.6), 0.06), offset(tone(0.12, 500, 900, 0.06, gain=0.4), 0.05))
     return sounds
 
 
