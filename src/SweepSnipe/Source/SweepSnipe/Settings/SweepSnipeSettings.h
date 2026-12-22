@@ -317,6 +317,50 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (ClampMin = "0"))
 	float ScopeFeedRange = 30000.f;
 
+	// ---- Shot trail ----
+	// A chain of separate smoke sprites along the bullet's path. Up close they overlap into a line; each fades on its
+	// own clock, so the line breaks into pieces as it goes. Initial values, to tune by eye.
+
+	/** Distance between sprites. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "5", Units = "cm"))
+	float TrailSpacingCm = 80.f;
+
+	/** Length of each sprite along the path. Longer than the spacing, so neighbours overlap. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "1", Units = "cm"))
+	float TrailSpriteLengthCm = 120.f;
+
+	/** Width of each sprite. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0.1", Units = "cm"))
+	float TrailSpriteWidthCm = 5.f;
+
+	/** Unevenness along the path, as a fraction of the spacing. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", ClampMax = "1"))
+	float TrailSpacingJitter = 0.2f;
+
+	/** Unevenness across the path: the slight kinks in the line. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
+	float TrailOffsetJitterCm = 0.6f;
+
+	/** Average time a sprite takes to fade out, linearly. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0.05", Units = "s"))
+	float TrailLifetimeSeconds = 1.5f;
+
+	/** How much each sprite's lifetime varies either way. 0 fades the whole trail evenly. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", ClampMax = "0.95"))
+	float TrailLifetimeVariation = 0.35f;
+
+	/** Opacity of a fresh sprite. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", ClampMax = "1"))
+	float TrailOpacity = 0.6f;
+
+	/** Sprites get softer edges past this distance, and again each time it doubles. Zooming in counts as closer. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
+	float TrailLodDistanceCm = 1500.f;
+
+	/** Far sprites never get thinner on screen than this. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0"))
+	float TrailMinWidthPixels = 2.f;
+
 	// ---- Audio ----
 	// Cues the world hears play at their location, with each sound's own attenuation. The shooter's own rifle
 	// sounds and the victim's shield cues play 2D. Placeholders come from scripts/editor/create_placeholder_audio.py.

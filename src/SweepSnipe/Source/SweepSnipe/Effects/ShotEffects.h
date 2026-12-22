@@ -21,9 +21,6 @@ public:
 
 	void Setup(UStaticMesh* Mesh, const FLinearColor& Color, float InLifetime, bool bShrinkWidthOnly, float LightIntensity);
 
-	/** A trail segment: keeps its length, fades out through the material's Opacity and widens by WidthGrowth times. */
-	void SetupTrail(UStaticMesh* Mesh, UMaterialInterface* TrailMaterial, const FLinearColor& Color, float InLifetime, float InStartOpacity, float InWidthGrowth);
-
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -41,9 +38,6 @@ private:
 	float Age = 0.f;
 	float StartLightIntensity = 0.f;
 	bool bShrinkWidthOnly = false;
-	bool bTrail = false;
-	float StartOpacity = 1.f;
-	float WidthGrowth = 1.f;
 };
 
 /** Placeholder shot effects. Each does nothing on a dedicated server. */
@@ -53,7 +47,7 @@ namespace ShotEffects
 	SWEEPSNIPE_API FVector MuzzleLocation(const FVector& Origin, const FVector& Direction);
 
 	/**
-	 * A lingering trail along a bullet's path (one segment per pair of points, so it follows ricochets).
+	 * A smoke trail along a bullet's path, ricochets included: a chain of sprites that fade one by one (see ShotTrail.h).
 	 * With bFromMuzzle, Path[0] is the shooter's eye and the trail starts at the muzzle instead.
 	 */
 	SWEEPSNIPE_API void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, bool bFromMuzzle);

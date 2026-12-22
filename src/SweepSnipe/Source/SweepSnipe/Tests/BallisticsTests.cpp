@@ -4,6 +4,7 @@
 #include "Combat/CombatCues.h"
 #include "Combat/ShotSimulation.h"
 #include "Combat/Vitals.h"
+#include "Effects/ShotTrailMath.h"
 #include "Misc/AutomationTest.h"
 #include "Settings/SweepSnipeSettings.h"
 
@@ -502,6 +503,52 @@ bool FSweepSnipeAudioCuesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A new recharge after another hit"), Tracker.Update(0.25f, false, 0.1f, Low, Interval).bRechargeStarted);
 	Tracker.Update(0.f, true, 0.1f, Low, Interval);
 	TestFalse(TEXT("Respawning with a full shield isn't a recharge"), Tracker.Update(1.f, false, 0.1f, Low, Interval).bRechargeStarted);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeShotTrailTest, "SweepSnipe.Effects.ShotTrail", TestFlags)
+bool FSweepSnipeShotTrailTest::RunTest(const FString& Parameters)
+{
+	using namespace SweepSnipe::ShotTrail;
+
+	FParams Params;
+	FRandomStream Random(1);
+	const FVector Start(1000.f, 0.f, 0.f);
+	const TArray<FVector> Path = { Start, Start + FVector(8000.f, 0.f, 0.f), Start + FVector(8000.f, 4000.f, 0.f) };
+	const TArray<FPuff> Puffs = BuildPuffs(Path, Params, Random);
+	TestEqual(TEXT("One sprite per spacing, over both legs"), Puffs.Num(), 150);
+
+	bool bInside = true;
+	float LargestGap = 0.f;
+	float MinLife = UE_BIG_NUMBER;
+	float MaxLife = 0.f;
+	for (int32 Index = 0; Index < Puffs.Num(); ++Index)
+	{
+		const FPuff& Puff = Puffs[Index];
+		bInside &= Puff.Position.X + Puff.Axis.X * Puff.HalfLength < 8001.f && Puff.Position.Y + Puff.Axis.Y * Puff.HalfLength < 4001.f;
+		if (Index > 0 && Puff.Axis.Equals(Puffs[Index - 1].Axis))
+		{
+			LargestGap = FMath::Max(LargestGap, (Puff.Position - Puffs[Index - 1].Position).Size());
+		}
+		MinLife = FMath::Min(MinLife, Puff.LifetimeSeconds);
+		MaxLife = FMath::Max(MaxLife, Puff.LifetimeSeconds);
+	}
+	TestTrue(TEXT("Sprites stop at the walls"), bInside);
+	TestTrue(TEXT("A fresh trail has no gaps"), LargestGap < Params.LengthCm);
+	TestTrue(TEXT("Sprites fade at different times"), MaxLife - MinLife > 0.5f * Params.LifetimeSeconds);
+	TestTrue(TEXT("The far end starts fading later"), Puffs.Last().FadeDelaySeconds > Puffs[0].FadeDelaySeconds);
+
+	FPuff Puff;
+	Puff.LifetimeSeconds = 1.f;
+	constexpr float Step = 1.f / 30.f;
+	TestNearlyEqual(TEXT("Fully visible at first"), PuffAlpha(Puff, 0.f, Step), 1.f, 0.001f);
+	TestNearlyEqual(TEXT("Linear: half at half its life"), PuffAlpha(Puff, 0.5f, Step), 0.5f, 0.001f);
+	TestNearlyEqual(TEXT("Holds between 30 Hz steps"), PuffAlpha(Puff, 0.52f, Step), 0.5f, 0.001f);
+	TestEqual(TEXT("Gone at the end"), PuffAlpha(Puff, 1.01f, Step), 0.f);
+
+	TestEqual(TEXT("Sharp up close"), LodSoftness(100.f, 2500.f), 0.f);
+	TestTrue(TEXT("Softer in steps with distance"), LodSoftness(3000.f, 2500.f) < LodSoftness(6000.f, 2500.f));
+	TestEqual(TEXT("Softest far away"), LodSoftness(100000.f, 2500.f), 1.f);
 	return true;
 }
 
