@@ -1,32 +1,31 @@
-"""Build the rifle's content in /Game/SweepSnipe/Weapons: the mesh SM_Rifle and its materials.
+"""Import the rifle into /Game/SweepSnipe/Weapons: the mesh SM_Rifle, its textures and its materials.
 
-Run inside the editor (Python). Re-running rebuilds everything. No logic: UScopeDisplayComponent (C++) drives the screen.
+Run inside the editor (Python), after scripts/blender/create_rifle.py has written the files in etc/art/rifle.
+Re-running rebuilds everything. No logic: UScopeDisplayComponent and ULensReflectionComponent (C++) drive the screen
+and the glass.
 
-- SM_Rifle: an original heavy anti-materiel rifle built from basic shapes and merged into one mesh. Forward is +X, up
-  is +Z, the origin is the grip and the scale is real (about 1.9 m long). Long barrel with a slotted muzzle brake,
-  folded bipod, box magazine ahead of the grip, big scope, and a boxy display housing beside the eyepiece whose rear
-  face is the thermal screen. Slots: Body, Trim and Screen.
-- M_RifleBody / M_RifleTrim: plain lit paint (dark body, lighter metal).
+- SM_Rifle: forward is +X, up is +Z, the origin is the grip and the scale is real. Slots: Body, Metal, Polymer, Marking,
+  Screen and Lens.
+- M_Rifle: the painted, metal and polymer surfaces, with an instance per slot (MI_Rifle*). T_Rifle_Mask gives it
+  occlusion (R), worn edges (G) and grain (B); T_Rifle_Normal the fine surface texture.
+- M_RifleLens: the scope's glass. For the player holding the rifle it shows the texture parameter Reflection (a capture
+  looking backward), mirrored and bent by the lens's curve. Without one it's a dark coated mirror the renderer reflects in.
 - M_RifleScreen: the screen. Unlit green phosphor look: shows the texture parameter Feed (the thermal capture) with a
   pixel grid, scanlines and a vignette. With no feed (others' rifles) it shows a faint idle glow.
 - M_ThermalFeed: post-process material for the capture. Characters (custom stencil 1) are hot; the world is cold,
   shaded a little by surface angle and fading with distance, so the room reads without washing the targets out.
 """
 
-import math
+import os
 
 import unreal
 
 FOLDER = "/Game/SweepSnipe/Weapons"
-CUBE = "/Engine/BasicShapes/Cube.Cube"
-CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
-PLANE = "/Engine/BasicShapes/Plane.Plane"
-BUILD_ORIGIN = unreal.Vector(0, 0, 100000)  # Out of the way while building; the merged mesh's pivot.
+SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "rifle"))
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 lib = unreal.MaterialEditingLibrary
 eal = unreal.EditorAssetLibrary
-actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
 def fresh_material(name):
@@ -52,15 +51,165 @@ def custom_node(material, x, y, code, inputs, output_type=unreal.CustomMaterialO
     return node
 
 
-def paint(name, color, metallic, roughness):
-    material, path = fresh_material(name)
-    base = lib.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -400, 0)
-    base.set_editor_property("parameter_name", "Color")
-    base.set_editor_property("default_value", unreal.LinearColor(*color, 1.0))
-    metal = lib.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 200)
-    metal.set_editor_property("r", metallic)
-    rough = lib.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 300)
-    rough.set_editor_property("r", roughness)
+def import_file(file_name, asset_name, pipeline=None):
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", os.path.join(SOURCE, file_name))
+    task.set_editor_property("destination_path", FOLDER)
+    task.set_editor_property("destination_name", asset_name)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", False)
+    if pipeline:
+        override = unreal.InterchangePipelineStackOverride()
+        override.add_pipeline(pipeline)
+        task.set_editor_property("options", override)
+    assets.import_asset_tasks([task])
+    asset = unreal.load_asset(f"{FOLDER}/{asset_name}")
+    if not asset:
+        raise RuntimeError(f"Importing {file_name} made no {asset_name}")
+    return asset
+
+
+def import_texture(name, compression, flip_green=False):
+    texture = import_file(f"{name}.png", name)
+    texture.set_editor_property("srgb", False)
+    texture.set_editor_property("compression_settings", compression)
+    texture.set_editor_property("flip_green_channel", flip_green)
+    texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WEAPON)
+    eal.save_asset(f"{FOLDER}/{name}")
+    return texture
+
+
+def parameter(material, kind, name, default, x, y):
+    node = lib.create_material_expression(material, kind, x, y)
+    node.set_editor_property("parameter_name", name)
+    node.set_editor_property("default_value", default)
+    return node
+
+
+def scalar(material, name, default, x, y):
+    return parameter(material, unreal.MaterialExpressionScalarParameter, name, default, x, y)
+
+
+def color(material, name, default, x, y):
+    return parameter(material, unreal.MaterialExpressionVectorParameter, name, unreal.LinearColor(*default, 1.0), x, y)
+
+
+def rifle_material(mask, normal):
+    material, path = fresh_material("M_Rifle")
+    masks = lib.create_material_expression(material, unreal.MaterialExpressionTextureSample, -1000, 0)
+    masks.set_editor_property("texture", mask)
+    masks.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    grain_normal = lib.create_material_expression(material, unreal.MaterialExpressionTextureSample, -1000, 700)
+    grain_normal.set_editor_property("texture", normal)
+    grain_normal.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    inputs = {
+        "Color": color(material, "Color", (0.05, 0.05, 0.05), -1000, 250),
+        "EdgeColor": color(material, "EdgeColor", (0.3, 0.3, 0.3), -1000, 450),
+        "Metallic": scalar(material, "Metallic", 0.0, -700, 250),
+        "EdgeMetallic": scalar(material, "EdgeMetallic", 1.0, -700, 350),
+        "Roughness": scalar(material, "Roughness", 0.5, -700, 450),
+        "EdgeRoughness": scalar(material, "EdgeRoughness", 0.35, -700, 550),
+        "Wear": scalar(material, "Wear", 1.0, -700, 650),
+        "Specular": scalar(material, "Specular", 0.5, -700, 750),
+    }
+
+    def node(y, code, names, output_type):
+        result = custom_node(material, -350, y, code, ["Mask"] + names, output_type)
+        lib.connect_material_expressions(masks, "RGB", result, "Mask")
+        for name in names:
+            lib.connect_material_expressions(inputs[name], "", result, name)
+        return result
+
+    # Edges wear unevenly: the grain eats into the edge mask.
+    wear = "float worn = saturate(Mask.g * smoothstep(0.35, 0.62, Mask.b) * Wear);"
+    one, three = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    base = node(0, f"{wear}\nreturn lerp(Color.rgb * lerp(0.75, 1.25, Mask.b), EdgeColor.rgb, worn) * lerp(0.45, 1.0, Mask.r);", ["Color", "EdgeColor", "Wear"], three)
+    metal = node(200, f"{wear}\nreturn lerp(Metallic, EdgeMetallic, worn);", ["Metallic", "EdgeMetallic", "Wear"], one)
+    rough = node(400, f"{wear}\nreturn saturate(lerp(Roughness + (Mask.b - 0.5) * 0.35, EdgeRoughness, worn));", ["Roughness", "EdgeRoughness", "Wear"], one)
+    lib.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    lib.connect_material_property(metal, "", unreal.MaterialProperty.MP_METALLIC)
+    lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    lib.connect_material_property(inputs["Specular"], "", unreal.MaterialProperty.MP_SPECULAR)
+    lib.connect_material_property(masks, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    lib.connect_material_property(grain_normal, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    lib.recompile_material(material)
+    eal.save_asset(path)
+    return material
+
+
+def rifle_instance(parent, slot, colors, scalars):
+    name = f"MI_Rifle{slot}"
+    path = f"{FOLDER}/{name}"
+    instance = unreal.load_asset(path) if eal.does_asset_exist(path) else assets.create_asset(
+        name, FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    lib.set_material_instance_parent(instance, parent)
+    for key, value in colors.items():
+        lib.set_material_instance_vector_parameter_value(instance, key, unreal.LinearColor(*value, 1.0))
+    for key, value in scalars.items():
+        lib.set_material_instance_scalar_parameter_value(instance, key, value)
+    lib.update_material_instance(instance)
+    eal.save_asset(path)
+    return instance
+
+
+def lens_material():
+    material, path = fresh_material("M_RifleLens")
+    has = scalar(material, "HasReflection", 0.0, -1300, -200)
+    tan = scalar(material, "ReflectionTan", 2.0, -1300, 200)
+    strength = scalar(material, "ReflectionStrength", 0.4, -700, 500)
+    coating = color(material, "Coating", (0.12, 0.10, 0.26), -700, -300)
+
+    # The capture looks straight back from the eye, so its right is the view's left.
+    reflection = lib.create_material_expression(material, unreal.MaterialExpressionReflectionVectorWS, -1500, 0)
+    to_view = lib.create_material_expression(material, unreal.MaterialExpressionTransform, -1300, 0)
+    to_view.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
+    to_view.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_VIEW)
+    lib.connect_material_expressions(reflection, "", to_view, "")
+    code = "\n".join([
+        "float3 d = float3(-R.x, R.y, max(-R.z, 0.02));",
+        "return saturate(0.5 + 0.5 * float2(d.x, -d.y) / (d.z * Tan));",
+    ])
+    uv = custom_node(material, -1100, 0, code, ["R", "Tan"], unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    lib.connect_material_expressions(to_view, "", uv, "R")
+    lib.connect_material_expressions(tan, "", uv, "Tan")
+    # The far side of the glass throws back a second, fainter picture, upside down.
+    ghost_uv = custom_node(material, -1100, 300, "return saturate(0.5 - (UV - 0.5) * 1.6);", ["UV"], unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    lib.connect_material_expressions(uv, "", ghost_uv, "UV")
+    pictures = []
+    for y, coordinates in ((0, uv), (300, ghost_uv)):
+        sample = lib.create_material_expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -850, y)
+        sample.set_editor_property("parameter_name", "Reflection")
+        sample.set_editor_property("texture", unreal.load_asset("/Engine/EngineResources/Black.Black"))
+        sample.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)  # Matches the default.
+        lib.connect_material_expressions(coordinates, "", sample, "UVs")
+        pictures.append(sample)
+
+    camera = lib.create_material_expression(material, unreal.MaterialExpressionCameraVectorWS, -850, 650)
+    normal = lib.create_material_expression(material, unreal.MaterialExpressionPixelNormalWS, -850, 750)
+    disc = lib.create_material_expression(material, unreal.MaterialExpressionTextureCoordinate, -850, 850)
+    code = "\n".join([
+        "float glancing = pow(1.0 - saturate(dot(normalize(N), Cam)), 3.0);",
+        "float amount = lerp(Strength, 1.0, glancing);",
+        "float3 tint = lerp(float3(0.62, 0.80, 1.0), float3(0.95, 0.72, 1.0), saturate(glancing * 3.0));",  # Coating.
+        "float r = length(UV - 0.5) * 2.0;",
+        "float rim = lerp(0.35, 1.0, smoothstep(1.0, 0.86, r));",  # The barrel's shadow round the edge.
+        "return Has * (Front * tint * amount + Ghost * float3(0.35, 0.25, 0.75) * 0.12) * rim;",
+    ])
+    glass = custom_node(material, -400, 200, code, ["Front", "Ghost", "N", "Cam", "Strength", "UV", "Has"])
+    for source, output, name in ((pictures[0], "RGB", "Front"), (pictures[1], "RGB", "Ghost"), (normal, "", "N"), (camera, "", "Cam"),
+                                 (strength, "", "Strength"), (disc, "", "UV"), (has, "", "Has")):
+        lib.connect_material_expressions(source, output, glass, name)
+    lib.connect_material_property(glass, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    # With the picture, black glass that only adds the sun's glint; without, a tinted mirror.
+    base = custom_node(material, -400, -300, "return Coating.rgb * (1.0 - Has);", ["Coating", "Has"])
+    lib.connect_material_expressions(coating, "", base, "Coating")
+    lib.connect_material_expressions(has, "", base, "Has")
+    metal = custom_node(material, -400, -100, "return 1.0 - Has;", ["Has"], unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    lib.connect_material_expressions(has, "", metal, "Has")
+    rough = lib.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 0)
+    rough.set_editor_property("r", 0.04)
     lib.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
     lib.connect_material_property(metal, "", unreal.MaterialProperty.MP_METALLIC)
     lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -76,11 +225,7 @@ def screen_material():
     feed.set_editor_property("parameter_name", "Feed")
     feed.set_editor_property("texture", unreal.load_asset("/Engine/EngineResources/Black.Black"))
     feed.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)  # Matches the default.
-    texcoord = lib.create_material_expression(material, unreal.MaterialExpressionTextureCoordinate, -1200, 300)
-    # The screen is a plane turned on its side: its U runs up and its V to the right. Turn that into picture space
-    # (u right, v down).
-    uv = custom_node(material, -1000, 300, "return float2(UV.y, 1.0 - UV.x);", ["UV"], unreal.CustomMaterialOutputType.CMOT_FLOAT2)
-    lib.connect_material_expressions(texcoord, "", uv, "UV")
+    uv = lib.create_material_expression(material, unreal.MaterialExpressionTextureCoordinate, -1200, 300)  # Picture space.
     lib.connect_material_expressions(uv, "", feed, "UVs")
     tint = lib.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -800, 400)
     tint.set_editor_property("parameter_name", "Tint")
@@ -147,140 +292,66 @@ def thermal_material():
     return material
 
 
-body = paint("M_RifleBody", (0.045, 0.05, 0.055), 0.3, 0.55)
-trim = paint("M_RifleTrim", (0.2, 0.21, 0.22), 0.9, 0.35)
-screen = screen_material()
+mask = import_texture("T_Rifle_Mask", unreal.TextureCompressionSettings.TC_MASKS)
+normal = import_texture("T_Rifle_Normal", unreal.TextureCompressionSettings.TC_NORMALMAP, flip_green=True)  # Blender's green is up.
+surface = rifle_material(mask, normal)
+materials = {
+    "Body": rifle_instance(surface, "Body", {"Color": (0.040, 0.046, 0.041), "EdgeColor": (0.20, 0.20, 0.19)},
+                           {"Metallic": 0.0, "EdgeMetallic": 0.9, "Roughness": 0.52, "EdgeRoughness": 0.38, "Wear": 0.7}),
+    "Metal": rifle_instance(surface, "Metal", {"Color": (0.085, 0.087, 0.095), "EdgeColor": (0.36, 0.36, 0.37)},
+                            {"Metallic": 1.0, "EdgeMetallic": 1.0, "Roughness": 0.40, "EdgeRoughness": 0.28, "Wear": 0.8}),
+    "Polymer": rifle_instance(surface, "Polymer", {"Color": (0.010, 0.010, 0.011), "EdgeColor": (0.022, 0.022, 0.024)},
+                              {"Metallic": 0.0, "EdgeMetallic": 0.0, "Roughness": 0.78, "EdgeRoughness": 0.6, "Wear": 0.6, "Specular": 0.3}),
+    "Marking": rifle_instance(surface, "Marking", {"Color": (0.42, 0.42, 0.38), "EdgeColor": (0.42, 0.42, 0.38)},
+                              {"Metallic": 0.0, "EdgeMetallic": 0.0, "Roughness": 0.6, "EdgeRoughness": 0.6, "Wear": 0.0}),
+    "Screen": screen_material(),
+    "Lens": lens_material(),
+}
 thermal_material()
 
-cube = unreal.load_asset(CUBE)
-cylinder = unreal.load_asset(CYLINDER)
-plane = unreal.load_asset(PLANE)
-parts = []
-
-
-def part(mesh, material, center, scale, rotation=(0, 0, 0)):
-    """Places a basic shape (100 cm) relative to the rifle's origin. rotation is (pitch, yaw, roll) in degrees."""
-    pitch, yaw, roll = rotation
-    location = unreal.Vector(BUILD_ORIGIN.x + center[0], BUILD_ORIGIN.y + center[1], BUILD_ORIGIN.z + center[2])
-    actor = actors.spawn_actor_from_class(unreal.StaticMeshActor, location, unreal.Rotator(roll, pitch, yaw))
-    comp = actor.static_mesh_component
-    comp.set_static_mesh(mesh)
-    comp.set_material(0, material)
-    actor.set_actor_scale3d(unreal.Vector(*[s / 100.0 for s in scale]))
-    parts.append(actor)
-
-
-def box(material, x, y, z, rotation=(0, 0, 0)):
-    """A box from its extents in cm: x, y and z are (min, max)."""
-    part(cube, material, [(a + b) / 2 for a, b in (x, y, z)], [b - a for a, b in (x, y, z)], rotation)
-
-
-def rod_x(material, x, radius, y=0.0, z=0.0):
-    """A cylinder along X from x[0] to x[1]."""
-    part(cylinder, material, ((x[0] + x[1]) / 2, y, z), (2 * radius, 2 * radius, x[1] - x[0]), (90, 0, 0))
-
-
-def rod_y(material, y, radius, x=0.0, z=0.0):
-    part(cylinder, material, (x, (y[0] + y[1]) / 2, z), (2 * radius, 2 * radius, y[1] - y[0]), (0, 0, 90))
-
-
-def rod_z(material, z, radius, x=0.0, y=0.0):
-    part(cylinder, material, (x, y, (z[0] + z[1]) / 2), (2 * radius, 2 * radius, z[1] - z[0]))
-
-
-# Receiver and stock.
-box(body, (-10, 42), (-3.5, 3.5), (0, 9))
-box(trim, (-6, 36), (-2, 2), (9, 10.5))  # Top rail.
-box(body, (-46, -10), (-3, 3), (-2, 8.5))
-box(body, (-46, -24), (-3, 3), (-9, -2))
-box(trim, (-52, -46), (-3.5, 3.5), (-10, 9.5))  # Butt pad.
-box(body, (-40, -18), (-2.5, 2.5), (8.5, 11))  # Cheek riser.
-for x in (-36, -32, -28):  # Grip grooves on the stock.
-    box(trim, (x, x + 1.5), (-3.2, 3.2), (-1, 6))
-
-# Grip, trigger guard, magazine.
-part(cube, body, (-3, 0, -7), (5, 3.2, 14), (15, 0, 0))  # Raked pistol grip.
-box(trim, (0, 9), (-1, 1), (-5, -4.2))
-box(trim, (8, 9), (-1, 1), (-5, 0))
-box(body, (8, 17), (-2.8, 2.8), (-17, 0))
-box(trim, (7.5, 17.5), (-3.2, 3.2), (-18.5, -17))
-
-# Handguard, barrel, muzzle brake.
-box(body, (42, 64), (-3.2, 3.2), (0.5, 8))
-for x in (46, 51, 56):  # Vents in the handguard's side.
-    box(trim, (x, x + 2.5), (-3.4, 3.4), (3, 6))
-rod_x(trim, (42, 127), 1.7, z=4.5)
-rod_x(body, (62, 70), 2.4, z=4.5)  # Barrel collar.
-box(trim, (126, 138), (-2.8, 2.8), (1.8, 7.2))
-for x in (128.5, 132.5):
-    box(body, (x, x + 2), (-3.4, 3.4), (2.2, 6.8))  # Brake baffles.
-
-# Folded bipod under the handguard.
-box(trim, (60, 64), (-2, 2), (-1.5, 1))
-for y in ((1, 2.4), (-2.4, -1)):
-    box(trim, (64, 96), y, (-0.8, 0.6))
-    box(body, (95, 98), (y[0] - 0.4, y[1] + 0.4), (-1.6, 0.8))  # Feet.
-
-# Scope.
-box(body, (2, 6), (-1.5, 1.5), (10.5, 13.5))
-box(body, (20, 24), (-1.5, 1.5), (10.5, 13.5))
-rod_x(body, (-4, 30), 2.5, z=16)
-rod_x(body, (26, 38), 3.6, z=16)
-rod_x(trim, (37.5, 38.2), 3.2, z=16)  # Lens rim.
-rod_x(body, (-10, -3), 3.0, z=16)
-rod_z(trim, (18, 20.5), 1.4, x=12)
-rod_y(trim, (2, 4.5), 1.2, x=12, z=16)
-
-# Bolt handle on the right.
-rod_y(trim, (3.5, 8), 0.8, x=18, z=6)
-box(body, (17, 19.5), (7.5, 10), (4.8, 7.2))
-
-# Display housing beside the eyepiece; its rear face is the screen.
-box(body, (-16, -6), (-10.6, -3.1), (6.5, 13))
-box(trim, (-16.6, -16), (-10.6, -3.1), (6.5, 7.2))  # Lower lip.
-box(trim, (-16.6, -16), (-10.6, -3.1), (12.3, 13))  # Hood.
-SCREEN_W, SCREEN_H = 6.4, 4.0
-part(plane, screen, (-16.05, -6.85, 9.75), (SCREEN_H, SCREEN_W, 1), (90, 0, 0))  # Plane normal +Z turned to -X.
-
-# Merge into one mesh, pivot at the build origin (the grip).
+# The mesh. Its materials come from above, not from the file.
+pipeline = unreal.InterchangeGenericAssetsPipeline()
+pipeline.get_editor_property("material_pipeline").set_editor_property("import_materials", False)
+pipeline.get_editor_property("material_pipeline").get_editor_property("texture_pipeline").set_editor_property("import_textures", False)
+mesh_pipeline = pipeline.get_editor_property("mesh_pipeline")
+mesh_pipeline.set_editor_property("build_nanite", False)
+mesh_pipeline.set_editor_property("generate_lightmap_u_vs", False)
+mesh_pipeline.set_editor_property("collision", False)
 mesh_path = f"{FOLDER}/SM_Rifle"
 if eal.does_asset_exist(mesh_path):
     eal.delete_asset(mesh_path)
-settings = unreal.MeshMergingSettings()
-settings.set_editor_property("merge_materials", False)
-settings.set_editor_property("merge_equivalent_materials", True)
-settings.set_editor_property("merge_physics_data", False)
-settings.set_editor_property("generate_light_map_uv", False)
-settings.set_editor_property("allow_distance_field", False)
-pivot_custom = [v for v in dir(unreal.MeshMergePivotType) if "CUSTOM" in v.upper()][0]
-settings.set_editor_property("pivot_type", getattr(unreal.MeshMergePivotType, pivot_custom))
-settings.set_editor_property("custom_pivot_location", BUILD_ORIGIN)
-options = unreal.MergeStaticMeshActorsOptions()
-options.set_editor_property("base_package_name", f"{FOLDER}/Rifle")  # The merge adds the SM_ prefix.
-options.set_editor_property("destroy_source_actors", True)
-options.set_editor_property("spawn_merged_actor", False)
-options.set_editor_property("mesh_merging_settings", settings)
-unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).merge_static_mesh_actors(parts, options)
-for actor in parts:  # In case the merge left any behind.
-    if actor and unreal.SystemLibrary.is_valid(actor):
-        actors.destroy_actor(actor)
+mesh = import_file("SM_Rifle.glb", "SM_Rifle", pipeline)
 
-# Name the slots so code can find the screen.
-mesh = unreal.load_asset(mesh_path)
-names = {body.get_name(): "Body", trim.get_name(): "Trim", screen.get_name(): "Screen"}
 slots = []
 for old in mesh.get_editor_property("static_materials"):
-    material = old.get_editor_property("material_interface")
+    # Code finds the Screen and Lens slots by name.
+    name = str(old.get_editor_property("material_slot_name"))
     slot = unreal.StaticMaterial()
-    slot.set_editor_property("material_interface", material)
-    slot.set_editor_property("material_slot_name", names.get(material.get_name() if material else "", "Body"))
+    slot.set_editor_property("material_interface", materials[name])
+    slot.set_editor_property("material_slot_name", name)
     slots.append(slot)
+if len(slots) != len(materials):
+    raise RuntimeError(f"Expected the slots {list(materials)}, got {len(slots)}")
 mesh.set_editor_property("static_materials", slots)
-slots = mesh.get_editor_property("static_materials")
-mesh.set_editor_property("nanite_settings", unreal.MeshNaniteSettings())
+
+# Other players' rifles are mostly far away.
+reduction = unreal.StaticMeshReductionOptions()
+reduction.set_editor_property("auto_compute_lod_screen_size", False)
+levels = []
+for triangles, screen_size in ((1.0, 1.0), (0.4, 0.35), (0.12, 0.12), (0.03, 0.04)):
+    level = unreal.StaticMeshReductionSettings()
+    level.set_editor_property("percent_triangles", triangles)
+    level.set_editor_property("screen_size", screen_size)
+    levels.append(level)
+reduction.set_editor_property("reduction_settings", levels)
+unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lods(mesh, reduction)
 eal.save_asset(mesh_path)
 
+for old in ("M_RifleBody", "M_RifleTrim"):  # From the rifle made of basic shapes.
+    if eal.does_asset_exist(f"{FOLDER}/{old}"):
+        eal.delete_asset(f"{FOLDER}/{old}")
+
 bounds = mesh.get_bounding_box()
-RESULT = f"{mesh_path}: slots {[str(s.get_editor_property('material_slot_name')) for s in slots]}, bounds {bounds.min} .. {bounds.max}"
+RESULT = f"{mesh_path}: slots {[str(s.get_editor_property('material_slot_name')) for s in slots]}, {mesh.get_num_triangles(0)} triangles, bounds {bounds.min} .. {bounds.max}"
 unreal.log(RESULT)
 RESULT

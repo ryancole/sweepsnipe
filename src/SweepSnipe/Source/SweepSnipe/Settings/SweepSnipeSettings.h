@@ -368,7 +368,8 @@ public:
 
 	/**
 	 * The rifle shown in first person and in the world: forward is +X, up is +Z, the origin is the grip and the scale
-	 * is real (cm). Its "Screen" material slot shows the thermal feed. Built by scripts/editor/create_rifle.py.
+	 * is real (cm). Its "Screen" material slot shows the thermal feed and its "Lens" slot is the scope's glass. Modelled
+	 * by scripts/blender/create_rifle.py and imported by scripts/editor/create_rifle.py.
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;
@@ -399,6 +400,21 @@ public:
 	/** How far the capture sees (cm); 0 is unlimited. */
 	UPROPERTY(Config, EditAnywhere, Category = "Scope Screen", meta = (ClampMin = "0"))
 	float ScopeFeedRange = 30000.f;
+
+	// ---- Scope glass ----
+	// The scope's lens mirrors what's behind the player holding the rifle, from a small capture looking back.
+
+	/** Width and height of the reflection in pixels. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Glass", meta = (ClampMin = "16", ClampMax = "1024"))
+	int32 LensReflectionResolution = 256;
+
+	/** Field of view of the reflection (degrees). Wide, since the glass is curved. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Glass", meta = (ClampMin = "60", ClampMax = "150"))
+	float LensReflectionFieldOfView = 130.f;
+
+	/** Reflection updates per second; 0 turns the capture off and leaves plain glass. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scope Glass", meta = (ClampMin = "0", ClampMax = "120"))
+	float LensReflectionRate = 30.f;
 
 	// ---- Shot trail ----
 	// A chain of separate smoke sprites along the bullet's path. Up close they overlap into a line; each fades on its

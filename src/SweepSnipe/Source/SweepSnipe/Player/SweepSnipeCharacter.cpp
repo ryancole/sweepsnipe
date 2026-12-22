@@ -21,6 +21,7 @@
 #include "Player/SweepSnipeInput.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/LensReflectionComponent.h"
 #include "Weapons/ScopeDisplayComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 
@@ -111,6 +112,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
 	ScopeDisplay = CreateDefaultSubobject<UScopeDisplayComponent>(TEXT("ScopeDisplay"));
+	LensReflection = CreateDefaultSubobject<ULensReflectionComponent>(TEXT("LensReflection"));
 }
 
 void ASweepSnipeCharacter::BeginPlay()
@@ -128,6 +130,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	}
 
 	ScopeDisplay->Setup(ViewRifle, Camera);
+	LensReflection->Setup(ViewRifle, Camera);
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
 

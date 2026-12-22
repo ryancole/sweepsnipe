@@ -15,6 +15,7 @@ class UVitalsComponent;
 class USniperRifleComponent;
 class UBodyAnimationComponent;
 class UScopeDisplayComponent;
+class ULensReflectionComponent;
 struct FInputActionValue;
 
 /**
@@ -97,6 +98,10 @@ private:
 	/** The thermal screen on the owner's rifle. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UScopeDisplayComponent> ScopeDisplay;
+
+	/** What the glass of the owner's scope reflects. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<ULensReflectionComponent> LensReflection;
 
 	/** How far behind the camera the owner's body sits, so looking down shows the legs in front of you (cm). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
