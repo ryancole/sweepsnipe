@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Player/DeathCamera.h"
 #include "SweepSnipeCharacter.generated.h"
 
 class UCameraComponent;
@@ -35,6 +36,8 @@ public:
 
 	/** The eye, eased between standing and crouched height; the camera sits here and the rifle fires from here. */
 	virtual FVector GetPawnViewLocation() const override;
+	/** The eye's view while alive, the death camera's once dead. */
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
@@ -120,4 +123,6 @@ private:
 
 	/** Eye height still to ease out after a crouch change (cm, relative to BaseEyeHeight). */
 	float CrouchEyeOffset = 0.f;
+
+	FDeathCamera DeathCamera;
 };

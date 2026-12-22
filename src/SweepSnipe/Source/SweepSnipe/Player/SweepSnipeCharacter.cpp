@@ -2,6 +2,7 @@
 
 #include "Player/SweepSnipeCharacter.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -13,6 +14,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Game/SweepSnipeGameMode.h"
+#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "Player/BodyAnimationComponent.h"
@@ -195,6 +197,10 @@ void ASweepSnipeCharacter::OnMove(const FInputActionValue& Value)
 
 void ASweepSnipeCharacter::OnLook(const FInputActionValue& Value)
 {
+	if (Vitals->IsDead())
+	{
+		return; // The death camera can't be turned.
+	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	float Sensitivity = GMouseSensitivityOverride > 0.f ? GMouseSensitivityOverride : Settings.MouseSensitivity;
 	if (Settings.bScaleSensitivityWithZoom && Rifle)
@@ -211,8 +217,8 @@ void ASweepSnipeCharacter::OnJumpCompleted() { StopJumping(); }
 void ASweepSnipeCharacter::OnCrouchStarted() { Crouch(); }
 void ASweepSnipeCharacter::OnCrouchCompleted() { UnCrouch(); }
 void ASweepSnipeCharacter::OnFire() { if (!Vitals->IsDead()) { Rifle->PressTrigger(); } }
-void ASweepSnipeCharacter::OnZoom() { Rifle->CycleZoom(); }
-void ASweepSnipeCharacter::OnReload() { Rifle->RequestReload(); }
+void ASweepSnipeCharacter::OnZoom() { if (!Vitals->IsDead()) { Rifle->CycleZoom(); } }
+void ASweepSnipeCharacter::OnReload() { if (!Vitals->IsDead()) { Rifle->RequestReload(); } }
 
 void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 {
@@ -228,6 +234,19 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 {
 	return GetActorLocation() + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset);
+}
+
+void ASweepSnipeCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (Vitals->IsDead() && IsLocallyControlled() && DeathCamera.Update(*GetWorld(), DeltaTime, OutResult.Location, OutResult.Rotation))
+	{
+		const APlayerController* PC = Cast<APlayerController>(GetController());
+		if (PC && PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+		}
+	}
 }
 
 void ASweepSnipeCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
@@ -265,7 +284,14 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	if (bDead)
 	{
 		// The ragdoll takes over from the body, which hides until the respawn.
-		ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Vitals->GetDeathBlow());
+		const FDeathBlow& Blow = Vitals->GetDeathBlow();
+		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);
+		if (IsLocallyControlled())
+		{
+			const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+			const bool bShowKiller = State && State->IsDuel() && USweepSnipeSettings::Get().bDeathCameraShowsKillerInDuel && Blow.Killer != this;
+			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, bShowKiller ? Blow.Killer.Get() : nullptr);
+		}
 	}
 	GetMesh()->SetVisibility(!bDead, true);
 	OwnerBody->SetVisibility(!bDead, true);

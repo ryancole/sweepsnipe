@@ -103,6 +103,7 @@ FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale
 		DeathBlow.Location = Location;
 		DeathBlow.Direction = Direction;
 		DeathBlow.Section = Section;
+		DeathBlow.Killer = Instigator ? Instigator->GetPawn() : nullptr;
 	}
 	PushReplicated();
 	Multicast_HitCue(uint8(HitCueFor(Outcome)), Location, Instigator ? Instigator->GetPawn() : nullptr);

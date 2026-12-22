@@ -28,15 +28,18 @@ public:
 
 	/**
 	 * Leave a ragdoll in Body's current pose, moving at Velocity and pushed by the killing hit. Rifle (optional) is
-	 * dropped from where it is. Does nothing on a dedicated server. The caller hides the originals.
+	 * dropped from where it is. Returns null without one: always on a dedicated server. The caller hides the originals.
 	 */
-	static void Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow);
+	static ACorpse* Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow);
 
 	/**
 	 * Let a character shove corpses and dropped rifles aside as it moves. Pusher is a second, physics-only capsule
 	 * attached to the character's own one, which itself ignores them so they can't get in the way of its movement.
 	 */
 	static void ConfigurePusher(UCapsuleComponent& Capsule, UCapsuleComponent& Pusher);
+
+	/** The middle of the body as it lies now, without the rifle. */
+	FVector GetCenter() const;
 
 	/** Knock whatever corpses and dropped rifles a bullet flies through on this path. The bullet carries on. */
 	static void PushAlongPath(UWorld* World, TConstArrayView<FVector> Path);

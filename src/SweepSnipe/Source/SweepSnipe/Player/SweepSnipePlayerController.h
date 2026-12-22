@@ -17,6 +17,9 @@ public:
 	/** Input actions and mapping, built on first use. */
 	USweepSnipeInput* GetInputConfig() const;
 
+	/** The view without a pawn. Between a dead pawn and its replacement, holds what the death camera last showed. */
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+
 protected:
 	virtual void BeginPlay() override;
 

@@ -208,6 +208,29 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpseShotSpeed = 500.f;
 
+	// ---- Death camera ----
+	// What a dead player sees until they respawn: a fixed angle on their corpse. Initial values, to tune by eye.
+
+	/** How far the view pulls back from the body. */
+	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "cm"))
+	float DeathCameraDistance = 350.f;
+
+	/** How steeply it looks down on the body. */
+	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", ClampMax = "85", Units = "deg"))
+	float DeathCameraPitch = 25.f;
+
+	/** Time to pull back out of the eyes. */
+	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
+	float DeathCameraPullBackSeconds = 0.6f;
+
+	/** In a duel, cut from the corpse to the killer while waiting for the next round. */
+	UPROPERTY(Config, EditAnywhere, Category = "Death Camera")
+	bool bDeathCameraShowsKillerInDuel = true;
+
+	/** Time on the corpse before cutting to the killer. */
+	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
+	float DeathCameraKillerDelaySeconds = 1.5f;
+
 	// ---- Duel ----
 	// Initial values, to tune by play; the design doc doesn't set match rules yet.
 

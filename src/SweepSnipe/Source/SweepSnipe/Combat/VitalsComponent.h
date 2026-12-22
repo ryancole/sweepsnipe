@@ -13,7 +13,7 @@ class APawn;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnVitalsDeath, AController* /*Killer*/);
 
-/** The hit that killed someone, so clients can knock the ragdoll the right way. */
+/** The hit that killed someone, so clients can knock the ragdoll the right way and show the victim their killer. */
 USTRUCT()
 struct FDeathBlow
 {
@@ -28,6 +28,10 @@ struct FDeathBlow
 
 	UPROPERTY()
 	EDamageSection Section = EDamageSection::None;
+
+	/** Who fired it; null if they have no pawn any more. */
+	UPROPERTY()
+	TObjectPtr<APawn> Killer;
 };
 
 /**

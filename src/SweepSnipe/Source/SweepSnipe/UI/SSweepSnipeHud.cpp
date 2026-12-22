@@ -207,7 +207,8 @@ int32 SSweepSnipeHud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 
 	if (Vitals->IsDead())
 	{
-		DrawText(OutDrawElements, LayerId + 3, AllottedGeometry, TEXT("DEAD"), Center - FVector2D(40.0, 20.0), 28, FLinearColor(1.f, 0.2f, 0.2f));
+		// Low on the screen: the death camera keeps the corpse in the middle.
+		DrawCenteredText(OutDrawElements, LayerId + 3, AllottedGeometry, TEXT("DEAD"), Center.X, Size.Y * 0.8, 28, FLinearColor(1.f, 0.2f, 0.2f));
 	}
 
 	return LayerId + 4;

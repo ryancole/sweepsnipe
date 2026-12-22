@@ -72,19 +72,19 @@ ACorpse::ACorpse()
 	Material->FrictionCombineMode = EFrictionCombineMode::Max;
 }
 
-void ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow)
+ACorpse* ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow)
 {
 	UWorld* World = Body.GetWorld();
 	const float Lifetime = USweepSnipeSettings::Get().CorpseSeconds;
 	if (!World || World->GetNetMode() == NM_DedicatedServer || Lifetime <= 0.f)
 	{
-		return;
+		return nullptr;
 	}
 	const USkeletalMesh* Asset = Body.GetSkeletalMeshAsset();
 	if (!Asset || !Asset->GetPhysicsAsset())
 	{
 		UE_LOG(LogSweepSnipeCorpse, Warning, TEXT("%s has no physics asset, so it can't leave a ragdoll."), *GetNameSafe(Asset));
-		return;
+		return nullptr;
 	}
 
 	FActorSpawnParameters Params;
@@ -92,7 +92,7 @@ void ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshCompone
 	ACorpse* Corpse = World->SpawnActor<ACorpse>(StaticClass(), Body.GetComponentTransform(), Params);
 	if (!Corpse)
 	{
-		return;
+		return nullptr;
 	}
 	Corpse->SetLifeSpan(Lifetime);
 	Corpse->CopyPose(Body);
@@ -101,6 +101,12 @@ void ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshCompone
 	{
 		Corpse->DropRifle(*Rifle, Velocity);
 	}
+	return Corpse;
+}
+
+FVector ACorpse::GetCenter() const
+{
+	return Mesh->Bounds.Origin;
 }
 
 void ACorpse::CopyPose(const USkeletalMeshComponent& Source)
