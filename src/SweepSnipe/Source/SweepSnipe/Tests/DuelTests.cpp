@@ -3,6 +3,7 @@
 #include "Game/DuelRules.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "Misc/AutomationTest.h"
+#include "Online/JoinCode.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -39,6 +40,41 @@ bool FSweepSnipeJoinAddressTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(FString::Printf(TEXT("Rejects '%s'"), Bad), Normalized(Bad), FString(TEXT("invalid")));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeJoinCodeTest, "SweepSnipe.Game.JoinCode", TestFlags)
+bool FSweepSnipeJoinCodeTest::RunTest(const FString& Parameters)
+{
+	constexpr uint64 Prefix = 0x0186000000000000ull;
+	int32 TyposCaught = 0;
+	int32 Typos = 0;
+	for (const uint32 Low : { 1u, 0x0B4DF00Du, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu })
+	{
+		const FString Code = JoinCode::FromLobby(Prefix | Low);
+		uint64 Lobby = 0;
+		TestTrue(*FString::Printf(TEXT("%s reads back"), *Code), Code.Len() == 9 && JoinCode::ToLobby(Code, Lobby) && Lobby == (Prefix | Low));
+		Lobby = 0;
+		TestTrue(TEXT("Lower case, no dash, spaces"), JoinCode::ToLobby(TEXT(" ") + Code.ToLower().Replace(TEXT("-"), TEXT("")) + TEXT(" "), Lobby) && Lobby == (Prefix | Low));
+		for (int32 Index = 0; Index < Code.Len(); ++Index)
+		{
+			if (Code[Index] != TEXT('-'))
+			{
+				FString Typo = Code;
+				Typo[Index] = Typo[Index] == TEXT('7') ? TEXT('8') : TEXT('7');
+				++Typos;
+				TyposCaught += JoinCode::ToLobby(Typo, Lobby) ? 0 : 1;
+			}
+		}
+	}
+	TestTrue(TEXT("Nearly every typo is caught"), TyposCaught >= Typos - 2);
+
+	uint64 Lobby = 0;
+	for (const TCHAR* Bad : { TEXT(""), TEXT("ABCD"), TEXT("192.168.1.20"), TEXT("localhost:7777"), TEXT("7K3M-Q2XP-7K3M"), TEXT("0OI1-0OI1") })
+	{
+		TestFalse(*FString::Printf(TEXT("'%s' isn't a code"), Bad), JoinCode::ToLobby(Bad, Lobby));
+	}
+	TestTrue(TEXT("A player's id has no code"), JoinCode::FromLobby(76561197960287930ull).IsEmpty());
 	return true;
 }
 

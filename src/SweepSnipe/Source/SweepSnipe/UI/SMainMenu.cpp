@@ -52,17 +52,32 @@ void SMainMenu::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
 				[
-					SNew(STextBlock).Text_Lambda([this]() { return Message; }).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Error).AutoWrapText(true)
+					SNew(STextBlock).Text(this, &SMainMenu::GetMessage).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Error).AutoWrapText(true)
 				]
 			]
 		]
 	];
 
 	ShowPage(EPage::Root);
-	if (Travel.IsValid())
+}
+
+FText SMainMenu::GetMessage() const
+{
+	if (Travel.IsValid() && !Travel->IsLoading())
 	{
-		Message = Travel->TakeFailureMessage();
+		// Why a match ended or a join failed. Steam ones can fail without leaving the menu.
+		const FText Failure = Travel->TakeFailureMessage();
+		if (!Failure.IsEmpty())
+		{
+			Message = Failure;
+		}
 	}
+	return Message;
+}
+
+bool SMainMenu::IsHostingOnSteam() const
+{
+	return bPreferSteam && Travel.IsValid() && Travel->IsSteamAvailable();
 }
 
 void SMainMenu::ShowPage(EPage NewPage)
@@ -79,7 +94,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
 		AddButton(LOCTEXT("Practice", "Practice"), LOCTEXT("PracticeDetail", "The shooting range, on your own"), [this]() { ShowPage(EPage::Practice); });
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and wait for an opponent"), [this]() { ShowPage(EPage::Host); });
-		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "Connect to a host or server by address"), [this]() { ShowPage(EPage::Join); });
+		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code or an address"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
@@ -90,7 +105,16 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	case EPage::Host:
 		Heading = LOCTEXT("HostHeading", "Host a duel");
-		AddMapButtons(true, [this](const FSoftObjectPath& Map) { Travel->Host(Map); });
+		AddMapButtons(true, [this](const FSoftObjectPath& Map) { Travel->Host(Map, IsHostingOnSteam()); });
+		AddButton(
+			TAttribute<FText>::CreateLambda([this]() { return IsHostingOnSteam() ? LOCTEXT("OnSteam", "Open to: Steam") : LOCTEXT("OnNetwork", "Open to: local network"); }),
+			TAttribute<FText>::CreateLambda([this]()
+			{
+				return IsHostingOnSteam() ? LOCTEXT("OnSteamDetail", "Invite friends or share a join code")
+					: Travel.IsValid() && Travel->IsSteamAvailable() ? LOCTEXT("OnNetworkDetail", "Opponents connect to your address")
+					: LOCTEXT("NoSteamDetail", "Start Steam to invite friends");
+			}),
+			[this]() { bPreferSteam = !IsHostingOnSteam(); });
 		break;
 
 	case EPage::Join:
@@ -102,7 +126,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		[
 			SAssignNew(AddressBox, SEditableTextBox)
 			.Text(FText::FromString(LastAddress))
-			.HintText(LOCTEXT("AddressHint", "Address, such as 192.168.1.20"))
+			.HintText(LOCTEXT("AddressHint", "Join code or address"))
 			.Font(MenuStyle::Font(18, false))
 			.Padding(FMargin(12.f, 8.f))
 			.SelectAllTextWhenFocused(true)
@@ -111,12 +135,12 @@ void SMainMenu::ShowPage(EPage NewPage)
 			{
 				if (Commit == ETextCommit::OnEnter)
 				{
-					JoinTypedAddress();
+					JoinTyped();
 				}
 			})
 		];
 		FirstFocus = AddressBox;
-		AddButton(LOCTEXT("Connect", "Connect"), FText::GetEmpty(), [this]() { JoinTypedAddress(); });
+		AddButton(LOCTEXT("Connect", "Connect"), FText::GetEmpty(), [this]() { JoinTyped(); });
 		break;
 	}
 	}
@@ -132,7 +156,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	}
 }
 
-TSharedRef<SMenuButton> SMainMenu::AddButton(const FText& Label, const FText& Detail, TFunction<void()> Action)
+TSharedRef<SMenuButton> SMainMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action)
 {
 	const TSharedRef<SMenuButton> Button = SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked_Lambda([this, Action = MoveTemp(Action)]()
 	{
@@ -163,22 +187,18 @@ void SMainMenu::AddMapButtons(bool bDuel, TFunction<void(const FSoftObjectPath&)
 	}
 }
 
-void SMainMenu::JoinTypedAddress()
+void SMainMenu::JoinTyped()
 {
 	if (!Travel.IsValid() || Travel->IsLoading() || !AddressBox.IsValid())
 	{
 		return;
 	}
 	const FString Address = AddressBox->GetText().ToString().TrimStartAndEnd();
-	if (Travel->Join(Address))
+	Message = FText::GetEmpty();
+	if (Travel->Join(Address, Message))
 	{
-		Message = FText::GetEmpty();
 		GConfig->SetString(ConfigSection, LastAddressKey, *Address, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
-	}
-	else
-	{
-		Message = LOCTEXT("BadAddress", "Enter an address such as 192.168.1.20 or 192.168.1.20:7777.");
 	}
 }
 

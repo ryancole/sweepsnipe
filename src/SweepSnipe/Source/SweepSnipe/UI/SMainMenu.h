@@ -38,11 +38,14 @@ private:
 	};
 
 	void ShowPage(EPage NewPage);
-	TSharedRef<SMenuButton> AddButton(const FText& Label, const FText& Detail, TFunction<void()> Action);
+	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	/** A button for each map of one kind. */
 	void AddMapButtons(bool bDuel, TFunction<void(const FSoftObjectPath&)> Action);
-	void JoinTypedAddress();
+	void JoinTyped();
+	/** Host through Steam rather than by address: the player's choice, if Steam is there. */
+	bool IsHostingOnSteam() const;
 	void Quit();
+	FText GetMessage() const;
 
 	TWeakObjectPtr<APlayerController> PlayerController;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
@@ -51,6 +54,7 @@ private:
 	/** Takes the focus when the menu gets it. */
 	TWeakPtr<SWidget> FirstFocus;
 	FText Heading;
-	FText Message;
+	mutable FText Message;
 	EPage Page = EPage::Root;
+	bool bPreferSteam = true;
 };

@@ -105,12 +105,15 @@ if (-not (Test-Path $GameModule)) {
 # already holds and log errors. These processes don't need it, so don't let it auto-start.
 $NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False'
 
+# Joining by address doesn't need Steam. From the menu it's left on, for invites and join codes.
+$SteamArgs = if ($Menu) { @() } else { @('-nosteam') }
+
 Write-Host "Engine:  $EngineDir"
 $Server = $null
 if (-not $Menu) {
     Write-Host "Server:  $Map on port $Port"
     $Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
-        "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer
+        "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer, '-nosteam'
     )
 
     # Give the server a head start so clients don't time out while it loads the map.
@@ -124,10 +127,10 @@ for ($Index = 0; $Index -lt $Clients; $Index++) {
     # Named explicitly: without a map or address the engine opens the default map, which is the menu.
     $Target = if ($Menu) { '/Game/Maps/MainMenu' } else { "127.0.0.1:$Port" }
     Write-Host "Client $($Index + 1): $Target"
-    $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList @(
+    $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList (@(
         "`"$ProjectFile`"", $Target, '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
         "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash', $NoMcpServer
-    )
+    ) + $SteamArgs)
 }
 
 Write-Host ""

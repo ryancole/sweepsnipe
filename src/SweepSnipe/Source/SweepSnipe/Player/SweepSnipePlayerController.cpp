@@ -41,14 +41,13 @@ void ASweepSnipePlayerController::SetupInputComponent()
 void ASweepSnipePlayerController::OpenMenu()
 {
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
-	const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance());
+	USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance());
 	if (Menu.IsValid() || !Viewport || !Travel || Travel->IsLoading())
 	{
 		return;
 	}
 	Menu = SNew(SPauseMenu)
-		.Detail(Travel->GetHostAddress().IsEmpty() ? FText::GetEmpty()
-			: FText::Format(NSLOCTEXT("SweepSnipeMenu", "HostingAt", "Hosting at {0}"), FText::FromString(Travel->GetHostAddress())))
+		.Travel(Travel)
 		.OnResume(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::CloseMenu))
 		.OnLeave(FSimpleDelegate::CreateWeakLambda(this, [this]()
 		{

@@ -14,6 +14,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "MoviePlayer.h"
+#include "Online/JoinCode.h"
+#include "Online/SteamLobby.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "SocketSubsystem.h"
@@ -31,6 +33,13 @@ namespace
 	constexpr int32 WarmUpFrames = 5;
 	/** A match that hasn't given the player a pawn by now is shown anyway, rather than loading forever. */
 	constexpr double SpawnTimeoutSeconds = 20.0;
+
+	const FName SteamNetDriver(TEXT("/Script/SteamSockets.SteamSocketsNetDriver"));
+
+	FNetDriverDefinition* GameNetDriverDefinition()
+	{
+		return GEngine->NetDriverDefinitions.FindByPredicate([](const FNetDriverDefinition& Definition) { return Definition.DefName == NAME_GameNetDriver; });
+	}
 
 	FText MapTitle(const FString& MapName)
 	{
@@ -67,6 +76,7 @@ void USweepSnipeTravelSubsystem::Initialize(FSubsystemCollectionBase& Collection
 	{
 		GetMoviePlayer()->OnPrepareLoadingScreen().AddUObject(this, &USweepSnipeTravelSubsystem::HandlePrepareMovie);
 	}
+	Steam = MakeShared<FSteamLobby>();
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &USweepSnipeTravelSubsystem::Tick));
 }
 
@@ -74,6 +84,8 @@ void USweepSnipeTravelSubsystem::Deinitialize()
 {
 	EndLoading();
 	FTSTicker::RemoveTicker(TickHandle);
+	Steam.Reset();
+	UseSteamNetDriver(false);
 	FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 	if (GEngine)
@@ -98,25 +110,143 @@ void USweepSnipeTravelSubsystem::PlayOffline(const FSoftObjectPath& Map)
 	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName());
 }
 
-void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map)
+void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, bool bThroughSteam)
+{
+	bAwaitingMap = true;
+	if (!bThroughSteam)
+	{
+		OpenListenServer(Map);
+		return;
+	}
+	// The lobby comes first; it opens to others once the level is up (UpdateHostInfo).
+	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("CreatingMatch", "Creating a Steam match"));
+	bSteamPending = true;
+	TWeakObjectPtr<USweepSnipeTravelSubsystem> WeakThis(this);
+	Steam->Create([WeakThis, Map](const FText& Error)
+	{
+		if (!WeakThis.IsValid())
+		{
+			return;
+		}
+		if (!Error.IsEmpty())
+		{
+			WeakThis->AbortSteam(Error);
+			return;
+		}
+		WeakThis->bSteamPending = false;
+		WeakThis->UseSteamNetDriver(true);
+		WeakThis->OpenListenServer(Map);
+	});
+}
+
+void USweepSnipeTravelSubsystem::OpenListenServer(const FSoftObjectPath& Map)
 {
 	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("Loading", "Loading"));
-	bAwaitingMap = true;
 	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName(), true, TEXT("listen"));
 }
 
-bool USweepSnipeTravelSubsystem::Join(const FString& Address)
+bool USweepSnipeTravelSubsystem::Join(const FString& CodeOrAddress, FText& OutError)
 {
-	FString Url;
-	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
-	if (!PC || !NormalizeAddress(Address, Url))
+	uint64 LobbyId = 0;
+	if (SweepSnipe::JoinCode::ToLobby(CodeOrAddress, LobbyId))
 	{
+		if (!IsSteamAvailable())
+		{
+			OutError = LOCTEXT("CodeNeedsSteam", "Joining with a code needs Steam running and signed in.");
+			return false;
+		}
+		JoinSteamLobby(LobbyId);
+		return true;
+	}
+	FString Url;
+	if (!NormalizeAddress(CodeOrAddress, Url))
+	{
+		OutError = LOCTEXT("BadAddress", "Enter a join code such as 7K3M-Q2XP, or an address such as 192.168.1.20.");
 		return false;
 	}
 	BeginLoading(LOCTEXT("Joining", "Joining match"), FText::Format(LOCTEXT("Connecting", "Connecting to {0}"), FText::FromString(Url)));
-	bAwaitingMap = true;
-	PC->ClientTravel(Url, TRAVEL_Absolute);
+	ConnectTo(Url);
 	return true;
+}
+
+void USweepSnipeTravelSubsystem::JoinSteamLobby(uint64 LobbyId)
+{
+	BeginLoading(LOCTEXT("Joining", "Joining match"), LOCTEXT("FindingMatch", "Finding the match on Steam"));
+	bAwaitingMap = true;
+	bSteamPending = true;
+	TWeakObjectPtr<USweepSnipeTravelSubsystem> WeakThis(this);
+	Steam->Join(LobbyId, [WeakThis](const FText& Error, const FString& Url)
+	{
+		if (!WeakThis.IsValid())
+		{
+			return;
+		}
+		if (!Error.IsEmpty())
+		{
+			WeakThis->AbortSteam(Error);
+			return;
+		}
+		WeakThis->bSteamPending = false;
+		WeakThis->UseSteamNetDriver(true);
+		WeakThis->LoadingStatus = LOCTEXT("ConnectingToHost", "Connecting to the host");
+		WeakThis->ConnectTo(Url);
+	});
+}
+
+void USweepSnipeTravelSubsystem::ConnectTo(const FString& Url)
+{
+	bAwaitingMap = true;
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->ClientTravel(Url, TRAVEL_Absolute);
+	}
+}
+
+void USweepSnipeTravelSubsystem::AbortSteam(const FText& Error)
+{
+	UE_LOG(LogSweepSnipeTravel, Log, TEXT("Steam: %s"), *Error.ToString());
+	bSteamPending = false;
+	bAwaitingMap = false;
+	EndLoading();
+	FailureMessage = Error; // The menu shows it. From an invite accepted during a match, it's there when the player leaves.
+}
+
+bool USweepSnipeTravelSubsystem::IsSteamAvailable() const
+{
+	return Steam.IsValid() && Steam->IsAvailable();
+}
+
+void USweepSnipeTravelSubsystem::UseSteamNetDriver(bool bSteam)
+{
+	FNetDriverDefinition* Definition = GEngine ? GameNetDriverDefinition() : nullptr;
+	if (!Definition)
+	{
+		return;
+	}
+	if (DefaultNetDriver.IsNone())
+	{
+		DefaultNetDriver = Definition->DriverClassName;
+	}
+	Definition->DriverClassName = bSteam ? SteamNetDriver : DefaultNetDriver;
+}
+
+FText USweepSnipeTravelSubsystem::GetHostInfo() const
+{
+	if (!JoinCode.IsEmpty())
+	{
+		return FText::Format(LOCTEXT("HostCode", "Join code {0}"), FText::FromString(JoinCode));
+	}
+	return HostAddress.IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("HostAddress", "Opponents join at {0}"), FText::FromString(HostAddress));
+}
+
+TArray<FSteamFriend> USweepSnipeTravelSubsystem::GetOnlineSteamFriends() const
+{
+	return Steam.IsValid() ? Steam->GetOnlineFriends() : TArray<FSteamFriend>();
+}
+
+bool USweepSnipeTravelSubsystem::InviteSteamFriend(uint64 FriendId) const
+{
+	return !JoinCode.IsEmpty() && Steam.IsValid() && Steam->Invite(FriendId);
 }
 
 void USweepSnipeTravelSubsystem::CancelJoin()
@@ -127,6 +257,9 @@ void USweepSnipeTravelSubsystem::CancelJoin()
 	}
 	UE_LOG(LogSweepSnipeTravel, Log, TEXT("Join cancelled"));
 	GEngine->CancelPending(GetWorld());
+	Steam->Leave();
+	UseSteamNetDriver(false);
+	bSteamPending = false;
 	bAwaitingMap = false;
 	EndLoading();
 }
@@ -182,6 +315,7 @@ void USweepSnipeTravelSubsystem::HandlePreLoadMap(const FWorldContext& Context, 
 		return;
 	}
 	HostAddress.Reset();
+	JoinCode.Reset();
 	bAwaitingMap = true;
 	BeginLoading(MapTitle(MapName), LOCTEXT("Loading", "Loading"));
 }
@@ -196,7 +330,12 @@ void USweepSnipeTravelSubsystem::HandlePostLoadMap(UWorld* World)
 	MapLoadedTime = FPlatformTime::Seconds();
 	ReadyFrames = 0;
 	LoadingStatus = World->GetNetMode() == NM_Client ? LOCTEXT("EnteringMatch", "Entering match") : LOCTEXT("Starting", "Starting");
-	UpdateHostAddress(*World);
+	UpdateHostInfo(*World);
+	UseSteamNetDriver(false); // It was only for the travel that just finished.
+	if (World->GetNetMode() == NM_Standalone)
+	{
+		Steam->Leave(); // Back in the menu, or playing alone.
+	}
 }
 
 void USweepSnipeTravelSubsystem::HandlePrepareMovie()
@@ -295,9 +434,22 @@ FText USweepSnipeTravelSubsystem::TakeFailureMessage()
 	return Message;
 }
 
-void USweepSnipeTravelSubsystem::UpdateHostAddress(const UWorld& World)
+void USweepSnipeTravelSubsystem::UpdateHostInfo(const UWorld& World)
 {
 	HostAddress.Reset();
+	JoinCode.Reset();
+	UNetDriver* Driver = World.GetNetDriver();
+	if (World.GetNetMode() == NM_ListenServer && Driver && Driver->GetClass()->GetClassPathName().ToString() == SteamNetDriver.ToString())
+	{
+		Steam->Open(World.URL.Port, World.GetMapName());
+		JoinCode = SweepSnipe::JoinCode::FromLobby(Steam->GetLobbyId());
+		UE_LOG(LogSweepSnipeTravel, Log, TEXT("Hosting %s on Steam, join code %s"), *World.GetMapName(), *JoinCode);
+		return;
+	}
+	if (World.GetNetMode() == NM_ListenServer)
+	{
+		Steam->Leave(); // If this was meant to be a Steam match, the engine fell back to plain IP.
+	}
 	ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 	if (World.GetNetMode() != NM_ListenServer || !Sockets)
 	{
@@ -305,7 +457,6 @@ void USweepSnipeTravelSubsystem::UpdateHostAddress(const UWorld& World)
 	}
 	bool bCanBindAll = false;
 	const TSharedRef<FInternetAddr> Local = Sockets->GetLocalHostAddr(*GLog, bCanBindAll);
-	UNetDriver* Driver = World.GetNetDriver();
 	const TSharedPtr<const FInternetAddr> Bound = Driver ? Driver->GetLocalAddr() : nullptr;
 	const int32 Port = Bound.IsValid() && Bound->GetPort() != 0 ? Bound->GetPort() : World.URL.Port;
 	HostAddress = FString::Printf(TEXT("%s:%d"), *Local->ToString(false), Port);
@@ -373,6 +524,11 @@ void USweepSnipeTravelSubsystem::EndLoading()
 
 bool USweepSnipeTravelSubsystem::IsConnecting() const
 {
+	return bSteamPending || HasPendingNetGame();
+}
+
+bool USweepSnipeTravelSubsystem::HasPendingNetGame() const
+{
 	const FWorldContext* Context = GetGameInstance()->GetWorldContext();
 	return Context && Context->PendingNetGame;
 }
@@ -397,8 +553,16 @@ bool USweepSnipeTravelSubsystem::IsWorldReady() const
 bool USweepSnipeTravelSubsystem::Tick(float DeltaSeconds)
 {
 	const double Now = FPlatformTime::Seconds();
+	Steam->Tick();
 	if (!bLoading)
 	{
+		// Invites wait for any travel in progress; one that started the game waits for the menu.
+		const uint64 Invite = Steam->TakeAcceptedInvite();
+		if (Invite != 0 && Invite != Steam->GetLobbyId())
+		{
+			JoinSteamLobby(Invite);
+			return true;
+		}
 		if (IsConnecting()) // A join that didn't come from the menu (command line or console).
 		{
 			BeginLoading(LOCTEXT("Joining", "Joining match"), LOCTEXT("ConnectingToServer", "Connecting to the server"));

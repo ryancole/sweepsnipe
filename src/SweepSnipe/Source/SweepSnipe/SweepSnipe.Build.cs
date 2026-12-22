@@ -13,6 +13,16 @@ public class SweepSnipe : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings", "NetCore", "PhysicsCore" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "Sockets" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "Sockets", "ApplicationCore" });
+
+		// The platforms the engine's Steam plugins support.
+		bool bSteam = (Target.Platform == UnrealTargetPlatform.Win64 && Target.Architecture != UnrealArch.Arm64)
+			|| Target.Platform == UnrealTargetPlatform.Linux || Target.Platform == UnrealTargetPlatform.Mac;
+		PrivateDefinitions.Add("WITH_SWEEPSNIPE_STEAM=" + (bSteam ? "1" : "0"));
+		if (bSteam)
+		{
+			PrivateDependencyModuleNames.Add("OnlineSubsystem");
+			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
+		}
 	}
 }

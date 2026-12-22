@@ -28,9 +28,9 @@ class SMenuButton : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SMenuButton) {}
-		SLATE_ARGUMENT(FText, Label)
+		SLATE_ATTRIBUTE(FText, Label)
 		/** Optional smaller line underneath. */
-		SLATE_ARGUMENT(FText, Detail)
+		SLATE_ATTRIBUTE(FText, Detail)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
 	SLATE_END_ARGS()
 

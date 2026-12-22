@@ -45,7 +45,7 @@ void SMenuButton::Construct(const FArguments& InArgs)
 		[
 			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(22)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Text))
 		];
-	if (!InArgs._Detail.IsEmpty())
+	if (InArgs._Detail.IsBound() || !InArgs._Detail.Get().IsEmpty())
 	{
 		Lines->AddSlot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 		[

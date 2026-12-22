@@ -90,9 +90,9 @@ namespace
 		case SweepSnipe::EDuelPhase::WaitingForPlayers:
 			DrawCenteredText(Out, Layer, Geometry, bHasOpponent ? TEXT("Starting") : TEXT("Waiting for an opponent"), CenterX, MessageY, 26, Text);
 			DrawCenteredText(Out, Layer, Geometry, TEXT("Warm-up: kills don't count"), CenterX, MessageY + 40.0, 16, Text);
-			if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(PC.GetGameInstance()); Travel && !Travel->GetHostAddress().IsEmpty())
+			if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(PC.GetGameInstance()); Travel && !Travel->GetHostInfo().IsEmpty())
 			{
-				DrawCenteredText(Out, Layer, Geometry, TEXT("Opponents join at ") + Travel->GetHostAddress(), CenterX, MessageY + 66.0, 16, Text);
+				DrawCenteredText(Out, Layer, Geometry, Travel->GetHostInfo().ToString() + (Travel->GetJoinCode().IsEmpty() ? TEXT("") : TEXT("  (Esc to invite a friend)")), CenterX, MessageY + 66.0, 16, Text);
 			}
 			break;
 		case SweepSnipe::EDuelPhase::Countdown:
