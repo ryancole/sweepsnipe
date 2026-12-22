@@ -99,7 +99,8 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	// In hand_r's space: grip in the palm, pointing where the body faces in the rifle idle pose (worked out from
 	// MF_Rifle_Idle_ADS's hand transform).
 	WorldRifle->SetRelativeLocationAndRotation(FVector(-3.94f, -0.78f, 4.23f), FRotator(-8.97f, 168.66f, 17.92f));
-	WorldRifle->SetOwnerNoSee(true);
+	// Hidden from its owner like the body, but still in their shadow and reflections (OwnerNoSee would drop those too).
+	WorldRifle->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	WorldRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	CorpsePusher = CreateDefaultSubobject<UCapsuleComponent>(TEXT("CorpsePusher"));
