@@ -20,8 +20,8 @@ namespace SweepSnipe::Ballistics
 		float HitscanRange = 0.f;
 		float ProjectileSpeed = 0.f;
 		float MaxRange = 0.f;
-		float RicochetMaxAngleDegrees = 15.f;
-		int32 MaxRicochets = 2;
+		float RicochetMaxAngleDegrees = 1.f;
+		int32 MaxRicochets = 1;
 		float RicochetSpeedKept = 0.6f;
 		float PenetrationDamageLoss = 0.f;
 		int32 MaxPenetrations = 0;

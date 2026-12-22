@@ -220,12 +220,16 @@ public:
 
 	// ---- Ricochet ----
 
-	/** A bullet bounces when it meets world geometry at or below this angle from the surface. */
+	/**
+	 * A bullet bounces when it meets world geometry at or below this angle from the surface. Keep it tiny: a standing
+	 * player's eye is ~1.6 m up, so on flat ground every shot landing past 1.6 m / tan(angle) bounces
+	 * (15 deg = 6 m, 3 deg = 30 m, 1 deg = 90 m).
+	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Ricochet", meta = (ClampMin = "0", ClampMax = "90", Units = "deg"))
-	float RicochetMaxAngleDegrees = 15.f;
+	float RicochetMaxAngleDegrees = 1.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Ricochet", meta = (ClampMin = "0"))
-	int32 MaxRicochets = 2;
+	int32 MaxRicochets = 1;
 
 	/** Fraction of speed kept per bounce. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ricochet", meta = (ClampMin = "0", ClampMax = "1"))
