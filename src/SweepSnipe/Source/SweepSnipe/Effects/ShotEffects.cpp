@@ -3,6 +3,7 @@
 #include "Effects/ShotEffects.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/PlasmaSmoke.h"
 #include "Effects/ShotTrail.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -201,19 +202,18 @@ namespace ShotEffects
 		{
 			return;
 		}
-		UStaticMesh* Sphere = LoadCached<UStaticMesh>(SpherePath);
-		if (AShotEffectActor* Fireball = SpawnEffect(World, FTransform(FQuat::Identity, Location, FVector(Radius / ShapeSize))))
+		// The flash's light: an effect with nothing to show but that.
+		if (AShotEffectActor* Flash = SpawnEffect(World, FTransform(Location)))
 		{
-			Fireball->Setup(Sphere, FMath::Lerp(Color, FLinearColor::White, 0.6f), 0.25f, false, 60000.f, Radius * 4.f);
+			Flash->Setup(nullptr, FMath::Lerp(Color, FLinearColor::White, 0.3f), 0.35f, false, 60000.f, Radius * 4.f);
 		}
-		constexpr int32 Sparks = 24;
-		for (int32 Index = 0; Index < Sparks; ++Index)
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		if (APlasmaSmokeActor* Cloud = World->SpawnActor<APlasmaSmokeActor>(APlasmaSmokeActor::StaticClass(), FTransform(Location), Params))
 		{
-			const FVector Offset = FMath::VRand() * Radius * FMath::FRandRange(0.4f, 1.2f);
-			if (AShotEffectActor* Spark = SpawnEffect(World, FTransform(FQuat::Identity, Location + Offset, FVector(Radius * FMath::FRandRange(0.04f, 0.2f) / ShapeSize))))
-			{
-				Spark->Setup(Sphere, Color * FMath::FRandRange(0.4f, 1.f), FMath::FRandRange(0.25f, 0.7f), false, 0.f);
-			}
+			FRandomStream Random(FMath::Rand32());
+			Cloud->Setup(SweepSnipe::PlasmaSmoke::BuildExplosion(Radius, USweepSnipeSettings::Get().GrenadeSmokeSeconds, Color, Random));
 		}
 	}
 }

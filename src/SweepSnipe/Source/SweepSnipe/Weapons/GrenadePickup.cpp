@@ -10,18 +10,17 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Weapons/GrenadeComponent.h"
 
 namespace
 {
-	/** Drawn bigger than a thrown one, to be seen from a distance (engine shapes are 100 cm across). */
-	constexpr float DrawnDiameterCm = 18.f;
+	/** Drawn bigger than a thrown one, to be seen from a distance. */
+	constexpr float DrawnScale = 1.5f;
 
 	/** How far above or below a player's body it can be and still be taken. */
 	constexpr float VerticalReachCm = 30.f;
 
-	/** Steady and dimmer than a thrown one, whose glow pulses. */
+	/** Steady and dimmer than a thrown one, which pulses and smokes. */
 	constexpr float CoreBrightness = 2.5f;
 	constexpr float GlowIntensity = 1200.f;
 	constexpr float GlowRadiusCm = 200.f;
@@ -34,30 +33,14 @@ AGrenadePickup::AGrenadePickup()
 	bReplicates = true;
 	bAlwaysRelevant = true;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(TEXT("/Game/SweepSnipe/Effects/M_GrenadeGlow.M_GrenadeGlow"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-
-	Core = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Core"));
-	Core->SetStaticMesh(Sphere.Object);
-	Core->SetMaterial(0, GlowMaterial.Object);
-	Core->SetRelativeScale3D(FVector(DrawnDiameterCm / 100.f));
-	Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Core->SetGenerateOverlapEvents(false);
-	Core->SetCastShadow(false);
-	SetRootComponent(Core);
-
-	Band = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Band"));
-	Band->SetupAttachment(Core);
-	Band->SetStaticMesh(Cylinder.Object);
-	Band->SetMaterial(0, ShapeMaterial.Object);
-	Band->SetRelativeScale3D(FVector(1.12f, 1.12f, 0.25f));
-	Band->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Band->SetGenerateOverlapEvents(false);
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	Mesh->SetRelativeScale3D(FVector(DrawnScale));
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetGenerateOverlapEvents(false);
+	SetRootComponent(Mesh);
 
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
-	Glow->SetupAttachment(Core);
+	Glow->SetupAttachment(Mesh);
 	Glow->SetCastShadows(false);
 	Glow->SetIntensity(GlowIntensity);
 	Glow->SetAttenuationRadius(GlowRadiusCm);
@@ -67,6 +50,12 @@ void AGrenadePickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AGrenadePickup, bAvailable);
+}
+
+void AGrenadePickup::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Mesh->SetStaticMesh(Cast<UStaticMesh>(USweepSnipeSettings::Get().GrenadeMesh.TryLoad()));
 }
 
 void AGrenadePickup::RestoreAll(UWorld& World)
@@ -82,18 +71,16 @@ void AGrenadePickup::BeginPlay()
 	Super::BeginPlay();
 	SetActorTickEnabled(HasAuthority());
 
-	const FLinearColor Color = USweepSnipeSettings::Get().GrenadeColor;
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	Mesh->SetStaticMesh(Cast<UStaticMesh>(Settings.GrenadeMesh.TryLoad())); // Construction only runs in the editor for placed ones.
+	const FLinearColor Color = Settings.GrenadeColor;
 	Glow->SetLightColor(Color);
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInstanceDynamic* Material = Core->CreateDynamicMaterialInstance(0))
+		if (UMaterialInstanceDynamic* Material = Mesh->CreateDynamicMaterialInstance(Mesh->GetMaterialIndex(TEXT("Core"))))
 		{
 			Material->SetVectorParameterValue(TEXT("Color"), Color);
 			Material->SetScalarParameterValue(TEXT("Brightness"), CoreBrightness);
-		}
-		if (UMaterialInstanceDynamic* Material = Band->CreateDynamicMaterialInstance(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.03f, 0.03f, 0.035f));
 		}
 	}
 	OnRep_Available();

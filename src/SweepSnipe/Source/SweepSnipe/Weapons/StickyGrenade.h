@@ -11,6 +11,7 @@
 class UAudioComponent;
 class UDamageSectionsComponent;
 class UMaterialInstanceDynamic;
+class UPlasmaSmokeComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 struct FSweepSnipeSimTick;
@@ -110,12 +111,15 @@ private:
 
 	bool ResolveStuckPosition(FVector& OutPosition) const;
 	bool IsLocalPlayer(const AActor* Actor) const;
+	/** Let out the wisps due since last frame, along the way it came. */
+	void EmitWisps(const FVector& From, const FVector& To, float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Core;
+	TObjectPtr<UStaticMeshComponent> Mesh;
 
+	/** Wisps coming off it. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Band;
+	TObjectPtr<UPlasmaSmokeComponent> Smoke;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPointLightComponent> Glow;
@@ -139,6 +143,8 @@ private:
 	bool bDrawn = false;
 	EGrenadePhase ShownPhase = EGrenadePhase::Flying;
 	double FuseLitTime = -1.0;
+	/** Fraction of a wisp still owed. */
+	float WispsDue = 0.f;
 
 	/** Client: ticks spent waiting against a player for the server to say it stuck. */
 	int32 TicksHeld = 0;

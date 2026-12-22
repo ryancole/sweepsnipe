@@ -19,6 +19,8 @@ namespace SweepSnipe::Grenades
 		constexpr int32 MaxContacts = 4;
 		/** Kept clear of a surface after touching it, so the next sweep doesn't start inside. */
 		constexpr float ContactGap = 0.1f;
+		/** Magnetism only pulls toward sections within 45 degrees of the way it's going, not ones it's passing beside, such as someone standing next to the thrower. */
+		constexpr float MinMagnetismCosine = 0.7071f;
 	}
 
 	FGrenadeParams FGrenadeParams::FromSettings(const USweepSnipeSettings& Settings)
@@ -57,13 +59,14 @@ namespace SweepSnipe::Grenades
 			return Body.Velocity;
 		}
 
+		const FVector Direction = Body.Velocity / Speed;
 		float Nearest = Params.MagnetismRange;
 		FVector ToTarget = FVector::ZeroVector;
 		for (const FSectionCapsule& Capsule : Capsules)
 		{
 			const float Distance = DistanceToCapsule(Body.Position, Capsule);
 			const FVector To = FMath::ClosestPointOnSegment(Body.Position, Capsule.A, Capsule.B) - Body.Position;
-			if (Distance < Nearest && FVector::DotProduct(To, Body.Velocity) > 0.f)
+			if (Distance < Nearest && FVector::DotProduct(To.GetSafeNormal(), Direction) >= MinMagnetismCosine)
 			{
 				Nearest = Distance;
 				ToTarget = To;
@@ -74,7 +77,6 @@ namespace SweepSnipe::Grenades
 			return Body.Velocity;
 		}
 
-		const FVector Direction = Body.Velocity / Speed;
 		const FQuat Turn = FQuat::FindBetweenNormals(Direction, ToTarget.GetSafeNormal());
 		const float Angle = FMath::RadiansToDegrees(Turn.GetAngle());
 		const float Fraction = Angle > MaxDegrees ? MaxDegrees / Angle : 1.f;

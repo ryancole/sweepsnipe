@@ -8,6 +8,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Corpse.h"
+#include "Effects/PlasmaSmoke.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
 #include "Engine/StaticMesh.h"
@@ -18,7 +19,6 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Settings/SweepSnipeSettings.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Weapons/GrenadeComponent.h"
 
 using namespace SweepSnipe;
@@ -29,8 +29,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogStickyGrenade, Log, All);
 
 namespace
 {
-	/** Engine basic shapes are 100 cm across. */
-	constexpr float ShapeSize = 100.f;
+	/** Of the mesh as modelled. */
+	constexpr float MeshRadiusCm = 6.f;
+	const FName CoreSlot(TEXT("Core"));
+
+	/** Wisps let out per second, plus one for every so many cm travelled, up to a limit per frame. */
+	constexpr float WispsPerSecond = 45.f;
+	constexpr float WispSpacingCm = 11.f;
+	constexpr float MaxWispsPerFrame = 24.f;
 
 	/** A client holds a grenade against the player it touched for at most this long, waiting for the server. */
 	constexpr int32 MaxTicksHeld = 5;
@@ -41,8 +47,8 @@ namespace
 
 	constexpr float GlowIntensity = 2500.f;
 	constexpr float GlowRadiusCm = 250.f;
-	/** Of the ball itself; over 1 blooms. */
-	constexpr float CoreBrightness = 6.f;
+	/** Of the core itself; over 1 blooms. */
+	constexpr float CoreBrightness = 4.f;
 
 	/** The exploded grenade lingers, hidden, so every client hears about it. */
 	constexpr float ExplodedLingerSeconds = 1.f;
@@ -56,29 +62,16 @@ AStickyGrenade::AStickyGrenade()
 	bReplicates = true;
 	bAlwaysRelevant = true;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(TEXT("/Game/SweepSnipe/Effects/M_GrenadeGlow.M_GrenadeGlow"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetGenerateOverlapEvents(false);
+	SetRootComponent(Mesh);
 
-	Core = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Core"));
-	Core->SetStaticMesh(Sphere.Object);
-	Core->SetMaterial(0, GlowMaterial.Object);
-	Core->SetCastShadow(false);
-	Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Core->SetGenerateOverlapEvents(false);
-	SetRootComponent(Core);
-
-	Band = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Band"));
-	Band->SetupAttachment(Core);
-	Band->SetStaticMesh(Cylinder.Object);
-	Band->SetMaterial(0, ShapeMaterial.Object);
-	Band->SetRelativeScale3D(FVector(1.12f, 1.12f, 0.25f));
-	Band->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Band->SetGenerateOverlapEvents(false);
+	Smoke = CreateDefaultSubobject<UPlasmaSmokeComponent>(TEXT("Smoke"));
+	Smoke->SetupAttachment(Mesh);
 
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
-	Glow->SetupAttachment(Core);
+	Glow->SetupAttachment(Mesh);
 	Glow->SetCastShadows(false);
 	Glow->SetIntensity(GlowIntensity);
 	Glow->SetAttenuationRadius(GlowRadiusCm);
@@ -157,18 +150,16 @@ void AStickyGrenade::BeginPlay()
 		TickHandle = Sim->OnSimTick.AddUObject(this, &AStickyGrenade::OnSimTick);
 	}
 
-	Core->SetWorldScale3D(FVector(2.f * Settings.GrenadeRadiusCm / ShapeSize));
+	Mesh->SetStaticMesh(Cast<UStaticMesh>(Settings.GrenadeMesh.TryLoad()));
+	Mesh->SetWorldScale3D(FVector(Settings.GrenadeRadiusCm / MeshRadiusCm));
+	Smoke->SetWorldLocation(GetActorLocation());
 	Glow->SetLightColor(Settings.GrenadeColor);
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		CoreMaterial = Core->CreateDynamicMaterialInstance(0);
+		CoreMaterial = Mesh->CreateDynamicMaterialInstance(Mesh->GetMaterialIndex(CoreSlot));
 		if (CoreMaterial)
 		{
 			CoreMaterial->SetVectorParameterValue(TEXT("Color"), Settings.GrenadeColor);
-		}
-		if (UMaterialInstanceDynamic* Material = Band->CreateDynamicMaterialInstance(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.03f, 0.03f, 0.035f));
 		}
 		if (!IsLocalPlayer(GetInstigator())) // Who heard it when they pressed the key.
 		{
@@ -503,8 +494,29 @@ void AStickyGrenade::HandleState()
 	if (State.bFuseLit && FuseLitTime < 0.0)
 	{
 		FuseLitTime = World->GetTimeSeconds();
-		FuseAudio = ShotAudio::PlayAttached(Settings.GrenadeFuseSound, Core);
+		FuseAudio = ShotAudio::PlayAttached(Settings.GrenadeFuseSound, Mesh);
 	}
+}
+
+void AStickyGrenade::EmitWisps(const FVector& From, const FVector& To, float DeltaSeconds)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	WispsDue = FMath::Min(WispsDue + WispsPerSecond * DeltaSeconds + float(FVector::Dist(From, To)) / WispSpacingCm, MaxWispsPerFrame);
+	const int32 Count = FMath::FloorToInt32(WispsDue);
+	if (Count == 0)
+	{
+		return;
+	}
+	WispsDue -= Count;
+	FRandomStream Random(FMath::Rand32());
+	TArray<PlasmaSmoke::FPuff, TInlineAllocator<24>> Wisps;
+	const FVector Origin = Smoke->GetComponentLocation();
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FVector Position = FMath::Lerp(From, To, double(Index + 1) / Count) - Origin;
+		Wisps.Add(PlasmaSmoke::MakeWisp(FVector3f(Position), Settings.GrenadeRadiusCm, Settings.GrenadeColor, Smoke->GetClock(), Random));
+	}
+	Smoke->AddPuffs(Wisps);
 }
 
 void AStickyGrenade::Tick(float DeltaSeconds)
@@ -526,6 +538,7 @@ void AStickyGrenade::Tick(float DeltaSeconds)
 		Position = FMath::Lerp(PrevPosition, Body.Position, FMath::Clamp(Alpha, 0.0, 1.0));
 	}
 	VisualError = FMath::VInterpTo(VisualError, FVector::ZeroVector, DeltaSeconds, VisualErrorEaseSpeed);
+	const FVector WispsFrom = bDrawn ? DrawnPosition : Position + VisualError;
 	DrawnPosition = Position + VisualError;
 	bDrawn = true;
 	SetActorLocation(DrawnPosition);
@@ -543,8 +556,11 @@ void AStickyGrenade::Tick(float DeltaSeconds)
 	const TArray<FDamageSectionDef>& Sections = USweepSnipeSettings::Get().DamageSections;
 	const bool bOnOwnHead = State.Phase == EGrenadePhase::Stuck && IsLocalPlayer(State.Target)
 		&& Sections.IsValidIndex(State.SectionIndex) && Sections[State.SectionIndex].Type == EDamageSection::Head;
-	Core->SetVisibility(!bOnOwnHead);
-	Band->SetVisibility(!bOnOwnHead);
+	Mesh->SetVisibility(!bOnOwnHead);
+	if (!bOnOwnHead)
+	{
+		EmitWisps(WispsFrom, DrawnPosition, DeltaSeconds);
+	}
 
 	// The glow pulses faster as the fuse burns down.
 	float Pulse = 1.f;

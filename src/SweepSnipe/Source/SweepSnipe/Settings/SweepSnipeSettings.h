@@ -227,8 +227,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
 	float GrenadeMagnetismDegreesPerSecond = 90.f;
 
+	/** Of the core's light, the wisps and the explosion. The shell's own blue is in its material. */
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades")
-	FLinearColor GrenadeColor = FLinearColor(1.f, 0.35f, 0.05f);
+	FLinearColor GrenadeColor = FLinearColor(0.02f, 0.14f, 1.f);
+
+	/** How long the explosion's smoke takes to clear. It hides whatever is behind it, for both players. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0.1", Units = "s"))
+	float GrenadeSmokeSeconds = 1.8f;
 
 	// ---- Input ----
 
@@ -459,6 +464,17 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;
+
+	/**
+	 * The sticky grenade, thrown or lying on the map: 12 cm across at real scale. Its "Core" material slot is the light
+	 * inside. Modelled by scripts/blender/create_grenade.py and imported by scripts/editor/create_grenade.py.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath GrenadeMesh;
+
+	/** What the grenade's wisps and explosion are drawn with. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath GrenadeSmokeMaterial;
 
 	// ---- Scope screen ----
 	// The rifle's thermal screen, seen by the player holding it: a small capture along the aim, shown on the rifle.

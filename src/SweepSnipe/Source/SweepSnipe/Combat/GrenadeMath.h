@@ -60,7 +60,7 @@ namespace SweepSnipe::Grenades
 	/** Advance one simulation tick. Capsules are the sections it can stick to. */
 	SWEEPSNIPE_API FStepResult Step(FGrenadeBody& Body, float DeltaSeconds, const FGrenadeParams& Params, TConstArrayView<Ballistics::FSectionCapsule> Capsules, FSweepWorldFn SweepWorld);
 
-	/** Velocity turned toward the nearest section in magnetism range that the grenade is approaching. Speed is unchanged. */
+	/** Velocity turned toward the nearest section that is in magnetism range and roughly ahead. Speed is unchanged. */
 	SWEEPSNIPE_API FVector Attract(const FGrenadeBody& Body, float DeltaSeconds, const FGrenadeParams& Params, TConstArrayView<Ballistics::FSectionCapsule> Capsules);
 
 	/** Velocity after touching a surface. */

@@ -13,7 +13,7 @@ A thrown grenade that sticks to players and bounces off everything else. It play
 - **Explosion:** kills through any shield within **3.96 m** (1.3 wu). Beyond that, 115 damage (a full shield plus full health) falling linearly to nothing at **12.9 m** (4.23 wu). Whoever it's stuck to always dies.
 - **Cover protects.** A body part counts only if nothing in the world blocks the line to the explosion.
 - **It hurts the thrower too.** Killing only yourself ends a duel round with no point; taking your opponent with you scores.
-- **Slight magnetism:** in flight, passing within 0.5 wu (1.5 m) of a player it bends toward them by up to 90°/s. Speed doesn't change.
+- **Slight magnetism:** in flight, passing within 0.5 wu (1.5 m) of a player it bends toward them by up to 90°/s, if they're within 45° of the way it's going. Speed doesn't change.
 - **Rounds don't share grenades:** any left in the world are removed when a duel's players respawn.
 
 The fuse and radii come from the brief for this feature (second-hand Halo 3 figures, not checked). Throw speed, bounce, friction and magnetism are initial values, to tune by play.
@@ -33,4 +33,13 @@ The fuse and radii come from the brief for this feature (second-hand Halo 3 figu
 
 `AGrenadePickup` is the pickup. `scripts/editor/place_grenade_pickups.py` places them on the maps: fair to both ends in the duel maps, some near cover on each side and some contested in the middle. Its positions are initial values, to tune by play.
 
-The look (a glowing orange ball, `scripts/editor/create_grenade_material.py`) and sounds (`scripts/editor/create_placeholder_audio.py`) are placeholders. There's no third-person throw animation yet: others see and hear only the grenade.
+## Look and sound
+
+An original design, blue like its inspiration but its own shape: three lacquered plates spiral around a glowing core, held by lit clasps, with a spoked port at the top. The core's glow pulses faster as the fuse burns.
+
+- `scripts/blender/create_grenade.py` models it (`etc/art/grenade`), and `scripts/editor/create_grenade.py` imports it with its materials.
+- **In flight and while armed it trails blue wisps.** Pickups have a steady glow and no wisps, so an armed grenade is never mistaken for one.
+- **It explodes into a cloud of blue smoke** that fills the kill radius and clears in 1.8 s (`GrenadeSmokeSeconds`). The smoke hides what's behind it, which matters to a sniper.
+- `Effects/PlasmaSmoke` draws both: soft sprites whose whole life is worked out from how they start, in C++ like the bullet trail rather than a Niagara asset, so it can be read and tested.
+
+The sounds (`scripts/editor/create_placeholder_audio.py`) are placeholders. There's no third-person throw animation yet: others see and hear only the grenade.

@@ -55,6 +55,6 @@ namespace ShotEffects
 	SWEEPSNIPE_API void SpawnBlood(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction);
 
-	/** A fireball about Radius across and a scatter of sparks reaching past it. */
+	/** A flash and a cloud of glowing smoke that fills about Radius, then thins out. */
 	SWEEPSNIPE_API void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, const FLinearColor& Color);
 }

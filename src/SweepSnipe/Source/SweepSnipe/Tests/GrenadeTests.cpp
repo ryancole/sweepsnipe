@@ -5,6 +5,7 @@
 #include "Combat/Vitals.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/PlasmaSmokeMath.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -178,6 +179,7 @@ bool FSweepSnipeGrenadeContactTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Keeps its speed"), FMath::IsNearlyEqual(float(Bent.Size()), 2000.f, 0.5f));
 	TestTrue(TEXT("By no more than the turn rate"), FMath::RadiansToDegrees(FMath::Atan2(Bent.Y, Bent.X)) <= 3.01);
 	TestTrue(TEXT("Ignores targets out of range"), Attract(Body, Dt, Params, { Post(FVector(400, 60, 0), 20.f) }).Equals(Body.Velocity));
+	TestTrue(TEXT("Ignores targets it is passing beside"), Attract(Body, Dt, Params, { Post(FVector(20, 60, 0), 20.f) }).Equals(Body.Velocity));
 	TestTrue(TEXT("Ignores targets behind"), Attract(Body, Dt, Params, { Post(FVector(-60, 60, 0), 20.f) }).Equals(Body.Velocity));
 	return true;
 }
@@ -300,6 +302,43 @@ bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Taken with room again, without moving"), !Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 3);
 	AGrenadePickup::RestoreAll(*Test.World);
 	TestTrue(TEXT("A new round puts it back"), Pickup->IsAvailable());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeSmokeTest, "SweepSnipe.Grenades.Smoke", TestFlags)
+bool FSweepSnipeGrenadeSmokeTest::RunTest(const FString& Parameters)
+{
+	using namespace SweepSnipe::PlasmaSmoke;
+	constexpr float Radius = 400.f;
+	constexpr float Seconds = 2.f;
+	FRandomStream Random(7);
+	TArray<FPuff> Puffs = BuildExplosion(Radius, Seconds, FLinearColor(0.04f, 0.3f, 1.f), Random);
+	Puffs.Add(MakeWisp(FVector3f(10.f, 0.f, 0.f), 6.f, FLinearColor::Blue, 0.5f, Random));
+
+	bool bInside = true;
+	bool bBlue = true;
+	bool bGone = true;
+	float Widest = 0.f;
+	for (const FPuff& Puff : Puffs)
+	{
+		const FBox3f Box = Reach(Puff);
+		for (float Time = 0.f; Time < Seconds; Time += 0.05f)
+		{
+			const FPuffState State = Evaluate(Puff, Time);
+			if (State.Opacity > 0.f)
+			{
+				bInside &= Box.IsInsideOrOn(State.Position + FVector3f(State.Radius)) && Box.IsInsideOrOn(State.Position - FVector3f(State.Radius));
+				bBlue &= State.Color.B >= State.Color.G && State.Color.G >= State.Color.R;
+				Widest = FMath::Max(Widest, float(State.Position.Size2D()));
+			}
+		}
+		bGone &= Evaluate(Puff, Seconds + 0.6f).Opacity == 0.f;
+	}
+	TestTrue(TEXT("Never drawn outside its bounds"), bInside);
+	TestTrue(TEXT("Blue throughout"), bBlue);
+	TestTrue(TEXT("Clears in time"), bGone);
+	TestTrue(TEXT("Fills about the radius asked for"), Widest > 0.6f * Radius && Widest < 1.6f * Radius);
+	TestEqual(TEXT("Nothing before it's born"), Evaluate(Puffs.Last(), 0.4f).Opacity, 0.f);
 	return true;
 }
 
