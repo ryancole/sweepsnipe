@@ -19,6 +19,7 @@ void UVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UVitalsComponent, Shield);
+	DOREPLIFETIME(UVitalsComponent, DeathBlow);
 	DOREPLIFETIME(UVitalsComponent, bDead);
 }
 
@@ -93,10 +94,16 @@ void UVitalsComponent::TickShieldCues(float DeltaTime)
 	}
 }
 
-FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location)
+FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction)
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
+	if (Outcome.bKilled)
+	{
+		DeathBlow.Location = Location;
+		DeathBlow.Direction = Direction;
+		DeathBlow.Section = Section;
+	}
 	PushReplicated();
 	Multicast_HitCue(uint8(HitCueFor(Outcome)), Location, Instigator ? Instigator->GetPawn() : nullptr);
 	if (Outcome.bKilled)

@@ -189,6 +189,21 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
 	float RespawnSeconds = 3.f;
 
+	// ---- Corpses ----
+	// The ragdoll left by a dead player or dummy; cosmetic. Initial values, to tune by eye.
+
+	/** How long a corpse stays, including after its player has respawned. 0 leaves none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "s"))
+	float CorpseSeconds = 10.f;
+
+	/** Speed the killing bullet adds to the whole body, along its flight. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
+	float CorpsePushSpeed = 150.f;
+
+	/** Extra speed for the part of the body that was hit. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
+	float CorpseHitSpeed = 600.f;
+
 	// ---- Duel ----
 	// Initial values, to tune by play; the design doc doesn't set match rules yet.
 

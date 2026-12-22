@@ -112,7 +112,7 @@ namespace SweepSnipeTests
 
 		virtual TConstArrayView<FSectionCapsule> GetCapsules() override { return Capsules; }
 
-		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location) override
+		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location, const FVector& Direction) override
 		{
 			return Vitals[TargetIndex].ApplyHit(Section, Params, DamageScale);
 		}

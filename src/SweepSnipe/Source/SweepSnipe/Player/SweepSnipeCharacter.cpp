@@ -7,6 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Corpse.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
@@ -246,16 +247,23 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	// The camera sits exactly at the view origin the rifle fires from.
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset));
 
-	const float TargetFov = Rifle->GetFieldOfView();
+	// Dying drops you out of the scope.
+	const bool bDead = Vitals->IsDead();
+	const float TargetFov = bDead ? USweepSnipeSettings::Get().BaseFieldOfView : Rifle->GetFieldOfView();
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
-	ViewRifle->SetVisibility(!Rifle->IsScoped());
+	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped());
 }
 
 void ASweepSnipeCharacter::HandleDeadChanged()
 {
 	const bool bDead = Vitals->IsDead();
 	DamageSections->SetHittable(!bDead);
+	if (bDead)
+	{
+		// The ragdoll takes over from the body, which hides until the respawn.
+		ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Vitals->GetDeathBlow());
+	}
 	GetMesh()->SetVisibility(!bDead, true);
 	OwnerBody->SetVisibility(!bDead, true);
 	ViewRifle->SetVisibility(!bDead);

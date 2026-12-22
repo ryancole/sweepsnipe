@@ -1,0 +1,151 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Effects/Corpse.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Combat/VitalsComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "PhysicsEngine/BodyInstance.h"
+#include "Settings/SweepSnipeSettings.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeCorpse, Log, All);
+
+namespace
+{
+	const FName RagdollProfile(TEXT("Ragdoll"));
+
+	/** Roll of the dropped rifle around its barrel (deg/s): about a quarter turn in the time it falls. */
+	constexpr float RifleDropSpin = 200.f;
+
+	/** The bone the head damage section sits on. */
+	FName HeadBone()
+	{
+		const FDamageSectionDef* Head = USweepSnipeSettings::Get().DamageSections.FindByPredicate(
+			[](const FDamageSectionDef& Def) { return Def.Type == EDamageSection::Head; });
+		return Head ? Head->BoneA : NAME_None;
+	}
+}
+
+ACorpse::ACorpse()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	// The Ragdoll profile is a PhysicsBody that ignores pawns; shots only trace world geometry, so they ignore it too.
+	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
+	Mesh->SetCollisionProfileName(RagdollProfile);
+	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	SetRootComponent(Mesh);
+
+	RifleBox = CreateDefaultSubobject<UBoxComponent>(TEXT("RifleBox"));
+	RifleBox->SetupAttachment(Mesh);
+	RifleBox->SetCollisionEnabled(ECollisionEnabled::NoCollision); // Until there's a rifle to drop.
+
+	RifleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RifleMesh"));
+	RifleMesh->SetupAttachment(RifleBox);
+	RifleMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow)
+{
+	UWorld* World = Body.GetWorld();
+	const float Lifetime = USweepSnipeSettings::Get().CorpseSeconds;
+	if (!World || World->GetNetMode() == NM_DedicatedServer || Lifetime <= 0.f)
+	{
+		return;
+	}
+	const USkeletalMesh* Asset = Body.GetSkeletalMeshAsset();
+	if (!Asset || !Asset->GetPhysicsAsset())
+	{
+		UE_LOG(LogSweepSnipeCorpse, Warning, TEXT("%s has no physics asset, so it can't leave a ragdoll."), *GetNameSafe(Asset));
+		return;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACorpse* Corpse = World->SpawnActor<ACorpse>(StaticClass(), Body.GetComponentTransform(), Params);
+	if (!Corpse)
+	{
+		return;
+	}
+	Corpse->SetLifeSpan(Lifetime);
+	Corpse->CopyPose(Body);
+	Corpse->Push(Velocity, Blow);
+	if (Rifle && Rifle->GetStaticMesh())
+	{
+		Corpse->DropRifle(*Rifle, Velocity);
+	}
+}
+
+void ACorpse::CopyPose(const USkeletalMeshComponent& Source)
+{
+	Mesh->SetSkeletalMesh(Source.GetSkeletalMeshAsset());
+	// Still warm on rifle thermal screens.
+	Mesh->SetRenderCustomDepth(Source.bRenderCustomDepth);
+	Mesh->SetCustomDepthStencilValue(Source.CustomDepthStencilValue);
+
+	// Freeze the same animation frame: bones without a physics body (fingers) keep this pose.
+	const UAnimSingleNodeInstance* SourceAnim = Source.GetSingleNodeInstance();
+	if (SourceAnim && SourceAnim->CurrentAsset)
+	{
+		Mesh->PlayAnimation(SourceAnim->CurrentAsset, false);
+		if (UAnimSingleNodeInstance* Anim = Mesh->GetSingleNodeInstance())
+		{
+			FVector BlendPosition, FilteredPosition;
+			SourceAnim->GetBlendSpaceState(BlendPosition, FilteredPosition);
+			Anim->SetBlendSpacePosition(BlendPosition);
+			Anim->SetPosition(SourceAnim->GetCurrentTime(), false);
+			Anim->SetPlaying(false);
+		}
+	}
+	Mesh->TickAnimation(0.f, false);
+	Mesh->RefreshBoneTransforms();
+
+	// Then put every body exactly where its bone was.
+	Mesh->SetSimulatePhysics(true);
+	for (FBodyInstance* Body : Mesh->Bodies)
+	{
+		if (Body && Body->IsValidBodyInstance())
+		{
+			const FName Bone = Mesh->GetBoneName(Body->InstanceBoneIndex);
+			Body->SetBodyTransform(Source.GetSocketTransform(Bone, RTS_World), ETeleportType::ResetPhysics);
+		}
+	}
+}
+
+void ACorpse::Push(const FVector& Velocity, const FDeathBlow& Blow)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const FVector Direction = FVector(Blow.Direction).GetSafeNormal();
+	Mesh->SetAllPhysicsLinearVelocity(Velocity + Direction * Settings.CorpsePushSpeed);
+
+	// The part that was hit is thrown harder. The hit was found on rewound targets, so a moving body may be a little
+	// away from it: a headshot always takes the head, anything else the nearest bone.
+	const FName HitBone = Blow.Section == EDamageSection::Head ? HeadBone() : Mesh->FindClosestBone(Blow.Location, nullptr, 0.f, true);
+	if (FBodyInstance* HitBody = Mesh->GetBodyInstance(HitBone))
+	{
+		HitBody->SetLinearVelocity(Direction * Settings.CorpseHitSpeed, true);
+	}
+	Mesh->WakeAllRigidBodies();
+}
+
+void ACorpse::DropRifle(const UStaticMeshComponent& Source, const FVector& Velocity)
+{
+	const FBox Bounds = Source.GetStaticMesh()->GetBoundingBox();
+	const FTransform SourceTransform = Source.GetComponentTransform();
+	RifleMesh->SetStaticMesh(Source.GetStaticMesh());
+	RifleMesh->SetRelativeLocation(-Bounds.GetCenter());
+
+	RifleBox->SetBoxExtent(Bounds.GetExtent());
+	RifleBox->SetWorldTransform(FTransform(SourceTransform.GetRotation(), SourceTransform.TransformPosition(Bounds.GetCenter()), SourceTransform.GetScale3D()));
+	RifleBox->SetCollisionProfileName(RagdollProfile);
+	// It starts in the hands, overlapping the body: colliding would fling both apart.
+	RifleBox->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+	RifleBox->SetSimulatePhysics(true);
+	RifleBox->SetPhysicsLinearVelocity(Velocity);
+	// Roll it as it falls, or it lands balanced upright on its magazine.
+	RifleBox->SetPhysicsAngularVelocityInDegrees(RifleBox->GetForwardVector() * RifleDropSpin);
+}

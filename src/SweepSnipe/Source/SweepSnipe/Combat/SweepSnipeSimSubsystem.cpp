@@ -95,7 +95,7 @@ namespace
 
 		virtual TConstArrayView<FSectionCapsule> GetCapsules() override { return Capsules; }
 
-		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location) override
+		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location, const FVector& Direction) override
 		{
 			FHitOutcome Outcome;
 			const UDamageSectionsComponent* Target = Sim.GetTarget(TargetIndex);
@@ -107,7 +107,7 @@ namespace
 			if (bAuthoritative)
 			{
 				const APawn* ShooterPawn = Cast<APawn>(Shooter);
-				return Vitals->ApplyHit(Section, DamageScale, ShooterPawn ? ShooterPawn->GetController() : nullptr, Location);
+				return Vitals->ApplyHit(Section, DamageScale, ShooterPawn ? ShooterPawn->GetController() : nullptr, Location, Direction);
 			}
 			// Prediction: use the replicated shield to guess whether the bullet goes through. Nothing is applied.
 			Outcome.ShieldAtImpact = Vitals->GetShield();

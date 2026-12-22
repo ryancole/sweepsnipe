@@ -13,6 +13,23 @@ class APawn;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnVitalsDeath, AController* /*Killer*/);
 
+/** The hit that killed someone, so clients can knock the ragdoll the right way. */
+USTRUCT()
+struct FDeathBlow
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FVector_NetQuantize Location;
+
+	/** The bullet's flight direction. */
+	UPROPERTY()
+	FVector_NetQuantizeNormal Direction;
+
+	UPROPERTY()
+	EDamageSection Section = EDamageSection::None;
+};
+
 /**
  * Shield over hidden health, run on the server. Only the shield (and whether you're dead) replicates: health is never
  * shown to anyone.
@@ -28,8 +45,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Server: apply a damage-section hit at Location, and play its hit cue on every client. */
-	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location);
+	/** Server: apply a damage-section hit at Location from a bullet flying along Direction, and play its hit cue on every client. */
+	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction);
 
 	/** Server: back to full shield and health. */
 	void ResetVitals();
@@ -37,6 +54,9 @@ public:
 	float GetShield() const { return Shield; }
 	float GetShieldFraction() const;
 	bool IsDead() const { return bDead; }
+
+	/** The killing hit. Valid while dead; set before OnDeadChanged fires. */
+	const FDeathBlow& GetDeathBlow() const { return DeathBlow; }
 
 	/** Server only: health is not replicated. */
 	float GetHealthServer() const { return State.Health; }
@@ -70,6 +90,10 @@ private:
 
 	UPROPERTY(Replicated)
 	float Shield = 0.f;
+
+	/** Changes together with bDead, so both arrive before OnRep_Dead runs. */
+	UPROPERTY(Replicated)
+	FDeathBlow DeathBlow;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;

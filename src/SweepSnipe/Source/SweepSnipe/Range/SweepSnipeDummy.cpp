@@ -5,6 +5,7 @@
 #include "Combat/VitalsComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Effects/Corpse.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/BodyAnimationComponent.h"
@@ -93,6 +94,10 @@ void ASweepSnipeDummy::HandleDeadChanged()
 {
 	const bool bDead = Vitals->IsDead();
 	DamageSections->SetHittable(!bDead);
+	if (bDead)
+	{
+		ACorpse::Spawn(*GetMesh(), nullptr, GetVelocity(), Vitals->GetDeathBlow());
+	}
 	GetMesh()->SetVisibility(!bDead, true);
 	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	// Without collision a falling dummy would drop through the floor while it waits to respawn.
