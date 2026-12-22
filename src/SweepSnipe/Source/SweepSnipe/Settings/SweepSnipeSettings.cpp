@@ -38,6 +38,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 		MakeMap(TEXT("/Game/Maps/Duel.Duel"), NSLOCTEXT("SweepSnipeMaps", "Duel", "Arena"), NSLOCTEXT("SweepSnipeMaps", "DuelDetail", "A walled lane with pillars and low cover"), true),
 		MakeMap(TEXT("/Game/Maps/Basin.Basin"), NSLOCTEXT("SweepSnipeMaps", "Basin", "Basin"), NSLOCTEXT("SweepSnipeMaps", "BasinDetail", "Two bases, a ridge and a colonnade"), true),
 		MakeMap(TEXT("/Game/Maps/Drydock.Drydock"), NSLOCTEXT("SweepSnipeMaps", "Drydock", "Drydock"), NSLOCTEXT("SweepSnipeMaps", "DrydockDetail", "A ship-repair hall, over and under the hull"), true),
+		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish"), true),
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));

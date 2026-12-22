@@ -17,7 +17,7 @@ def pair(x, y, z=0.0, along_y=True):
 
 
 def rotated(points):
-    """Points and their copies rotated 180 degrees about the centre (the Duel and Drydock maps' symmetry)."""
+    """Points and their copies rotated 180 degrees about the centre (the Duel, Drydock and Farfield maps' symmetry)."""
     return points + [(-x, -y, z) for x, y, z in points]
 
 
@@ -35,6 +35,8 @@ MAPS = {
                          + pair(0, 28, 2, along_y=False) + pair(0, -30, 0, along_y=False), -1.0),
     # A pair inside each workshop door; contested: on each catwalk, under the hull and on its deck.
     "/Game/Maps/Drydock": (rotated([(-33.3, 21.6, 0), (-33.3, 22.2, 0), (-52, -24, 6), (-6, 0, -2.5), (-2.6, -11, 4.8)]), -1.0),
+    # A pair inside each station; contested: in each gallery, on each bench, in the dish and in the cabin over it.
+    "/Game/Maps/Farfield": (rotated(pair(-69, -4, 4.06) + [(-32.5, 36, 0.06), (-36, -31, 7.07), (-2.5, 0, -3.42), (0, 1.2, 3.42)]), -1.0),
     # Either side of the player start, back quickly for practice.
     "/Game/Maps/Range": (pair(-5, -3) + pair(-5, 3), 5.0),
 }
