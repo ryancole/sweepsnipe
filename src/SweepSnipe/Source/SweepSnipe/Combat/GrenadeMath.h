@@ -72,6 +72,9 @@ namespace SweepSnipe::Grenades
 	/** Distance from a point to the surface of a capsule; 0 inside. */
 	SWEEPSNIPE_API float DistanceToCapsule(const FVector& Point, const Ballistics::FSectionCapsule& Capsule);
 
+	/** Where a grenade of this radius touches a capsule, on the side it's already on. */
+	SWEEPSNIPE_API FVector AgainstCapsule(const FVector& Point, float Radius, const Ballistics::FSectionCapsule& Capsule);
+
 	struct FBlast
 	{
 		/** Kills whatever the shield and health. */

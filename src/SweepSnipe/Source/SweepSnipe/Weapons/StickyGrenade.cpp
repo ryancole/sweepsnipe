@@ -41,6 +41,9 @@ namespace
 	/** A client holds a grenade against the player it touched for at most this long, waiting for the server. */
 	constexpr int32 MaxTicksHeld = 5;
 
+	/** How far up the leg a grenade that was stepped on goes. */
+	constexpr float StepAttachLiftCm = 16.f;
+
 	/** Corrections bigger than this snap instead of easing. */
 	constexpr float MaxVisualErrorCm = 300.f;
 	constexpr float VisualErrorEaseSpeed = 15.f;
@@ -209,6 +212,10 @@ void AStickyGrenade::OnSimTick(const FSweepSnipeSimTick& SimTick)
 	{
 		StepFlight(SimTick);
 	}
+	else if (State.Phase == EGrenadePhase::Resting && HasAuthority())
+	{
+		StickToWhoeverTouches();
+	}
 
 	if (!HasAuthority())
 	{
@@ -274,6 +281,39 @@ void AStickyGrenade::StepFlight(const FSweepSnipeSimTick& SimTick)
 	}
 }
 
+void AStickyGrenade::StickToWhoeverTouches()
+{
+	const USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>();
+	const float Radius = USweepSnipeSettings::Get().GrenadeRadiusCm;
+	TArray<FSectionCapsule> Capsules;
+	Sim->GatherCapsules(-1.0, nullptr, Capsules);
+
+	// Touching is judged by the body's collision cylinder: feet swing past too fast, and leave too big a gap between
+	// them, to be tested on their own. It then goes onto the nearest body part, usually a shin.
+	const FSectionCapsule* Nearest = nullptr;
+	float NearestDistance = TNumericLimits<float>::Max();
+	for (const FSectionCapsule& Capsule : Capsules)
+	{
+		const AActor* Toucher = Sim->GetTarget(Capsule.TargetIndex)->GetOwner();
+		float BodyRadius = 0.f;
+		float BodyHalfHeight = 0.f;
+		Toucher->GetSimpleCollisionCylinder(BodyRadius, BodyHalfHeight);
+		const FVector Offset = Body.Position - Toucher->GetActorLocation();
+		const float Distance = DistanceToCapsule(Body.Position, Capsule);
+		if (Distance < NearestDistance && Offset.SizeSquared2D() <= FMath::Square(BodyRadius + Radius) && FMath::Abs(Offset.Z) <= BodyHalfHeight + Radius)
+		{
+			Nearest = &Capsule;
+			NearestDistance = Distance;
+		}
+	}
+	if (Nearest)
+	{
+		// Up at the shin, not under the foot, where a step would push it through the floor.
+		Body.Position = AgainstCapsule(Body.Position + FVector(0.0, 0.0, StepAttachLiftCm), Radius, *Nearest);
+		Stick(*Nearest);
+	}
+}
+
 void AStickyGrenade::Stick(const FSectionCapsule& Capsule)
 {
 	UDamageSectionsComponent* Sections = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>()->GetTarget(Capsule.TargetIndex);
@@ -286,7 +326,7 @@ void AStickyGrenade::Stick(const FSectionCapsule& Capsule)
 	UE_LOG(LogStickyGrenade, Log, TEXT("%s stuck to %s (section %d)"), *GetName(), *GetNameSafe(State.Target), Capsule.SectionIndex);
 	Publish(EGrenadePhase::Stuck);
 
-	if (const AController* Thrower = ThrowerController.Get(); Thrower && Thrower->GetPawn())
+	if (const AController* Thrower = ThrowerController.Get(); Thrower && Thrower->GetPawn() && Thrower->GetPawn() != State.Target)
 	{
 		if (UGrenadeComponent* Grenades = Thrower->GetPawn()->FindComponentByClass<UGrenadeComponent>())
 		{
@@ -312,11 +352,25 @@ bool AStickyGrenade::ResolveStuckPosition(FVector& OutPosition) const
 		return false;
 	}
 	OutPosition = Sections->GetSectionTransform(State.SectionIndex).TransformPositionNoScale(State.Offset);
+	// Never lower than their feet: on a leg, a change of pose could carry it through the floor.
+	float BodyRadius = 0.f;
+	float BodyHalfHeight = 0.f;
+	State.Target->GetSimpleCollisionCylinder(BodyRadius, BodyHalfHeight);
+	OutPosition.Z = FMath::Max(OutPosition.Z, State.Target->GetActorLocation().Z - BodyHalfHeight + USweepSnipeSettings::Get().GrenadeRadiusCm);
 	return true;
 }
 
 void AStickyGrenade::Explode()
 {
+	if (State.Phase == EGrenadePhase::Stuck && State.Target)
+	{
+		// The body it's on can hold it slightly inside a wall or the floor, which would then shield everyone from it.
+		FWorldHit Hit;
+		if (SweepWorld(*GetWorld(), State.Target->GetActorLocation(), Body.Position, Hit))
+		{
+			Body.Position = Hit.Location;
+		}
+	}
 	UE_LOG(LogStickyGrenade, Log, TEXT("%s exploded at %s"), *GetName(), *Body.Position.ToCompactString());
 	// Shown first: it shoves the corpses already lying there, and the ones it's about to make get their own push.
 	Publish(EGrenadePhase::Exploded);

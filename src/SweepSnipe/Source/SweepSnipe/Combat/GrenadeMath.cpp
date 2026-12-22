@@ -152,6 +152,12 @@ namespace SweepSnipe::Grenades
 		return FMath::Max(0.f, float(FMath::PointDistToSegment(Point, Capsule.A, Capsule.B)) - Capsule.Radius);
 	}
 
+	FVector AgainstCapsule(const FVector& Point, float Radius, const FSectionCapsule& Capsule)
+	{
+		const FVector Axis = FMath::ClosestPointOnSegment(Point, Capsule.A, Capsule.B);
+		return Axis + (Point - Axis).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector) * (Capsule.Radius + Radius);
+	}
+
 	FBlast BlastAt(float Distance, const FGrenadeParams& Params)
 	{
 		FBlast Blast;

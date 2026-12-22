@@ -56,8 +56,8 @@ struct FGrenadeNetState
 };
 
 /**
- * A thrown sticky grenade. It sticks to anything with damage sections (players and dummies) and bounces off everything
- * else; once it sticks or comes to rest its fuse burns, then it explodes.
+ * A thrown sticky grenade. It sticks to anything with damage sections (players and dummies) that it hits, or that steps
+ * on it once it has landed, and bounces off everything else; once it sticks or comes to rest its fuse burns, then it explodes.
  *
  * It steps on the fixed weapon simulation. The server decides every bounce, stick and explosion; clients run the same
  * steps between its updates so it moves smoothly, but never decide anything themselves.
@@ -96,6 +96,8 @@ private:
 	void OnSimTick(const FSweepSnipeSimTick& SimTick);
 	void StepFlight(const FSweepSnipeSimTick& SimTick);
 	void Stick(const SweepSnipe::Ballistics::FSectionCapsule& Capsule);
+	/** Server: on the ground, stick to anyone who steps on it, its thrower included. */
+	void StickToWhoeverTouches();
 	/** The stuck target died or left: fall off. */
 	void Release();
 	void Explode();

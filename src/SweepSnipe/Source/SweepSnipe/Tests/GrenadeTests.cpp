@@ -267,6 +267,56 @@ bool FSweepSnipeGrenadeWorldTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeStepTest, "SweepSnipe.Grenades.SteppedOn", TestFlags)
+bool FSweepSnipeGrenadeStepTest::RunTest(const FString& Parameters)
+{
+	FTestWorld Test;
+	ASweepSnipeDummy* Walker = Test.Dummy(FVector(1000, 0, 0));
+	ASweepSnipeDummy* Bystander = Test.Dummy(FVector(500, 900, 0));
+	ASweepSnipeCharacter* Thrower = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(-1000, 0, 91), FRotator::ZeroRotator);
+	Test.Run(0.5f);
+
+	// Dropped straight down, so it soon lies still.
+	auto Drop = [&Test, Thrower]()
+	{
+		AStickyGrenade* Grenade = AStickyGrenade::Throw(*Test.World, Thrower, FVector(0, 0, 30), FVector::ZeroVector);
+		for (int32 Tries = 0; Tries < 40 && Grenade->GetPhase() == EGrenadePhase::Flying; ++Tries)
+		{
+			Test.Run(0.05f);
+		}
+		return Grenade;
+	};
+
+	AStickyGrenade* Grenade = Drop();
+	TestTrue(TEXT("Lying on the ground"), Grenade->GetPhase() == EGrenadePhase::Resting);
+	Test.Run(1.f);
+	Walker->SetActorLocation(FVector(60, 0, 91));
+	Test.Run(0.1f);
+	TestTrue(TEXT("Not to someone just walking by"), Grenade->GetPhase() == EGrenadePhase::Resting);
+	Walker->SetActorLocation(FVector(20, 0, 191));
+	Test.Run(1.f / 30.f);
+	TestTrue(TEXT("Not to someone jumping over it"), Grenade->GetPhase() == EGrenadePhase::Resting);
+
+	Walker->SetActorLocation(FVector(20, 0, 91));
+	Test.Run(0.1f);
+	TestTrue(TEXT("Sticks to whoever steps on it"), Grenade->GetStuckTarget() == Walker);
+	Walker->SetActorLocation(FVector(500, 300, 91));
+	Test.Run(0.1f);
+	TestTrue(TEXT("Stays above the floor"), Grenade->GetSimPosition().Z > USweepSnipeSettings::Get().GrenadeRadiusCm - 0.5f);
+	TestTrue(TEXT("Goes with them"), FVector::Dist2D(Grenade->GetSimPosition(), Walker->GetActorLocation()) < 60.0);
+	TestFalse(TEXT("The fuse didn't go off early"), VitalsOf(Walker)->IsDead());
+	Test.Run(1.9f);
+	TestTrue(TEXT("Nor start again"), Grenade->GetPhase() == EGrenadePhase::Exploded && VitalsOf(Walker)->IsDead());
+
+	TestTrue(TEXT("The floor doesn't shield others from it"), VitalsOf(Bystander)->GetShieldFraction() < 1.f);
+
+	Grenade = Drop();
+	Thrower->SetActorLocation(FVector(20, 0, 91));
+	Test.Run(0.1f);
+	TestTrue(TEXT("Even its thrower"), Grenade->GetStuckTarget() == Thrower);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadePickupTest, "SweepSnipe.Grenades.Pickup", TestFlags)
 bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
 {
