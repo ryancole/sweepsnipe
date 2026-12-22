@@ -22,7 +22,7 @@
 
 .EXAMPLE
     .\scripts\launch.ps1 -Duel -Map /Game/Maps/Basin
-    A 1v1 duel on the Basin map.
+    A 1v1 duel on the Basin map (or Drydock: /Game/Maps/Drydock).
 
 .EXAMPLE
     .\scripts\launch.ps1 -Menu

@@ -37,6 +37,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 		MakeMap(TEXT("/Game/Maps/Range.Range"), NSLOCTEXT("SweepSnipeMaps", "Range", "Range"), NSLOCTEXT("SweepSnipeMaps", "RangeDetail", "Targets at every distance"), false),
 		MakeMap(TEXT("/Game/Maps/Duel.Duel"), NSLOCTEXT("SweepSnipeMaps", "Duel", "Arena"), NSLOCTEXT("SweepSnipeMaps", "DuelDetail", "A walled lane with pillars and low cover"), true),
 		MakeMap(TEXT("/Game/Maps/Basin.Basin"), NSLOCTEXT("SweepSnipeMaps", "Basin", "Basin"), NSLOCTEXT("SweepSnipeMaps", "BasinDetail", "Two bases, a ridge and a colonnade"), true),
+		MakeMap(TEXT("/Game/Maps/Drydock.Drydock"), NSLOCTEXT("SweepSnipeMaps", "Drydock", "Drydock"), NSLOCTEXT("SweepSnipeMaps", "DrydockDetail", "A ship-repair hall, over and under the hull"), true),
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));
