@@ -1,0 +1,265 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Combat/DamageSectionsComponent.h"
+#include "Combat/GrenadeMath.h"
+#include "Combat/Vitals.h"
+#include "Combat/VitalsComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"
+#include "Misc/AutomationTest.h"
+#include "Range/SweepSnipeDummy.h"
+#include "Settings/SweepSnipeSettings.h"
+#include "Weapons/StickyGrenade.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+using namespace SweepSnipe;
+using namespace SweepSnipe::Ballistics;
+using namespace SweepSnipe::Grenades;
+
+namespace SweepSnipeGrenadeTests
+{
+	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+	constexpr float Dt = 1.f / 30.f;
+
+	/** Flat ground at Z = 0, for a ball of this radius. */
+	auto Ground(float Radius)
+	{
+		return [Radius](const FVector& From, const FVector& To, FWorldHit& OutHit)
+		{
+			if (To.Z >= Radius || To.Z >= From.Z)
+			{
+				return false;
+			}
+			const double Alpha = FMath::Clamp((From.Z - Radius) / (From.Z - To.Z), 0.0, 1.0);
+			OutHit.Location = FMath::Lerp(From, To, Alpha);
+			OutHit.Distance = float(FVector::Dist(From, OutHit.Location));
+			OutHit.Normal = FVector::UpVector;
+			return true;
+		};
+	}
+
+	FSectionCapsule Post(const FVector& Base, float Radius)
+	{
+		FSectionCapsule Capsule;
+		Capsule.A = Base;
+		Capsule.B = Base + FVector(0, 0, 150);
+		Capsule.Radius = Radius;
+		Capsule.Type = EDamageSection::Body;
+		Capsule.TargetIndex = 0;
+		return Capsule;
+	}
+
+	/** A real game world with a floor, for grenades and dummies together. */
+	struct FTestWorld
+	{
+		UWorld* World = nullptr;
+
+		FTestWorld()
+		{
+			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("GrenadeTest"));
+			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+			World->InitializeActorsForPlay(FURL());
+			World->BeginPlay();
+			World->GetWorldSettings()->NotifyBeginPlay(); // Usually the game mode's job; there isn't one.
+			Box(FVector(0, 0, -50), FVector(100, 100, 1));
+		}
+
+		~FTestWorld()
+		{
+			GEngine->DestroyWorldContext(World);
+			World->DestroyWorld(false);
+		}
+
+		void Box(const FVector& Center, const FVector& Scale)
+		{
+			AStaticMeshActor* Actor = World->SpawnActorDeferred<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FTransform(FQuat::Identity, Center, Scale));
+			Actor->SetMobility(EComponentMobility::Movable); // Static ones refuse a mesh once spawned.
+			Actor->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Actor->FinishSpawning(FTransform(FQuat::Identity, Center, Scale));
+		}
+
+		ASweepSnipeDummy* Dummy(const FVector& Feet)
+		{
+			return World->SpawnActor<ASweepSnipeDummy>(Feet + FVector(0, 0, 91), FRotator::ZeroRotator);
+		}
+
+		void Run(float Seconds)
+		{
+			for (float Time = 0.f; Time < Seconds; Time += 1.f / 60.f)
+			{
+				World->Tick(LEVELTICK_All, 1.f / 60.f);
+				++GFrameCounter;
+			}
+		}
+	};
+
+	UVitalsComponent* VitalsOf(const AActor* Actor) { return Actor->FindComponentByClass<UVitalsComponent>(); }
+}
+
+using namespace SweepSnipeGrenadeTests;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeFlightTest, "SweepSnipe.Grenades.Flight", TestFlags)
+bool FSweepSnipeGrenadeFlightTest::RunTest(const FString& Parameters)
+{
+	const FGrenadeParams Params;
+	FGrenadeBody Body;
+	Body.Position = FVector(0, 0, 160);
+	Body.Velocity = FVector(2000, 0, 200);
+	int32 Bounces = 0;
+	bool bRested = false;
+	float Lowest = 1000.f;
+	int32 Ticks = 0;
+	for (; Ticks < 300 && !bRested; ++Ticks)
+	{
+		const FStepResult Result = Step(Body, Dt, Params, {}, Ground(Params.Radius));
+		Bounces += Result.Event == EStepEvent::Bounced ? 1 : 0;
+		bRested = Result.Event == EStepEvent::Rested;
+		Lowest = FMath::Min(Lowest, float(Body.Position.Z));
+	}
+	TestTrue(TEXT("Bounces a few times"), Bounces >= 2 && Bounces <= 8);
+	TestTrue(TEXT("Comes to rest in a few seconds"), bRested && Ticks < 150);
+	TestTrue(TEXT("Never sinks into the ground"), Lowest >= Params.Radius - 0.01f);
+
+	bool bBounced = false;
+	const FVector Out = Bounce(FVector(1000, 0, -1000), FVector::UpVector, Params, bBounced);
+	TestTrue(TEXT("Bounce"), bBounced && Out.Equals(FVector(800, 0, 450), 0.1));
+	Bounce(FVector(1000, 0, -30), FVector::UpVector, Params, bBounced);
+	TestFalse(TEXT("A gentle touch slides"), bBounced);
+
+	TestTrue(TEXT("Thrown above the aim"), ThrowDirection(FRotator(0, 90, 0), 5.f).Equals(FRotator(5, 90, 0).Vector(), 1.e-4));
+	TestTrue(TEXT("Never thrown backwards over the head"), ThrowDirection(FRotator(88, 0, 0), 5.f).X > 0.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeContactTest, "SweepSnipe.Grenades.StickAndMagnetism", TestFlags)
+bool FSweepSnipeGrenadeContactTest::RunTest(const FString& Parameters)
+{
+	FGrenadeParams Params;
+	Params.Gravity = 0.f;
+	auto NoWorld = [](const FVector&, const FVector&, FWorldHit&) { return false; };
+	auto WallAt100 = [&Params](const FVector& From, const FVector& To, FWorldHit& OutHit)
+	{
+		if (To.X < 100.0 - Params.Radius)
+		{
+			return false;
+		}
+		OutHit.Distance = float(100.0 - Params.Radius - From.X);
+		OutHit.Location = From + FVector(OutHit.Distance, 0, 0);
+		OutHit.Normal = FVector(-1, 0, 0);
+		return true;
+	};
+	const FSectionCapsule Target = Post(FVector(200, 0, 0), 20.f);
+
+	FGrenadeBody Body;
+	Body.Position = FVector(0, 0, 100);
+	Body.Velocity = FVector(9000, 0, 0);
+	FGrenadeBody Direct = Body;
+	const FStepResult Hit = Step(Direct, Dt, Params, { Target }, NoWorld);
+	TestTrue(TEXT("Sticks even when one tick would carry it through"), Hit.Event == EStepEvent::HitSection && Hit.CapsuleIndex == 0);
+	TestTrue(TEXT("Left touching"), FMath::IsNearlyEqual(float(Direct.Position.X), 200.f - 20.f - Params.Radius, 0.1f));
+
+	FGrenadeBody Blocked = Body;
+	TestTrue(TEXT("A wall in front wins"), Step(Blocked, Dt, Params, { Target }, WallAt100).Event == EStepEvent::Bounced);
+
+	// Passing 60 cm to the side: misses without magnetism, bends toward the target with it.
+	Params.MagnetismRange = 150.f;
+	Params.MagnetismDegreesPerSecond = 90.f;
+	Body.Velocity = FVector(2000, 0, 0);
+	const FVector Bent = Attract(Body, Dt, Params, { Post(FVector(100, 60, 0), 20.f) });
+	TestTrue(TEXT("Bends toward the target"), Bent.Y > 0.0);
+	TestTrue(TEXT("Keeps its speed"), FMath::IsNearlyEqual(float(Bent.Size()), 2000.f, 0.5f));
+	TestTrue(TEXT("By no more than the turn rate"), FMath::RadiansToDegrees(FMath::Atan2(Bent.Y, Bent.X)) <= 3.01);
+	TestTrue(TEXT("Ignores targets out of range"), Attract(Body, Dt, Params, { Post(FVector(400, 60, 0), 20.f) }).Equals(Body.Velocity));
+	TestTrue(TEXT("Ignores targets behind"), Attract(Body, Dt, Params, { Post(FVector(-60, 60, 0), 20.f) }).Equals(Body.Velocity));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeDamageTest, "SweepSnipe.Grenades.Damage", TestFlags)
+bool FSweepSnipeGrenadeDamageTest::RunTest(const FString& Parameters)
+{
+	const USweepSnipeSettings& Defaults = *GetDefault<USweepSnipeSettings>();
+	const FGrenadeParams Params = FGrenadeParams::FromSettings(Defaults);
+	TestTrue(TEXT("Kill radius is about 3.96 m"), FMath::IsNearlyEqual(Params.KillRadius, 396.f, 1.f));
+	TestTrue(TEXT("Damage radius is about 12.9 m"), FMath::IsNearlyEqual(Params.DamageRadius, 1290.f, 1.f));
+
+	TestTrue(TEXT("Lethal up close"), BlastAt(Params.KillRadius, Params).bLethal);
+	const FBlast Middle = BlastAt(0.5f * (Params.KillRadius + Params.DamageRadius), Params);
+	TestTrue(TEXT("Half damage half way out"), !Middle.bLethal && FMath::IsNearlyEqual(Middle.Damage, 0.5f * Params.MaxDamage, 0.1f));
+	TestEqual(TEXT("Nothing beyond"), BlastAt(Params.DamageRadius, Params).Damage, 0.f);
+
+	FVitals Vitals = FVitals::Full(FVitalsParams());
+	const FHitOutcome Outcome = Vitals.Kill();
+	TestTrue(TEXT("Kills through a full shield"), Outcome.bKilled && Vitals.IsDead() && !Outcome.bHeadshot);
+	TestFalse(TEXT("Only once"), Vitals.Kill().bKilled);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeWorldTest, "SweepSnipe.Grenades.InWorld", TestFlags)
+bool FSweepSnipeGrenadeWorldTest::RunTest(const FString& Parameters)
+{
+	{
+		// Stuck to a target: follows it, then kills it, and hurts but doesn't kill one further off. Cover protects.
+		FTestWorld Test;
+		ASweepSnipeDummy* Target = Test.Dummy(FVector(500, 0, 0));
+		ASweepSnipeDummy* Hurt = Test.Dummy(FVector(500, 900, 0));
+		ASweepSnipeDummy* Covered = Test.Dummy(FVector(500, -350, 0));
+		Test.Box(FVector(500, -200, 150), FVector(3, 0.2, 3));
+		Test.Run(0.5f);
+
+		AStickyGrenade* Grenade = AStickyGrenade::Throw(*Test.World, nullptr, FVector(0, 0, 130), FVector(2100, 0, 100));
+		TWeakObjectPtr<AStickyGrenade> WeakGrenade(Grenade);
+		Test.Run(0.5f);
+		TestTrue(TEXT("Stuck"), Grenade->GetPhase() == EGrenadePhase::Stuck && Grenade->GetStuckTarget() == Target);
+
+		const FVector Before = Grenade->GetSimPosition() - Target->GetActorLocation();
+		Target->SetActorLocation(Target->GetActorLocation() + FVector(100, 100, 0));
+		Test.Run(0.1f);
+		TestTrue(TEXT("Follows its target"), (Grenade->GetSimPosition() - Target->GetActorLocation()).Equals(Before, 15.0));
+
+		Test.Run(2.f);
+		TestFalse(TEXT("Fuse still burning"), VitalsOf(Target)->IsDead());
+		Test.Run(0.8f);
+		TestTrue(TEXT("Exploded"), Grenade->GetPhase() == EGrenadePhase::Exploded);
+		TestTrue(TEXT("Kills who it stuck to"), VitalsOf(Target)->IsDead());
+		TestTrue(TEXT("Hurts further out"), !VitalsOf(Hurt)->IsDead() && VitalsOf(Hurt)->GetShieldFraction() < 1.f);
+		TestTrue(TEXT("Cover protects"), VitalsOf(Covered)->GetShieldFraction() == 1.f);
+		Test.Run(1.2f);
+		TestFalse(TEXT("Cleaned up"), WeakGrenade.IsValid());
+	}
+	{
+		// Off a wall and onto the ground: no sticking to the world, and the fuse starts at rest.
+		FTestWorld Test;
+		Test.Box(FVector(500, 0, 150), FVector(0.2, 10, 3));
+		AStickyGrenade* Grenade = AStickyGrenade::Throw(*Test.World, nullptr, FVector(0, 0, 130), FVector(2100, 0, 100));
+		Test.Run(0.5f);
+		TestTrue(TEXT("Bounced back off the wall"), Grenade->GetPhase() == EGrenadePhase::Flying && Grenade->GetSimPosition().X < 480.0);
+		for (int32 Tries = 0; Tries < 50 && Grenade->GetPhase() == EGrenadePhase::Flying; ++Tries)
+		{
+			Test.Run(0.1f);
+		}
+		TestTrue(TEXT("Rests on the ground"), Grenade->GetPhase() == EGrenadePhase::Resting && Grenade->GetSimPosition().Z < 7.0);
+		Test.Run(3.2f);
+		TestTrue(TEXT("Then explodes"), Grenade->GetPhase() == EGrenadePhase::Exploded);
+	}
+	{
+		// Its target dies first: it falls off, and the fuse carries on.
+		FTestWorld Test;
+		ASweepSnipeDummy* Target = Test.Dummy(FVector(500, 0, 0));
+		Test.Run(0.5f);
+		AStickyGrenade* Grenade = AStickyGrenade::Throw(*Test.World, nullptr, FVector(0, 0, 130), FVector(2100, 0, 100));
+		Test.Run(1.f);
+		VitalsOf(Target)->ApplyHit(EDamageSection::Head, 1.f, nullptr, Target->GetActorLocation(), FVector::ForwardVector);
+		Test.Run(1.f);
+		TestTrue(TEXT("Fell to the ground"), Grenade->GetPhase() != EGrenadePhase::Stuck && Grenade->GetSimPosition().Z < 30.0);
+		Test.Run(1.4f);
+		TestTrue(TEXT("Exploded on the first fuse"), Grenade->GetPhase() == EGrenadePhase::Exploded);
+	}
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

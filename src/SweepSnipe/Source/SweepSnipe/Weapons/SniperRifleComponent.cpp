@@ -16,6 +16,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
+#include "Weapons/GrenadeComponent.h"
 
 using namespace SweepSnipe::Ballistics;
 
@@ -57,6 +58,7 @@ void USniperRifleComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 void USniperRifleComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	Grenades = GetOwner()->FindComponentByClass<UGrenadeComponent>();
 
 	if (GetOwner()->HasAuthority())
 	{
@@ -95,6 +97,11 @@ bool USniperRifleComponent::IsLocallyControlled() const
 	return Pawn && Pawn->IsLocallyControlled();
 }
 
+bool USniperRifleComponent::IsThrowingGrenade() const
+{
+	return Grenades && Grenades->IsThrowing();
+}
+
 float USniperRifleComponent::GetMagnification() const
 {
 	const TArray<float>& Levels = USweepSnipeSettings::Get().ZoomLevels;
@@ -129,7 +136,7 @@ void USniperRifleComponent::PressTrigger()
 void USniperRifleComponent::RequestReload()
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	if (IsReloading() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
+	if (IsReloading() || IsThrowingGrenade() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
 	{
 		return;
 	}
@@ -142,7 +149,7 @@ void USniperRifleComponent::RequestReload()
 
 void USniperRifleComponent::CycleZoom()
 {
-	if (IsReloading())
+	if (IsReloading() || IsThrowingGrenade())
 	{
 		return;
 	}
@@ -151,6 +158,16 @@ void USniperRifleComponent::CycleZoom()
 	ZoomIndex = uint8((ZoomIndex + 1) % (Levels + 1));
 	Server_SetZoom(ZoomIndex);
 	ShotAudio::Play2D(GetWorld(), ZoomIndex > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);
+}
+
+void USniperRifleComponent::LeaveScope()
+{
+	if (ZoomIndex > 0)
+	{
+		ZoomIndex = 0;
+		Server_SetZoom(0);
+		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().ZoomOutSound);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -233,7 +250,7 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 
 bool USniperRifleComponent::CanFireOnTick(int64 TickIndex) const
 {
-	return MagazineAmmo > 0 && !IsReloading() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
+	return MagazineAmmo > 0 && !IsReloading() && !IsThrowingGrenade() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
 		&& ASweepSnipeGameState::IsCombatAllowed(GetWorld());
 }
 
@@ -327,6 +344,10 @@ void USniperRifleComponent::Server_Fire_Implementation(const FShotRequest& Reque
 	if (bReloading || MagazineAmmo <= 0)
 	{
 		return Reject(TEXT("no ammo or reloading"));
+	}
+	if (Grenades && Grenades->IsThrowingForServer())
+	{
+		return Reject(TEXT("throwing a grenade"));
 	}
 	if (!ASweepSnipeGameState::IsCombatAllowed(World))
 	{
@@ -450,7 +471,7 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 void USniperRifleComponent::Server_Reload_Implementation()
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	if (bReloading || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
+	if (bReloading || (Grenades && Grenades->IsThrowingForServer()) || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
 	{
 		return;
 	}

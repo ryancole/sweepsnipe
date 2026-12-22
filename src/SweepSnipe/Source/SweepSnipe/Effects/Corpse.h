@@ -44,6 +44,9 @@ public:
 	/** Knock whatever corpses and dropped rifles a bullet flies through on this path. The bullet carries on. */
 	static void PushAlongPath(UWorld* World, TConstArrayView<FVector> Path);
 
+	/** Throw corpses and dropped rifles within Radius away from an explosion. */
+	static void PushFromBlast(UWorld* World, const FVector& Center, float Radius);
+
 private:
 	void CopyPose(const USkeletalMeshComponent& Source);
 	void Push(const FVector& Velocity, const FDeathBlow& Blow);

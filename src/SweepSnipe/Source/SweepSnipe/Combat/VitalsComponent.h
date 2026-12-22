@@ -22,14 +22,14 @@ struct FDeathBlow
 	UPROPERTY()
 	FVector_NetQuantize Location;
 
-	/** The bullet's flight direction. */
+	/** The bullet's flight direction, or away from the explosion. */
 	UPROPERTY()
 	FVector_NetQuantizeNormal Direction;
 
 	UPROPERTY()
 	EDamageSection Section = EDamageSection::None;
 
-	/** Who fired it; null if they have no pawn any more. */
+	/** Who fired or threw it; null if they have no pawn any more. */
 	UPROPERTY()
 	TObjectPtr<APawn> Killer;
 };
@@ -51,6 +51,9 @@ public:
 
 	/** Server: apply a damage-section hit at Location from a bullet flying along Direction, and play its hit cue on every client. */
 	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction);
+
+	/** Server: apply an explosion at Center that throws this target along Direction. Lethal ones ignore Damage and any shield. */
+	SweepSnipe::FHitOutcome ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction);
 
 	/** Server: back to full shield and health. */
 	void ResetVitals();
@@ -78,6 +81,8 @@ protected:
 private:
 	SweepSnipe::FVitalsParams GetParams() const;
 	void PushReplicated();
+	/** Replicate what a hit did, play its cue and report a death. */
+	void FinishHit(const SweepSnipe::FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction);
 
 	UFUNCTION()
 	void OnRep_Dead();

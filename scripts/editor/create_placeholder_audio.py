@@ -4,6 +4,7 @@ Each cue is a short mono WAV generated with plain Python (written under Saved/Pl
 SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Impact for
 everything that happens at a point in the world. Owner-only cues (cycle, zoom, reload, shield warning, recharge)
 are played 2D by the game, so their attenuation is ignored. Rerunning replaces the assets.
+Arguments, if any, are the names of the only sounds to import (S_GrenadeThrow ...).
 
 These are stand-ins with the right timing and character; swap in real sounds by replacing the assets or by
 pointing the Audio settings (USweepSnipeSettings) at other sounds.
@@ -12,6 +13,7 @@ import math
 import os
 import random
 import struct
+import sys
 import wave
 
 import unreal
@@ -125,6 +127,19 @@ def make_sounds():
     # Victim cues: the low-shield beep and the rising recharge.
     sounds["S_LowShieldBeep"] = tone(0.09, 880, 880, 0.2, gain=0.6, square=True)
     sounds["S_ShieldRecharge"] = tone(1.0, 300, 1200, 0.6, gain=0.5, attack=0.25)
+    # Grenade: a whoosh as it's thrown, a hard clink off the world, and a wet slap with a rising chirp when it sticks.
+    sounds["S_GrenadeThrow"] = high_pass([v * math.sin(math.pi * i / (0.28 * RATE)) for i, v in enumerate(noise(0.28, 1.0, cutoff=0.25))], 0.97)
+    sounds["S_GrenadeBounce"] = mix(click(0.6), tone(0.12, 1900, 1750, 0.03, gain=0.6), tone(0.1, 420, 380, 0.03, gain=0.5))
+    sounds["S_GrenadeStick"] = mix(noise(0.08, 0.02, cutoff=0.4, gain=1.0), offset(tone(0.18, 600, 2000, 0.1, gain=0.6, square=True), 0.03))
+    # Fuse: a sizzle under beeps that speed up over the 3 s fuse.
+    fuse = [v * 0.15 for v in high_pass(noise(3.0, 30.0, cutoff=0.8), 0.9)]
+    at, gap = 0.0, 0.4
+    while at < 2.95:
+        fuse = mix(fuse, offset(tone(0.05, 1300 + 250 * at, 1300 + 250 * at, 0.03, gain=0.6), at))
+        at, gap = at + gap, max(0.06, gap * 0.85)
+    sounds["S_GrenadeFuse"] = fuse[:int(3.0 * RATE)]
+    # Explosion: a crack, a deep falling thump and a rumbling tail.
+    sounds["S_GrenadeExplosion"] = mix(high_pass(noise(0.1, 0.02), 0.8), tone(0.9, 110, 28, 0.3, gain=1.2), noise(2.0, 0.4, cutoff=0.06, gain=1.5))
     return sounds
 
 
@@ -150,6 +165,8 @@ impact_attenuation = make_attenuation("SA_Impact", 3 * M, 60 * M)
 
 tasks = []
 for name, track in make_sounds().items():
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        continue
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", write_wav(name, track))
     task.set_editor_property("destination_path", PACKAGE)
@@ -170,7 +187,7 @@ for task in tasks:
     if sound is None:
         unreal.log_warning(f"Couldn't load {path} after import")
         continue
-    sound.set_editor_property("attenuation_settings", report_attenuation if name == "S_RifleReport" else impact_attenuation)
+    sound.set_editor_property("attenuation_settings", report_attenuation if name in ("S_RifleReport", "S_GrenadeExplosion") else impact_attenuation)
     # Short effects: keep the whole sound in memory instead of streaming it in on first play, uncompressed so the
     # first play has nothing to decode. They're small enough for that to cost little memory.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)

@@ -31,6 +31,9 @@ public:
 	/** World-space capsules right now. */
 	void GetCurrentCapsules(int32 TargetIndex, TArray<SweepSnipe::Ballistics::FSectionCapsule>& OutCapsules) const;
 
+	/** The space a section moves in (its first bone's), for attaching things to it. */
+	FTransform GetSectionTransform(int32 SectionIndex) const;
+
 	/** Server: store this tick's capsules. */
 	void RecordSnapshot(double Time);
 
@@ -53,6 +56,7 @@ private:
 		TArray<SweepSnipe::Ballistics::FSectionCapsule> Capsules;
 	};
 
+	FTransform BoneTransform(FName Bone) const;
 	FVector ResolvePoint(FName Bone, const FVector& Offset) const;
 
 	UPROPERTY(Transient)

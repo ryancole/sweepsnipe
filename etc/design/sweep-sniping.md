@@ -2,7 +2,7 @@
 
 ## Premise
 
-- First-person shooter. The **only weapon is a sniper rifle**.
+- First-person shooter. The **only gun is a sniper rifle**; players also carry a few [sticky grenades](sticky-grenades.md).
 - Starts as a **1v1** sniper duel; other modes may come later.
 - The defining feature is **sweep sniping**: dragging the reticle quickly across an enemy's head while firing should land the headshot, as it did in Halo 2/3.
 - The game itself is original (its own name, characters, art, maps and audio). Only the *feel of the mechanic* is the reference.

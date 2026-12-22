@@ -148,6 +148,76 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (Units = "deg"))
 	float RecoilDegrees = 0.5f;
 
+	// ---- Sticky grenades ----
+	// They stick to players and dummies and bounce off everything else. Fuse and radii follow Halo 3's plasma grenade;
+	// throwing and bouncing are initial values, to tune by feel.
+
+	/** Grenades carried after spawning. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	int32 GrenadesAtSpawn = 2;
+
+	/** From sticking or coming to rest to the explosion. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
+	float GrenadeFuseSeconds = 3.f;
+
+	/** A grenade that hasn't stuck or stopped after this long lights its fuse anyway. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
+	float GrenadeMaxFlightSeconds = 8.f;
+
+	/** Kills anyone this close who isn't behind cover: 1.3 wu is 3.96 m. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeKillRadiusWU = 1.3f;
+
+	/** Damage falls to nothing here: 4.23 wu is 12.9 m. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeDamageRadiusWU = 4.23f;
+
+	/** Damage just outside the kill radius, falling linearly from there. Default 115 is a full shield plus full health. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeMaxDamage = 115.f;
+
+	/** Hands busy: no firing, zooming or reloading for this long after pressing the key. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
+	float GrenadeThrowSeconds = 0.8f;
+
+	/** From pressing the key to the grenade leaving the hand. Hides up to this much network round trip. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
+	float GrenadeReleaseSeconds = 0.25f;
+
+	/** Throw speed, in wu per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeThrowSpeedWU = 7.f;
+
+	/** Thrown this far above the aim. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", ClampMax = "45", Units = "deg"))
+	float GrenadeThrowPitchDegrees = 5.f;
+
+	/** Downward acceleration (cm/s^2). */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeGravity = 980.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "1", Units = "cm"))
+	float GrenadeRadiusCm = 6.f;
+
+	/** Fraction of the speed into a surface kept when bouncing off it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", ClampMax = "1"))
+	float GrenadeBounciness = 0.35f;
+
+	/** Fraction of the speed along a surface lost per bounce, and per tick while sliding. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", ClampMax = "1"))
+	float GrenadeFriction = 0.3f;
+
+	/** In flight, a grenade passing this close to a player bends toward them. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeMagnetismRangeWU = 0.5f;
+
+	/** How sharply it bends. 0 turns the magnetism off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
+	float GrenadeMagnetismDegreesPerSecond = 90.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades")
+	FLinearColor GrenadeColor = FLinearColor(1.f, 0.35f, 0.05f);
+
 	// ---- Input ----
 
 	/** Degrees of view rotation per mouse count. No cap: one tick bounds how far a sweep reaches. */
@@ -518,6 +588,24 @@ public:
 	/** A headshot kill. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath HeadshotSound;
+
+	/** Throwing a grenade. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath GrenadeThrowSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath GrenadeBounceSound;
+
+	/** A grenade sticking to someone. They and the thrower hear it 2D. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath GrenadeStickSound;
+
+	/** The fuse burning; follows the grenade. Made to last GrenadeFuseSeconds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath GrenadeFuseSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath GrenadeExplosionSound;
 
 	/** The shooter also hears their hits, 2D at this volume, however far away the target is. 0 turns it off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))

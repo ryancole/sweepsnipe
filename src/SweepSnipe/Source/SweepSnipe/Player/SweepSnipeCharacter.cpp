@@ -21,6 +21,7 @@
 #include "Player/SweepSnipeInput.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/GrenadeComponent.h"
 #include "Weapons/LensReflectionComponent.h"
 #include "Weapons/ScopeDisplayComponent.h"
 #include "Weapons/SniperRifleComponent.h"
@@ -110,6 +111,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
+	Grenades = CreateDefaultSubobject<UGrenadeComponent>(TEXT("Grenades"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
 	ScopeDisplay = CreateDefaultSubobject<UScopeDisplayComponent>(TEXT("ScopeDisplay"));
 	LensReflection = CreateDefaultSubobject<ULensReflectionComponent>(TEXT("LensReflection"));
@@ -129,6 +131,7 @@ void ASweepSnipeCharacter::BeginPlay()
 		WorldRifle->SetStaticMesh(RifleAsset);
 	}
 
+	ViewRifleLocation = ViewRifle->GetRelativeLocation();
 	ScopeDisplay->Setup(ViewRifle, Camera);
 	LensReflection->Setup(ViewRifle, Camera);
 
@@ -189,6 +192,7 @@ void ASweepSnipeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Input->BindAction(Config->Fire, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnFire);
 	Input->BindAction(Config->Zoom, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnZoom);
 	Input->BindAction(Config->Reload, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnReload);
+	Input->BindAction(Config->Grenade, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnGrenade);
 }
 
 void ASweepSnipeCharacter::OnMove(const FInputActionValue& Value)
@@ -223,6 +227,7 @@ void ASweepSnipeCharacter::OnCrouchCompleted() { UnCrouch(); }
 void ASweepSnipeCharacter::OnFire() { if (!Vitals->IsDead()) { Rifle->PressTrigger(); } }
 void ASweepSnipeCharacter::OnZoom() { if (!Vitals->IsDead()) { Rifle->CycleZoom(); } }
 void ASweepSnipeCharacter::OnReload() { if (!Vitals->IsDead()) { Rifle->RequestReload(); } }
+void ASweepSnipeCharacter::OnGrenade() { Grenades->PressThrow(); }
 
 void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 {
@@ -279,6 +284,7 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
 	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped());
+	ViewRifle->SetRelativeLocation(ViewRifleLocation + ThrowRifleOffset * FMath::Sin(UE_PI * Grenades->GetThrowAlpha()));
 }
 
 void ASweepSnipeCharacter::HandleDeadChanged()

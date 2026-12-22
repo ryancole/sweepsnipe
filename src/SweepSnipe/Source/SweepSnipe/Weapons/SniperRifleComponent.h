@@ -9,6 +9,7 @@
 #include "Weapons/ShotTypes.h"
 #include "SniperRifleComponent.generated.h"
 
+class UGrenadeComponent;
 struct FSweepSnipeSimTick;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnHitConfirmed, const FConfirmedHit&);
@@ -35,6 +36,8 @@ public:
 	void PressTrigger();
 	void RequestReload();
 	void CycleZoom();
+	/** Back to unscoped, if scoped. */
+	void LeaveScope();
 
 	// ---- State ----
 	int32 GetMagazineAmmo() const { return MagazineAmmo; }
@@ -77,6 +80,7 @@ private:
 	void OnSimTick(const FSweepSnipeSimTick& SimTick);
 
 	bool IsLocallyControlled() const;
+	bool IsThrowingGrenade() const;
 	FViewSample CaptureView() const;
 	bool CanFireOnTick(int64 TickIndex) const;
 	void FireLocal(int64 TickIndex);
@@ -104,6 +108,10 @@ private:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_Blood(const TArray<FVector_NetQuantize>& Locations);
+
+	/** The owner's grenades, if they have any: throwing one keeps the hands off the rifle. */
+	UPROPERTY(Transient)
+	TObjectPtr<UGrenadeComponent> Grenades;
 
 	UPROPERTY(Replicated)
 	int32 MagazineAmmo = 0;

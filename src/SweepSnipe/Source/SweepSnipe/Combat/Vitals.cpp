@@ -39,21 +39,31 @@ namespace SweepSnipe
 
 		if (Section == EDamageSection::Head && Params.bHeadshotKills)
 		{
-			FHitOutcome Outcome;
-			Outcome.ShieldAtImpact = Shield;
-			Outcome.ShieldDamage = Shield;
-			Outcome.HealthDamage = Health;
-			Outcome.bKilled = true;
+			FHitOutcome Outcome = Kill();
 			Outcome.bHeadshot = true;
-			Shield = 0.f;
-			Health = 0.f;
-			TimeSinceDamage = 0.f;
 			return Outcome;
 		}
 
 		const float Damage = (Section == EDamageSection::Limb ? Params.LimbDamage : Params.BodyDamage) * DamageScale;
 		FHitOutcome Outcome = ApplyDamage(Damage, Params);
 		Outcome.bHeadshot = Section == EDamageSection::Head;
+		return Outcome;
+	}
+
+	FHitOutcome FVitals::Kill()
+	{
+		FHitOutcome Outcome;
+		Outcome.ShieldAtImpact = Shield;
+		if (IsDead())
+		{
+			return Outcome;
+		}
+		Outcome.ShieldDamage = Shield;
+		Outcome.HealthDamage = Health;
+		Outcome.bKilled = true;
+		Shield = 0.f;
+		Health = 0.f;
+		TimeSinceDamage = 0.f;
 		return Outcome;
 	}
 

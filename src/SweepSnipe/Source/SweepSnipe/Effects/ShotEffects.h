@@ -19,7 +19,7 @@ class SWEEPSNIPE_API AShotEffectActor : public AActor
 public:
 	AShotEffectActor();
 
-	void Setup(UStaticMesh* Mesh, const FLinearColor& Color, float InLifetime, bool bShrinkWidthOnly, float LightIntensity);
+	void Setup(UStaticMesh* Mesh, const FLinearColor& Color, float InLifetime, bool bShrinkWidthOnly, float LightIntensity, float LightRadius = 600.f);
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -54,4 +54,7 @@ namespace ShotEffects
 	SWEEPSNIPE_API void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnBlood(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction);
+
+	/** A fireball about Radius across and a scatter of sparks reaching past it. */
+	SWEEPSNIPE_API void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, const FLinearColor& Color);
 }

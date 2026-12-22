@@ -95,6 +95,20 @@ FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
+	FinishHit(Outcome, Section, Instigator, Location, Direction);
+	return Outcome;
+}
+
+FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction)
+{
+	check(GetOwner()->HasAuthority());
+	const FHitOutcome Outcome = bLethal ? State.Kill() : State.ApplyDamage(Damage, GetParams());
+	FinishHit(Outcome, EDamageSection::Body, Instigator, Center, Direction);
+	return Outcome;
+}
+
+void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction)
+{
 	if (Outcome.bKilled)
 	{
 		DeathBlow.Location = Location;
@@ -108,7 +122,6 @@ FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale
 	{
 		OnDeath.Broadcast(Instigator);
 	}
-	return Outcome;
 }
 
 void UVitalsComponent::PushReplicated()

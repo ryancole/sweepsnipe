@@ -12,6 +12,7 @@
 #include "Player/SweepSnipeCharacter.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
+#include "Weapons/GrenadeComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 
 namespace
@@ -141,6 +142,7 @@ int32 SSweepSnipeHud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 		return LayerId + 4;
 	}
 	const USniperRifleComponent* Rifle = Character->GetRifle();
+	const UGrenadeComponent* Grenades = Character->GetGrenades();
 	const UVitalsComponent* Vitals = Character->GetVitals();
 	const UWorld* World = Character->GetWorld();
 
@@ -186,12 +188,13 @@ int32 SSweepSnipeHud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	}
 
 	// Hit marker, only after the server confirms.
-	const double SinceHit = World->GetTimeSeconds() - Rifle->GetLastHitConfirmTime();
+	const bool bGrenadeHit = Grenades->GetLastHitConfirmTime() > Rifle->GetLastHitConfirmTime();
+	const double SinceHit = World->GetTimeSeconds() - (bGrenadeHit ? Grenades->GetLastHitConfirmTime() : Rifle->GetLastHitConfirmTime());
 	if (SinceHit >= 0.0 && SinceHit < HitMarkerSeconds)
 	{
-		const FLinearColor MarkerColor = Rifle->WasLastHitKill() ? FLinearColor(1.f, 0.15f, 0.1f) : FLinearColor::White;
+		const FLinearColor MarkerColor = (bGrenadeHit ? Grenades->WasLastHitKill() : Rifle->WasLastHitKill()) ? FLinearColor(1.f, 0.15f, 0.1f) : FLinearColor::White;
 		const double Inner = 8.0;
-		const double Outer = Rifle->WasLastHitHeadshot() ? 22.0 : 16.0;
+		const double Outer = !bGrenadeHit && Rifle->WasLastHitHeadshot() ? 22.0 : 16.0;
 		for (const FVector2D& Dir : { FVector2D(1, 1), FVector2D(-1, 1), FVector2D(1, -1), FVector2D(-1, -1) })
 		{
 			const FVector2D Unit = Dir.GetSafeNormal();
@@ -210,6 +213,9 @@ int32 SSweepSnipeHud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 		? FString::Printf(TEXT("RELOADING   / %d"), Rifle->GetReserveAmmo())
 		: FString::Printf(TEXT("%d / %d"), Rifle->GetMagazineAmmo(), Rifle->GetReserveAmmo());
 	DrawText(OutDrawElements, LayerId + 3, AllottedGeometry, Ammo, FVector2D(Size.X - 260.0, Size.Y - 70.0), 24, HudColor);
+	const int32 GrenadeCount = Grenades->GetCount();
+	DrawText(OutDrawElements, LayerId + 3, AllottedGeometry, FString::Printf(TEXT("GRENADES  %d"), GrenadeCount), FVector2D(Size.X - 260.0, Size.Y - 100.0), 16,
+		GrenadeCount > 0 ? HudColor : HudColor.CopyWithNewOpacity(0.35f));
 
 	if (Vitals->IsDead())
 	{

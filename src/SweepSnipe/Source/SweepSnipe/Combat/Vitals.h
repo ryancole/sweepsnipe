@@ -50,6 +50,9 @@ namespace SweepSnipe
 		/** Damage drains shield first, then health. Headshots kill through shields. DamageScale covers penetration loss. */
 		SWEEPSNIPE_API FHitOutcome ApplyHit(EDamageSection Section, const FVitalsParams& Params, float DamageScale = 1.f);
 
+		/** Dead at once, through any shield. */
+		SWEEPSNIPE_API FHitOutcome Kill();
+
 		/** Raw damage (before the shield multiplier) through shield then health. */
 		SWEEPSNIPE_API FHitOutcome ApplyDamage(float Damage, const FVitalsParams& Params);
 

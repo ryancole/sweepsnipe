@@ -10,6 +10,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -233,6 +234,28 @@ void ACorpse::PushAlongPath(UWorld* World, TConstArrayView<FVector> Path)
 				Body->AddImpulseAtPosition(Direction * Speed * Body->GetBodyMass(), Hit.ImpactPoint);
 				Pushed.Add(Component);
 			}
+		}
+	}
+}
+
+void ACorpse::PushFromBlast(UWorld* World, const FVector& Center, float Radius)
+{
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const float Speed = USweepSnipeSettings::Get().CorpseHitSpeed;
+	for (TActorIterator<ACorpse> It(World); It; ++It)
+	{
+		// The ones this explosion made can arrive before it, and already have their push.
+		if (It->GetGameTimeSinceCreation() < ShotGraceSeconds)
+		{
+			continue;
+		}
+		It->Mesh->AddRadialImpulse(Center, Radius, Speed, RIF_Linear, true);
+		if (It->RifleBox->IsSimulatingPhysics())
+		{
+			It->RifleBox->AddRadialImpulse(Center, Radius, Speed, RIF_Linear, true);
 		}
 	}
 }

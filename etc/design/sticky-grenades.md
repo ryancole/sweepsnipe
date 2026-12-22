@@ -1,0 +1,33 @@
+# Sticky Grenades
+
+A thrown grenade that sticks to players and bounces off everything else. It plays like Halo 3's plasma grenade; as with sweep sniping, only the feel is borrowed. Every number is config (`USweepSnipeSettings`, category *Grenades*).
+
+## Rules
+
+- **Two per spawn.** No pickups yet, so they come back only on respawning.
+- **E throws.** It drops you out of the scope and keeps your hands off the rifle for 0.8 s; the grenade leaves the hand 0.25 s in. Not while reloading, dead, or in a phase of the match where firing isn't allowed.
+- **Sticks to anything with damage sections** (players and dummies), at the point it touched, and moves with that body part. Never to the thrower, and never to the world.
+- **Bounces** off world geometry, then slides to a stop.
+- **Fuse: 3 s, from sticking or coming to rest.** It's lit once: if the player it's stuck to dies, the grenade falls off and the same fuse keeps burning. One that never settles lights after 8 s of flight.
+- **Explosion:** kills through any shield within **3.96 m** (1.3 wu). Beyond that, 115 damage (a full shield plus full health) falling linearly to nothing at **12.9 m** (4.23 wu). Whoever it's stuck to always dies.
+- **Cover protects.** A body part counts only if nothing in the world blocks the line to the explosion.
+- **It hurts the thrower too.** Killing only yourself ends a duel round with no point; taking your opponent with you scores.
+- **Slight magnetism:** in flight, passing within 0.5 wu (1.5 m) of a player it bends toward them by up to 90°/s. Speed doesn't change.
+- **Rounds don't share grenades:** any left in the world are removed when a duel's players respawn.
+
+The fuse and radii come from the brief for this feature (second-hand Halo 3 figures, not checked). Throw speed, bounce, friction and magnetism are initial values, to tune by play.
+
+## Differences from Halo 3
+
+- **Not to corpses.** Ragdolls are cosmetic and each client simulates its own, so the server doesn't know where they are. Explosions do throw them about.
+- **No vehicles**, because the game has none. Anything given a `UDamageSectionsComponent` becomes sticky.
+- **No spike grenade** (directional shrapnel).
+
+## How it works
+
+- `Combat/GrenadeMath` is the pure part: one tick of flight, bounce, magnetism, and damage by distance. It runs on the same fixed 30 Hz simulation as the rifle.
+- `AStickyGrenade` is the replicated grenade. The server decides every bounce, stick and explosion and sends its state only when one happens; clients run the same steps in between, and ease out any difference. A client that sees a grenade touch a player holds it there for a few ticks until the server confirms.
+- **No rewinding.** Unlike a bullet, the grenade itself comes from the server, so the thrower sees it and its target equally late: what they see meet, meets.
+- `UGrenadeComponent` holds the count and throws. **The throw hides the latency:** the thrower's screen starts it at once, and the server takes the round trip out of the 0.25 s before release, so the grenade appears on time up to that much ping. The server launches it from its own view of the thrower, so clients send no positions.
+
+The look (a glowing orange ball, `scripts/editor/create_grenade_material.py`) and sounds (`scripts/editor/create_placeholder_audio.py`) are placeholders. There's no third-person throw animation yet: others see and hear only the grenade.

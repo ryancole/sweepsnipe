@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/StickyGrenade.h"
 
 using namespace SweepSnipe;
 
@@ -170,6 +171,8 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 
 void ASweepSnipeDuelGameMode::RespawnDuelists()
 {
+	AStickyGrenade::RemoveAll(*GetWorld()); // None carry over into the next round.
+
 	TArray<APlayerController*> Duelists;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{

@@ -51,13 +51,24 @@ void UDamageSectionsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-FVector UDamageSectionsComponent::ResolvePoint(FName Bone, const FVector& Offset) const
+FTransform UDamageSectionsComponent::BoneTransform(FName Bone) const
 {
 	if (SourceMesh && !Bone.IsNone() && SourceMesh->GetBoneIndex(Bone) != INDEX_NONE)
 	{
-		return SourceMesh->GetSocketTransform(Bone, RTS_World).TransformPositionNoScale(Offset);
+		return SourceMesh->GetSocketTransform(Bone, RTS_World);
 	}
-	return GetOwner()->GetActorTransform().TransformPositionNoScale(Offset);
+	return GetOwner()->GetActorTransform();
+}
+
+FVector UDamageSectionsComponent::ResolvePoint(FName Bone, const FVector& Offset) const
+{
+	return BoneTransform(Bone).TransformPositionNoScale(Offset);
+}
+
+FTransform UDamageSectionsComponent::GetSectionTransform(int32 SectionIndex) const
+{
+	const TArray<FDamageSectionDef>& Defs = USweepSnipeSettings::Get().DamageSections;
+	return BoneTransform(Defs.IsValidIndex(SectionIndex) ? Defs[SectionIndex].BoneA : NAME_None);
 }
 
 void UDamageSectionsComponent::GetCurrentCapsules(int32 InTargetIndex, TArray<FSectionCapsule>& OutCapsules) const

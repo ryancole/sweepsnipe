@@ -2,6 +2,7 @@
 
 #include "Effects/ShotAudio.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -64,7 +65,8 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.FireSound, &Settings.CycleSound, &Settings.ZoomInSound, &Settings.ZoomOutSound, &Settings.ReloadSound,
 		&Settings.NearMissSound, &Settings.WorldImpactSound, &Settings.RicochetSound, &Settings.ShieldHitSound,
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
-		&Settings.ShieldRechargeSound,
+		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,
+		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound,
 	};
 	for (const FSoftObjectPath* Path : Paths)
 	{
@@ -98,6 +100,12 @@ namespace ShotAudio
 		{
 			UGameplayStatics::PlaySoundAtLocation(World, Asset, Location, Volume);
 		}
+	}
+
+	UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component)
+	{
+		USoundBase* Asset = Component && CanPlay(Component->GetWorld()) ? LoadSound(Sound) : nullptr;
+		return Asset ? UGameplayStatics::SpawnSoundAttached(Asset, Component, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true) : nullptr;
 	}
 
 	void Play2D(UWorld* World, const FSoftObjectPath& Sound, float Volume)

@@ -13,6 +13,7 @@ class UCapsuleComponent;
 class UDamageSectionsComponent;
 class UVitalsComponent;
 class USniperRifleComponent;
+class UGrenadeComponent;
 class UBodyAnimationComponent;
 class UScopeDisplayComponent;
 class ULensReflectionComponent;
@@ -43,6 +44,7 @@ public:
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
 	USniperRifleComponent* GetRifle() const { return Rifle; }
+	UGrenadeComponent* GetGrenades() const { return Grenades; }
 	UVitalsComponent* GetVitals() const { return Vitals; }
 	UDamageSectionsComponent* GetDamageSections() const { return DamageSections; }
 
@@ -59,6 +61,7 @@ private:
 	void OnFire();
 	void OnZoom();
 	void OnReload();
+	void OnGrenade();
 
 	void HandleDeadChanged();
 	void HandleDeath(AController* Killer);
@@ -93,6 +96,9 @@ private:
 	TObjectPtr<USniperRifleComponent> Rifle;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UGrenadeComponent> Grenades;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UBodyAnimationComponent> BodyAnimation;
 
 	/** The thermal screen on the owner's rifle. */
@@ -122,12 +128,19 @@ private:
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	float ZoomBlendSeconds = 0.06f;
 
+	/** How far the rifle dips out of the way in the middle of a grenade throw (cm, camera space). */
+	UPROPERTY(EditAnywhere, Category = "First Person")
+	FVector ThrowRifleOffset = FVector(-10.f, 12.f, -30.f);
+
 	/** How quickly the eye eases to its new height after crouching or standing up (higher is faster). */
 	UPROPERTY(EditAnywhere, Category = "First Person", meta = (ClampMin = "0"))
 	float CrouchEyeInterpSpeed = 12.f;
 
 	/** Eye height still to ease out after a crouch change (cm, relative to BaseEyeHeight). */
 	float CrouchEyeOffset = 0.f;
+
+	/** Where the rifle sits in the view when nothing moves it. */
+	FVector ViewRifleLocation = FVector::ZeroVector;
 
 	FDeathCamera DeathCamera;
 };
