@@ -10,6 +10,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Effects/ShotAudio.h"
 #include "EngineUtils.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodyInstance.h"
@@ -38,6 +39,21 @@ namespace
 	/** Share of CorpseShotSpeed that a bullet gives the whole ragdoll, on top of the part it hits. */
 	constexpr float WholeBodyShotFraction = 0.4f;
 
+	/**
+	 * How hard a knock is: the speed (cm/s) it would give the whole body, so a flailing hand counts for less than the
+	 * back. In an ordinary fall the hip lands at about 40 to 70 and the rest at 12 to 40. Softer than the first is silent; the second plays at full volume.
+	 */
+	constexpr float ThudMinSpeed = 12.f;
+	constexpr float ThudFullSpeed = 70.f;
+	constexpr float ThudMinVolume = 0.25f;
+
+	/** Parts that land closer together than this make one thud. Shorter than a frame at 30 fps, or slow machines would lose some. */
+	constexpr double ThudMinInterval = 0.025;
+
+	/** Only a body part that just landed thuds, and only once. One lying there keeps touching, with gaps shorter than the second value. */
+	constexpr double ThudLandingSeconds = 0.1;
+	constexpr double ThudContactGapSeconds = 0.2;
+
 	/** The bone the head damage section sits on. */
 	FName HeadBone()
 	{
@@ -57,6 +73,7 @@ ACorpse::ACorpse()
 	Mesh->SetCollisionProfileName(RagdollProfile);
 	Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Mesh->OnComponentHit.AddDynamic(this, &ACorpse::OnHit);
 	SetRootComponent(Mesh);
 
 	RifleBox = CreateDefaultSubobject<UBoxComponent>(TEXT("RifleBox"));
@@ -105,6 +122,50 @@ ACorpse* ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshCom
 	return Corpse;
 }
 
+void ACorpse::OnHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit)
+{
+	// The ground and walls only, not its own limbs or a player shoving it.
+	const ECollisionChannel Other = OtherComponent ? OtherComponent->GetCollisionObjectType() : ECC_WorldStatic;
+	if (Other != ECC_WorldStatic && Other != ECC_WorldDynamic)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	FContact& Contact = Contacts.FindOrAdd(Hit.MyBoneName);
+	if (Contact.Last < 0.0 || Now - Contact.Last > ThudContactGapSeconds)
+	{
+		Contact.Start = Now;
+		Contact.bThudded = false;
+	}
+	Contact.Last = Now;
+	if (Contact.bThudded || Now - Contact.Start > ThudLandingSeconds)
+	{
+		return;
+	}
+
+	const TArray<FSoftObjectPath>& Sounds = USweepSnipeSettings::Get().BodyThudSounds;
+	// Lying still, the ground pushes back against a frame of gravity: that's no knock.
+	const float Resting = FMath::Abs(GetWorld()->GetGravityZ()) * GetWorld()->GetDeltaSeconds();
+	const float Speed = NormalImpulse.Size() / FMath::Max(Mesh->GetMass(), 1.f) - Resting;
+	if (Sounds.IsEmpty() || Speed < ThudMinSpeed || Now - LastThudTime < ThudMinInterval)
+	{
+		return;
+	}
+	LastThudTime = Now;
+	Contact.bThudded = true;
+
+	// At random, but never the same one twice running.
+	int32 Index = FMath::RandHelper(Sounds.Num());
+	if (Index == LastThudIndex)
+	{
+		Index = (Index + 1) % Sounds.Num();
+	}
+	LastThudIndex = Index;
+	UE_LOG(LogSweepSnipeCorpse, Verbose, TEXT("%s: %s thuds at %.0f cm/s, %.2f s after death, sound %d"), *GetName(), *Hit.MyBoneName.ToString(), Speed, GetGameTimeSinceCreation(), Index + 1);
+	const float Volume = FMath::GetMappedRangeValueClamped(FVector2f(ThudMinSpeed, ThudFullSpeed), FVector2f(ThudMinVolume, 1.f), Speed);
+	ShotAudio::PlayAt(GetWorld(), Sounds[Index], Hit.ImpactPoint, Volume, FMath::FRandRange(0.94f, 1.06f));
+}
+
 FVector ACorpse::GetCenter() const
 {
 	return Mesh->Bounds.Origin;
@@ -135,6 +196,7 @@ void ACorpse::CopyPose(const USkeletalMeshComponent& Source)
 	Mesh->RefreshBoneTransforms();
 
 	// Then put every body exactly where its bone was.
+	Mesh->SetAllBodiesNotifyRigidBodyCollision(true); // SetNotifyRigidBodyCollision skips the component's own flag, which the bones need too.
 	Mesh->SetSimulatePhysics(true);
 	for (FBodyInstance* Body : Mesh->Bodies)
 	{

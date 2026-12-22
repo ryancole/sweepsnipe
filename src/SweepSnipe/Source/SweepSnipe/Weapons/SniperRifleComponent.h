@@ -14,6 +14,7 @@ struct FSweepSnipeSimTick;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnHitConfirmed, const FConfirmedHit&);
 DECLARE_MULTICAST_DELEGATE(FOnShotFired);
+DECLARE_MULTICAST_DELEGATE(FOnActionCycled);
 
 /**
  * The sniper rifle: semi-automatic, magazine and reserve, zoom, spread and recoil.
@@ -63,6 +64,8 @@ public:
 
 	FOnHitConfirmed OnHitConfirmed;
 	FOnShotFired OnShotFired;
+	/** The bolt opened after a shot, on every client that saw it: time for the spent casing to come out. */
+	FOnActionCycled OnActionCycled;
 
 protected:
 	virtual void BeginPlay() override;
@@ -88,6 +91,9 @@ private:
 
 	/** The swept surface for a request, with the shot's spread applied to both tick aims. */
 	SweepSnipe::Ballistics::FSweepSurface BuildSurface(const FShotRequest& Request, bool bScoped) const;
+
+	/** Clients: cycle the bolt a moment after a shot. */
+	void StartActionCycle();
 
 	void ServerFinishReload();
 

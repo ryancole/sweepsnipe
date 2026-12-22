@@ -58,6 +58,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 - **Unscoped has a small spread, as in Halo 3:** each unscoped shot leaves up to 0.5° off the aim direction; scoped shots go exactly where you aim. Spread applies to the aim used for the shot, so the hitscan sweep still runs between the two (spread-adjusted) tick aims.
 - **Reference damage figures** (not yet used): Halopedia lists **80 damage** per shot, **0.5x against shields**, headshot-capable. With the 70 shield / 45 health defaults, that wouldn't give Halo 3's well-known two-body-shot kill, so either the maximums or this figure is off. Until it's resolved, the tuning target stays: **headshot kills, two body shots kill a full-shield player**.
 - **Hitscan range: 80 wu.** Within it the shot is instant (and sweeps); beyond it the bullet is a projectile. See "Our model" below.
+- **Spent casings:** every shot throws a brass casing out of the ejection port on the rifle's right as the bolt cycles (0.3 s after the shot). It tumbles, clinks as it bounces (heard only close by) and lies on the ground for a while. Purely cosmetic: each client simulates its own, and it never touches players, bullets or grenades.
 
 ## First-person body
 

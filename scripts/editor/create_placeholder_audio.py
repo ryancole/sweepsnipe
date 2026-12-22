@@ -1,7 +1,8 @@
 """Creates placeholder combat sounds in /Game/SweepSnipe/Audio, synthesized here so no outside audio is used.
 
 Each cue is a short WAV (mono, except the stereo rifle reports) generated with plain Python (written under Saved/PlaceholderAudio), imported as a
-SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Impact for
+SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Casing (heard
+only close by) for a spent casing landing, SA_Impact for
 everything that happens at a point in the world. Owner-only cues (cycle, zoom, reload, shield warning, recharge)
 are played 2D by the game, so their attenuation is ignored. Rerunning replaces the assets.
 Arguments, if any, are the names of the only sounds to import (S_GrenadeThrow ...).
@@ -256,13 +257,47 @@ def rifle_report(variant):
     return low_pass(left, 13000, 1), low_pass(right, 13000, 1)
 
 
+def casing_clink():
+    """An empty brass case hitting the ground: a tiny tap that rings bright and thin. The modes aren't harmonics of each
+    other, as in any short tube, which is what makes it sound like metal rather than a bell."""
+    rng = random.Random(21)  # Its own random stream, so it doesn't change the other sounds.
+    tap = [rng.uniform(-1.0, 1.0) * math.exp(-i / RATE / 0.0004) for i in range(int(0.002 * RATE))]
+    body = ring(tap, [(2950, 0.040, 0.55), (4720, 0.055, 0.8), (6880, 0.035, 0.6), (9650, 0.020, 0.45), (12400, 0.010, 0.3)], tail=0.3)
+    return [v * min(1.0, (len(body) - i) / (0.05 * RATE)) for i, v in enumerate(body)]
+
+
+BODY_THUDS = 6
+
+
+def body_thud(variant):
+    """One part of a body in armour hitting the ground: a single dull knock. The game plays one for each part that lands,
+    so a fall is made of several. Nearly all of it is a falling thump below 120 Hz; a little low-mid gives it flesh and a
+    trace of rustle is the suit. Each variant has its own pitch, length and noise.
+    """
+    rng = random.Random(300 + variant)
+    count = int(rng.uniform(0.20, 0.26) * RATE)
+    low, drop, decay = rng.uniform(34, 46), rng.uniform(30, 60), rng.uniform(0.040, 0.055)
+    out, phase = [], 0.0
+    for i in range(count):
+        t = i / RATE
+        phase += 2.0 * math.pi * (low + drop * math.exp(-t / 0.025)) / RATE
+        out.append(math.sin(phase) * min(1.0, t / 0.003) * math.exp(-t / decay))
+    for low_hz, high_hz, level, fade in ((90, 250, -17, 0.028), (250, 500, -23, 0.022), (500, 1500, -30, 0.018), (1500, 8000, -31, 0.022)):
+        gain = 10.0 ** ((level + rng.uniform(-2.5, 2.5)) / 20.0)
+        for i, value in enumerate(band_noise(rng, count, low_hz, high_hz)):
+            t = i / RATE
+            out[i] += value * gain * min(1.0, t / 0.002) * math.exp(-t / fade)
+    return [math.tanh(1.6 * v) * min(1.0, (count - i) / (0.06 * RATE)) for i, v in enumerate(out)]
+
+
 def normalize(track, peak=0.9):
     top = max(abs(v) for v in track) or 1.0
     return [v * peak / top for v in track]
 
 
-# Peak levels for sounds that shouldn't be as loud as the rest: the scope is used constantly and is right at the ear.
-PEAKS = {"S_ZoomIn": 0.4, "S_ZoomOut": 0.4}
+# Peak levels for sounds that shouldn't be as loud as the rest: a casing is small, and the scope is used constantly and is
+# right at the ear.
+PEAKS = {"S_CasingBounce": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4}
 
 
 def write_wav(name, track):
@@ -289,6 +324,7 @@ def make_sounds():
     sounds["S_RifleCycle"] = mix(click(0.7), offset(click(0.9), 0.16), offset(tone(0.05, 300, 200, 0.02, 0.2), 0.16))
     sounds["S_ZoomIn"] = low_pass(scope_sound(zoom_in=True), 11000)
     sounds["S_ZoomOut"] = low_pass(scope_sound(zoom_in=False), 11000)
+    sounds["S_CasingBounce"] = casing_clink()
     # Reload: magazine out, magazine in, bolt. Spread over the placeholder 2.5 s reload.
     sounds["S_RifleReload"] = mix(offset(click(0.6), 0.2), offset(click(0.8), 1.3), offset(click(0.7), 2.1), offset(click(0.9), 2.25))
     # Near miss: a sharp supersonic crack with a short whiz.
@@ -303,6 +339,9 @@ def make_sounds():
     # Body hit: a dull thud. Headshot: a harder crack on top of the thud.
     sounds["S_BodyHit"] = mix(tone(0.15, 140, 80, 0.05, gain=1.0), noise(0.1, 0.02, cutoff=0.2, gain=0.6))
     sounds["S_Headshot"] = mix(sounds["S_BodyHit"], high_pass(noise(0.05, 0.01, gain=0.8), 0.85), offset(tone(0.12, 1400, 1300, 0.05, 0.3), 0.01))
+    # Ragdolls landing: one of these at random for each body part.
+    for variant in range(1, BODY_THUDS + 1):
+        sounds[f"S_BodyThud{variant}"] = body_thud(variant)
     # Victim cues: the low-shield beep and the rising recharge.
     sounds["S_LowShieldBeep"] = tone(0.09, 880, 880, 0.2, gain=0.6, square=True)
     sounds["S_ShieldRecharge"] = tone(1.0, 300, 1200, 0.6, gain=0.5, attack=0.25)
@@ -343,6 +382,14 @@ def make_attenuation(name, inner_radius, falloff_distance):
 M = 100.0
 report_attenuation = make_attenuation("SA_Report", 30 * M, 500 * M)
 impact_attenuation = make_attenuation("SA_Impact", 3 * M, 60 * M)
+casing_attenuation = make_attenuation("SA_Casing", 2 * M, 15 * M)
+
+
+def attenuation_for(name):
+    if name.startswith("S_RifleReport") or name == "S_GrenadeExplosion":
+        return report_attenuation
+    return casing_attenuation if name == "S_CasingBounce" else impact_attenuation
+
 
 tasks = []
 for name, track in make_sounds().items():
@@ -368,7 +415,7 @@ for task in tasks:
     if sound is None:
         unreal.log_warning(f"Couldn't load {path} after import")
         continue
-    sound.set_editor_property("attenuation_settings", report_attenuation if name.startswith("S_RifleReport") or name == "S_GrenadeExplosion" else impact_attenuation)
+    sound.set_editor_property("attenuation_settings", attenuation_for(name))
     # Short effects: keep the whole sound in memory instead of streaming it in on first play, uncompressed so the
     # first play has nothing to decode. They're small enough for that to cost little memory.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)

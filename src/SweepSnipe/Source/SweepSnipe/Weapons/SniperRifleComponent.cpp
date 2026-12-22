@@ -277,6 +277,19 @@ FSoftObjectPath USniperRifleComponent::NextFireSound()
 	return Sounds.IsEmpty() ? FSoftObjectPath() : Sounds[FireSoundIndex++ % Sounds.Num()];
 }
 
+void USniperRifleComponent::StartActionCycle()
+{
+	FTimerHandle Handle;
+	GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		if (IsLocallyControlled())
+		{
+			ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().CycleSound);
+		}
+		OnActionCycled.Broadcast();
+	}), FMath::Max(USweepSnipeSettings::Get().CycleDelaySeconds, 0.01f), false);
+}
+
 void USniperRifleComponent::FireLocal(int64 TickIndex)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
@@ -305,11 +318,7 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 	}
 	ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
 	ShotAudio::Play2D(GetWorld(), NextFireSound());
-	FTimerHandle CycleHandle;
-	GetWorld()->GetTimerManager().SetTimer(CycleHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
-	{
-		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().CycleSound);
-	}), FMath::Max(Settings.CycleSoundDelaySeconds, 0.01f), false);
+	StartActionCycle();
 
 	Server_Fire(Request);
 
@@ -568,6 +577,7 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 	}
 	ShotEffects::SpawnTrail(World, Path, true);
 	ShotAudio::PlayAt(World, NextFireSound(), Start);
+	StartActionCycle();
 	ShotAudio::PlayNearMiss(World, Path, GetOwner());
 	ACorpse::PushAlongPath(World, Path);
 

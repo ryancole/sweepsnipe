@@ -48,6 +48,10 @@ public:
 	static void PushFromBlast(UWorld* World, const FVector& Center, float Radius);
 
 private:
+	/** Thud. */
+	UFUNCTION()
+	void OnHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit);
+
 	void CopyPose(const USkeletalMeshComponent& Source);
 	void Push(const FVector& Velocity, const FDeathBlow& Blow);
 	void DropRifle(const UStaticMeshComponent& Source, const FVector& Velocity);
@@ -65,4 +69,16 @@ private:
 	/** Grippy, so something kicked by a running player doesn't slide for metres. */
 	UPROPERTY()
 	TObjectPtr<UPhysicalMaterial> Material;
+
+	/** When a body part last began touching the world, and when it was last seen touching it. */
+	struct FContact
+	{
+		double Start = -1.0;
+		double Last = -1.0;
+		bool bThudded = false;
+	};
+	TMap<FName, FContact> Contacts;
+
+	double LastThudTime = -1.0;
+	int32 LastThudIndex = INDEX_NONE;
 };

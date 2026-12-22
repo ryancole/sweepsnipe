@@ -67,10 +67,15 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
 		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,
 		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound, &Settings.GrenadePickupSound,
+		&Settings.CasingBounceSound,
 	};
 	for (const FSoftObjectPath& FireSound : Settings.FireSounds)
 	{
 		Paths.Add(&FireSound);
+	}
+	for (const FSoftObjectPath& ThudSound : Settings.BodyThudSounds)
+	{
+		Paths.Add(&ThudSound);
 	}
 	for (const FSoftObjectPath* Path : Paths)
 	{
@@ -94,7 +99,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 namespace ShotAudio
 {
-	void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume)
+	void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume, float Pitch)
 	{
 		if (!CanPlay(World) || Volume <= 0.f)
 		{
@@ -102,7 +107,7 @@ namespace ShotAudio
 		}
 		if (USoundBase* Asset = LoadSound(Sound))
 		{
-			UGameplayStatics::PlaySoundAtLocation(World, Asset, Location, Volume);
+			UGameplayStatics::PlaySoundAtLocation(World, Asset, Location, Volume, Pitch);
 		}
 	}
 

@@ -65,6 +65,7 @@ private:
 
 	void HandleDeadChanged();
 	void HandleDeath(AController* Killer);
+	void EjectCasing();
 	void UpdateCamera(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -141,6 +142,10 @@ private:
 
 	/** Where the rifle sits in the view when nothing moves it. */
 	FVector ViewRifleLocation = FVector::ZeroVector;
+
+	/** Kept loaded, so the first shot doesn't stall on it. */
+	UPROPERTY(Transient)
+	TObjectPtr<UObject> CasingAsset;
 
 	FDeathCamera DeathCamera;
 };

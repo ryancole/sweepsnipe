@@ -315,6 +315,29 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpseShotSpeed = 500.f;
 
+	// ---- Spent casings ----
+	// Thrown out of the rifle after each shot; cosmetic. Initial values, to tune by eye.
+
+	/** How long a casing stays. 0 ejects none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Casings", meta = (ClampMin = "0", Units = "s"))
+	float CasingSeconds = 12.f;
+
+	/** Delay from the shot to the bolt opening: the casing comes out and the cycle sound plays. */
+	UPROPERTY(Config, EditAnywhere, Category = "Casings", meta = (ClampMin = "0", Units = "s"))
+	float CycleDelaySeconds = 0.3f;
+
+	/** How a casing leaves the rifle: toward the muzzle, to the right and up (cm/s), on top of the shooter's own movement. High enough for the shooter to see it over the scope. */
+	UPROPERTY(Config, EditAnywhere, Category = "Casings")
+	FVector CasingEjectVelocity = FVector(60.f, 120.f, 280.f);
+
+	/** Speed a casing tumbles at. */
+	UPROPERTY(Config, EditAnywhere, Category = "Casings", meta = (ClampMin = "0", Units = "deg/s"))
+	float CasingSpinDegrees = 900.f;
+
+	/** How much each casing's throw and tumble vary either way. */
+	UPROPERTY(Config, EditAnywhere, Category = "Casings", meta = (ClampMin = "0", ClampMax = "1"))
+	float CasingVariation = 0.2f;
+
 	// ---- Death camera ----
 	// What a dead player sees until they respawn: a fixed angle on their corpse. Initial values, to tune by eye.
 
@@ -466,6 +489,13 @@ public:
 	FSoftObjectPath RifleMesh;
 
 	/**
+	 * The rifle's spent casing: 9.9 cm long at real scale, +Z toward the mouth, origin at the middle. Modelled by
+	 * scripts/blender/create_casing.py and imported by scripts/editor/create_casing.py.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath CasingMesh;
+
+	/**
 	 * The sticky grenade, thrown or lying on the map: 12 cm across at real scale. Its "Core" material slot is the light
 	 * inside. Modelled by scripts/blender/create_grenade.py and imported by scripts/editor/create_grenade.py.
 	 */
@@ -570,13 +600,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> FireSounds;
 
-	/** The bolt cycling after a shot (shooter only). */
+	/** The bolt cycling, CycleDelaySeconds after a shot (shooter only). */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath CycleSound;
 
-	/** Delay from the shot to the cycle sound. */
-	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
-	float CycleSoundDelaySeconds = 0.3f;
+	/** A spent casing hitting the ground, louder the harder it lands. Heard only close by. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath CasingBounceSound;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath ZoomInSound;
@@ -616,6 +646,10 @@ public:
 	/** A headshot kill. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath HeadshotSound;
+
+	/** A ragdoll hitting the ground: one at random for each body part that lands, louder the harder it does. Single knocks, as a fall plays several. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> BodyThudSounds;
 
 	/** Throwing a grenade. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))

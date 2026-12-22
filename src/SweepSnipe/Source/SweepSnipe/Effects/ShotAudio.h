@@ -38,7 +38,7 @@ private:
 namespace ShotAudio
 {
 	/** At a point in the world, with the sound's own attenuation. */
-	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f);
+	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
 
 	/** Moving with a component. Null if nothing played. */
 	SWEEPSNIPE_API UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component);

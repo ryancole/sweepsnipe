@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Corpse.h"
+#include "Effects/ShellCasing.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
@@ -131,6 +132,11 @@ void ASweepSnipeCharacter::BeginPlay()
 		WorldRifle->SetStaticMesh(RifleAsset);
 	}
 
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		CasingAsset = Settings.CasingMesh.TryLoad();
+	}
+
 	ViewRifleLocation = ViewRifle->GetRelativeLocation();
 	ScopeDisplay->Setup(ViewRifle, Camera);
 	LensReflection->Setup(ViewRifle, Camera);
@@ -148,6 +154,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	BodyAnimation->AddMesh(OwnerBody);
 	DamageSections->SetSourceMesh(GetMesh());
 
+	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::EjectCasing);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
 	if (HasAuthority())
 	{
@@ -285,6 +292,31 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
 	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped());
 	ViewRifle->SetRelativeLocation(ViewRifleLocation + ThrowRifleOffset * FMath::Sin(UE_PI * Grenades->GetThrowAlpha()));
+}
+
+void ASweepSnipeCharacter::EjectCasing()
+{
+	if (Vitals->IsDead())
+	{
+		return;
+	}
+	FTransform Port;
+	if (IsLocallyControlled() && !Rifle->IsScoped())
+	{
+		// The view rifle is drawn with its own field of view and scale. Start the casing, an ordinary object in the world,
+		// where the port appears on screen.
+		FMinimalViewInfo View;
+		Camera->GetCameraView(0.f, View);
+		Port = ViewRifle->GetComponentTransform();
+		Port.SetLocation(View.TransformWorldToFirstPerson(Port.TransformPosition(AShellCasing::EjectionPort), /*bIgnoreFirstPersonScale*/ true));
+	}
+	else
+	{
+		// Scoped, the owner sees no rifle: the casing just drops beside them.
+		Port = WorldRifle->GetComponentTransform();
+		Port.SetLocation(Port.TransformPosition(AShellCasing::EjectionPort));
+	}
+	AShellCasing::Eject(GetWorld(), Port, GetPawnViewLocation(), GetVelocity());
 }
 
 void ASweepSnipeCharacter::HandleDeadChanged()
