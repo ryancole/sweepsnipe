@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "SweepSnipeDummy.generated.h"
 
+class UCapsuleComponent;
 class UDamageSectionsComponent;
 class UVitalsComponent;
 class UBodyAnimationComponent;
@@ -31,6 +32,10 @@ private:
 	void HandleDeadChanged();
 	void HandleDeath(AController* Killer);
 	void Respawn();
+
+	/** Shoves corpses and dropped rifles aside. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UCapsuleComponent> CorpsePusher;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UDamageSectionsComponent> DamageSections;

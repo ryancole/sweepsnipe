@@ -4,6 +4,7 @@
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "DrawDebugHelpers.h"
+#include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
 #include "Game/SweepSnipeGameState.h"
@@ -538,6 +539,7 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 	ShotEffects::SpawnTrail(World, Path, true);
 	ShotAudio::PlayAt(World, USweepSnipeSettings::Get().FireSound, Start);
 	ShotAudio::PlayNearMiss(World, Path, GetOwner());
+	ACorpse::PushAlongPath(World, Path);
 
 	if (Cosmetic.bContinues)
 	{

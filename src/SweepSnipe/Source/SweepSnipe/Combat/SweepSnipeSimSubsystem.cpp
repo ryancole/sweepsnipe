@@ -4,6 +4,7 @@
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/VitalsComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
 #include "Engine/World.h"
@@ -367,6 +368,7 @@ void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int
 		const TConstArrayView<FVector> Segment = TConstArrayView<FVector>(Record.Path).RightChop(FirstPathPoint);
 		ShotEffects::SpawnTrail(World, Segment, bFromMuzzle);
 		ShotAudio::PlayNearMiss(World, Segment, Shooter);
+		ACorpse::PushAlongPath(World, Segment);
 	}
 	if (bShowImpacts)
 	{

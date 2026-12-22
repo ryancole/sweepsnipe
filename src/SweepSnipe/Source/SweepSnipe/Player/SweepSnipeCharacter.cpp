@@ -100,6 +100,9 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	WorldRifle->SetOwnerNoSee(true);
 	WorldRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	CorpsePusher = CreateDefaultSubobject<UCapsuleComponent>(TEXT("CorpsePusher"));
+	ACorpse::ConfigurePusher(*GetCapsuleComponent(), *CorpsePusher);
+
 	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
@@ -269,6 +272,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	ViewRifle->SetVisibility(!bDead);
 	GetCharacterMovement()->SetMovementMode(bDead ? MOVE_None : MOVE_Walking);
 	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	CorpsePusher->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::PhysicsOnly);
 }
 
 void ASweepSnipeCharacter::HandleDeath(AController* Killer)

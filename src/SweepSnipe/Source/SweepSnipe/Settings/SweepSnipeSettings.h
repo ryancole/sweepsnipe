@@ -204,6 +204,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpseHitSpeed = 600.f;
 
+	/** Speed a later bullet gives the body part, or the dropped rifle, that it passes through. The rest of the body gets less. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
+	float CorpseShotSpeed = 500.f;
+
 	// ---- Duel ----
 	// Initial values, to tune by play; the design doc doesn't set match rules yet.
 

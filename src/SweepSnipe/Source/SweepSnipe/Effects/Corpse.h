@@ -7,13 +7,16 @@
 #include "Corpse.generated.h"
 
 class UBoxComponent;
+class UCapsuleComponent;
+class UPhysicalMaterial;
 class UStaticMeshComponent;
 struct FDeathBlow;
 
 /**
  * The ragdoll a dead player or dummy leaves behind. Purely cosmetic: each client spawns and simulates its own, so it
- * isn't replicated, never exists on a dedicated server, and doesn't block players or bullets. Being its own actor, it
- * outlives the pawn when that respawns.
+ * isn't replicated and never exists on a dedicated server. Players and bullets push it, but it never slows or stops them:
+ * clients would disagree with the server about where everyone is. Being its own actor, it outlives the pawn when that
+ * respawns.
  */
 UCLASS(NotPlaceable, Transient)
 class SWEEPSNIPE_API ACorpse : public AActor
@@ -29,6 +32,15 @@ public:
 	 */
 	static void Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow);
 
+	/**
+	 * Let a character shove corpses and dropped rifles aside as it moves. Pusher is a second, physics-only capsule
+	 * attached to the character's own one, which itself ignores them so they can't get in the way of its movement.
+	 */
+	static void ConfigurePusher(UCapsuleComponent& Capsule, UCapsuleComponent& Pusher);
+
+	/** Knock whatever corpses and dropped rifles a bullet flies through on this path. The bullet carries on. */
+	static void PushAlongPath(UWorld* World, TConstArrayView<FVector> Path);
+
 private:
 	void CopyPose(const USkeletalMeshComponent& Source);
 	void Push(const FVector& Velocity, const FDeathBlow& Blow);
@@ -43,4 +55,8 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> RifleMesh;
+
+	/** Grippy, so something kicked by a running player doesn't slide for metres. */
+	UPROPERTY()
+	TObjectPtr<UPhysicalMaterial> Material;
 };

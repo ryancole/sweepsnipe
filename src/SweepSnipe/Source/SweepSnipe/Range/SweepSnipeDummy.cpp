@@ -38,6 +38,9 @@ ASweepSnipeDummy::ASweepSnipeDummy(const FObjectInitializer& ObjectInitializer)
 	Body->SetRenderCustomDepth(true);
 	Body->SetCustomDepthStencilValue(UScopeDisplayComponent::ThermalStencilValue);
 
+	CorpsePusher = CreateDefaultSubobject<UCapsuleComponent>(TEXT("CorpsePusher"));
+	ACorpse::ConfigurePusher(*GetCapsuleComponent(), *CorpsePusher);
+
 	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
@@ -100,6 +103,7 @@ void ASweepSnipeDummy::HandleDeadChanged()
 	}
 	GetMesh()->SetVisibility(!bDead, true);
 	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	CorpsePusher->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::PhysicsOnly);
 	// Without collision a falling dummy would drop through the floor while it waits to respawn.
 	GetCharacterMovement()->SetMovementMode(bDead ? MOVE_None : MOVE_Walking);
 }

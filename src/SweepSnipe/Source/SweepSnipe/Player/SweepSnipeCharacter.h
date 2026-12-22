@@ -8,6 +8,7 @@
 
 class UCameraComponent;
 class UStaticMeshComponent;
+class UCapsuleComponent;
 class UDamageSectionsComponent;
 class UVitalsComponent;
 class USniperRifleComponent;
@@ -73,6 +74,10 @@ private:
 	/** Rifle in the body's hands, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldRifle;
+
+	/** Shoves corpses and dropped rifles aside. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UCapsuleComponent> CorpsePusher;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UDamageSectionsComponent> DamageSections;

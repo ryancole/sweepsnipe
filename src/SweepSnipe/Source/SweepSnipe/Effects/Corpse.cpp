@@ -4,11 +4,13 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Settings/SweepSnipeSettings.h"
 
@@ -20,6 +22,20 @@ namespace
 
 	/** Roll of the dropped rifle around its barrel (deg/s): about a quarter turn in the time it falls. */
 	constexpr float RifleDropSpin = 200.f;
+
+	/** The rifle's box is much bigger than the rifle, so its mass can't come from its volume. */
+	constexpr float RifleMassKg = 8.f;
+
+	constexpr float GroundFriction = 1.5f;
+
+	/** How fast (cm/s) something is squeezed out of a player who is already inside it, such as one respawning on it. */
+	constexpr float MaxDepenetrationSpeed = 150.f;
+
+	/** Bullets leave younger corpses alone: the shot that made one can arrive after it, and already pushed it. */
+	constexpr float ShotGraceSeconds = 0.2f;
+
+	/** Share of CorpseShotSpeed that a bullet gives the whole ragdoll, on top of the part it hits. */
+	constexpr float WholeBodyShotFraction = 0.4f;
 
 	/** The bone the head damage section sits on. */
 	FName HeadBone()
@@ -34,9 +50,11 @@ ACorpse::ACorpse()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	// The Ragdoll profile is a PhysicsBody that ignores pawns; shots only trace world geometry, so they ignore it too.
+	// The Ragdoll profile is a PhysicsBody; shots only trace world geometry, so it doesn't stop them. It meets pawns only
+	// through their pushers (ConfigurePusher).
 	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
 	Mesh->SetCollisionProfileName(RagdollProfile);
+	Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	SetRootComponent(Mesh);
 
@@ -47,6 +65,11 @@ ACorpse::ACorpse()
 	RifleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RifleMesh"));
 	RifleMesh->SetupAttachment(RifleBox);
 	RifleMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Material = CreateDefaultSubobject<UPhysicalMaterial>(TEXT("Material"));
+	Material->Friction = GroundFriction;
+	Material->bOverrideFrictionCombineMode = true;
+	Material->FrictionCombineMode = EFrictionCombineMode::Max;
 }
 
 void ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow)
@@ -112,6 +135,8 @@ void ACorpse::CopyPose(const USkeletalMeshComponent& Source)
 		{
 			const FName Bone = Mesh->GetBoneName(Body->InstanceBoneIndex);
 			Body->SetBodyTransform(Source.GetSocketTransform(Bone, RTS_World), ETeleportType::ResetPhysics);
+			Body->SetMaxDepenetrationVelocity(MaxDepenetrationSpeed);
+			Body->SetPhysMaterialOverride(Material);
 		}
 	}
 }
@@ -144,8 +169,64 @@ void ACorpse::DropRifle(const UStaticMeshComponent& Source, const FVector& Veloc
 	RifleBox->SetCollisionProfileName(RagdollProfile);
 	// It starts in the hands, overlapping the body: colliding would fling both apart.
 	RifleBox->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+	RifleBox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	RifleBox->SetMassOverrideInKg(NAME_None, RifleMassKg);
+	RifleBox->SetPhysMaterialOverride(Material);
 	RifleBox->SetSimulatePhysics(true);
+	RifleBox->BodyInstance.SetMaxDepenetrationVelocity(MaxDepenetrationSpeed);
 	RifleBox->SetPhysicsLinearVelocity(Velocity);
 	// Roll it as it falls, or it lands balanced upright on its magazine.
 	RifleBox->SetPhysicsAngularVelocityInDegrees(RifleBox->GetForwardVector() * RifleDropSpin);
+}
+
+void ACorpse::ConfigurePusher(UCapsuleComponent& Capsule, UCapsuleComponent& Pusher)
+{
+	Capsule.SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+
+	Pusher.InitCapsuleSize(Capsule.GetUnscaledCapsuleRadius(), Capsule.GetUnscaledCapsuleHalfHeight());
+	Pusher.SetupAttachment(&Capsule);
+	Pusher.SetCollisionObjectType(ECC_Pawn);
+	Pusher.SetCollisionResponseToAllChannels(ECR_Ignore);
+	Pusher.SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+	Pusher.SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
+	Pusher.SetGenerateOverlapEvents(false);
+	Pusher.SetCanEverAffectNavigation(false);
+	Pusher.CanCharacterStepUpOn = ECB_No;
+}
+
+void ACorpse::PushAlongPath(UWorld* World, TConstArrayView<FVector> Path)
+{
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const float Speed = USweepSnipeSettings::Get().CorpseShotSpeed;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeCorpseShot), /*bTraceComplex*/ false);
+	TArray<const UPrimitiveComponent*, TInlineAllocator<4>> Pushed;
+	for (int32 Index = 0; Index + 1 < Path.Num(); ++Index)
+	{
+		const FVector Direction = (Path[Index + 1] - Path[Index]).GetSafeNormal();
+		TArray<FHitResult> Hits;
+		World->LineTraceMultiByObjectType(Hits, Path[Index], Path[Index + 1], FCollisionObjectQueryParams(ECC_PhysicsBody), Params);
+		for (const FHitResult& Hit : Hits)
+		{
+			// Only the first body part the bullet reaches on each corpse.
+			UPrimitiveComponent* Component = Hit.GetComponent();
+			const ACorpse* Corpse = Cast<ACorpse>(Hit.GetActor());
+			if (!Corpse || Corpse->GetGameTimeSinceCreation() < ShotGraceSeconds || Pushed.Contains(Component))
+			{
+				continue;
+			}
+			if (FBodyInstance* Body = Component->GetBodyInstance(Hit.BoneName))
+			{
+				if (Component == Corpse->Mesh)
+				{
+					// One body part alone can't shift the weight of the rest.
+					Corpse->Mesh->SetAllPhysicsLinearVelocity(Direction * Speed * WholeBodyShotFraction, true);
+				}
+				Body->AddImpulseAtPosition(Direction * Speed * Body->GetBodyMass(), Hit.ImpactPoint);
+				Pushed.Add(Component);
+			}
+		}
+	}
 }
