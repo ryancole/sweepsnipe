@@ -77,6 +77,9 @@ private:
 	void EjectCasing();
 	void UpdateCamera(float DeltaSeconds);
 	void UpdateReload();
+
+	/** Keeps the crouched eye, which is above the capsule, out of low ceilings. */
+	void UpdateEyeDuck(float DeltaSeconds);
 	void UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose);
 
 	/** Shows WorldRifle in pieces, for a reload to move, or whole. */
@@ -87,7 +90,7 @@ private:
 
 	/** The owner's own body: same mesh and animation as GetMesh, head and arms hidden, seen only by the owner. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<USkeletalMeshComponent> OwnerBody;
+	TObjectPtr<UBodyMeshComponent> OwnerBody;
 
 	/** Rifle in the owner's view, drawn as a first-person primitive. Its bolt and magazine are apart, for the reload to move. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -178,7 +181,17 @@ private:
 	/** Eye height still to ease out after a crouch change (cm, relative to BaseEyeHeight). */
 	float CrouchEyeOffset = 0.f;
 
-	/** How far the body has brought the rifle to its shoulder for a crouch (0..1). */
+	/** How far a low ceiling pushes the eye down (cm). */
+	float EyeDuck = 0.f;
+
+	/**
+	 * The top of the head when crouched (cm), moving or still: how tall the kneeling animation is. The crouched walk is
+	 * taller, which would show, and expose, a head that its player thinks is behind cover.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Body", meta = (ClampMin = "0"))
+	float CrouchedBodyHeight = 115.f;
+
+	/** How far the body has gone into a crouch: down to its height, with the rifle at the shoulder (0..1). */
 	float CrouchHold = 0.f;
 
 	/** Where the rifle sits in the view when nothing moves it. */

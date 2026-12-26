@@ -3,7 +3,7 @@
 #include "Player/ViewArmComponent.h"
 #include "Animation/AnimationAsset.h"
 #include "Engine/SkeletalMesh.h"
-#include "Player/ArmPose.h"
+#include "Player/LimbPose.h"
 
 UViewArmComponent::UViewArmComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -79,18 +79,18 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 	RifleInMesh = RifleInHand * Pose[RifleHand];
 
 	// How each joint moves everything that hangs from it.
-	SweepSnipe::ArmPose::FMoves Moves;
+	SweepSnipe::LimbPose::FMoves Moves;
 	FVector Shoulders = FVector::ZeroVector;
 	auto SwingArm = [&](bool bLeft, const FHand& Hold, const FVector& ForearmDirection, const FVector& UpperArmDirection)
 	{
-		const SweepSnipe::ArmPose::FArmBones Arm(Skeleton, bLeft);
+		const SweepSnipe::LimbPose::FLimb Arm = SweepSnipe::LimbPose::FLimb::Arm(Skeleton, bLeft);
 		if (!Arm.IsValid())
 		{
 			return false;
 		}
-		const FTransform OldHand = Pose[Arm.Hand];
-		const FVector OldElbow = Pose[Arm.Forearm].GetLocation();
-		const FVector OldShoulder = Pose[Arm.UpperArm].GetLocation();
+		const FTransform OldHand = Pose[Arm.End];
+		const FVector OldElbow = Pose[Arm.Lower].GetLocation();
+		const FVector OldShoulder = Pose[Arm.Upper].GetLocation();
 
 		FTransform NewHand = OldHand;
 		FVector ToElbow = ForearmDirection.GetSafeNormal();
@@ -109,9 +109,9 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 		const FVector Elbow = Wrist + ToElbow * FVector::Dist(OldElbow, OldHand.GetLocation());
 		const FVector Shoulder = Elbow + ToShoulder * FVector::Dist(OldShoulder, OldElbow);
 		auto MoveTo = [](const FVector& From, const FVector& To, const FQuat& Turn) { return FTransform(Turn, To - Turn.RotateVector(From)); };
-		Moves.Add(Arm.Hand, MoveTo(OldHand.GetLocation(), Wrist, NewHand.GetRotation() * OldHand.GetRotation().Inverse()));
-		Moves.Add(Arm.Forearm, MoveTo(OldElbow, Elbow, FQuat::FindBetweenVectors(OldElbow - OldHand.GetLocation(), ToElbow)));
-		Moves.Add(Arm.UpperArm, MoveTo(OldShoulder, Shoulder, FQuat::FindBetweenVectors(OldShoulder - OldElbow, ToShoulder)));
+		Moves.Add(Arm.End, MoveTo(OldHand.GetLocation(), Wrist, NewHand.GetRotation() * OldHand.GetRotation().Inverse()));
+		Moves.Add(Arm.Lower, MoveTo(OldElbow, Elbow, FQuat::FindBetweenVectors(OldElbow - OldHand.GetLocation(), ToElbow)));
+		Moves.Add(Arm.Upper, MoveTo(OldShoulder, Shoulder, FQuat::FindBetweenVectors(OldShoulder - OldElbow, ToShoulder)));
 		Shoulders += Shoulder * 0.5f;
 		return true;
 	};
@@ -123,5 +123,5 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 
 	// The rest of the body shrinks to a point between the shoulders, out of sight.
 	const FTransform Collapsed(FQuat::Identity, Shoulders, FVector::ZeroVector);
-	SweepSnipe::ArmPose::MoveBones(Skeleton, Pose, Moves, &Collapsed);
+	SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Moves, &Collapsed);
 }

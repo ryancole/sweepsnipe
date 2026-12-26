@@ -37,8 +37,11 @@ namespace
 	/** The hand that holds the rifle's grip. */
 	const FName RifleHandBone(TEXT("hand_r"));
 
-	/** For the body to bring the rifle up to the shoulder when crouching, and to give it back to the animation when standing. */
+	/** For the body to get down to its crouched height with the rifle at the shoulder, or back up. About as long as the eye takes. */
 	constexpr float CrouchHoldSeconds = 0.2f;
+
+	/** Kept clear around the eye: more than the camera's near plane. */
+	constexpr float EyeRadiusCm = 12.f;
 
 	float GMouseSensitivityOverride = 0.f;
 	FAutoConsoleVariableRef CVarMouseSensitivity(
@@ -66,7 +69,8 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationPitch = false;
 	BaseEyeHeight = 70.f;
-	CrouchedEyeHeight = 40.f;
+	// 20 cm below the top of the head, as when standing: whatever hides the eyes hides nearly all of the head.
+	CrouchedEyeHeight = 55.f;
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
@@ -92,7 +96,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Camera->SetFirstPersonScale(0.6f);
 
 	// The owner's own body: follows the world body (crouch offsets included), sits slightly back from the camera.
-	OwnerBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("OwnerBody"));
+	OwnerBody = CreateDefaultSubobject<UBodyMeshComponent>(TEXT("OwnerBody"));
 	OwnerBody->SetupAttachment(Body);
 	OwnerBody->SetOnlyOwnerSee(true);
 	OwnerBody->SetCastShadow(false);
@@ -175,6 +179,7 @@ void ASweepSnipeCharacter::BeginPlay()
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
+	OwnerBody->SetLeader(BodyMesh);
 	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
 	if (GetNetMode() != NM_DedicatedServer)
 	{
@@ -280,19 +285,42 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
+	UpdateEyeDuck(DeltaSeconds);
 	if (IsLocallyControlled())
 	{
 		UpdateCamera(DeltaSeconds);
 	}
-	// The crouched animations have empty hands. On the server too: the damage sections follow the arms.
+	// The crouched walk is too tall and the crouched animations have empty hands. On the server too: the damage sections
+	// follow the body.
 	CrouchHold = FMath::FInterpConstantTo(CrouchHold, bIsCrouched ? 1.f : 0.f, DeltaSeconds, 1.f / CrouchHoldSeconds);
-	BodyMesh->SetHoldWeight(FMath::SmoothStep(0.f, 1.f, CrouchHold));
+	const float Crouched = FMath::SmoothStep(0.f, 1.f, CrouchHold);
+	const float StandingHeight = 2.f * GetDefault<ASweepSnipeCharacter>(GetClass())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	BodyMesh->SetMaxHeight(Crouched > 0.f ? FMath::Lerp(StandingHeight, CrouchedBodyHeight, Crouched) : 0.f);
+	BodyMesh->SetHoldWeight(Crouched);
 	UpdateReload();
+}
+
+void ASweepSnipeCharacter::UpdateEyeDuck(float DeltaSeconds)
+{
+	float Duck = 0.f;
+	if (bIsCrouched)
+	{
+		const FVector Middle = GetActorLocation(); // Inside the capsule, so always clear.
+		const FVector Eye = Middle + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset);
+		FHitResult Ceiling;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeEyeDuck), false, this);
+		if (GetWorld()->SweepSingleByObjectType(Ceiling, Middle, Eye, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(EyeRadiusCm), Params))
+		{
+			Duck = float(Eye.Z - Ceiling.Location.Z);
+		}
+	}
+	// Down at once, so the eye is never inside the ceiling; back up gently.
+	EyeDuck = Duck >= EyeDuck ? Duck : FMath::FInterpTo(EyeDuck, Duck, DeltaSeconds, CrouchEyeInterpSpeed);
 }
 
 FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 {
-	return GetActorLocation() + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset);
+	return GetActorLocation() + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset - EyeDuck);
 }
 
 void ASweepSnipeCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
@@ -326,7 +354,7 @@ void ASweepSnipeCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfH
 void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 {
 	// The camera sits exactly at the view origin the rifle fires from.
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset));
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset - EyeDuck));
 
 	// Dying drops you out of the scope.
 	const bool bDead = Vitals->IsDead();

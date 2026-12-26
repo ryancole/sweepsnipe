@@ -69,6 +69,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 - Arms and rifle stay in their usual first-person view position, and should line up with the body well enough that looking down doesn't show a gap or a second pair of arms.
 - Prefer UE 5.9's built-in first-person rendering support (first-person primitives with their own field of view, and a world-space body for the owner) over a hand-rolled setup. Confirm the exact 5.9 API before building it.
 - The body is cosmetic for the owner. Hit detection uses the damage sections, never the first-person mesh.
+- **The damage sections follow the body others see, on the server too:** crouching, reloading and running all move them. Crouched, the top of the head stays at 115 cm whether still or moving (180 cm standing). The eye is 20 cm below that in both stances, so a player who can't see over cover isn't showing their head above it.
 
 ## Shields and health
 
