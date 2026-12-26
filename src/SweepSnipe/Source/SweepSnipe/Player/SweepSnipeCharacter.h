@@ -14,6 +14,7 @@ class UDamageSectionsComponent;
 class UVitalsComponent;
 class USniperRifleComponent;
 class UGrenadeComponent;
+class UAudioComponent;
 class UBodyAnimationComponent;
 class UBodyMeshComponent;
 class UFootstepComponent;
@@ -76,13 +77,15 @@ private:
 	void HandleDeath(AController* Killer);
 	void EjectCasing();
 	void UpdateCamera(float DeltaSeconds);
-	void UpdateReload();
+	void StartReload();
+	void CycleBolt();
+	void UpdateRifle();
 
 	/** Keeps the crouched eye, which is above the capsule, out of low ceilings. */
 	void UpdateEyeDuck(float DeltaSeconds);
 	void UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose);
 
-	/** Shows WorldRifle in pieces, for a reload to move, or whole. */
+	/** Shows WorldRifle in pieces, for a reload or the bolt to move, or whole. */
 	void SplitWorldRifle(bool bSplit);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -110,7 +113,7 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldRifle;
 
-	/** WorldRifle's moving pieces. Empty except during a reload: the rest of the time it's one mesh, with LODs. */
+	/** WorldRifle's moving pieces. Empty except while they move: the rest of the time it's one mesh, with LODs. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldBolt;
 
@@ -199,6 +202,12 @@ private:
 
 	/** When the reload being shown began on this machine; negative for none. */
 	double ReloadStartTime = -1.0;
+
+	/** When the bolt last began to cycle after a shot; negative for none. */
+	double BoltCycleStartTime = -1.0;
+
+	/** Someone else's reload, as the local player hears it. */
+	TWeakObjectPtr<UAudioComponent> ReloadAudio;
 
 	/** The whole rifle, for others. */
 	UPROPERTY(Transient)

@@ -639,6 +639,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath CycleSound;
 
+	/** The trigger pulled on an empty magazine (shooter only). */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath DryFireSound;
+
 	/** A spent casing hitting the ground, louder the harder it lands. Heard only close by. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath CasingBounceSound;
@@ -649,6 +653,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath ZoomOutSound;
 
+	/** Others hear it too, from the rifle. How far it carries is set by the sound's attenuation. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath ReloadSound;
 

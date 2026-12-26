@@ -3,8 +3,9 @@
 Each cue is a short WAV (mono, except the stereo rifle reports) generated with plain Python (written under Saved/PlaceholderAudio), imported as a
 SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Casing (heard
 only close by) for a spent casing landing, SA_Footstep for footsteps, SA_Impact for
-everything that happens at a point in the world. Owner-only cues (cycle, zoom, reload, shield warning, recharge)
-are played 2D by the game, so their attenuation is ignored. Rerunning replaces the assets.
+everything that happens at a point in the world. Owner-only cues (cycle, dry fire, zoom, shield warning, recharge)
+are played 2D by the game, so their attenuation is ignored. A reload is 2D for its owner and carries as far as footsteps
+for everyone else. Rerunning replaces the assets.
 Arguments, if any, are the names of the only sounds to import (S_GrenadeThrow ...).
 
 These are stand-ins with the right timing and character; swap in real sounds by replacing the assets or by
@@ -318,7 +319,7 @@ def normalize(track, peak=0.9):
 
 # Peak levels for sounds that shouldn't be as loud as the rest: a casing is small, footsteps never stop, and the scope is
 # used constantly and is right at the ear.
-PEAKS = {"S_CasingBounce": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4,
+PEAKS = {"S_CasingBounce": 0.5, "S_RifleDryFire": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4,
     **{f"S_Footstep{variant}": 0.45 for variant in range(1, FOOTSTEPS + 1)}}
 
 
@@ -344,6 +345,8 @@ def make_sounds():
         sounds[f"S_RifleReport{variant}"] = rifle_report(variant)
     # Bolt cycling between shots: back, then forward.
     sounds["S_RifleCycle"] = mix(click(0.7), offset(click(0.9), 0.16), offset(tone(0.05, 300, 200, 0.02, 0.2), 0.16))
+    # Dry fire: the striker falling on an empty chamber.
+    sounds["S_RifleDryFire"] = mix(click(0.8), tone(0.03, 1900, 1500, 0.008, 0.25), offset(click(0.3), 0.04))
     sounds["S_ZoomIn"] = low_pass(scope_sound(zoom_in=True), 11000)
     sounds["S_ZoomOut"] = low_pass(scope_sound(zoom_in=False), 11000)
     sounds["S_CasingBounce"] = casing_clink()
@@ -416,7 +419,7 @@ footstep_attenuation = make_attenuation("SA_Footstep", 2 * M, 25 * M)
 def attenuation_for(name):
     if name.startswith("S_RifleReport") or name == "S_GrenadeExplosion":
         return report_attenuation
-    if name.startswith("S_Footstep"):
+    if name.startswith("S_Footstep") or name == "S_RifleReload":
         return footstep_attenuation
     return casing_attenuation if name == "S_CasingBounce" else impact_attenuation
 

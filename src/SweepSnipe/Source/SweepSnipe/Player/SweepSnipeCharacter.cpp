@@ -6,12 +6,14 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/VitalsComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Corpse.h"
 #include "Effects/FootstepComponent.h"
 #include "Effects/ShellCasing.h"
+#include "Effects/ShotAudio.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
@@ -197,8 +199,8 @@ void ASweepSnipeCharacter::BeginPlay()
 	BodyAnimation->AddMesh(OwnerBody);
 	DamageSections->SetSourceMesh(GetMesh());
 
-	Rifle->OnReloadStarted.AddWeakLambda(this, [this]() { ReloadStartTime = GetWorld()->GetTimeSeconds(); });
-	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::EjectCasing);
+	Rifle->OnReloadStarted.AddUObject(this, &ASweepSnipeCharacter::StartReload);
+	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::CycleBolt);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
 	if (HasAuthority())
 	{
@@ -297,7 +299,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	const float StandingHeight = 2.f * GetDefault<ASweepSnipeCharacter>(GetClass())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
 	BodyMesh->SetMaxHeight(Crouched > 0.f ? FMath::Lerp(StandingHeight, CrouchedBodyHeight, Crouched) : 0.f);
 	BodyMesh->SetHoldWeight(Crouched);
-	UpdateReload();
+	UpdateRifle();
 }
 
 void ASweepSnipeCharacter::UpdateEyeDuck(float DeltaSeconds)
@@ -364,7 +366,22 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped(), true);
 }
 
-void ASweepSnipeCharacter::UpdateReload()
+void ASweepSnipeCharacter::StartReload()
+{
+	ReloadStartTime = GetWorld()->GetTimeSeconds();
+	if (!IsLocallyControlled()) // The owner hears theirs 2D.
+	{
+		ReloadAudio = ShotAudio::PlayAttached(USweepSnipeSettings::Get().ReloadSound, WorldRifle);
+	}
+}
+
+void ASweepSnipeCharacter::CycleBolt()
+{
+	BoltCycleStartTime = GetWorld()->GetTimeSeconds();
+	EjectCasing();
+}
+
+void ASweepSnipeCharacter::UpdateRifle()
 {
 	using namespace SweepSnipe;
 	float Fraction = 0.f;
@@ -378,19 +395,33 @@ void ASweepSnipeCharacter::UpdateReload()
 			Fraction = 0.f;
 		}
 	}
-	const ReloadAnimation::FPose Pose = ReloadAnimation::Evaluate(Fraction);
+	ReloadAnimation::FPose Pose = ReloadAnimation::Evaluate(Fraction);
 	const bool bReloading = ReloadStartTime >= 0.0;
-	SplitWorldRifle(bReloading);
 	if (bReloading)
 	{
 		BodyMesh->SetReload(Pose);
-		WorldBolt->SetRelativeTransform(Pose.Bolt);
-		WorldMagazine->SetRelativeTransform(Pose.Magazine);
+		BoltCycleStartTime = -1.0; // The hand has the bolt.
 	}
 	else
 	{
 		BodyMesh->ClearReload();
 	}
+
+	if (BoltCycleStartTime >= 0.0)
+	{
+		const float Seconds = float(GetWorld()->GetTimeSeconds() - BoltCycleStartTime);
+		if (Seconds < ReloadAnimation::ShotCycleSeconds && !Vitals->IsDead())
+		{
+			Pose = ReloadAnimation::EvaluateShotCycle(Seconds);
+		}
+		else
+		{
+			BoltCycleStartTime = -1.0;
+		}
+	}
+	SplitWorldRifle(bReloading || BoltCycleStartTime >= 0.0);
+	WorldBolt->SetRelativeTransform(Pose.Bolt);
+	WorldMagazine->SetRelativeTransform(Pose.Magazine);
 	if (IsLocallyControlled())
 	{
 		UpdateViewRifle(Pose);
@@ -450,6 +481,10 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	if (bDead)
 	{
 		SplitWorldRifle(false); // It drops whole.
+		if (ReloadAudio.IsValid())
+		{
+			ReloadAudio->FadeOut(0.05f, 0.f);
+		}
 		// The ragdoll takes over from the body, which hides until the respawn.
 		const FDeathBlow& Blow = Vitals->GetDeathBlow();
 		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);

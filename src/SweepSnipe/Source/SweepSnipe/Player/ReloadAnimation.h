@@ -43,4 +43,16 @@ namespace SweepSnipe::ReloadAnimation
 
 	/** The pose a fraction (0..1) of the way through the reload. Both ends are the rest pose. */
 	SWEEPSNIPE_API FPose Evaluate(float Fraction);
+
+	/** How long the bolt takes to cycle by itself after a shot. Its sound (S_RifleCycle) clicks as it opens and as it shuts. */
+	constexpr float BoltCycleSeconds = 0.16f;
+
+	/** With the rifle settling again after it. */
+	constexpr float ShotCycleSeconds = 0.34f;
+
+	/**
+	 * The pose this long after the bolt begins to cycle. The hands stay where they are. The rifle rocks with the bolt and
+	 * leans to show it, as it's otherwise hidden behind the scope in first person.
+	 */
+	SWEEPSNIPE_API FPose EvaluateShotCycle(float Seconds);
 }

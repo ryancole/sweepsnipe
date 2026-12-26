@@ -62,7 +62,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	TArray<const FSoftObjectPath*> Paths = {
-		&Settings.CycleSound, &Settings.ZoomInSound, &Settings.ZoomOutSound, &Settings.ReloadSound,
+		&Settings.CycleSound, &Settings.DryFireSound, &Settings.ZoomInSound, &Settings.ZoomOutSound, &Settings.ReloadSound,
 		&Settings.NearMissSound, &Settings.WorldImpactSound, &Settings.RicochetSound, &Settings.ShieldHitSound,
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
 		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,

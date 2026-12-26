@@ -100,6 +100,26 @@ namespace SweepSnipe::ReloadAnimation
 		/** Cm the bolt is back. */
 		const TKey<float> BoltBack[] = { { 0.13f, 0.f }, { 0.24f, 9.f, EEase::Slam }, { 0.84f, 9.f }, { 0.95f, 0.f, EEase::Slam } };
 
+		/** The same after a shot: thrown back by the gas, shut by its spring. The handle isn't lifted. */
+		const TKey<float> CycleBack[] = { { 0.f, 0.f }, { 0.05f, 9.f, EEase::Out }, { 0.08f, 9.f }, { BoltCycleSeconds, 0.f, EEase::Slam } };
+
+		const TKey<FVector> CycleOffset[] = {
+			{ 0.f, FVector::ZeroVector },
+			{ 0.06f, FVector(-3.f, -5.f, 1.5f) },
+			{ 0.11f, FVector(-2.5f, -5.5f, 1.5f) },
+			{ BoltCycleSeconds, FVector(1.f, -4.f, 0.8f) },
+			{ 0.27f, FVector(0.f, -0.3f, -0.4f) },
+			{ ShotCycleSeconds, FVector::ZeroVector },
+		};
+		const TKey<FVector> CycleTurn[] = { // Roll, pitch, yaw.
+			{ 0.f, FVector::ZeroVector },
+			{ 0.06f, FVector(-15.f, 3.5f, -6.f) },
+			{ 0.11f, FVector(-16.f, 3.5f, -6.f) },
+			{ BoltCycleSeconds, FVector(-12.f, 0.5f, -4.f) },
+			{ 0.27f, FVector(0.5f, -0.4f, 0.f) },
+			{ ShotCycleSeconds, FVector::ZeroVector },
+		};
+
 		/** The old magazine leaves by the bottom of the view and the fresh one comes back up the same way: it stops short to line up, then is pushed home. */
 		const TKey<FVector> MagazineOffset[] = {
 			{ 0.29f, FVector::ZeroVector },
@@ -152,6 +172,12 @@ namespace SweepSnipe::ReloadAnimation
 			{ KeyedSeconds, FVector::ZeroVector },
 		};
 
+		/** From roll, pitch, yaw. */
+		FRotator ToRotator(const FVector& Turn)
+		{
+			return FRotator(Turn.Y, Turn.Z, Turn.X);
+		}
+
 		/** Turns something about a point rather than the origin. */
 		FTransform TurnAbout(const FVector& Point, const FQuat& Turn, const FVector& Offset)
 		{
@@ -171,10 +197,18 @@ namespace SweepSnipe::ReloadAnimation
 		}
 	}
 
+	FPose EvaluateShotCycle(float Seconds)
+	{
+		FPose Pose;
+		Pose.RifleOffset = SampleFlowing(CycleOffset, Seconds);
+		Pose.RifleTurn = ToRotator(SampleFlowing(CycleTurn, Seconds));
+		Pose.Bolt.SetLocation(FVector(-Sample(CycleBack, Seconds), 0.f, 0.f));
+		return Pose;
+	}
+
 	FPose Evaluate(float Fraction)
 	{
 		const float Time = FMath::Clamp(Fraction, 0.f, 1.f) * KeyedSeconds;
-		auto ToRotator = [](const FVector& Turn) { return FRotator(Turn.Y, Turn.Z, Turn.X); };
 
 		FPose Pose;
 		Pose.RifleOffset = SampleFlowing(RifleOffset, Time);

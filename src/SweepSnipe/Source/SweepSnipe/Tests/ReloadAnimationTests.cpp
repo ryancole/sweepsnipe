@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Player/ReloadAnimation.h"
+#include "Settings/SweepSnipeSettings.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -67,6 +68,21 @@ bool FSweepSnipeReloadHandsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The rifle never jumps"), FVector::Dist(Pose.RifleOffset, Last.RifleOffset) < 1.5f && Pose.RifleTurn.Equals(Last.RifleTurn, 4.f));
 		Last = Pose;
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeBoltCycleTest, "SweepSnipe.Reload.BoltCycle", TestFlags)
+bool FSweepSnipeBoltCycleTest::RunTest(const FString& Parameters)
+{
+	for (const float Seconds : { 0.f, ShotCycleSeconds })
+	{
+		const FPose Pose = EvaluateShotCycle(Seconds);
+		TestTrue(TEXT("Starts and ends at rest"), Pose.Bolt.Equals(FTransform::Identity) && Pose.RifleOffset.IsNearlyZero() && Pose.RifleTurn.IsNearlyZero());
+	}
+	TestTrue(TEXT("Opens as far as a reload does"), FMath::IsNearlyEqual(EvaluateShotCycle(0.06f).Bolt.GetLocation().X, At(0.45f).Bolt.GetLocation().X, 0.01));
+	TestTrue(TEXT("Shut as its sound clicks"), EvaluateShotCycle(BoltCycleSeconds).Bolt.Equals(FTransform::Identity));
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	TestTrue(TEXT("At rest before the next shot"), Settings.CycleDelaySeconds + ShotCycleSeconds < Settings.FireIntervalSeconds);
 	return true;
 }
 

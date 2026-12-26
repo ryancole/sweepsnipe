@@ -62,6 +62,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	auto Sound = [](const TCHAR* Name) { return FSoftObjectPath(FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name)); };
 	FireSounds = { Sound(TEXT("S_RifleReport1")), Sound(TEXT("S_RifleReport2")), Sound(TEXT("S_RifleReport3")), Sound(TEXT("S_RifleReport4")) };
 	CycleSound = Sound(TEXT("S_RifleCycle"));
+	DryFireSound = Sound(TEXT("S_RifleDryFire"));
 	for (int32 Index = 1; Index <= 6; ++Index)
 	{
 		BodyThudSounds.Add(Sound(*FString::Printf(TEXT("S_BodyThud%d"), Index)));
