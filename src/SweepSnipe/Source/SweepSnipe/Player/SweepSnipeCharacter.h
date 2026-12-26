@@ -18,11 +18,13 @@ class UBodyAnimationComponent;
 class UFootstepComponent;
 class UScopeDisplayComponent;
 class ULensReflectionComponent;
+class UViewArmComponent;
 struct FInputActionValue;
 
 /**
  * The first-person player. Others see the full body (GetMesh); the owner sees their own body from the neck down
- * (OwnerBody, head and arms hidden) plus the rifle rendered as a first-person primitive with its own field of view.
+ * (OwnerBody, head and arms hidden) plus the rifle and their left arm on it (ViewArm), rendered as first-person primitives
+ * with their own field of view.
  * Hits only ever use the damage sections.
  */
 UCLASS()
@@ -80,6 +82,10 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> ViewRifle;
 
+	/** The owner's arm on ViewRifle, in the stance others see. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UViewArmComponent> ViewArm;
+
 	/** Rifle in the body's hands, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldRifle;
@@ -125,7 +131,7 @@ private:
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	TArray<FName> OwnerBodyHiddenBones = { TEXT("spine_03") };
 
-	/** Field of view of first-person primitives (the rifle). */
+	/** Field of view of first-person primitives (the rifle and arm). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	float FirstPersonFieldOfView = 70.f;
 

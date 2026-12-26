@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Player/SweepSnipeCharacter.h"
+#include "Animation/AnimationAsset.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/DamageSectionsComponent.h"
@@ -22,6 +23,7 @@
 #include "Player/BodyAnimationComponent.h"
 #include "Player/SweepSnipeInput.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Player/ViewArmComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/LensReflectionComponent.h"
@@ -30,6 +32,9 @@
 
 namespace
 {
+	/** The hand that holds the rifle's grip. */
+	const FName RifleHandBone(TEXT("hand_r"));
+
 	float GMouseSensitivityOverride = 0.f;
 	FAutoConsoleVariableRef CVarMouseSensitivity(
 		TEXT("ss.MouseSensitivity"),
@@ -98,6 +103,12 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	ViewRifle->SetCastShadow(false);
 	ViewRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	ViewArm = CreateDefaultSubobject<UViewArmComponent>(TEXT("ViewArm"));
+	ViewArm->SetupAttachment(ViewRifle);
+	// Until the first UpdateCamera: the opening frames are drawn from before the camera reaches the eye.
+	ViewRifle->SetVisibility(false);
+	ViewArm->SetVisibility(false);
+
 	WorldRifle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldRifle"));
 	WorldRifle->SetupAttachment(Body); // Moved to the hand socket in BeginPlay, once the mesh is set.
 	// In hand_r's space: grip in the palm, pointing where the body faces in the rifle idle pose (worked out from
@@ -143,7 +154,11 @@ void ASweepSnipeCharacter::BeginPlay()
 	ScopeDisplay->Setup(ViewRifle, Camera);
 	LensReflection->Setup(ViewRifle, Camera);
 
-	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
+	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		ViewArm->Setup(BodyAsset, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()), RifleHandBone, WorldRifle->GetRelativeTransform());
+	}
 
 	// Only the hips and legs: the upper body would clip through the camera, and the arms would double the rifle's.
 	OwnerBody->SetRelativeLocation(FVector(0.f, -OwnerBodyBackOffset, 0.f)); // Mesh space: -Y is backward.
@@ -292,7 +307,7 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	const float TargetFov = bDead ? USweepSnipeSettings::Get().BaseFieldOfView : Rifle->GetFieldOfView();
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
-	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped());
+	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped(), true);
 	ViewRifle->SetRelativeLocation(ViewRifleLocation + ThrowRifleOffset * FMath::Sin(UE_PI * Grenades->GetThrowAlpha()));
 }
 
@@ -339,7 +354,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	}
 	GetMesh()->SetVisibility(!bDead, true);
 	OwnerBody->SetVisibility(!bDead, true);
-	ViewRifle->SetVisibility(!bDead);
+	ViewRifle->SetVisibility(!bDead, true);
 	GetCharacterMovement()->SetMovementMode(bDead ? MOVE_None : MOVE_Walking);
 	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	CorpsePusher->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::PhysicsOnly);
