@@ -108,13 +108,6 @@ void USweepSnipeTravelSubsystem::Deinitialize()
 // ---------------------------------------------------------------------------------------------------------------------
 // Travel
 
-void USweepSnipeTravelSubsystem::PlayOffline(const FSoftObjectPath& Map, const FBotOptions& Bots)
-{
-	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("Loading", "Loading"));
-	bAwaitingMap = true;
-	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName(), true, Bots.ToUrlOptions());
-}
-
 void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, bool bThroughSteam, const FBotOptions& Bots)
 {
 	bAwaitingMap = true;

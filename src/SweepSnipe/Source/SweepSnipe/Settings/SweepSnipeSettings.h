@@ -115,10 +115,6 @@ struct FPlayableMap
 
 	UPROPERTY(EditAnywhere, Category = "Map", meta = (AllowedClasses = "/Script/Engine.World"))
 	FSoftObjectPath Map;
-
-	/** A duel map to host, rather than one to practise on alone. */
-	UPROPERTY(EditAnywhere, Category = "Map")
-	bool bDuel = false;
 };
 
 /**

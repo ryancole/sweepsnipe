@@ -8,7 +8,7 @@
 #include "Game/DuelRules.h"
 #include "SweepSnipeGameState.generated.h"
 
-/** Match state everyone sees. On the range it stays in play; the duel game mode drives it through a match. */
+/** Match state everyone sees. Without scoring it stays in play; the duel game mode drives it through a match. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipeGameState : public AGameStateBase
 {
@@ -17,7 +17,7 @@ class SWEEPSNIPE_API ASweepSnipeGameState : public AGameStateBase
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Whether players may fire right now. True on the range; in a duel, in play and while waiting for an opponent. */
+	/** Whether players may fire right now. Always true without scoring; in a duel, in play and while waiting for an opponent. */
 	bool IsCombatAllowed() const;
 	static bool IsCombatAllowed(const UWorld* World);
 

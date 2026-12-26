@@ -10,35 +10,22 @@ M = 100.0  # cm per metre
 LIFT = 0.09  # Half the pickup's drawn size, so it sits on the ground.
 
 
-def pair(x, y, z=0.0, along_y=True):
+def pair(x, y, z=0.0):
     """Two side by side."""
-    dx, dy = (0.0, 0.3) if along_y else (0.3, 0.0)
-    return [(x - dx, y - dy, z), (x + dx, y + dy, z)]
+    return [(x, y - 0.3, z), (x, y + 0.3, z)]
 
 
 def rotated(points):
-    """Points and their copies rotated 180 degrees about the centre (the Duel, Drydock and Farfield maps' symmetry)."""
+    """Points and their copies rotated 180 degrees about the centre (the Drydock and Farfield maps' symmetry)."""
     return points + [(-x, -y, z) for x, y, z in points]
-
-
-def mirrored(points):
-    """Points and their mirror images across x = 0 (the Basin map's symmetry)."""
-    return points + [(-x, y, z) for x, y, z in points]
 
 
 # Ground positions in metres, and seconds until a taken one comes back (negative: the game setting).
 MAPS = {
-    # A pair behind each end's far cover, and one either side of the central block.
-    "/Game/Maps/Duel": (rotated(pair(-46.5, -8) + [(0, -4.5, 0.04)]), -1.0),  # On the 0 m marker, 4 cm high.
-    # A pair behind each side's south cover; contested: under both bridges, on the ridge and in the colonnade.
-    "/Game/Maps/Basin": (mirrored(pair(-21.5, -16)) + [(0, 8, -3), (0, -8, -3)]
-                         + pair(0, 28, 2, along_y=False) + pair(0, -30, 0, along_y=False), -1.0),
     # A pair inside each workshop door; contested: on each catwalk, under the hull and on its deck.
     "/Game/Maps/Drydock": (rotated([(-33.3, 21.6, 0), (-33.3, 22.2, 0), (-52, -24, 6), (-6, 0, -2.5), (-2.6, -11, 4.8)]), -1.0),
     # A pair inside each station; contested: in each gallery, on each bench, in the dish and in the cabin over it.
     "/Game/Maps/Farfield": (rotated(pair(-69, -4, 4.06) + [(-32.5, 36, 0.06), (-36, -31, 7.07), (-2.5, 0, -3.42), (0, 1.2, 3.42)]), -1.0),
-    # Either side of the player start, back quickly for practice.
-    "/Game/Maps/Range": (pair(-5, -3) + pair(-5, 3), 5.0),
 }
 
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

@@ -18,11 +18,11 @@
 
 .EXAMPLE
     .\scripts\launch.ps1 -Duel
-    A 1v1 duel: the duel map and two clients.
+    A 1v1 duel: the Drydock map and two clients.
 
 .EXAMPLE
-    .\scripts\launch.ps1 -Duel -Map /Game/Maps/Basin
-    A 1v1 duel on the Basin map (or /Game/Maps/Drydock, /Game/Maps/Farfield).
+    .\scripts\launch.ps1 -Duel -Map /Game/Maps/Farfield
+    A 1v1 duel on the Farfield map.
 
 .EXAMPLE
     .\scripts\launch.ps1 -Duel -Bots 1 -BotDifficulty Hard
@@ -39,7 +39,7 @@ param(
     [int] $Clients = 1,
 
     # Map the server loads.
-    [string] $Map = '/Game/Maps/Range',
+    [string] $Map = '/Game/Maps/Drydock',
 
     [int] $Port = 7777,
 
@@ -50,7 +50,7 @@ param(
     # Build SweepSnipeEditor Win64 Development before launching (the editor must be closed).
     [switch] $Build,
 
-    # Play a duel: the duel map and two clients, unless -Map or -Clients say otherwise. One client with -Bots.
+    # Play a duel: two clients unless -Clients says otherwise, or one with -Bots.
     [switch] $Duel,
 
     # Bots the server keeps in the match, as far as there's room.
@@ -70,7 +70,6 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Duel) {
-    if (-not $PSBoundParameters.ContainsKey('Map')) { $Map = '/Game/Maps/Duel' }
     if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = if ($Bots -gt 0) { 1 } else { 2 } }
 }
 if ($Bots -gt 0) { $Map += "?Bots=$Bots`?BotDifficulty=$BotDifficulty" }

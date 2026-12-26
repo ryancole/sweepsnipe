@@ -5,7 +5,7 @@ A thrown grenade that sticks to players and bounces off everything else. It play
 ## Rules
 
 - **Two per spawn, two at most.**
-- **Pickups on the map** give one each to a player with room, by walking over them. Each comes back 30 s after it's taken (5 s on the range), and every one is back for each new round of a duel. If two players reach one together, the closer gets it. They glow steadily; a thrown grenade pulses.
+- **Pickups on the map** give one each to a player with room, by walking over them. Each comes back 30 s after it's taken, and every one is back for each new round of a duel. If two players reach one together, the closer gets it. They glow steadily; a thrown grenade pulses.
 - **E throws.** It drops you out of the scope and keeps your hands off the rifle for 0.8 s; the grenade leaves the hand 0.25 s in. Not while reloading, dead, or in a phase of the match where firing isn't allowed.
 - **Sticks to anything with damage sections** (players and dummies), at the point it touched, and moves with that body part. Never to the world, and in flight never to the thrower.
 - **Still sticky on the ground.** Whoever steps on one that has landed gets it stuck to them, usually on a shin, the thrower included. The fuse doesn't restart.

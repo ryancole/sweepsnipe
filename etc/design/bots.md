@@ -4,7 +4,7 @@ A bot is a player whose decisions are made on the server. It has a player state,
 
 ## Using them
 
-- **Menu:** *Duel a bot* picks a map and difficulty. *Practice* can add up to four. *Host a duel* can have one to fight while waiting for an opponent.
+- **Menu:** *Host a duel* can have one, of a chosen difficulty, to fight while waiting for an opponent.
 - **Server:** `?Bots=1?BotDifficulty=Hard` after the map, or `scripts/launch.ps1 -Duel -Bots 1 -BotDifficulty Hard`.
 - **While playing,** where the match runs: `ss.Bots <count> [Easy|Normal|Hard]`. `LogSweepSnipeBot Verbose` logs what they see and shoot at.
 
@@ -21,7 +21,7 @@ They sweep. The aim settles beside the head, then drags across it at a steady ra
 
 **Tracking lag** is what makes dodging work: a bot leads a target by where it was a moment ago and how it was moving, so changing direction throws it off.
 
-Bot against bot in the Arena, a kill takes about 9 shots on easy, 3.5 on normal and 2 on hard. Normal has been played and feels right; easy and hard are initial values, to tune by play. Below 30 frames per second on the machine running the match, bots miss much more, because several simulation ticks then share a frame.
+Bot against bot in the Arena (a small walled map, since removed), a kill takes about 9 shots on easy, 3.5 on normal and 2 on hard. Normal has been played and feels right; easy and hard are initial values, to tune by play. Below 30 frames per second on the machine running the match, bots miss much more, because several simulation ticks then share a frame.
 
 ## How they move
 
@@ -29,7 +29,7 @@ They patrol toward the other player starts, investigate the last sign of someone
 
 Maps hold no navigation data. The first bot has it built from the level's collision (`UBotNavigationSubsystem`), in about a second, so new maps need nothing. It covers walking only: bots don't plan jumps or drops, but if stuck they take a run at the obstacle and jump. The rim of Farfield's dish still stops them now and then.
 
-A level with fewer player starts than players, like the range, starts bots on open ground, 40 m or more from everyone.
+A level with fewer player starts than players starts bots on open ground, 40 m or more from everyone.
 
 ## For code that plays sounds or draws for "the local player"
 

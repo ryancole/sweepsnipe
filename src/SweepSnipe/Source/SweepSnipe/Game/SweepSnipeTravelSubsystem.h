@@ -48,9 +48,6 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Play a level on this machine, alone or against bots. */
-	void PlayOffline(const FSoftObjectPath& Map, const FBotOptions& Bots = FBotOptions());
-
 	/** Play a level on this machine and let others join, through Steam or by address. Bots make way for them. */
 	void Host(const FSoftObjectPath& Map, bool bThroughSteam, const FBotOptions& Bots = FBotOptions());
 

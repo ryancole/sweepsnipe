@@ -17,13 +17,12 @@ namespace
 		return Def;
 	}
 
-	FPlayableMap MakeMap(const TCHAR* Path, const FText& DisplayName, const FText& Description, bool bDuel)
+	FPlayableMap MakeMap(const TCHAR* Path, const FText& DisplayName, const FText& Description)
 	{
 		FPlayableMap Map;
 		Map.Map = FSoftObjectPath(Path);
 		Map.DisplayName = DisplayName;
 		Map.Description = Description;
-		Map.bDuel = bDuel;
 		return Map;
 	}
 }
@@ -53,11 +52,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 
 	MainMenuMap = FSoftObjectPath(TEXT("/Game/Maps/MainMenu.MainMenu"));
 	Maps = {
-		MakeMap(TEXT("/Game/Maps/Range.Range"), NSLOCTEXT("SweepSnipeMaps", "Range", "Range"), NSLOCTEXT("SweepSnipeMaps", "RangeDetail", "Targets at every distance"), false),
-		MakeMap(TEXT("/Game/Maps/Duel.Duel"), NSLOCTEXT("SweepSnipeMaps", "Duel", "Arena"), NSLOCTEXT("SweepSnipeMaps", "DuelDetail", "A walled lane with pillars and low cover"), true),
-		MakeMap(TEXT("/Game/Maps/Basin.Basin"), NSLOCTEXT("SweepSnipeMaps", "Basin", "Basin"), NSLOCTEXT("SweepSnipeMaps", "BasinDetail", "Two bases, a ridge and a colonnade"), true),
-		MakeMap(TEXT("/Game/Maps/Drydock.Drydock"), NSLOCTEXT("SweepSnipeMaps", "Drydock", "Drydock"), NSLOCTEXT("SweepSnipeMaps", "DrydockDetail", "A ship-repair hall, over and under the hull"), true),
-		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish"), true),
+		MakeMap(TEXT("/Game/Maps/Drydock.Drydock"), NSLOCTEXT("SweepSnipeMaps", "Drydock", "Drydock"), NSLOCTEXT("SweepSnipeMaps", "DrydockDetail", "A ship-repair hall, over and under the hull")),
+		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish")),
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));

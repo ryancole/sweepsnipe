@@ -11,7 +11,7 @@ class ASweepSnipeBotController;
 class ASweepSnipeCharacter;
 
 /**
- * Shooting range rules: spawn, die, respawn. No scoring yet. Runs on the dedicated server.
+ * The basic rules: spawn, die, respawn. No scoring. Runs on the dedicated server.
  *
  * Every mode builds on this, and gets bots from it. A bot is a player like any other: modes work with GetPlayers() and
  * OnPlayerJoining / OnPlayerJoined / Logout, which cover both, and say with GetMaxPlayers how many fit. A match asks for

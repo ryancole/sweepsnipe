@@ -13,7 +13,7 @@ class UBodyAnimationComponent;
 class UFootstepComponent;
 
 /**
- * A range target with the same body, damage sections and shield/health rules as a player. Can strafe back and forth
+ * A practice target with the same body, damage sections and shield/health rules as a player. Can strafe back and forth
  * to practise sweeping. Respawns where it started after dying.
  */
 UCLASS()

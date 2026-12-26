@@ -13,7 +13,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: practice, play a bot, host a duel, join one, quit. Escape goes back a page, or stops joining. */
+/** The main menu: host a duel, join one, quit. Escape goes back a page, or stops joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -33,17 +33,15 @@ private:
 	enum class EPage : uint8
 	{
 		Root,
-		Practice,
-		Bot,
 		Host,
 		Join,
 	};
 
 	void ShowPage(EPage NewPage);
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
-	/** A button for each map of one kind. */
-	void AddMapButtons(bool bDuel, TFunction<void(const FSoftObjectPath&)> Action);
-	/** Steps through the difficulties. */
+	/** A button for each map. */
+	void AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action);
+	/** Steps through the waiting bot's difficulties. */
 	void AddDifficultyButton();
 	void JoinTyped();
 	/** Host through Steam rather than by address: the player's choice, if Steam is there. */
@@ -62,6 +60,5 @@ private:
 	EPage Page = EPage::Root;
 	bool bPreferSteam = true;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
-	int32 PracticeBots = 0;
 	bool bBotWhileWaiting = false;
 };
