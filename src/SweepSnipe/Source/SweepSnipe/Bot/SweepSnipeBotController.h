@@ -12,7 +12,7 @@ class UBotNavigationSubsystem;
 
 /**
  * A bot: a player whose decisions are made on the server. It has a player state and the same character as everyone else,
- * and works it as a human does: it walks, turns its view, and presses the trigger, zoom, reload and grenade keys. Every
+ * and works it as a human does: it walks, turns its view, and presses the trigger, zoom, reload, grenade and melee keys. Every
  * rule and every hit is then the game's, and clients can't tell it from another player.
  *
  * It only acts on what a human in its place could know: what's in its field of view and not behind something, gunfire,
@@ -76,6 +76,7 @@ private:
 	// ---- Hands ----
 	void UpdateWeapon(const FContact* Target);
 	bool ThrowGrenadeAt(const FContact& Target);
+	bool IsInMeleeRange(const FContact& Target) const;
 	void StartAiming(double Delay);
 	FVector AimPoint(const FContact& Target) const;
 
@@ -120,6 +121,8 @@ private:
 	double ThrowAimUntil = -1.0;
 	double NextThrowTime = 0.0;
 	double NextZoomTime = 0.0;
+	/** Someone it sees has been close enough for a melee since then; negative for not. */
+	double MeleeRangeSince = -1.0;
 	float GlanceYaw = 0.f;
 	double NextGlanceTime = 0.0;
 

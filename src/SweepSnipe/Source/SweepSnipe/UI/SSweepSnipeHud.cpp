@@ -133,6 +133,11 @@ TSharedRef<SWidget> SSweepSnipeHud::MakeMessages() const
 				Line(16, TAttribute<FText>::CreateLambda([S]() { return S->SecondDetail; }), FSlateColor(HudStyle::Text))
 			]
 		]
+		// Just below the crosshair and its hit marker.
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.5f, 0.5f)).Alignment(FVector2D(0.5, 0.0)).Offset(FMargin(0.f, 70.f, 0.f, 0.f)).AutoSize(true)
+		[
+			Line(20, TAttribute<FText>::CreateLambda([S]() { return S->MeleeKill; }), FSlateColor(HudStyle::Good))
+		]
 		// Low on the screen: the death camera keeps the corpse in the middle.
 		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.5f, 0.8f)).Alignment(FVector2D(0.5, 0.0)).Offset(FMargin(0.f)).AutoSize(true)
 		[

@@ -67,7 +67,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
 		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,
 		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound, &Settings.GrenadePickupSound,
-		&Settings.CasingBounceSound,
+		&Settings.CasingBounceSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound,
 	};
 	for (const FSoftObjectPath& FireSound : Settings.FireSounds)
 	{
@@ -119,6 +119,12 @@ namespace ShotAudio
 	{
 		USoundBase* Asset = Component && CanPlay(Component->GetWorld()) ? LoadSound(Sound) : nullptr;
 		return Asset ? UGameplayStatics::SpawnSoundAttached(Asset, Component, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true) : nullptr;
+	}
+
+	UAudioComponent* Start2D(UWorld* World, const FSoftObjectPath& Sound)
+	{
+		USoundBase* Asset = CanPlay(World) ? LoadSound(Sound) : nullptr;
+		return Asset ? UGameplayStatics::SpawnSound2D(World, Asset) : nullptr;
 	}
 
 	void Play2D(UWorld* World, const FSoftObjectPath& Sound, float Volume)

@@ -2,7 +2,7 @@
 
 ## Premise
 
-- First-person shooter. The **only gun is a sniper rifle**; players also carry a few [sticky grenades](sticky-grenades.md).
+- First-person shooter. The **only gun is a sniper rifle**; players also carry a few [sticky grenades](sticky-grenades.md) and can [melee](melee.md).
 - Starts as a **1v1** sniper duel; other modes may come later.
 - The defining feature is **sweep sniping**: dragging the reticle quickly across an enemy's head while firing should land the headshot, as it did in Halo 2/3.
 - The game itself is original (its own name, characters, art, maps and audio). Only the *feel of the mechanic* is the reference.
@@ -162,7 +162,7 @@ Consequence worth watching: the sweep only covers the **hitscan segment**. Targe
 | Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is 1.3 s, the length of the reload animation. |
 | Unscoped accuracy | **As in Halo 3:** 0.5° spread unscoped, 0° scoped. |
 | Bullet speed | **Halo 3's figure**, configurable: default **1200 wu/s** at **304.8 cm per wu** (about 3,660 m/s). |
-| Duel match | **First to N kills; every kill ends the round** and both players respawn at their own ends for a countdown (move, no firing), then fight again. Initial values, configurable and to tune by play: first to 5, 3 s countdown, 3 s round over, 8 s result. |
+| Duel match | **First to N kills; every kill ends the round** and both players respawn at their own ends for a countdown (move, no firing), then fight again. Two players who kill each other with crossed [melee](melee.md) blows both score. Initial values, configurable and to tune by play: first to 5, 3 s countdown, 3 s round over, 8 s result. |
 
 ## Open questions
 

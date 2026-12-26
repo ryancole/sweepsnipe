@@ -9,13 +9,16 @@
 #include "Weapons/ShotTypes.h"
 #include "SniperRifleComponent.generated.h"
 
+class UAudioComponent;
 class UGrenadeComponent;
+class UMeleeComponent;
 struct FSweepSnipeSimTick;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnHitConfirmed, const FConfirmedHit&);
 DECLARE_MULTICAST_DELEGATE(FOnShotFired);
 DECLARE_MULTICAST_DELEGATE(FOnActionCycled);
 DECLARE_MULTICAST_DELEGATE(FOnReloadStarted);
+DECLARE_MULTICAST_DELEGATE(FOnReloadInterrupted);
 
 /**
  * The sniper rifle: semi-automatic, magazine and reserve, zoom, spread and recoil.
@@ -38,6 +41,8 @@ public:
 	void PressTrigger();
 	void RequestReload();
 	void CycleZoom();
+	/** On any machine: give up on a reload for a melee attack. Its rounds stay in reserve. */
+	void InterruptReload();
 	/** Back to unscoped, if scoped. */
 	void LeaveScope();
 
@@ -74,6 +79,7 @@ public:
 	FOnActionCycled OnActionCycled;
 	/** A reload begins, on every machine. The owner doesn't wait for the server. */
 	FOnReloadStarted OnReloadStarted;
+	FOnReloadInterrupted OnReloadInterrupted;
 
 protected:
 	virtual void BeginPlay() override;
@@ -94,7 +100,9 @@ private:
 	bool IsLocallyControlled() const;
 	/** A cue only the human holding it hears. */
 	void PlayOwnSound(const FSoftObjectPath& Sound) const;
-	bool IsThrowingGrenade() const;
+	/** With a grenade or a melee attack. */
+	bool AreHandsBusy() const;
+	bool AreHandsBusyForServer() const;
 	FViewSample CaptureView() const;
 	bool CanFireOnTick(int64 TickIndex) const;
 	void FireLocal(int64 TickIndex);
@@ -132,6 +140,13 @@ private:
 	/** The owner's grenades, if they have any: throwing one keeps the hands off the rifle. */
 	UPROPERTY(Transient)
 	TObjectPtr<UGrenadeComponent> Grenades;
+
+	/** The same for melee attacks. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMeleeComponent> Melee;
+
+	/** The owner's reload, as they hear it. */
+	TWeakObjectPtr<UAudioComponent> OwnReloadAudio;
 
 	UPROPERTY(Replicated)
 	int32 MagazineAmmo = 0;

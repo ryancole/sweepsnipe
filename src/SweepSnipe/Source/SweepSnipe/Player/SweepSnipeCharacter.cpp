@@ -25,15 +25,18 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Player/BodyAnimationComponent.h"
 #include "Player/BodyMeshComponent.h"
+#include "Player/MeleeAnimation.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/SweepSnipeInput.h"
 #include "Player/LocalPlayer.h"
+#include "Player/SweepSnipeMovementComponent.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Player/ThrowAnimation.h"
 #include "Player/ViewArmComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/LensReflectionComponent.h"
+#include "Weapons/MeleeComponent.h"
 #include "Weapons/ScopeDisplayComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
@@ -86,7 +89,8 @@ namespace
 }
 
 ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBodyMeshComponent>(ACharacter::MeshComponentName))
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBodyMeshComponent>(ACharacter::MeshComponentName)
+		.SetDefaultSubobjectClass<USweepSnipeMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	// Sniping reaches far past the default 150 m replication cull distance; every client sees every player.
@@ -180,6 +184,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
 	Grenades = CreateDefaultSubobject<UGrenadeComponent>(TEXT("Grenades"));
+	Melee = CreateDefaultSubobject<UMeleeComponent>(TEXT("Melee"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
 	Footsteps = CreateDefaultSubobject<UFootstepComponent>(TEXT("Footsteps"));
 	ScopeDisplay = CreateDefaultSubobject<UScopeDisplayComponent>(TEXT("ScopeDisplay"));
@@ -233,6 +238,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	DamageSections->SetSourceMesh(GetMesh());
 
 	Rifle->OnReloadStarted.AddUObject(this, &ASweepSnipeCharacter::StartReload);
+	Rifle->OnReloadInterrupted.AddUObject(this, &ASweepSnipeCharacter::StopReload);
 	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::CycleBolt);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
 	if (HasAuthority())
@@ -282,6 +288,7 @@ void ASweepSnipeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Input->BindAction(Config->Zoom, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnZoom);
 	Input->BindAction(Config->Reload, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnReload);
 	Input->BindAction(Config->Grenade, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnGrenade);
+	Input->BindAction(Config->Melee, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnMelee);
 }
 
 void ASweepSnipeCharacter::OnMove(const FInputActionValue& Value)
@@ -317,6 +324,7 @@ void ASweepSnipeCharacter::OnFire() { if (!Vitals->IsDead()) { Rifle->PressTrigg
 void ASweepSnipeCharacter::OnZoom() { if (!Vitals->IsDead()) { Rifle->CycleZoom(); } }
 void ASweepSnipeCharacter::OnReload() { if (!Vitals->IsDead()) { Rifle->RequestReload(); } }
 void ASweepSnipeCharacter::OnGrenade() { Grenades->PressThrow(); }
+void ASweepSnipeCharacter::OnMelee() { Melee->PressMelee(); }
 
 void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 {
@@ -331,6 +339,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	UpdateBody(DeltaSeconds);
 	UpdateRifle();
 	UpdateBodyThrow();
+	UpdateBodyMelee();
 }
 
 void ASweepSnipeCharacter::UpdateDuck(float DeltaSeconds)
@@ -434,6 +443,15 @@ void ASweepSnipeCharacter::StartReload()
 	}
 }
 
+void ASweepSnipeCharacter::StopReload()
+{
+	ReloadStartTime = -1.0;
+	if (ReloadAudio.IsValid())
+	{
+		ReloadAudio->FadeOut(0.05f, 0.f);
+	}
+}
+
 void ASweepSnipeCharacter::CycleBolt()
 {
 	BoltCycleStartTime = GetWorld()->GetTimeSeconds();
@@ -505,6 +523,13 @@ void ASweepSnipeCharacter::UpdateBodyThrow()
 	}
 }
 
+void ASweepSnipeCharacter::UpdateBodyMelee()
+{
+	// On the server too, for the damage sections.
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	BodyMesh->SetMelee(SweepSnipe::MeleeAnimation::EvaluateBody(Vitals->IsDead() ? 0.f : Melee->GetSwingTime(), Settings.MeleeHitSeconds, Settings.MeleeSeconds));
+}
+
 void ASweepSnipeCharacter::SplitWorldRifle(bool bSplit)
 {
 	// The first-person rifle has the pieces. A dedicated server shows neither.
@@ -524,8 +549,10 @@ void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FP
 	const float ThrowTime = Vitals->IsDead() ? 0.f : Grenades->GetThrowTime();
 	const ThrowAnimation::FPose Throw = ThrowAnimation::Evaluate(ThrowTime, Settings.GrenadeReleaseSeconds, Settings.GrenadeThrowSeconds);
 
-	const FTransform InView((Throw.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * ViewRifleRest.GetRotation()).GetNormalized(),
-		ViewRifleRest.GetLocation() + Throw.RifleOffset + Pose.RifleOffset, ViewRifleRest.GetScale3D());
+	const MeleeAnimation::FPose Swing = MeleeAnimation::Evaluate(Vitals->IsDead() ? 0.f : Melee->GetSwingTime(), Settings.MeleeHitSeconds, Settings.MeleeSeconds);
+
+	const FTransform InView((Throw.RifleTurn.Quaternion() * Swing.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * ViewRifleRest.GetRotation()).GetNormalized(),
+		ViewRifleRest.GetLocation() + Throw.RifleOffset + Swing.RifleOffset + Pose.RifleOffset, ViewRifleRest.GetScale3D());
 	ViewRifle->SetRelativeTransform(InView);
 	ViewBolt->SetRelativeTransform(Pose.Bolt);
 	ViewMagazine->SetRelativeTransform(Pose.Magazine);
@@ -579,10 +606,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	if (bDead)
 	{
 		SplitWorldRifle(false); // It drops whole.
-		if (ReloadAudio.IsValid())
-		{
-			ReloadAudio->FadeOut(0.05f, 0.f);
-		}
+		StopReload();
 		// The ragdoll takes over from the body, which hides until the respawn.
 		const FDeathBlow& Blow = Vitals->GetDeathBlow();
 		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);

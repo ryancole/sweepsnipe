@@ -30,6 +30,7 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> Zoom;
 	UPROPERTY() TObjectPtr<UInputAction> Reload;
 	UPROPERTY() TObjectPtr<UInputAction> Grenade;
+	UPROPERTY() TObjectPtr<UInputAction> Melee;
 	/** Opens the in-match menu. Bound by the player controller, so it works without a pawn. */
 	UPROPERTY() TObjectPtr<UInputAction> Menu;
 	/** Shows the score screen while held. Also bound by the player controller. */

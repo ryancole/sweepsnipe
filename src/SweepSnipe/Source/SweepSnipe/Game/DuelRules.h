@@ -23,6 +23,9 @@ namespace SweepSnipe
 		MatchOver,
 	};
 
+	/** In place of the slot that scored a round: both did, killing each other at once. */
+	constexpr int32 BothSlots = 2;
+
 	struct FDuelParams
 	{
 		int32 KillsToWin = 5;
@@ -42,8 +45,10 @@ namespace SweepSnipe
 		/**
 		 * A kill. Killer is the scoring slot, or INDEX_NONE when nobody gets the point (the victim's own doing). Only
 		 * counts while Playing. Returns true if it counted.
+		 * bAnswer: the killer was killed by the victim in the same instant, which has already ended the round. This counts
+		 * all the same. If it levels a match just won, the match goes on until someone is ahead.
 		 */
-		bool OnKill(int32 KillerSlot, int32 VictimSlot);
+		bool OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer = false);
 
 		/** Advance time. Returns true when both players must be (re)spawned for a new round. */
 		bool Tick(float DeltaSeconds);

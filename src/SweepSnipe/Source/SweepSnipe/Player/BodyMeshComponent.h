@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Player/MeleeAnimation.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/ThrowAnimation.h"
 #include "BodyMeshComponent.generated.h"
@@ -16,7 +17,8 @@ class UStaticMeshComponent;
  *   the running animations carry it low, and the crouched ones have empty hands;
  * - stoops under a height, so a crouched player is no taller moving than still;
  * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold;
- * - throws grenades with the left hand, along the aim, with the rifle lowered in the right.
+ * - throws grenades with the left hand, along the aim, with the rifle lowered in the right;
+ * - swings the rifle's stock round in a melee attack, with both hands on it.
  * It works on the finished pose, so the damage sections follow, on the server as on every client.
  */
 UCLASS(ClassGroup = (SweepSnipe))
@@ -49,6 +51,9 @@ public:
 
 	/** From ThrowAnimation::EvaluateBody; its rest pose for no throw. Shown from the next time the pose updates. */
 	void SetThrow(const SweepSnipe::ThrowAnimation::FPose& InThrow) { Throw = InThrow; }
+
+	/** From MeleeAnimation::EvaluateBody; its rest pose for no attack. Shown from the next time the pose updates. */
+	void SetMelee(const SweepSnipe::MeleeAnimation::FPose& InMelee) { Melee = InMelee; }
 
 	/** How much of the first-person rifle's movement this one makes: that is exaggerated to show the pieces to the player. */
 	UPROPERTY(EditAnywhere, Category = "Reload", meta = (ClampMin = "0"))
@@ -83,4 +88,5 @@ private:
 	bool bReloading = false;
 
 	SweepSnipe::ThrowAnimation::FPose Throw;
+	SweepSnipe::MeleeAnimation::FPose Melee;
 };

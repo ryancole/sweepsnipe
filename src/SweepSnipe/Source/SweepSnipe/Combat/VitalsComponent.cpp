@@ -126,7 +126,15 @@ FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController
 	return Outcome;
 }
 
-void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction)
+FHitOutcome UVitalsComponent::ApplyMelee(float Damage, bool bFromBehind, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer)
+{
+	check(GetOwner()->HasAuthority());
+	const FHitOutcome Outcome = bFromBehind ? State.Kill() : State.ApplyDamage(Damage, GetParams());
+	FinishHit(Outcome, EDamageSection::Body, Instigator, Location, Direction, bAnswer);
+	return Outcome;
+}
+
+void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer)
 {
 	if (Instigator && Outcome.ShieldDamage + Outcome.HealthDamage > 0.f)
 	{
@@ -137,6 +145,7 @@ void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Sect
 		DeathBlow.Location = Location;
 		DeathBlow.Direction = Direction;
 		DeathBlow.Section = Section;
+		DeathBlow.bAnswer = bAnswer;
 		DeathBlow.Killer = Instigator ? Instigator->GetPawn() : nullptr;
 	}
 	PushReplicated();

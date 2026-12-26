@@ -30,7 +30,7 @@ public:
 	int32 GetKillsToWin() const { return KillsToWin; }
 	/** The match winner's slot during MatchOver, else INDEX_NONE. */
 	int32 GetWinnerSlot() const { return WinnerSlot; }
-	/** Who scored the last round's kill, else INDEX_NONE. */
+	/** Who scored the last round's kill; BothSlots if they killed each other at once, INDEX_NONE for nobody. */
 	int32 GetLastScorerSlot() const { return LastScorerSlot; }
 
 	/** Server: publish the duel's state. */

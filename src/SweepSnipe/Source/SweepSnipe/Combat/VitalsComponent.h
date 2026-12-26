@@ -29,7 +29,10 @@ struct FDeathBlow
 	UPROPERTY()
 	EDamageSection Section = EDamageSection::None;
 
-	/** Who fired or threw it; null if they have no pawn any more. */
+	/** Server: from someone its victim had just killed, their blows having crossed (see UMeleeComponent). */
+	bool bAnswer = false;
+
+	/** Who fired, threw or swung it; null if they have no pawn any more. */
 	UPROPERTY()
 	TObjectPtr<APawn> Killer;
 };
@@ -54,6 +57,9 @@ public:
 
 	/** Server: apply an explosion at Center that throws this target along Direction. Lethal ones ignore Damage and any shield. */
 	SweepSnipe::FHitOutcome ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction);
+
+	/** Server: apply a melee attack. From behind it kills through any shield. bAnswer is for the death blow. */
+	SweepSnipe::FHitOutcome ApplyMelee(float Damage, bool bFromBehind, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer);
 
 	/** Server: back to full shield and health. */
 	void ResetVitals();
@@ -85,7 +91,7 @@ private:
 	SweepSnipe::FVitalsParams GetParams() const;
 	void PushReplicated();
 	/** Replicate what a hit did, play its cue and report a death. */
-	void FinishHit(const SweepSnipe::FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction);
+	void FinishHit(const SweepSnipe::FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer = false);
 
 	UFUNCTION()
 	void OnRep_Dead();

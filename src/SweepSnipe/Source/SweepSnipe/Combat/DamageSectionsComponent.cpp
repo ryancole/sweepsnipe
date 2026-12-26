@@ -99,7 +99,14 @@ void UDamageSectionsComponent::RecordSnapshot(double Time)
 	FSnapshot& Snapshot = History.AddDefaulted_GetRef();
 	Snapshot.Time = Time;
 	Snapshot.bHittable = bHittable;
+	Snapshot.Facing = GetOwner()->GetActorForwardVector();
 	GetCurrentCapsules(TargetIndex, Snapshot.Capsules);
+}
+
+FVector UDamageSectionsComponent::GetFacingAtTime(double Time) const
+{
+	const FSnapshot* Snapshot = History.FindByPredicate([Time](const FSnapshot& S) { return S.Time >= Time - UE_KINDA_SMALL_NUMBER; });
+	return Snapshot ? Snapshot->Facing : GetOwner()->GetActorForwardVector();
 }
 
 bool UDamageSectionsComponent::GetCapsulesAtTime(double Time, int32 InTargetIndex, TArray<FSectionCapsule>& OutCapsules) const

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Game/SweepSnipeDuelGameMode.h"
+#include "Combat/VitalsComponent.h"
 #include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/Controller.h"
@@ -157,9 +158,10 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 	const AController* VictimController = Victim ? Victim->GetController() : nullptr;
 	const int32 VictimSlot = SlotOf(VictimController);
 	const int32 KillerSlot = Killer && Killer != VictimController ? SlotOf(Killer) : INDEX_NONE;
-	if (Rules.OnKill(KillerSlot, VictimSlot))
+	const bool bAnswer = Victim && Victim->GetVitals()->GetDeathBlow().bAnswer;
+	if (Rules.OnKill(KillerSlot, VictimSlot, bAnswer))
 	{
-		LastScorerSlot = KillerSlot;
+		LastScorerSlot = bAnswer ? BothSlots : KillerSlot;
 		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("Slot %d killed slot %d: %d - %d"), KillerSlot, VictimSlot, Rules.GetScore(0), Rules.GetScore(1));
 		PublishState();

@@ -3,6 +3,7 @@
 #include "Weapons/SniperRifleComponent.h"
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
+#include "Components/AudioComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
@@ -12,12 +13,12 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
-#include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
 #include "Weapons/GrenadeComponent.h"
+#include "Weapons/MeleeComponent.h"
 
 using namespace SweepSnipe::Ballistics;
 
@@ -60,6 +61,7 @@ void USniperRifleComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	Grenades = GetOwner()->FindComponentByClass<UGrenadeComponent>();
+	Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
 
 	if (GetOwner()->HasAuthority())
 	{
@@ -106,9 +108,14 @@ void USniperRifleComponent::PlayOwnSound(const FSoftObjectPath& Sound) const
 	}
 }
 
-bool USniperRifleComponent::IsThrowingGrenade() const
+bool USniperRifleComponent::AreHandsBusy() const
 {
-	return Grenades && Grenades->IsThrowing();
+	return (Grenades && Grenades->IsThrowing()) || (Melee && Melee->IsAttacking());
+}
+
+bool USniperRifleComponent::AreHandsBusyForServer() const
+{
+	return (Grenades && Grenades->IsThrowingForServer()) || (Melee && Melee->IsAttackingForServer());
 }
 
 float USniperRifleComponent::GetMagnification() const
@@ -145,7 +152,7 @@ void USniperRifleComponent::PressTrigger()
 void USniperRifleComponent::RequestReload()
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	if (IsReloading() || IsThrowingGrenade() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
+	if (IsReloading() || AreHandsBusy() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
 	{
 		return;
 	}
@@ -153,13 +160,27 @@ void USniperRifleComponent::RequestReload()
 	ReloadRequestTime = GetWorld()->GetTimeSeconds();
 	ZoomIndex = 0;
 	Server_Reload();
-	PlayOwnSound(Settings.ReloadSound);
+	if (SweepSnipe::IsLocalHuman(GetOwner()))
+	{
+		OwnReloadAudio = ShotAudio::Start2D(GetWorld(), Settings.ReloadSound);
+	}
 	OnReloadStarted.Broadcast();
+}
+
+void USniperRifleComponent::InterruptReload()
+{
+	bReloading = false;
+	bReloadRequested = false;
+	if (OwnReloadAudio.IsValid())
+	{
+		OwnReloadAudio->FadeOut(0.05f, 0.f);
+	}
+	OnReloadInterrupted.Broadcast();
 }
 
 void USniperRifleComponent::CycleZoom()
 {
-	if (IsReloading() || IsThrowingGrenade())
+	if (IsReloading() || AreHandsBusy())
 	{
 		return;
 	}
@@ -247,7 +268,7 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 		TriggerQueuedTick = INDEX_NONE;
 		FireLocal(SimTick.Index);
 	}
-	else if (MagazineAmmo <= 0 && !IsReloading() && !IsThrowingGrenade())
+	else if (MagazineAmmo <= 0 && !IsReloading() && !AreHandsBusy())
 	{
 		TriggerQueuedTick = INDEX_NONE; // Empty: just a click until the player reloads.
 		PlayOwnSound(USweepSnipeSettings::Get().DryFireSound);
@@ -260,7 +281,7 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 
 bool USniperRifleComponent::CanFireOnTick(int64 TickIndex) const
 {
-	return MagazineAmmo > 0 && !IsReloading() && !IsThrowingGrenade() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
+	return MagazineAmmo > 0 && !IsReloading() && !AreHandsBusy() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
 		&& ASweepSnipeGameState::IsCombatAllowed(GetWorld());
 }
 
@@ -376,9 +397,9 @@ void USniperRifleComponent::Server_Fire_Implementation(const FShotRequest& Reque
 	{
 		return Reject(TEXT("no ammo or reloading"));
 	}
-	if (Grenades && Grenades->IsThrowingForServer())
+	if (AreHandsBusyForServer())
 	{
-		return Reject(TEXT("throwing a grenade"));
+		return Reject(TEXT("throwing a grenade or in a melee"));
 	}
 	if (!ASweepSnipeGameState::IsCombatAllowed(World))
 	{
@@ -402,19 +423,9 @@ void USniperRifleComponent::Server_Fire_Implementation(const FShotRequest& Reque
 	LastServerFireTime = Now;
 	--MagazineAmmo;
 
-	// Rewind targets to what the client saw: it renders others about half a round trip (plus interpolation) behind.
-	double HalfRtt = 0.0;
-	if (const APlayerState* PlayerState = Pawn->GetPlayerState())
-	{
-		HalfRtt = 0.5 * PlayerState->GetPingInMilliseconds() / 1000.0;
-	}
-	const double ClientTime = Request.ClientServerTime > 0.0 ? Request.ClientServerTime : Now;
-	const double SeenTime = ClientTime - HalfRtt - Settings.ClientInterpDelaySeconds;
-	const double RewindSeconds = FMath::Clamp(Now - SeenTime, 0.0, double(Settings.MaxRewindSeconds));
-
 	if (USweepSnipeSimSubsystem* Sim = World->GetSubsystem<USweepSnipeSimSubsystem>())
 	{
-		Sim->FireAuthoritativeShot(this, Request.ShotId, BuildSurface(Request, IsScoped()), RewindSeconds);
+		Sim->FireAuthoritativeShot(this, Request.ShotId, BuildSurface(Request, IsScoped()), Sim->GetRewindSeconds(*Pawn, Request.ClientServerTime));
 	}
 }
 
@@ -502,7 +513,7 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 void USniperRifleComponent::Server_Reload_Implementation()
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	if (bReloading || (Grenades && Grenades->IsThrowingForServer()) || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
+	if (bReloading || AreHandsBusyForServer() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
 	{
 		return;
 	}

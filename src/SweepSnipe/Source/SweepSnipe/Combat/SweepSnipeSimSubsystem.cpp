@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerState.h"
 #include "HAL/IConsoleManager.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/SniperRifleComponent.h"
@@ -294,6 +295,16 @@ void USweepSnipeSimSubsystem::GatherCapsules(double Time, const AActor* IgnoreAc
 			Target->GetCurrentCapsules(Index, OutCapsules);
 		}
 	}
+}
+
+double USweepSnipeSimSubsystem::GetRewindSeconds(const APawn& Attacker, double ClientServerTime) const
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const APlayerState* PlayerState = Attacker.GetPlayerState();
+	const double HalfRtt = PlayerState ? 0.5 * PlayerState->GetPingInMilliseconds() / 1000.0 : 0.0;
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double SeenTime = (ClientServerTime > 0.0 ? ClientServerTime : Now) - HalfRtt - Settings.ClientInterpDelaySeconds;
+	return FMath::Clamp(Now - SeenTime, 0.0, double(Settings.MaxRewindSeconds));
 }
 
 void USweepSnipeSimSubsystem::FireAuthoritativeShot(USniperRifleComponent* Rifle, int32 ShotId, const FSweepSurface& Surface, double RewindSeconds)

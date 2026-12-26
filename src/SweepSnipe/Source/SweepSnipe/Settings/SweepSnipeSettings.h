@@ -99,6 +99,10 @@ struct FBotSkill
 	/** Of throwing a grenade when it thinks of it and someone is in range. */
 	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", ClampMax = "1"))
 	float GrenadeChance = 0.4f;
+
+	/** To think of a melee once someone is close enough for one. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
+	float MeleeReactionSeconds = 0.35f;
 };
 
 /** A level the main menu offers. */
@@ -278,6 +282,45 @@ public:
 	/** How long the explosion's smoke takes to clear. It hides whatever is behind it, for both players. */
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0.1", Units = "s"))
 	float GrenadeSmokeSeconds = 1.8f;
+
+	// ---- Melee ----
+	// A blow with the rifle's stock. The damage is Halo 3's; reach, lunge and timing are initial values, to tune by feel.
+
+	/** Halo 3's figure for a gun's melee. A full shield takes the first blow, and the second kills; so does the first on anyone without a shield. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0"))
+	float MeleeDamage = 70.f;
+
+	/** Hands busy: from pressing the key until the rifle can be used, or swung, again. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0.05", Units = "s"))
+	float MeleeSeconds = 0.9f;
+
+	/** From pressing the key to the blow landing. The lunge happens in this time. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0.01", Units = "s"))
+	float MeleeHitSeconds = 0.2f;
+
+	/** How far from the eye it lands. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0"))
+	float MeleeReachWU = 0.5f;
+
+	/** How far to either side of the aim it lands. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0", ClampMax = "90", Units = "deg"))
+	float MeleeAngleDegrees = 35.f;
+
+	/** The attacker lunges at someone this near the eye. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0"))
+	float MeleeLungeRangeWU = 1.2f;
+
+	/** And this close to the aim. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0", ClampMax = "90", Units = "deg"))
+	float MeleeLungeAngleDegrees = 12.f;
+
+	/** Fast enough to cover the lunge's range before the blow lands. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0", Units = "cm/s"))
+	float MeleeLungeSpeed = 1500.f;
+
+	/** A blow going within this angle of the way its victim faces is from behind, and kills through any shield. */
+	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0", ClampMax = "180", Units = "deg"))
+	float MeleeBehindAngleDegrees = 60.f;
 
 	// ---- Input ----
 
@@ -796,6 +839,14 @@ public:
 	/** Taking a grenade off the ground (taker only). */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath GrenadePickupSound;
+
+	/** The rifle swung in a melee attack. The attacker hears theirs 2D. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath MeleeSwingSound;
+
+	/** Its stock landing on someone, along with what the hit did to their shield or body. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath MeleeHitSound;
 
 	/** The shooter also hears their hits, 2D at this volume, however far away the target is. 0 turns it off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))

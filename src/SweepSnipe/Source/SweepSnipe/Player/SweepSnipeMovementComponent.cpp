@@ -1,0 +1,144 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Player/SweepSnipeMovementComponent.h"
+#include "GameFramework/Character.h"
+#include "Settings/SweepSnipeSettings.h"
+#include "Weapons/MeleeComponent.h"
+
+namespace
+{
+	/** Up to full speed at once (cm/s^2). */
+	constexpr float LungeAcceleration = 100000.f;
+}
+
+/** A move, and whether it was part of a lunge. */
+class FSavedMove_SweepSnipe : public FSavedMove_Character
+{
+public:
+	using Super = FSavedMove_Character;
+
+	virtual void Clear() override
+	{
+		Super::Clear();
+		bLunging = false;
+		bWasLunging = false;
+	}
+
+	virtual void SetMoveFor(ACharacter* Character, float InDeltaTime, FVector const& NewAccel, FNetworkPredictionData_Client_Character& ClientData) override
+	{
+		Super::SetMoveFor(Character, InDeltaTime, NewAccel, ClientData);
+		if (const USweepSnipeMovementComponent* Movement = Cast<USweepSnipeMovementComponent>(Character->GetCharacterMovement()))
+		{
+			bLunging = Movement->bLunging;
+			bWasLunging = Movement->bWasLunging;
+		}
+	}
+
+	virtual void PrepMoveFor(ACharacter* Character) override
+	{
+		Super::PrepMoveFor(Character);
+		if (USweepSnipeMovementComponent* Movement = Cast<USweepSnipeMovementComponent>(Character->GetCharacterMovement()))
+		{
+			Movement->bWasLunging = bWasLunging;
+		}
+	}
+
+	virtual bool CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* Character, float MaxDelta) const override
+	{
+		const FSavedMove_SweepSnipe& Other = static_cast<const FSavedMove_SweepSnipe&>(*NewMove);
+		return bLunging == Other.bLunging && bWasLunging == Other.bWasLunging && Super::CanCombineWith(NewMove, Character, MaxDelta);
+	}
+
+	virtual uint8 GetCompressedFlags() const override
+	{
+		return Super::GetCompressedFlags() | (bLunging ? FLAG_Custom_0 : 0);
+	}
+
+private:
+	bool bLunging = false;
+	bool bWasLunging = false;
+};
+
+namespace
+{
+	class FPredictionData final : public FNetworkPredictionData_Client_Character
+	{
+	public:
+		using FNetworkPredictionData_Client_Character::FNetworkPredictionData_Client_Character;
+
+		virtual FSavedMovePtr AllocateNewMove() override { return FSavedMovePtr(new FSavedMove_SweepSnipe()); }
+	};
+}
+
+void USweepSnipeMovementComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
+}
+
+FNetworkPredictionData_Client* USweepSnipeMovementComponent::GetPredictionData_Client() const
+{
+	if (!ClientPredictionData)
+	{
+		const_cast<USweepSnipeMovementComponent*>(this)->ClientPredictionData = new FPredictionData(*this);
+	}
+	return ClientPredictionData;
+}
+
+float USweepSnipeMovementComponent::GetMaxSpeed() const
+{
+	return bLunging ? USweepSnipeSettings::Get().MeleeLungeSpeed : Super::GetMaxSpeed();
+}
+
+float USweepSnipeMovementComponent::GetMaxAcceleration() const
+{
+	return bLunging ? LungeAcceleration : Super::GetMaxAcceleration();
+}
+
+FVector USweepSnipeMovementComponent::GetAirControl(float DeltaTime, float TickAirControl, const FVector& FallAcceleration)
+{
+	return bLunging ? FallAcceleration : Super::GetAirControl(DeltaTime, TickAirControl, FallAcceleration);
+}
+
+FVector USweepSnipeMovementComponent::ConsumeInputVector()
+{
+	const FVector Input = Super::ConsumeInputVector();
+	if (!CharacterOwner || !CharacterOwner->IsLocallyControlled())
+	{
+		return Input; // The lunge comes with the client's moves.
+	}
+	const FVector Lunge = Melee ? Melee->UpdateLunge() : FVector::ZeroVector;
+	bLunging = !Lunge.IsZero();
+	return bLunging ? Lunge : Input;
+}
+
+void USweepSnipeMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
+{
+	Super::UpdateFromCompressedFlags(Flags);
+	bLunging = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+	if (bLunging && CharacterOwner && CharacterOwner->HasAuthority())
+	{
+		bLunging = Melee && Melee->AllowLunge();
+	}
+}
+
+bool USweepSnipeMovementComponent::ClientUpdatePositionAfterServerUpdate()
+{
+	// Replaying old moves sets their flags; this frame's own move is still to come.
+	const bool bLungingNow = bLunging;
+	const bool bResult = Super::ClientUpdatePositionAfterServerUpdate();
+	bLunging = bLungingNow;
+	return bResult;
+}
+
+void USweepSnipeMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
+{
+	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	if (bWasLunging && !bLunging)
+	{
+		// No flying on past the target, or using a lunge to get about.
+		const FVector Horizontal = FVector(Velocity.X, Velocity.Y, 0.0).GetClampedToMaxSize(MaxWalkSpeed);
+		Velocity = FVector(Horizontal.X, Horizontal.Y, Velocity.Z);
+	}
+	bWasLunging = bLunging;
+}

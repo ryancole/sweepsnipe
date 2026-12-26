@@ -45,26 +45,21 @@ namespace SweepSnipe
 		return false;
 	}
 
-	bool FDuelRules::OnKill(int32 KillerSlot, int32 VictimSlot)
+	bool FDuelRules::OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer)
 	{
-		if (Phase != EDuelPhase::Playing || VictimSlot < 0 || VictimSlot > 1)
+		const bool bCounts = Phase == EDuelPhase::Playing || (bAnswer && (Phase == EDuelPhase::RoundOver || Phase == EDuelPhase::MatchOver));
+		if (!bCounts || VictimSlot < 0 || VictimSlot > 1)
 		{
 			return false;
 		}
-		if (KillerSlot == 0 || KillerSlot == 1)
+		if ((KillerSlot == 0 || KillerSlot == 1) && KillerSlot != VictimSlot)
 		{
-			if (KillerSlot != VictimSlot)
-			{
-				++Scores[KillerSlot];
-			}
-			if (Scores[KillerSlot] >= Params.KillsToWin)
-			{
-				Winner = KillerSlot;
-				Enter(EDuelPhase::MatchOver);
-				return true;
-			}
+			++Scores[KillerSlot];
 		}
-		Enter(EDuelPhase::RoundOver);
+		const int32 Leader = Scores[0] > Scores[1] ? 0 : 1;
+		const bool bWon = Scores[0] != Scores[1] && Scores[Leader] >= Params.KillsToWin;
+		Winner = bWon ? Leader : INDEX_NONE;
+		Enter(bWon ? EDuelPhase::MatchOver : EDuelPhase::RoundOver);
 		return true;
 	}
 

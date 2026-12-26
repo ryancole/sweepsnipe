@@ -16,6 +16,7 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/HudStyle.h"
 #include "Weapons/GrenadeComponent.h"
+#include "Weapons/MeleeComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeHud"
@@ -24,6 +25,9 @@ using namespace SweepSnipe;
 
 namespace
 {
+	/** How long a melee kill is named for. */
+	constexpr double MeleeKillSeconds = 2.0;
+
 	/**
 	 * Follows a shot straight down the aim to the first thing it would reach within Range. Returns the distance, or -1 for
 	 * nothing; bOutPlayer says whether it's someone alive. Without bWantWorld, only someone in plain sight counts.
@@ -64,12 +68,12 @@ void FHudState::Update(const APlayerController& PC)
 {
 	const UWorld* World = PC.GetWorld();
 	Time = World->GetTimeSeconds();
-	Message = Detail = SecondDetail = FText::GetEmpty();
+	Message = Detail = SecondDetail = MeleeKill = FText::GetEmpty();
 	MessageColor = HudStyle::Text;
 	Blips.Reset();
 
 	const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(PC.GetPawn());
-	const bool bHasCharacter = Character && Character->GetRifle() && Character->GetGrenades() && Character->GetVitals();
+	const bool bHasCharacter = Character && Character->GetRifle() && Character->GetGrenades() && Character->GetMelee() && Character->GetVitals();
 	bDead = bHasCharacter && Character->GetVitals()->IsDead();
 	bAlive = bHasCharacter && !bDead;
 	if (LastCharacter != Character)
@@ -87,6 +91,17 @@ void FHudState::Update(const APlayerController& PC)
 		HitTime = bGrenade ? Grenades.GetLastHitConfirmTime() : Rifle.GetLastHitConfirmTime();
 		bHitKilled = bGrenade ? Grenades.WasLastHitKill() : Rifle.WasLastHitKill();
 		bHitHeadshot = !bGrenade && Rifle.WasLastHitHeadshot();
+		const UMeleeComponent& Melee = *Character->GetMelee();
+		if (Melee.GetLastHitConfirmTime() > HitTime)
+		{
+			HitTime = Melee.GetLastHitConfirmTime();
+			bHitKilled = Melee.WasLastHitKill();
+			bHitHeadshot = false;
+		}
+		if (Melee.WasLastHitKill() && Time - Melee.GetLastHitConfirmTime() < MeleeKillSeconds)
+		{
+			MeleeKill = Melee.WasLastHitFromBehind() ? LOCTEXT("MeleeKillBehind", "BACKSTAB") : LOCTEXT("MeleeKill", "KNOCKDOWN");
+		}
 	}
 	if (bAlive)
 	{
@@ -217,6 +232,10 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 		if (Scorer == INDEX_NONE)
 		{
 			Message = LOCTEXT("RoundOver", "Round over");
+		}
+		else if (Scorer == BothSlots)
+		{
+			Message = LOCTEXT("BothScored", "You both scored");
 		}
 		else
 		{

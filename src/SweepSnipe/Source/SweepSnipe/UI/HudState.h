@@ -57,6 +57,8 @@ struct FHudState
 	double HitTime = -1000.0;
 	bool bHitKilled = false;
 	bool bHitHeadshot = false;
+	/** What to call the melee kill just made; empty the rest of the time. */
+	FText MeleeKill;
 
 	// ---- Messages: the middle of the screen, alive or not ----
 	FText Message;

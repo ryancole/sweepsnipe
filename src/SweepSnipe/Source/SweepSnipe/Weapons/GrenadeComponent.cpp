@@ -13,6 +13,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/MeleeComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
 
@@ -102,7 +103,8 @@ bool UGrenadeComponent::CanThrow() const
 
 void UGrenadeComponent::PressThrow()
 {
-	if (IsThrowing() || !CanThrow())
+	const UMeleeComponent* Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
+	if (IsThrowing() || !CanThrow() || (Melee && Melee->IsAttacking()))
 	{
 		return;
 	}
@@ -123,7 +125,8 @@ void UGrenadeComponent::PressThrow()
 void UGrenadeComponent::Server_Throw_Implementation()
 {
 	const APawn* Pawn = Cast<APawn>(GetOwner());
-	if (!Pawn || bReleasePending || IsThrowingForServer() || !CanThrow())
+	const UMeleeComponent* Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
+	if (!Pawn || bReleasePending || IsThrowingForServer() || !CanThrow() || (Melee && Melee->IsAttackingForServer()))
 	{
 		return;
 	}

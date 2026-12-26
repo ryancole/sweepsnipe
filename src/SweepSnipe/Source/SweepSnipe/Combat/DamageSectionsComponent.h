@@ -40,6 +40,9 @@ public:
 	/** Server: capsules as they were at Time, interpolated between recorded ticks. Returns false if not hittable then. */
 	bool GetCapsulesAtTime(double Time, int32 TargetIndex, TArray<SweepSnipe::Ballistics::FSectionCapsule>& OutCapsules) const;
 
+	/** Which way the target faced at Time on the server; now if nothing was recorded. */
+	FVector GetFacingAtTime(double Time) const;
+
 	/** Index the simulation subsystem gave this target. */
 	int32 GetTargetIndex() const { return TargetIndex; }
 	void SetTargetIndex(int32 InIndex) { TargetIndex = InIndex; }
@@ -53,6 +56,7 @@ private:
 	{
 		double Time = 0.0;
 		bool bHittable = true;
+		FVector Facing = FVector::ForwardVector;
 		TArray<SweepSnipe::Ballistics::FSectionCapsule> Capsules;
 	};
 

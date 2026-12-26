@@ -7,6 +7,7 @@
 #include "Combat/ShotSimulation.h"
 #include "SweepSnipeSimSubsystem.generated.h"
 
+class APawn;
 class UDamageSectionsComponent;
 class USniperRifleComponent;
 
@@ -58,6 +59,12 @@ public:
 	 * (rewind); a negative Time means "now".
 	 */
 	void GatherCapsules(double Time, const AActor* IgnoreActor, TArray<SweepSnipe::Ballistics::FSectionCapsule>& OutCapsules) const;
+
+	/**
+	 * Server: how far back to rewind targets to what an attacker saw. Its client renders others about half a round trip
+	 * (plus interpolation) behind. ClientServerTime is the client's estimate of server time when it attacked, 0 for none.
+	 */
+	double GetRewindSeconds(const APawn& Attacker, double ClientServerTime) const;
 
 	/**
 	 * Server: resolve a shot's firing tick with targets rewound by RewindSeconds, then keep flying it as a projectile.

@@ -43,6 +43,9 @@ namespace ShotAudio
 	/** Moving with a component. Null if nothing played. */
 	SWEEPSNIPE_API UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component);
 
+	/** Like Play2D, for a sound that may have to be cut short. Null if nothing played. */
+	SWEEPSNIPE_API UAudioComponent* Start2D(UWorld* World, const FSoftObjectPath& Sound);
+
 	/** Not positioned: the local player's own rifle and shield cues. */
 	SWEEPSNIPE_API void Play2D(UWorld* World, const FSoftObjectPath& Sound, float Volume = 1.f);
 

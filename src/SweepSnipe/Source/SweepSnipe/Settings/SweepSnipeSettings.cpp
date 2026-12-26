@@ -39,6 +39,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	EasyBot.TurnDegreesPerSecond = 220.f;
 	EasyBot.TrackingLagSeconds = 0.2f;
 	EasyBot.GrenadeChance = 0.2f;
+	EasyBot.MeleeReactionSeconds = 0.6f;
 	// NormalBot is FBotSkill's own defaults.
 	HardBot.ReactionSeconds = 0.2f;
 	HardBot.AimSeconds = 0.25f;
@@ -48,6 +49,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	HardBot.TurnDegreesPerSecond = 700.f;
 	HardBot.TrackingLagSeconds = 0.08f;
 	HardBot.GrenadeChance = 0.6f;
+	HardBot.MeleeReactionSeconds = 0.15f;
 	BotNames = { TEXT("Bishop"), TEXT("Juniper"), TEXT("Moth"), TEXT("Tallow"), TEXT("Wren"), TEXT("Cinder"), TEXT("Osprey"), TEXT("Flint") };
 
 	MainMenuMap = FSoftObjectPath(TEXT("/Game/Maps/MainMenu.MainMenu"));
@@ -100,6 +102,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 	GrenadeFuseSound = Sound(TEXT("S_GrenadeFuse"));
 	GrenadeExplosionSound = Sound(TEXT("S_GrenadeExplosion"));
 	GrenadePickupSound = Sound(TEXT("S_GrenadePickup"));
+	MeleeSwingSound = Sound(TEXT("S_MeleeSwing"));
+	MeleeHitSound = Sound(TEXT("S_MeleeHit"));
 	LowShieldWarningSound = Sound(TEXT("S_LowShieldBeep"));
 	ShieldRechargeSound = Sound(TEXT("S_ShieldRecharge"));
 

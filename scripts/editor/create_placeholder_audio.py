@@ -390,6 +390,9 @@ def make_sounds():
     sounds["S_GrenadeExplosion"] = mix(high_pass(noise(0.1, 0.02), 0.8), tone(0.9, 110, 28, 0.3, gain=1.2), noise(2.0, 0.4, cutoff=0.06, gain=1.5))
     # Pickup: a clip snapping shut and a short rising chirp.
     sounds["S_GrenadePickup"] = mix(click(0.8), offset(click(0.6), 0.06), offset(tone(0.12, 500, 900, 0.06, gain=0.4), 0.05))
+    # Melee: a short, heavy whoosh, and the stock landing: a knock over a thud. Last, so the noise in the others stays as it was.
+    sounds["S_MeleeSwing"] = high_pass([v * math.sin(math.pi * i / (0.2 * RATE)) ** 2 for i, v in enumerate(noise(0.2, 1.0, cutoff=0.15))], 0.985)
+    sounds["S_MeleeHit"] = mix(tone(0.16, 170, 70, 0.05, gain=1.0), noise(0.08, 0.015, cutoff=0.35, gain=0.8), tone(0.05, 620, 540, 0.012, gain=0.4))
     return sounds
 
 

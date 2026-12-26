@@ -191,7 +191,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		return;
 	}
 
-	LimbPose::TwistTorso(Skeleton, Pose, Throw.TorsoTwist);
+	LimbPose::TwistTorso(Skeleton, Pose, Throw.TorsoTwist + Melee.TorsoTwist);
 
 	// Held as in the stance, whichever way the shoulders lean, and turned about them to the aim. The hands and elbows turn
 	// with it, so they stay in reach.
@@ -206,6 +206,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 
 	// At rest these change nothing. A throw is never during a reload.
 	NewRifle = FTransform(Throw.RifleTurn * RifleMovement, Throw.RifleOffset * RifleMovement) * NewRifle;
+	NewRifle = FTransform(Melee.RifleTurn, Melee.RifleOffset) * NewRifle;
 	// Along the aim, X forward and Y right, from between the shoulders.
 	const FTransform AimSpace(Aim * FRotator(0.f, 90.f, 0.f).Quaternion(), Shoulders(Pose));
 

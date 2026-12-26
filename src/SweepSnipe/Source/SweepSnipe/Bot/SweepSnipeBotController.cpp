@@ -13,6 +13,7 @@
 #include "Player/SweepSnipeCharacter.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/GrenadePickup.h"
+#include "Weapons/MeleeComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
 
@@ -45,6 +46,11 @@ namespace
 	/** Before throwing, to turn the view. */
 	constexpr double ThrowTurnSeconds = 0.35;
 	constexpr double ThrowInterval = 5.0;
+
+	/** The aim is near enough to press the melee key. */
+	constexpr float MeleeAimDegrees = 8.f;
+	/** This close it goes for a melee instead of backing off. */
+	constexpr float ChargeCm = 600.f;
 
 	/** It closes in on a target further away than the second, and backs off from one nearer than the first. */
 	constexpr float NearCm = 1200.f;
@@ -135,6 +141,7 @@ void ASweepSnipeBotController::ForgetEverything()
 	Sweep.Reset();
 	bHasGoal = false;
 	ThrowAimUntil = -1.0;
+	MeleeRangeSince = -1.0;
 	NextThrowTime = Now + Random.FRandRange(1.f, float(ThrowInterval));
 	Errand = EErrand::None;
 	Path.Reset();
@@ -282,6 +289,12 @@ void ASweepSnipeBotController::StartAiming(double Delay)
 	SteadyTime = GetWorld()->GetTimeSeconds() + Delay + Skill.AimSeconds * Random.FRandRange(0.6f, 1.4f);
 }
 
+bool ASweepSnipeBotController::IsInMeleeRange(const FContact& Target) const
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	return Target.bSeen && FVector::Dist(GetLivingCharacter()->GetPawnViewLocation(), Target.Location) <= Settings.WuToCm(Settings.MeleeLungeRangeWU);
+}
+
 FVector ASweepSnipeBotController::AimPoint(const FContact& Target) const
 {
 	return bTrackingHead ? Target.Who->GetHeadCenter() : Target.Who->GetActorLocation();
@@ -305,6 +318,16 @@ void ASweepSnipeBotController::UpdateControlRotation(float DeltaSeconds, bool bU
 	if (Now < ThrowAimUntil)
 	{
 		NewGoal = ThrowAim;
+	}
+	else if (MeleeRangeSince >= 0.0)
+	{
+		// It can't miss by much from here, so there's no more to it than turning.
+		NewGoal = (Track.Predict(Now, Skill.TrackingLagSeconds) - Eye).Rotation();
+		if (Now - MeleeRangeSince >= Skill.MeleeReactionSeconds && Me->GetMelee()->IsReady() && Bots::AngleBetween(From, NewGoal) < MeleeAimDegrees)
+		{
+			Me->GetMelee()->PressMelee();
+			UE_LOG(LogSweepSnipeBot, Verbose, TEXT("%s swings at %s"), *GetNameSafe(PlayerState), *GetNameSafe(Target->Who.Get()));
+		}
 	}
 	else if (Target && Target->bSeen)
 	{
@@ -415,9 +438,17 @@ void ASweepSnipeBotController::UpdateWeapon(const FContact* Target)
 		{
 			Grenades->PressThrow();
 		}
+		MeleeRangeSince = -1.0;
 		return;
 	}
-	if (Sweep || Rifle->IsReloading())
+	if (!Sweep && bSeen && IsInMeleeRange(*Target))
+	{
+		// A reload under way is given up for it, as anyone's would be.
+		MeleeRangeSince = MeleeRangeSince >= 0.0 ? MeleeRangeSince : Now;
+		return;
+	}
+	MeleeRangeSince = -1.0;
+	if (Sweep || Rifle->IsReloading() || Me->GetMelee()->IsAttacking())
 	{
 		return;
 	}
@@ -571,7 +602,7 @@ FVector ASweepSnipeBotController::Strafe(const FContact& Target)
 		}
 	}
 	const float Distance = float(FVector::Dist2D(Target.Location, Here));
-	const FVector Along = Toward * (Distance > FarCm ? 0.7 : Distance < NearCm ? -0.7 : 0.0);
+	const FVector Along = Toward * (Distance > FarCm ? 0.7 : Distance < ChargeCm ? 1.5 : Distance < NearCm ? -0.7 : 0.0);
 	for (int32 Try = 0; Try < 2; ++Try)
 	{
 		for (const FVector& Direction : { (Right * StrafeSide + Along).GetSafeNormal(), Right * StrafeSide })

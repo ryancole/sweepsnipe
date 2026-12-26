@@ -14,6 +14,7 @@ class UDamageSectionsComponent;
 class UVitalsComponent;
 class USniperRifleComponent;
 class UGrenadeComponent;
+class UMeleeComponent;
 class UAudioComponent;
 class UBodyAnimationComponent;
 class UBodyMeshComponent;
@@ -58,6 +59,7 @@ public:
 
 	USniperRifleComponent* GetRifle() const { return Rifle; }
 	UGrenadeComponent* GetGrenades() const { return Grenades; }
+	UMeleeComponent* GetMelee() const { return Melee; }
 	UVitalsComponent* GetVitals() const { return Vitals; }
 	UDamageSectionsComponent* GetDamageSections() const { return DamageSections; }
 
@@ -75,16 +77,19 @@ private:
 	void OnZoom();
 	void OnReload();
 	void OnGrenade();
+	void OnMelee();
 
 	void HandleDeadChanged();
 	void HandleDeath(AController* Killer);
 	void EjectCasing();
 	void UpdateCamera(float DeltaSeconds);
 	void StartReload();
+	void StopReload();
 	void CycleBolt();
 	void UpdateBody(float DeltaSeconds);
 	void UpdateRifle();
 	void UpdateBodyThrow();
+	void UpdateBodyMelee();
 
 	/** Keeps the crouched eye and head, which are above the capsule, out of low ceilings. */
 	void UpdateDuck(float DeltaSeconds);
@@ -152,6 +157,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UGrenadeComponent> Grenades;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UMeleeComponent> Melee;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UBodyAnimationComponent> BodyAnimation;

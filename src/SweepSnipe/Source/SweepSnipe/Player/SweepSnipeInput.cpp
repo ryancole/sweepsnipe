@@ -33,6 +33,7 @@ void USweepSnipeInput::Build()
 	Zoom = MakeAction(this, TEXT("IA_Zoom"), EInputActionValueType::Boolean);
 	Reload = MakeAction(this, TEXT("IA_Reload"), EInputActionValueType::Boolean);
 	Grenade = MakeAction(this, TEXT("IA_Grenade"), EInputActionValueType::Boolean);
+	Melee = MakeAction(this, TEXT("IA_Melee"), EInputActionValueType::Boolean);
 	Menu = MakeAction(this, TEXT("IA_Menu"), EInputActionValueType::Boolean);
 	Scores = MakeAction(this, TEXT("IA_Scores"), EInputActionValueType::Boolean);
 
@@ -59,6 +60,7 @@ void USweepSnipeInput::Build()
 	Context->MapKey(Zoom, EKeys::RightMouseButton);
 	Context->MapKey(Reload, EKeys::R);
 	Context->MapKey(Grenade, EKeys::E);
+	Context->MapKey(Melee, EKeys::F);
 	Context->MapKey(Menu, EKeys::Escape);
 	Context->MapKey(Menu, EKeys::F10); // Escape ends Play In Editor.
 	Context->MapKey(Scores, EKeys::Tab);
