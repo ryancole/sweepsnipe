@@ -1,0 +1,38 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "UI/HudMath.h"
+
+using namespace SweepSnipe;
+
+bool SweepSnipe::FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees, const FVector& Target, float Range, FVector2f& OutPosition)
+{
+	const FVector Local = FRotator(0.f, ViewYawDegrees, 0.f).UnrotateVector(Target - Viewer);
+	if (Range <= 0.f || Local.SizeSquared2D() > FMath::Square(double(Range)))
+	{
+		return false;
+	}
+	OutPosition = FVector2f(float(Local.Y), float(-Local.X)) / Range;
+	return true;
+}
+
+FString SweepSnipe::FormatClock(float Seconds)
+{
+	const int32 Whole = FMath::Max(0, FMath::FloorToInt(Seconds));
+	return FString::Printf(TEXT("%d:%02d"), Whole / 60, Whole % 60);
+}
+
+float SweepSnipe::SpreadRadius(float SpreadDegrees, float HorizontalFovDegrees, float ScreenWidth)
+{
+	const float HalfFovTan = FMath::Tan(FMath::DegreesToRadians(HorizontalFovDegrees * 0.5f));
+	return HalfFovTan > 0.f ? 0.5f * ScreenWidth * FMath::Tan(FMath::DegreesToRadians(SpreadDegrees)) / HalfFovTan : 0.f;
+}
+
+bool FShieldFlash::Update(float ShieldFraction, float LowFraction)
+{
+	if (ShieldFraction != LastFraction)
+	{
+		bRecharging = ShieldFraction > LastFraction;
+		LastFraction = ShieldFraction;
+	}
+	return ShieldFraction < LowFraction && !bRecharging;
+}

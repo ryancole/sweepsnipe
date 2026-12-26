@@ -3,5 +3,23 @@
 
 #include "SweepSnipe.h"
 #include "Modules/ModuleManager.h"
+#include "UI/HudStyle.h"
 
-IMPLEMENT_PRIMARY_GAME_MODULE( FDefaultGameModuleImpl, SweepSnipe, "SweepSnipe" );
+class FSweepSnipeModule : public FDefaultGameModuleImpl
+{
+public:
+	virtual void StartupModule() override
+	{
+		if (!IsRunningDedicatedServer())
+		{
+			SweepSnipe::HudStyle::Initialize();
+		}
+	}
+
+	virtual void ShutdownModule() override
+	{
+		SweepSnipe::HudStyle::Shutdown();
+	}
+};
+
+IMPLEMENT_PRIMARY_GAME_MODULE(FSweepSnipeModule, SweepSnipe, "SweepSnipe");

@@ -1,0 +1,31 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+/** The HUD's rules as plain functions, no engine objects, so they can be unit tested. */
+namespace SweepSnipe
+{
+	/**
+	 * Where a target shows on the motion tracker: +X right, +Y down, 1 at the rim, with the viewer's facing up. Height is
+	 * ignored. Returns false beyond Range.
+	 */
+	SWEEPSNIPE_API bool FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees, const FVector& Target, float Range, FVector2f& OutPosition);
+
+	/** Whole minutes and seconds, such as 8:10. */
+	SWEEPSNIPE_API FString FormatClock(float Seconds);
+
+	/** Radius on screen (pixels from the middle) of a cone SpreadDegrees off the aim, for a view this wide. */
+	SWEEPSNIPE_API float SpreadRadius(float SpreadDegrees, float HorizontalFovDegrees, float ScreenWidth);
+
+	/** Says when the shield bar flashes: while the shield is below LowFraction and not refilling, as the warning sound does. */
+	struct SWEEPSNIPE_API FShieldFlash
+	{
+		bool Update(float ShieldFraction, float LowFraction);
+
+	private:
+		float LastFraction = 1.f;
+		bool bRecharging = false;
+	};
+}

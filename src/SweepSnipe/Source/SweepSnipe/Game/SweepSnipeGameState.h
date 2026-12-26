@@ -25,6 +25,8 @@ public:
 	SweepSnipe::EDuelPhase GetDuelPhase() const { return static_cast<SweepSnipe::EDuelPhase>(DuelPhase); }
 	/** Seconds left in a timed phase (countdown, round over, match over). */
 	float GetPhaseTimeLeft() const;
+	/** Seconds since the match's first round began. Stops when the match is won; 0 before it starts. */
+	float GetMatchSeconds() const;
 	int32 GetKillsToWin() const { return KillsToWin; }
 	/** The match winner's slot during MatchOver, else INDEX_NONE. */
 	int32 GetWinnerSlot() const { return WinnerSlot; }
@@ -44,6 +46,13 @@ private:
 	/** Server world time when the current timed phase ends. */
 	UPROPERTY(Replicated)
 	double PhaseEndServerTime = 0.0;
+
+	/** Server world times when the match's first round begins and when the match was won. */
+	UPROPERTY(Replicated)
+	double MatchStartServerTime = 0.0;
+
+	UPROPERTY(Replicated)
+	double MatchEndServerTime = 0.0;
 
 	UPROPERTY(Replicated)
 	int32 KillsToWin = 0;

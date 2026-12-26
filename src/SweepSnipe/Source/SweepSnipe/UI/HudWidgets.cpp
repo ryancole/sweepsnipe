@@ -1,0 +1,431 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "UI/HudWidgets.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
+#include "Settings/SweepSnipeSettings.h"
+#include "UI/HudState.h"
+#include "UI/HudStyle.h"
+#include "UI/MenuStyle.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+using namespace SweepSnipe;
+
+namespace
+{
+	/** Hit markers stay up this long after the server confirms a hit. */
+	constexpr double HitMarkerSeconds = 0.25;
+	/** With this many rounds or fewer in the magazine the rifle flashes. */
+	constexpr int32 LowMagazine = 1;
+
+	void DrawBrush(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FSlateBrush* Brush, const FVector2f& Position, const FVector2f& Size, const FLinearColor& Color)
+	{
+		if (Size.X > 0.f && Size.Y > 0.f)
+		{
+			FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Position)), Brush, ESlateDrawEffect::None, Color);
+		}
+	}
+
+	void DrawBox(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FVector2f& Position, const FVector2f& Size, const FLinearColor& Color)
+	{
+		DrawBrush(Out, Layer, Geometry, MenuStyle::White(), Position, Size, Color);
+	}
+
+	void DrawDisc(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FVector2f& Center, float Radius, const FLinearColor& Color)
+	{
+		DrawBrush(Out, Layer, Geometry, HudStyle::Brush("Disc"), Center - FVector2f(Radius), FVector2f(2.f * Radius), Color);
+	}
+
+	void DrawLines(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, TArray<FVector2f> Points, const FLinearColor& Color, float Thickness)
+	{
+		FSlateDrawElement::MakeLines(Out, Layer, Geometry.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, Color, true, Thickness);
+	}
+
+	void DrawRing(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FVector2f& Center, float Radius, const FLinearColor& Color, float Thickness)
+	{
+		constexpr int32 Segments = 48;
+		TArray<FVector2f> Points;
+		for (int32 Index = 0; Index <= Segments; ++Index)
+		{
+			const float Angle = UE_TWO_PI * Index / Segments;
+			Points.Add(Center + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
+		}
+		DrawLines(Out, Layer, Geometry, MoveTemp(Points), Color, Thickness);
+	}
+
+	/** Fills between two lines with the same number of points. */
+	void DrawBand(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, TConstArrayView<FVector2f> Top, TConstArrayView<FVector2f> Bottom, const FLinearColor& Color)
+	{
+		const FSlateRenderTransform& Transform = Geometry.GetAccumulatedRenderTransform();
+		const FColor Packed = Color.ToFColor(true);
+		TArray<FSlateVertex> Vertices;
+		TArray<SlateIndex> Indices;
+		for (int32 Index = 0; Index < Top.Num(); ++Index)
+		{
+			Vertices.Add(FSlateVertex::Make(Transform, Top[Index], FVector2f(0.5f), Packed));
+			Vertices.Add(FSlateVertex::Make(Transform, Bottom[Index], FVector2f(0.5f), Packed));
+			if (Index > 0)
+			{
+				const SlateIndex Last = SlateIndex(2 * Index);
+				Indices.Append({ SlateIndex(Last - 2), Last, SlateIndex(Last - 1), Last, SlateIndex(Last + 1), SlateIndex(Last - 1) });
+			}
+		}
+		const FSlateResourceHandle Texture = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*MenuStyle::White());
+		FSlateDrawElement::MakeCustomVerts(Out, Layer, Texture, Vertices, Indices, nullptr, 0, 0);
+	}
+
+	TSharedRef<STextBlock> MakeText(int32 Size, TAttribute<FText> Text, TAttribute<FSlateColor> Color = FSlateColor(HudStyle::Text))
+	{
+		return SNew(STextBlock)
+			.Text(MoveTemp(Text))
+			.Font(MenuStyle::Font(Size))
+			.ColorAndOpacity(MoveTemp(Color))
+			.ShadowOffset(FVector2D(1.0, 1.0))
+			.ShadowColorAndOpacity(HudStyle::Shadow);
+	}
+
+	/** An icon with a shadow like the text's. */
+	TSharedRef<SWidget> MakeIcon(FName Brush, TAttribute<FSlateColor> Color)
+	{
+		return SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SImage).Image(HudStyle::Brush(Brush)).ColorAndOpacity(HudStyle::Shadow).RenderTransform(FSlateRenderTransform(FVector2f(1.5f, 1.5f)))
+			]
+			+ SOverlay::Slot()
+			[
+				SNew(SImage).Image(HudStyle::Brush(Brush)).ColorAndOpacity(MoveTemp(Color))
+			];
+	}
+}
+
+// ---- Reticle ----
+
+int32 SHudReticle::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	if (State->bAlive)
+	{
+		if (State->bScoped)
+		{
+			PaintScope(AllottedGeometry, OutDrawElements, LayerId);
+		}
+		else
+		{
+			PaintCrosshair(AllottedGeometry, OutDrawElements, LayerId + 1);
+		}
+	}
+	PaintHitMarker(AllottedGeometry, OutDrawElements, LayerId + 2);
+	return LayerId + 2;
+}
+
+void SHudReticle::PaintScope(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
+{
+	// Black everywhere outside a circle, built from horizontal strips, plus crosshair lines.
+	const FVector2f Size(Geometry.GetLocalSize());
+	const FVector2f Center = Size * 0.5f;
+	const float Radius = Size.Y * 0.46f;
+	const FLinearColor Black = FLinearColor::Black;
+	DrawBox(Out, Layer, Geometry, FVector2f::ZeroVector, FVector2f(Size.X, Center.Y - Radius), Black);
+	DrawBox(Out, Layer, Geometry, FVector2f(0.f, Center.Y + Radius), FVector2f(Size.X, Center.Y - Radius + 1.f), Black);
+	constexpr int32 Strips = 180;
+	const float StripHeight = 2.f * Radius / Strips;
+	for (int32 Strip = 0; Strip < Strips; ++Strip)
+	{
+		const float Y = Center.Y - Radius + Strip * StripHeight;
+		const float HalfChord = FMath::Sqrt(FMath::Max(FMath::Square(Radius) - FMath::Square(Y + 0.5f * StripHeight - Center.Y), 0.f));
+		DrawBox(Out, Layer, Geometry, FVector2f(0.f, Y), FVector2f(Center.X - HalfChord, StripHeight + 0.5f), Black);
+		DrawBox(Out, Layer, Geometry, FVector2f(Center.X + HalfChord, Y), FVector2f(Center.X - HalfChord + 1.f, StripHeight + 0.5f), Black);
+	}
+
+	const FLinearColor Lines(0.f, 0.f, 0.f, 0.85f);
+	const FVector2f Across(Radius, 0.f);
+	const FVector2f Down(0.f, Radius);
+	DrawLines(Out, Layer + 1, Geometry, { Center - Across, Center + Across }, Lines, 1.f);
+	DrawLines(Out, Layer + 1, Geometry, { Center - Down, Center + Down }, Lines, 1.f);
+	if (State->bOnTarget)
+	{
+		// Only the middle turns red: the lines stay where the eye expects them during a sweep.
+		constexpr float Middle = 0.06f;
+		DrawLines(Out, Layer + 1, Geometry, { Center - Across * Middle, Center + Across * Middle }, HudStyle::Foe, 1.5f);
+		DrawLines(Out, Layer + 1, Geometry, { Center - Down * Middle, Center + Down * Middle }, HudStyle::Foe, 1.5f);
+	}
+	const FVector2f LabelAt = Center + FVector2f(Radius * 0.55f, Radius * 0.75f);
+	FSlateDrawElement::MakeText(Out, Layer + 1, Geometry.ToPaintGeometry(FVector2f(100.f, 40.f), FSlateLayoutTransform(LabelAt)),
+		FString::Printf(TEXT("%.0fx"), State->Magnification), MenuStyle::Font(16), ESlateDrawEffect::None, HudStyle::Text);
+}
+
+void SHudReticle::PaintCrosshair(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
+{
+	// The ring is the cone unscoped shots leave in, but never too small to see.
+	constexpr float MinRadius = 14.f;
+	const FVector2f Size(Geometry.GetLocalSize());
+	const FVector2f Center = Size * 0.5f;
+	const FLinearColor Color = State->bOnTarget ? HudStyle::Foe : HudStyle::Main;
+	const float Radius = FMath::Max(MinRadius, SpreadRadius(State->SpreadDegrees, State->FieldOfView, Size.X));
+	DrawRing(Out, Layer, Geometry, Center, Radius, HudStyle::Shadow.CopyWithNewOpacity(0.35f), 4.f);
+	DrawRing(Out, Layer, Geometry, Center, Radius, Color, 2.f);
+	DrawDisc(Out, Layer, Geometry, Center, 2.f, Color);
+}
+
+void SHudReticle::PaintHitMarker(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
+{
+	const double SinceHit = State->Time - State->HitTime;
+	if (SinceHit < 0.0 || SinceHit >= HitMarkerSeconds)
+	{
+		return;
+	}
+	const FVector2f Center = FVector2f(Geometry.GetLocalSize()) * 0.5f;
+	const FLinearColor Color = State->bHitKilled ? FLinearColor(1.f, 0.15f, 0.1f) : FLinearColor::White;
+	const float Inner = 18.f;
+	const float Outer = State->bHitHeadshot ? 32.f : 26.f;
+	for (const FVector2f& Corner : { FVector2f(1.f, 1.f), FVector2f(-1.f, 1.f), FVector2f(1.f, -1.f), FVector2f(-1.f, -1.f) })
+	{
+		const FVector2f Unit = Corner.GetSafeNormal();
+		DrawLines(Out, Layer, Geometry, { Center + Unit * Inner, Center + Unit * Outer }, Color, 2.f);
+	}
+}
+
+// ---- Shield ----
+
+int32 SHudShieldBar::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	constexpr int32 Segments = 32;
+	constexpr float Bow = 12.f; // How much lower the ends sit than the middle.
+	constexpr float Slant = 12.f; // How much shorter the bottom edge is at each end.
+	const FVector2f Size(AllottedGeometry.GetLocalSize());
+	const float Height = Size.Y - Bow;
+
+	auto EdgePoint = [&](float Alpha, bool bBottom)
+	{
+		const float Inset = bBottom ? Slant : 0.f;
+		return FVector2f(FMath::Lerp(Inset, Size.X - Inset, Alpha), Bow * FMath::Square(2.f * Alpha - 1.f) + (bBottom ? Height : 0.f));
+	};
+	auto Edges = [&](float End, TArray<FVector2f>& Top, TArray<FVector2f>& Bottom)
+	{
+		for (int32 Index = 0; Index <= Segments; ++Index)
+		{
+			Top.Add(EdgePoint(End * Index / Segments, false));
+			Bottom.Add(EdgePoint(End * Index / Segments, true));
+		}
+	};
+
+	const bool bFlash = State->bShieldFlashing;
+	TArray<FVector2f> Top, Bottom;
+	Edges(1.f, Top, Bottom);
+	DrawBand(OutDrawElements, LayerId, AllottedGeometry, Top, Bottom,
+		bFlash ? HudStyle::Flash(State->Time, HudStyle::Foe.CopyWithNewOpacity(0.55f), HudStyle::Panel) : HudStyle::Panel);
+
+	if (State->ShieldFraction > 0.f)
+	{
+		TArray<FVector2f> FillTop, FillBottom;
+		Edges(State->ShieldFraction, FillTop, FillBottom);
+		DrawBand(OutDrawElements, LayerId + 1, AllottedGeometry, FillTop, FillBottom, bFlash ? HudStyle::Foe : HudStyle::Shield);
+	}
+
+	TArray<FVector2f> Outline = Top;
+	for (int32 Index = Bottom.Num() - 1; Index >= 0; --Index)
+	{
+		Outline.Add(Bottom[Index]);
+	}
+	Outline.Add(FVector2f(Top[0]));
+	DrawLines(OutDrawElements, LayerId + 2, AllottedGeometry, MoveTemp(Outline), bFlash ? HudStyle::Flash(State->Time, HudStyle::Foe, HudStyle::Main) : HudStyle::Main, 1.5f);
+	return LayerId + 2;
+}
+
+// ---- Motion tracker ----
+
+int32 SHudMotionTracker::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	constexpr float DotRadius = 5.f;
+	const FVector2f Center = FVector2f(AllottedGeometry.GetLocalSize()) * 0.5f;
+	const float Radius = Center.X - 1.f;
+	DrawDisc(OutDrawElements, LayerId, AllottedGeometry, Center, Radius, HudStyle::Panel);
+	DrawDisc(OutDrawElements, LayerId + 1, AllottedGeometry, Center, Radius * 0.36f, HudStyle::Shield.CopyWithNewOpacity(0.25f));
+
+	// A lighter wedge over what's in view.
+	constexpr int32 Segments = 16;
+	const float HalfAngle = FMath::DegreesToRadians(0.5f * State->FieldOfView);
+	TArray<FVector2f> Rim, Middle;
+	for (int32 Index = 0; Index <= Segments; ++Index)
+	{
+		const float Angle = FMath::Lerp(-HalfAngle, HalfAngle, float(Index) / Segments);
+		Rim.Add(Center + FVector2f(FMath::Sin(Angle), -FMath::Cos(Angle)) * Radius);
+		Middle.Add(Center);
+	}
+	DrawBand(OutDrawElements, LayerId + 1, AllottedGeometry, Rim, Middle, HudStyle::Main.CopyWithNewOpacity(0.14f));
+	DrawRing(OutDrawElements, LayerId + 2, AllottedGeometry, Center, Radius, HudStyle::Main.CopyWithNewOpacity(0.6f), 1.5f);
+
+	DrawDisc(OutDrawElements, LayerId + 3, AllottedGeometry, Center, DotRadius, HudStyle::Friend);
+	for (const FHudState::FBlip& Blip : State->Blips)
+	{
+		DrawDisc(OutDrawElements, LayerId + 4, AllottedGeometry, Center + Blip.Position * (Radius - DotRadius), DotRadius, HudStyle::Foe.CopyWithNewOpacity(Blip.Opacity));
+	}
+	return LayerId + 4;
+}
+
+// ---- Grenades ----
+
+void SHudGrenades::Construct(const FArguments& InArgs)
+{
+	const FHudState* State = InArgs._State;
+	const TAttribute<FSlateColor> Color = TAttribute<FSlateColor>::CreateLambda([State]()
+	{
+		return FSlateColor(State->GrenadeCount > 0 ? HudStyle::Text : HudStyle::Empty);
+	});
+	ChildSlot
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			SNew(SImage)
+			.Image(HudStyle::Brush("SelectedBox"))
+			.Visibility_Lambda([State]() { return State->GrenadeCount > 0 ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+		]
+		+ SOverlay::Slot().Padding(12.f, 6.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				MakeText(22, TAttribute<FText>::CreateLambda([State]() { return FText::AsNumber(State->GrenadeCount); }), Color)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				MakeIcon("Grenade", Color)
+			]
+		]
+	];
+}
+
+// ---- Weapon ----
+
+void SHudWeapon::Construct(const FArguments& InArgs)
+{
+	const FHudState* State = InArgs._State;
+	const TSharedRef<SHorizontalBox> Rounds = SNew(SHorizontalBox);
+	for (int32 Round = 0; Round < USweepSnipeSettings::Get().MagazineSize; ++Round)
+	{
+		// The last rounds left are the ones nearest the right, under the stock.
+		Rounds->AddSlot().AutoWidth().Padding(10.f, 0.f)
+		[
+			MakeIcon("Cartridge", TAttribute<FSlateColor>::CreateLambda([State, Round]()
+			{
+				if (State->bReloading)
+				{
+					return FSlateColor(HudStyle::Flash(State->Time, HudStyle::Main, HudStyle::Empty));
+				}
+				return FSlateColor(State->MagazineSize - Round <= State->MagazineAmmo ? HudStyle::Text : HudStyle::Empty);
+			}))
+		];
+	}
+
+	ChildSlot
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 14.f, 0.f)
+			[
+				MakeText(26, TAttribute<FText>::CreateLambda([State]() { return FText::AsNumber(State->ReserveAmmo); }),
+					TAttribute<FSlateColor>::CreateLambda([State]() { return FSlateColor(State->ReserveAmmo > 0 ? HudStyle::Text : HudStyle::Foe); }))
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				MakeIcon("Rifle", TAttribute<FSlateColor>::CreateLambda([State]()
+				{
+					const bool bLow = State->MagazineAmmo <= LowMagazine && !State->bReloading;
+					return FSlateColor(bLow ? HudStyle::Flash(State->Time, HudStyle::Foe, HudStyle::Text) : HudStyle::Text);
+				}))
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 10.f, 0.f, 0.f)
+		[
+			Rounds
+		]
+	];
+}
+
+// ---- Score board ----
+
+void SHudScoreboard::Construct(const FArguments& InArgs)
+{
+	const FHudState* State = InArgs._State;
+	ChildSlot
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+		[
+			MakeText(22, TAttribute<FText>::CreateLambda([State]() { return State->Clock; }))
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 6.f)
+		[
+			MakeText(18, TAttribute<FText>::CreateLambda([State]() { return State->Mode; }))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
+		[
+			MakeRow(State, 0)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
+		[
+			MakeRow(State, 1)
+		]
+	];
+}
+
+TSharedRef<SWidget> SHudScoreboard::MakeRow(const FHudState* State, int32 Row) const
+{
+	constexpr float BarWidth = 200.f;
+	constexpr float BarHeight = 24.f;
+	auto RowColor = [State, Row](float Opacity)
+	{
+		return TAttribute<FSlateColor>::CreateLambda([State, Row, Opacity]()
+		{
+			return FSlateColor((State->Scores[Row].bMine ? HudStyle::Shield : HudStyle::Foe).CopyWithNewOpacity(Opacity));
+		});
+	};
+	return SNew(SHorizontalBox)
+		// Empty until there's an opponent.
+		.Visibility_Lambda([State, Row]() { return State->Scores[Row].bPresent ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+		+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center)
+		[
+			SNew(SImage)
+			.Image(HudStyle::Brush("Arrow"))
+			.ColorAndOpacity(HudStyle::Text)
+			.Visibility_Lambda([State, Row]() { return State->Scores[Row].bMine ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 8.f, 0.f)
+		[
+			SNew(SBox).MinDesiredWidth(18.f).HAlign(HAlign_Right)
+			[
+				MakeText(18, TAttribute<FText>::CreateLambda([State, Row]() { return FText::AsNumber(State->Scores[Row].Kills); }))
+			]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(BarWidth).HeightOverride(BarHeight)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(RowColor(0.3f))
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Left)
+				[
+					SNew(SBox).WidthOverride_Lambda([State, Row]()
+					{
+						return FOptionalSize(BarWidth * FMath::Clamp(float(State->Scores[Row].Kills) / State->KillsToWin, 0.f, 1.f));
+					})
+					[
+						SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(RowColor(0.9f))
+					]
+				]
+			]
+		];
+}

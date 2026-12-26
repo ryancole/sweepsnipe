@@ -1,0 +1,92 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/HudMath.h"
+
+class APlayerController;
+class ASweepSnipeCharacter;
+
+/** Everything the HUD shows, read from the game once a frame. The HUD's widgets only ever look at this. */
+struct FHudState
+{
+	void Update(const APlayerController& PC);
+
+	/** World time, for flashing and fading. */
+	double Time = 0.0;
+
+	/** Controlling a living character. The fields down to Messages only mean anything then. */
+	bool bAlive = false;
+
+	float ShieldFraction = 0.f;
+	bool bShieldFlashing = false;
+
+	int32 MagazineAmmo = 0;
+	int32 MagazineSize = 0;
+	int32 ReserveAmmo = 0;
+	bool bReloading = false;
+	int32 GrenadeCount = 0;
+
+	bool bScoped = false;
+	float Magnification = 1.f;
+	/** Half the angle of the cone unscoped shots leave in. */
+	float SpreadDegrees = 0.f;
+	float FieldOfView = 90.f;
+	/** The aim is on a living opponent, in plain sight and within hitscan range. */
+	bool bOnTarget = false;
+
+	/** Someone else on the motion tracker. */
+	struct FBlip
+	{
+		/** On the tracker's unit disc: +X right, +Y down. */
+		FVector2f Position = FVector2f::ZeroVector;
+		float Opacity = 1.f;
+	};
+	TArray<FBlip> Blips;
+	float TrackerRangeMetres = 0.f;
+
+	// ---- Hits the server confirmed ----
+	double HitTime = -1000.0;
+	bool bHitKilled = false;
+	bool bHitHeadshot = false;
+
+	// ---- Messages: the middle of the screen, alive or not ----
+	FText Message;
+	FText Detail;
+	FText SecondDetail;
+	FLinearColor MessageColor = FLinearColor::White;
+	bool bDead = false;
+
+	// ---- Duel ----
+	bool bDuel = false;
+	FText Clock;
+	FText Mode;
+	int32 KillsToWin = 1;
+
+	/** One player's row on the score board. */
+	struct FScore
+	{
+		int32 Kills = 0;
+		bool bMine = false;
+		bool bPresent = false;
+	};
+	/** The leader first. */
+	FScore Scores[2];
+
+private:
+	void UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character);
+	void UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character);
+	void UpdateDuel(const APlayerController& PC);
+
+	/** Where and when someone was last seen moving fast enough to show. */
+	struct FTrack
+	{
+		TWeakObjectPtr<const AActor> Actor;
+		FVector Location = FVector::ZeroVector;
+		double Time = 0.0;
+	};
+	TArray<FTrack> Tracks;
+	TWeakObjectPtr<const ASweepSnipeCharacter> LastCharacter;
+	SweepSnipe::FShieldFlash ShieldFlash;
+};

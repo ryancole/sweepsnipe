@@ -1,0 +1,34 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+struct FSlateBrush;
+
+/** The in-game HUD's colours and icons. The icons are the SVG files in Content/SweepSnipe/UI. */
+namespace SweepSnipe::HudStyle
+{
+	inline const FLinearColor Text(0.42f, 0.76f, 1.f, 1.f);
+	/** The visor blue most of the HUD is drawn in. */
+	inline const FLinearColor Main(0.16f, 0.52f, 1.f, 0.95f);
+	inline const FLinearColor Shield(0.12f, 0.5f, 1.f, 0.8f);
+	inline const FLinearColor Panel(0.04f, 0.2f, 0.42f, 0.4f);
+	/** Behind text, icons and lines, so they show against a bright sky. */
+	inline const FLinearColor Shadow(0.f, 0.01f, 0.03f, 0.6f);
+	inline const FLinearColor Foe(1.f, 0.06f, 0.04f, 1.f);
+	inline const FLinearColor Friend(1.f, 0.75f, 0.05f, 1.f);
+	inline const FLinearColor Good(0.5f, 1.f, 0.6f, 1.f);
+	/** None left. */
+	inline const FLinearColor Empty(0.35f, 0.38f, 0.42f, 0.5f);
+
+	/** Registers the style with Slate. The game module calls these as it starts and stops. */
+	void Initialize();
+	void Shutdown();
+
+	/** Rifle, Grenade, Cartridge, Arrow or Disc, white to tint; or SelectedBox, a panel outlined in Main. */
+	const FSlateBrush* Brush(FName Name);
+
+	/** Swings between A and B, for warnings. */
+	FLinearColor Flash(double Time, const FLinearColor& A, const FLinearColor& B);
+}

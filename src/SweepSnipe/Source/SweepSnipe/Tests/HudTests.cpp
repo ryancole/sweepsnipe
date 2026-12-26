@@ -1,0 +1,50 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+#include "UI/HudMath.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+using namespace SweepSnipe;
+
+namespace SweepSnipeHudTests
+{
+	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+}
+
+using namespace SweepSnipeHudTests;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMotionTrackerTest, "SweepSnipe.UI.MotionTracker", TestFlags)
+bool FSweepSnipeMotionTrackerTest::RunTest(const FString& Parameters)
+{
+	const FVector Viewer(100.0, 200.0, 300.0);
+	FVector2f Position;
+	TestTrue(TEXT("Ahead is in range"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(500.0, 0.0, 0.0), 1000.f, Position));
+	TestTrue(TEXT("Ahead is up"), Position.Equals(FVector2f(0.f, -0.5f), 1e-4f));
+	TestTrue(TEXT("To the right"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(0.0, 500.0, 0.0), 1000.f, Position) && Position.Equals(FVector2f(0.5f, 0.f), 1e-4f));
+	TestTrue(TEXT("Turns with the view"), FindTrackerPosition(Viewer, 90.f, Viewer + FVector(0.0, 500.0, 0.0), 1000.f, Position) && Position.Equals(FVector2f(0.f, -0.5f), 1e-4f));
+	TestTrue(TEXT("Height is ignored"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(500.0, 0.0, 5000.0), 1000.f, Position) && Position.Equals(FVector2f(0.f, -0.5f), 1e-4f));
+	TestFalse(TEXT("Out of range"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(1001.0, 0.0, 0.0), 1000.f, Position));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeHudReadoutTest, "SweepSnipe.UI.Readouts", TestFlags)
+bool FSweepSnipeHudReadoutTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Clock"), FormatClock(490.9f), FString(TEXT("8:10")));
+	TestEqual(TEXT("Clock pads seconds"), FormatClock(5.f), FString(TEXT("0:05")));
+	TestEqual(TEXT("Clock never goes below zero"), FormatClock(-3.f), FString(TEXT("0:00")));
+	TestEqual(TEXT("A cone as wide as the view reaches its edge"), SpreadRadius(45.f, 90.f, 1000.f), 500.f, 0.01f);
+
+	FShieldFlash Flash;
+	TestFalse(TEXT("Full"), Flash.Update(1.f, 0.25f));
+	TestFalse(TEXT("Damaged but not low"), Flash.Update(0.5f, 0.25f));
+	TestTrue(TEXT("Gone"), Flash.Update(0.f, 0.25f));
+	TestTrue(TEXT("Still gone"), Flash.Update(0.f, 0.25f));
+	TestFalse(TEXT("Refilling"), Flash.Update(0.1f, 0.25f));
+	TestFalse(TEXT("Still refilling, between updates from the server"), Flash.Update(0.1f, 0.25f));
+	TestTrue(TEXT("Hit again"), Flash.Update(0.05f, 0.25f));
+	return true;
+}
+
+#endif

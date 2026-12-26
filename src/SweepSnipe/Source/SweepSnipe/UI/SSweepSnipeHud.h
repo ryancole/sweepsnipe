@@ -3,15 +3,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Widgets/SLeafWidget.h"
+#include "UI/HudState.h"
+#include "Widgets/SCompoundWidget.h"
 
 class APlayerController;
 
 /**
- * The whole HUD in one Slate widget: crosshair, scope overlay, ammo, shield bar and hit markers.
- * Health is never shown.
+ * The in-game HUD. Reads the game into an FHudState once a frame and lays out the parts (HudWidgets.h) that show it:
+ * shield top centre, grenades top left, rifle and ammo top right, motion tracker bottom left, scores bottom right, the
+ * reticle over the whole view and match messages in the middle. Health is never shown.
  */
-class SSweepSnipeHud : public SLeafWidget
+class SSweepSnipeHud : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SSweepSnipeHud) {}
@@ -19,11 +21,11 @@ public:
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
-
-	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
-		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
-	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override { return FVector2D::ZeroVector; }
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
 private:
+	TSharedRef<SWidget> MakeMessages() const;
+
 	TWeakObjectPtr<APlayerController> PlayerController;
+	FHudState State;
 };

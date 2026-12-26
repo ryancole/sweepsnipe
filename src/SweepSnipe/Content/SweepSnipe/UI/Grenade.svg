@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Two of the armour plates with the spiral gap between them, and a collar at each end. -->
+<path fill="#fff" d="M34,5 L94,5 L99,16 L29,16Z"/>
+<path fill="#fff" d="M29,112 L95,112 L89,123 L36,123Z"/>
+<path fill="#fff" d="M27,21 L88,21 C94,54 80,84 59,107 L28,107 C12,97 5,81 5,64 C5,46 13,31 27,21Z"/>
+<path fill="#fff" d="M101,21 C115,31 123,46 123,64 C123,82 114,98 99,107 L73,107 C94,84 104,54 101,21Z"/>
+</svg>
