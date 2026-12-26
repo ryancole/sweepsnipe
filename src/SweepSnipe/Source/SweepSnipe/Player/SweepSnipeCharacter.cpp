@@ -252,8 +252,11 @@ void ASweepSnipeCharacter::PawnClientRestart()
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
-		Subsystem->ClearAllMappings();
-		Subsystem->AddMappingContext(PC->GetInputConfig()->MouseAndKeyboard, 0);
+		// Only once: adding it again on a respawn would ignore keys still held, such as the score screen's, until they're released.
+		if (!Subsystem->HasMappingContext(PC->GetInputConfig()->MouseAndKeyboard))
+		{
+			Subsystem->AddMappingContext(PC->GetInputConfig()->MouseAndKeyboard, 0);
+		}
 	}
 }
 

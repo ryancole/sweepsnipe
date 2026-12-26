@@ -80,7 +80,7 @@ void ASweepSnipeDuelGameMode::OnPlayerJoining(AController& Player)
 		const bool bFirstTaken = GetDuelists().ContainsByPredicate([](const AController* Duelist) { return SlotOf(Duelist) == 0; });
 		State->SetDuelSlot(bFirstTaken ? 1 : 0);
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s joined as slot %d"), *State->GetPlayerName(), State->GetDuelSlot());
-		State->SetScore(0.f);
+		State->ResetScores();
 	}
 }
 
@@ -88,6 +88,7 @@ void ASweepSnipeDuelGameMode::OnPlayerJoined(AController& Player)
 {
 	if (Rules.SetPlayerCount(GetDuelists().Num()))
 	{
+		ResetScores();
 		RespawnDuelists();
 	}
 	PublishState();
@@ -102,6 +103,7 @@ void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 	Super::Logout(Exiting);
 
 	Rules.SetPlayerCount(GetDuelists().Num());
+	ResetScores(); // That ended the match.
 	LastScorerSlot = INDEX_NONE;
 	PublishState();
 }
@@ -129,6 +131,10 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 	const EDuelPhase Before = Rules.GetPhase();
 	if (Rules.Tick(DeltaSeconds))
 	{
+		if (Before == EDuelPhase::MatchOver)
+		{
+			ResetScores();
+		}
 		RespawnDuelists();
 	}
 	if (Rules.GetPhase() != Before)
@@ -141,7 +147,10 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 {
 	if (Rules.GetPhase() == EDuelPhase::WaitingForPlayers)
 	{
-		Super::OnPlayerKilled(Victim, Killer); // Warm-up: just respawn.
+		if (Victim)
+		{
+			RespawnAfterDelay(*Victim); // Warm-up: nothing counts.
+		}
 		return;
 	}
 
@@ -151,6 +160,7 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 	if (Rules.OnKill(KillerSlot, VictimSlot))
 	{
 		LastScorerSlot = KillerSlot;
+		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("Slot %d killed slot %d: %d - %d"), KillerSlot, VictimSlot, Rules.GetScore(0), Rules.GetScore(1));
 		PublishState();
 	}

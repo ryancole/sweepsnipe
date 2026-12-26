@@ -536,3 +536,104 @@ TSharedRef<SWidget> SHudScoreboard::MakeRow(const FHudState* State, int32 Row) c
 			]
 		];
 }
+
+// ---- Score screen ----
+
+#define LOCTEXT_NAMESPACE "SweepSnipeHud"
+
+namespace
+{
+	/** A name and three numbers, in the same columns for the headings and every row. */
+	TSharedRef<SWidget> MakeScoreColumns(const TSharedRef<STextBlock>& Name, const TSharedRef<STextBlock>& Kills, const TSharedRef<STextBlock>& Deaths, const TSharedRef<STextBlock>& Assists)
+	{
+		constexpr float NameWidth = 380.f;
+		constexpr float NumberWidth = 110.f;
+		Name->SetOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+		const TSharedRef<SHorizontalBox> Columns = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(NameWidth)[ Name ]
+			];
+		for (const TSharedRef<STextBlock>& Number : { Kills, Deaths, Assists })
+		{
+			Columns->AddSlot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(NumberWidth).HAlign(HAlign_Center)[ Number ]
+			];
+		}
+		return Columns;
+	}
+}
+
+void SHudScoreScreen::Construct(const FArguments& InArgs)
+{
+	State = InArgs._State;
+	const FHudState* S = State;
+	ChildSlot
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(HudStyle::Shadow.CopyWithNewOpacity(0.8f))
+		]
+		+ SOverlay::Slot().Padding(24.f, 18.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(12.f, 0.f, 12.f, 14.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					MakeText(22, TAttribute<FText>::CreateLambda([S]() { return S->bDuel ? S->Mode : LOCTEXT("Scores", "Scores"); }))
+				]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					MakeText(22, TAttribute<FText>::CreateLambda([S]() { return S->bDuel ? S->Clock : FText::GetEmpty(); }))
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(12.f, 0.f, 12.f, 4.f)
+			[
+				MakeScoreColumns(MakeText(14, LOCTEXT("Player", "Player")), MakeText(14, LOCTEXT("Kills", "Kills")),
+					MakeText(14, LOCTEXT("Deaths", "Deaths")), MakeText(14, LOCTEXT("Assists", "Assists")))
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SAssignNew(Rows, SVerticalBox)
+			]
+		]
+	];
+}
+
+void SHudScoreScreen::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	while (Rows->NumSlots() < State->ScoreLines.Num())
+	{
+		const int32 Row = Rows->NumSlots();
+		Rows->AddSlot().AutoHeight().Padding(0.f, 2.f)[ MakeRow(Row) ];
+	}
+}
+
+TSharedRef<SWidget> SHudScoreScreen::MakeRow(int32 Row) const
+{
+	const FHudState* S = State;
+	auto Line = [S, Row]() { return S->ScoreLines.IsValidIndex(Row) ? S->ScoreLines[Row] : FScoreLine(); };
+	auto Number = [Line](int32 FScoreLine::* Field)
+	{
+		return MakeText(18, TAttribute<FText>::CreateLambda([Line, Field]() { return FText::AsNumber(Line().*Field); }));
+	};
+	return SNew(SOverlay)
+		.Visibility_Lambda([S, Row]() { return S->ScoreLines.IsValidIndex(Row) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		+ SOverlay::Slot()
+		[
+			SNew(SImage).Image(MenuStyle::White())
+			.ColorAndOpacity_Lambda([Line]() { return FSlateColor(Line().bMine ? HudStyle::Shield.CopyWithNewOpacity(0.45f) : HudStyle::Panel); })
+		]
+		+ SOverlay::Slot().Padding(12.f, 5.f)
+		[
+			MakeScoreColumns(MakeText(18, TAttribute<FText>::CreateLambda([Line]() { return FText::FromString(Line().Name); })),
+				Number(&FScoreLine::Kills), Number(&FScoreLine::Deaths), Number(&FScoreLine::Assists))
+		];
+}
+
+#undef LOCTEXT_NAMESPACE

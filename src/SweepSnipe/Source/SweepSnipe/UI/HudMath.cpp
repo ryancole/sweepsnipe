@@ -15,6 +15,22 @@ bool SweepSnipe::FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees
 	return true;
 }
 
+void SweepSnipe::RankScores(TArray<FScoreLine>& Lines)
+{
+	Lines.StableSort([](const FScoreLine& A, const FScoreLine& B)
+	{
+		if (A.Kills != B.Kills)
+		{
+			return A.Kills > B.Kills;
+		}
+		if (A.Deaths != B.Deaths)
+		{
+			return A.Deaths < B.Deaths;
+		}
+		return A.Assists != B.Assists ? A.Assists > B.Assists : A.Name < B.Name;
+	});
+}
+
 FString SweepSnipe::FormatClock(float Seconds)
 {
 	const int32 Whole = FMath::Max(0, FMath::FloorToInt(Seconds));

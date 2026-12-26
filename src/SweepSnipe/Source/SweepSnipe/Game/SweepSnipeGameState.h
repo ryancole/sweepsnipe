@@ -64,7 +64,7 @@ private:
 	int8 LastScorerSlot = INDEX_NONE;
 };
 
-/** A player's duel slot (0 or 1, which also picks the spawn); the score is APlayerState's. */
+/** A player's duel slot (0 or 1, which also picks the spawn), and their kills, deaths and assists. APlayerState's score is the kills. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipePlayerState : public APlayerState
 {
@@ -76,7 +76,26 @@ public:
 	int32 GetDuelSlot() const { return DuelSlot; }
 	void SetDuelSlot(int32 Slot) { DuelSlot = int8(Slot); }
 
+	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
+	int32 GetDeaths() const { return Deaths; }
+	int32 GetAssists() const { return Assists; }
+
+	/** Server: back to no kills, deaths or assists. */
+	void ResetScores();
+
+	/**
+	 * Server: a death for Victim, a kill for Killer unless that's nobody or the victim, and an assist for each of the other
+	 * Attackers. Any of them may be null or have no player state.
+	 */
+	static void CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers);
+
 private:
 	UPROPERTY(Replicated)
 	int8 DuelSlot = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	int32 Deaths = 0;
+
+	UPROPERTY(Replicated)
+	int32 Assists = 0;
 };

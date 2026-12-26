@@ -2,6 +2,7 @@
 
 #include "Game/SweepSnipeGameState.h"
 #include "Engine/World.h"
+#include "GameFramework/Controller.h"
 #include "Net/UnrealNetwork.h"
 
 using namespace SweepSnipe;
@@ -71,4 +72,39 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASweepSnipePlayerState, DuelSlot);
+	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
+	DOREPLIFETIME(ASweepSnipePlayerState, Assists);
+}
+
+void ASweepSnipePlayerState::ResetScores()
+{
+	SetScore(0.f);
+	Deaths = 0;
+	Assists = 0;
+	ForceNetUpdate();
+}
+
+void ASweepSnipePlayerState::CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers)
+{
+	auto StateOf = [](const AController* Player) { return Player ? Player->GetPlayerState<ASweepSnipePlayerState>() : nullptr; };
+	// Player states only replicate about once a second unless told to.
+	if (ASweepSnipePlayerState* State = StateOf(Victim))
+	{
+		++State->Deaths;
+		State->ForceNetUpdate();
+	}
+	if (ASweepSnipePlayerState* State = Killer != Victim ? StateOf(Killer) : nullptr)
+	{
+		State->SetScore(State->GetScore() + 1.f);
+		State->ForceNetUpdate();
+	}
+	for (const AController* Attacker : Attackers)
+	{
+		ASweepSnipePlayerState* State = Attacker != Victim && Attacker != Killer ? StateOf(Attacker) : nullptr;
+		if (State)
+		{
+			++State->Assists;
+			State->ForceNetUpdate();
+		}
+	}
 }

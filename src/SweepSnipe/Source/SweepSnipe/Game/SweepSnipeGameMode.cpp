@@ -4,6 +4,7 @@
 #include "Bot/BotMath.h"
 #include "Bot/BotNavigationSubsystem.h"
 #include "Bot/SweepSnipeBotController.h"
+#include "Combat/VitalsComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
@@ -98,12 +99,33 @@ TArray<AController*> ASweepSnipeGameMode::GetPlayers() const
 
 void ASweepSnipeGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer)
 {
-	if (!Victim)
+	if (Victim)
 	{
-		return;
+		CountKill(*Victim, Killer);
+		RespawnAfterDelay(*Victim);
 	}
-	TWeakObjectPtr<ASweepSnipeCharacter> WeakVictim(Victim);
-	TWeakObjectPtr<AController> WeakController(Victim->GetController());
+}
+
+void ASweepSnipeGameMode::CountKill(const ASweepSnipeCharacter& Victim, const AController* Killer)
+{
+	ASweepSnipePlayerState::CountKill(Victim.GetController(), Killer, Victim.GetVitals()->GetAttackers());
+}
+
+void ASweepSnipeGameMode::ResetScores()
+{
+	for (const AController* Player : GetPlayers())
+	{
+		if (ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>())
+		{
+			State->ResetScores();
+		}
+	}
+}
+
+void ASweepSnipeGameMode::RespawnAfterDelay(ASweepSnipeCharacter& Victim)
+{
+	TWeakObjectPtr<ASweepSnipeCharacter> WeakVictim(&Victim);
+	TWeakObjectPtr<AController> WeakController(Victim.GetController());
 	FTimerHandle Handle;
 	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, WeakVictim, WeakController]()
 	{

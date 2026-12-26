@@ -34,6 +34,7 @@ void USweepSnipeInput::Build()
 	Reload = MakeAction(this, TEXT("IA_Reload"), EInputActionValueType::Boolean);
 	Grenade = MakeAction(this, TEXT("IA_Grenade"), EInputActionValueType::Boolean);
 	Menu = MakeAction(this, TEXT("IA_Menu"), EInputActionValueType::Boolean);
+	Scores = MakeAction(this, TEXT("IA_Scores"), EInputActionValueType::Boolean);
 
 	UInputMappingContext* Context = NewObject<UInputMappingContext>(this, TEXT("IMC_MouseAndKeyboard"));
 	MouseAndKeyboard = Context;
@@ -60,4 +61,5 @@ void USweepSnipeInput::Build()
 	Context->MapKey(Grenade, EKeys::E);
 	Context->MapKey(Menu, EKeys::Escape);
 	Context->MapKey(Menu, EKeys::F10); // Escape ends Play In Editor.
+	Context->MapKey(Scores, EKeys::Tab);
 }

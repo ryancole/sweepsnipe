@@ -40,6 +40,7 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 	{
 		return S->bAlive && (!S->bScoped || S->ShieldFraction < 1.f) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
 	});
+	const TAttribute<EVisibility> ScoresVisible = TAttribute<EVisibility>::CreateLambda([S]() { return S->bScoresShown ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
 	constexpr float Edge = 48.f;
 
 	ChildSlot
@@ -91,6 +92,10 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 				[
 					MakeMessages()
 				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					SNew(SHudScoreScreen).State(S).Visibility(ScoresVisible)
+				]
 			]
 		]
 	];
@@ -109,6 +114,7 @@ TSharedRef<SWidget> SSweepSnipeHud::MakeMessages() const
 			.ShadowColorAndOpacity(HudStyle::Shadow);
 	};
 	return SNew(SConstraintCanvas)
+		.Visibility_Lambda([S]() { return S->bScoresShown ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
 		// Above the crosshair, or above the scope's window.
 		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.5f, 0.5f)).Alignment(FVector2D(0.5, 0.0)).AutoSize(true)
 		.Offset(TAttribute<FMargin>::CreateLambda([S]() { return FMargin(0.f, S->IsInScope() ? -350.f : -160.f, 0.f, 0.f); }))

@@ -68,6 +68,9 @@ public:
 	/** Server only: health is not replicated. */
 	float GetHealthServer() const { return State.Health; }
 
+	/** Server: everyone whose damage this target hasn't fully recovered from, first to last. Whoever kills it is among them. */
+	TArray<AController*> GetAttackers() const;
+
 	/** Without a shield, damage goes straight to health and bullets pass through (useful for range targets). */
 	UPROPERTY(EditAnywhere, Category = "Vitals")
 	bool bHasShield = true;
@@ -95,6 +98,7 @@ private:
 	void TickShieldCues(float DeltaTime);
 
 	SweepSnipe::FVitals State;
+	TArray<TWeakObjectPtr<AController>> Attackers;
 	SweepSnipe::FShieldCueTracker ShieldCues;
 
 	UPROPERTY(Replicated)

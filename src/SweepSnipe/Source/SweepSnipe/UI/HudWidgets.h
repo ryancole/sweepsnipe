@@ -7,6 +7,7 @@
 #include "Widgets/SLeafWidget.h"
 
 struct FHudState;
+class SVerticalBox;
 
 /** A part of the HUD drawn by hand. State belongs to SSweepSnipeHud and outlives its parts. */
 class SHudPart : public SLeafWidget
@@ -88,4 +89,23 @@ public:
 
 private:
 	TSharedRef<SWidget> MakeRow(const FHudState* State, int32 Row) const;
+};
+
+/** The score screen: everyone's kills, deaths and assists, best first, with your own row lit. */
+class SHudScoreScreen : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SHudScoreScreen) {}
+		SLATE_ARGUMENT(const FHudState*, State)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	/** Adds rows as players join. Spare ones stay, collapsed. */
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+
+private:
+	TSharedRef<SWidget> MakeRow(int32 Row) const;
+
+	const FHudState* State = nullptr;
+	TSharedPtr<SVerticalBox> Rows;
 };

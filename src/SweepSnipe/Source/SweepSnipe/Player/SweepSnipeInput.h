@@ -32,6 +32,8 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> Grenade;
 	/** Opens the in-match menu. Bound by the player controller, so it works without a pawn. */
 	UPROPERTY() TObjectPtr<UInputAction> Menu;
+	/** Shows the score screen while held. Also bound by the player controller. */
+	UPROPERTY() TObjectPtr<UInputAction> Scores;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> MouseAndKeyboard;
 };

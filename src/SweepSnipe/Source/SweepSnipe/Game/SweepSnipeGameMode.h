@@ -11,7 +11,7 @@ class ASweepSnipeBotController;
 class ASweepSnipeCharacter;
 
 /**
- * The basic rules: spawn, die, respawn. No scoring. Runs on the dedicated server.
+ * The basic rules: spawn, die, respawn. Counts kills, deaths and assists, but nobody wins. Runs on the dedicated server.
  *
  * Every mode builds on this, and gets bots from it. A bot is a player like any other: modes work with GetPlayers() and
  * OnPlayerJoining / OnPlayerJoined / Logout, which cover both, and say with GetMaxPlayers how many fit. A match asks for
@@ -31,7 +31,7 @@ public:
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** A player died. The range respawns them after RespawnSeconds. */
+	/** A player died. Counts it and respawns them after RespawnSeconds. */
 	virtual void OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer);
 
 	/** Everyone in the match, humans and bots. */
@@ -42,6 +42,12 @@ public:
 	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
 
 protected:
+	/** For the score screen: the victim's death, the killer's kill and the assists of anyone else who had hurt them. */
+	static void CountKill(const ASweepSnipeCharacter& Victim, const AController* Killer);
+	/** Everyone back to no kills, deaths or assists. */
+	void ResetScores();
+	void RespawnAfterDelay(ASweepSnipeCharacter& Victim);
+
 	/** A human or bot is about to spawn for the first time. */
 	virtual void OnPlayerJoining(AController& Player) {}
 	/** And has. */

@@ -12,6 +12,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/HudStyle.h"
 #include "Weapons/GrenadeComponent.h"
@@ -93,6 +94,7 @@ void FHudState::Update(const APlayerController& PC)
 		UpdateTracker(PC, *Character);
 	}
 	UpdateDuel(PC);
+	UpdateScoreLines(PC);
 }
 
 void FHudState::UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character)
@@ -172,7 +174,7 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 	}
 
 	FScore Me;
-	Me.Kills = FMath::RoundToInt(Mine->GetScore());
+	Me.Kills = Mine->GetKills();
 	Me.bMine = Me.bPresent = true;
 	FScore Them;
 	for (const APlayerState* Other : State->PlayerArray)
@@ -180,7 +182,7 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 		const ASweepSnipePlayerState* Duelist = Cast<ASweepSnipePlayerState>(Other);
 		if (Duelist && Duelist != Mine && Duelist->GetDuelSlot() != INDEX_NONE)
 		{
-			Them.Kills = FMath::RoundToInt(Duelist->GetScore());
+			Them.Kills = Duelist->GetKills();
 			Them.bPresent = true;
 		}
 	}
@@ -235,6 +237,28 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 	default:
 		break;
 	}
+}
+
+void FHudState::UpdateScoreLines(const APlayerController& PC)
+{
+	const ASweepSnipePlayerController* Controller = Cast<ASweepSnipePlayerController>(&PC);
+	const ASweepSnipeGameState* State = PC.GetWorld()->GetGameState<ASweepSnipeGameState>();
+	bScoresShown = Controller && Controller->AreScoresShown() && State;
+	if (!bScoresShown)
+	{
+		return;
+	}
+	ScoreLines.Reset();
+	for (const APlayerState* Other : State->PlayerArray)
+	{
+		const ASweepSnipePlayerState* Player = Cast<ASweepSnipePlayerState>(Other);
+		// In a duel, someone without a slot is on their way in or out.
+		if (Player && (!State->IsDuel() || Player->GetDuelSlot() != INDEX_NONE))
+		{
+			ScoreLines.Add({ Player->GetPlayerName(), Player->GetKills(), Player->GetDeaths(), Player->GetAssists(), Player == PC.PlayerState });
+		}
+	}
+	RankScores(ScoreLines);
 }
 
 #undef LOCTEXT_NAMESPACE

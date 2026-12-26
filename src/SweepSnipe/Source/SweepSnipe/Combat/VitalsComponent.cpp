@@ -50,7 +50,21 @@ FVitalsParams UVitalsComponent::GetParams() const
 void UVitalsComponent::ResetVitals()
 {
 	State = FVitals::Full(GetParams());
+	Attackers.Reset();
 	PushReplicated();
+}
+
+TArray<AController*> UVitalsComponent::GetAttackers() const
+{
+	TArray<AController*> Result;
+	for (const TWeakObjectPtr<AController>& Attacker : Attackers)
+	{
+		if (Attacker.IsValid())
+		{
+			Result.Add(Attacker.Get());
+		}
+	}
+	return Result;
 }
 
 float UVitalsComponent::GetShieldFraction() const
@@ -66,7 +80,12 @@ void UVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 	{
 		if (!State.IsDead())
 		{
-			State.Regenerate(DeltaTime, GetParams());
+			const FVitalsParams Params = GetParams();
+			State.Regenerate(DeltaTime, Params);
+			if (State.Shield >= Params.MaxShield && State.Health >= Params.MaxHealth)
+			{
+				Attackers.Reset();
+			}
 			PushReplicated();
 		}
 	}
@@ -109,6 +128,10 @@ FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController
 
 void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction)
 {
+	if (Instigator && Outcome.ShieldDamage + Outcome.HealthDamage > 0.f)
+	{
+		Attackers.AddUnique(Instigator);
+	}
 	if (Outcome.bKilled)
 	{
 		DeathBlow.Location = Location;

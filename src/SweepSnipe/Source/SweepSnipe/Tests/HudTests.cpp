@@ -52,4 +52,18 @@ bool FSweepSnipeHudReadoutTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeScoreRankTest, "SweepSnipe.UI.ScoreRank", TestFlags)
+bool FSweepSnipeScoreRankTest::RunTest(const FString& Parameters)
+{
+	TArray<FScoreLine> Lines = { { TEXT("E"), 1, 2, 1 }, { TEXT("D"), 1, 2, 1 }, { TEXT("C"), 1, 2, 3 }, { TEXT("B"), 1, 0, 0 }, { TEXT("A"), 4, 9, 0 } };
+	RankScores(Lines);
+	FString Order;
+	for (const FScoreLine& Line : Lines)
+	{
+		Order += Line.Name;
+	}
+	TestEqual(TEXT("Kills, then deaths, then assists, then name"), Order, FString(TEXT("ABCDE")));
+	return true;
+}
+
 #endif

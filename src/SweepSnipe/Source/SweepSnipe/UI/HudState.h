@@ -81,10 +81,16 @@ struct FHudState
 	/** The leader first. */
 	FScore Scores[2];
 
+	// ---- Score screen ----
+	bool bScoresShown = false;
+	/** Everyone in the match, best first. Only kept up to date while shown. */
+	TArray<SweepSnipe::FScoreLine> ScoreLines;
+
 private:
 	void UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character);
 	void UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character);
 	void UpdateDuel(const APlayerController& PC);
+	void UpdateScoreLines(const APlayerController& PC);
 
 	/** Where and when someone was last seen moving fast enough to show. */
 	struct FTrack

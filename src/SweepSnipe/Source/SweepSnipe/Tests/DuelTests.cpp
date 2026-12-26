@@ -1,9 +1,13 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "Combat/VitalsComponent.h"
 #include "Game/DuelRules.h"
+#include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "Misc/AutomationTest.h"
 #include "Online/JoinCode.h"
+#include "Player/SweepSnipePlayerController.h"
+#include "Tests/TestWorld.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -138,6 +142,46 @@ bool FSweepSnipeDuelLeaveTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Waiting doesn't time out"), Rules.Tick(100.f));
 	TestTrue(TEXT("Rejoin starts a new match"), Rules.SetPlayerCount(2));
 	TestFalse(TEXT("A count change mid-match doesn't restart it"), Rules.SetPlayerCount(2));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeKillCountTest, "SweepSnipe.Game.KillCount", TestFlags)
+bool FSweepSnipeKillCountTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test;
+	AController* Players[3];
+	ASweepSnipePlayerState* States[3];
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		Players[Index] = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		States[Index] = Test.World->SpawnActor<ASweepSnipePlayerState>();
+		Players[Index]->PlayerState = States[Index];
+	}
+	auto Kda = [&States](int32 Index) { return FString::Printf(TEXT("%d/%d/%d"), States[Index]->GetKills(), States[Index]->GetDeaths(), States[Index]->GetAssists()); };
+
+	UVitalsComponent* Vitals = Test.Dummy(FVector::ZeroVector)->FindComponentByClass<UVitalsComponent>();
+	auto Hit = [Vitals](EDamageSection Section, AController* Shooter) { Vitals->ApplyHit(Section, 1.f, Shooter, FVector::ZeroVector, FVector::ForwardVector); };
+	Hit(EDamageSection::Limb, Players[2]);
+	Hit(EDamageSection::Head, Players[1]);
+	TestTrue(TEXT("Both hurt the target"), Vitals->IsDead() && Vitals->GetAttackers() == TArray<AController*>({ Players[2], Players[1] }));
+	ASweepSnipePlayerState::CountKill(Players[0], Players[1], Vitals->GetAttackers());
+	TestEqual(TEXT("Victim"), Kda(0), FString(TEXT("0/1/0")));
+	TestEqual(TEXT("Killer, with no assist for their own kill"), Kda(1), FString(TEXT("1/0/0")));
+	TestEqual(TEXT("Assist"), Kda(2), FString(TEXT("0/0/1")));
+
+	ASweepSnipePlayerState::CountKill(Players[0], Players[0], TArray<AController*>({ Players[0] }));
+	TestEqual(TEXT("Your own doing is only a death"), Kda(0), FString(TEXT("0/2/0")));
+	ASweepSnipePlayerState::CountKill(nullptr, nullptr, {});
+	States[0]->ResetScores();
+	TestEqual(TEXT("Reset"), Kda(0), FString(TEXT("0/0/0")));
+
+	Vitals->ResetVitals();
+	TestTrue(TEXT("A new life forgets"), Vitals->GetAttackers().IsEmpty());
+	Hit(EDamageSection::Limb, Players[2]);
+	Test.Run(1.f);
+	TestEqual(TEXT("Still hurt"), Vitals->GetAttackers().Num(), 1);
+	Test.Run(15.f);
+	TestTrue(TEXT("Full recovery forgets"), Vitals->GetAttackers().IsEmpty());
 	return true;
 }
 

@@ -35,6 +35,9 @@ void ASweepSnipePlayerController::SetupInputComponent()
 	if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent))
 	{
 		Input->BindAction(GetInputConfig()->Menu, ETriggerEvent::Started, this, &ASweepSnipePlayerController::OpenMenu);
+		Input->BindAction(GetInputConfig()->Scores, ETriggerEvent::Started, this, &ASweepSnipePlayerController::ShowScores);
+		Input->BindAction(GetInputConfig()->Scores, ETriggerEvent::Completed, this, &ASweepSnipePlayerController::HideScores);
+		Input->BindAction(GetInputConfig()->Scores, ETriggerEvent::Canceled, this, &ASweepSnipePlayerController::HideScores);
 	}
 }
 
@@ -60,6 +63,7 @@ void ASweepSnipePlayerController::OpenMenu()
 		}));
 	Viewport->AddViewportWidgetContent(Menu.ToSharedRef(), 20); // Over the HUD, under the loading screen.
 
+	HideScores();
 	FlushPressedKeys(); // Or held keys would keep the player walking.
 	SetShowMouseCursor(true);
 	SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Menu).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));

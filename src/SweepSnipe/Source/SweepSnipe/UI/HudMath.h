@@ -25,6 +25,19 @@ namespace SweepSnipe
 	/** Radius on screen (pixels from the middle) of a cone SpreadDegrees off the aim, for a view this wide. */
 	SWEEPSNIPE_API float SpreadRadius(float SpreadDegrees, float HorizontalFovDegrees, float ScreenWidth);
 
+	/** One player on the score screen. */
+	struct FScoreLine
+	{
+		FString Name;
+		int32 Kills = 0;
+		int32 Deaths = 0;
+		int32 Assists = 0;
+		bool bMine = false;
+	};
+
+	/** Best first: most kills, then fewest deaths, then most assists, then by name. */
+	SWEEPSNIPE_API void RankScores(TArray<FScoreLine>& Lines);
+
 	/** Says when the shield bar flashes: while the shield is below LowFraction and not refilling, as the warning sound does. */
 	struct SWEEPSNIPE_API FShieldFlash
 	{
