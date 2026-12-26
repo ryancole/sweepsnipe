@@ -59,6 +59,11 @@ namespace
 	}
 }
 
+FString FBotOptions::ToUrlOptions() const
+{
+	return Count > 0 ? FString::Printf(TEXT("Bots=%d?BotDifficulty=%s"), Count, *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(Difficulty))) : FString();
+}
+
 bool USweepSnipeTravelSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	const UGameInstance* GameInstance = Cast<UGameInstance>(Outer);
@@ -103,26 +108,26 @@ void USweepSnipeTravelSubsystem::Deinitialize()
 // ---------------------------------------------------------------------------------------------------------------------
 // Travel
 
-void USweepSnipeTravelSubsystem::PlayOffline(const FSoftObjectPath& Map)
+void USweepSnipeTravelSubsystem::PlayOffline(const FSoftObjectPath& Map, const FBotOptions& Bots)
 {
 	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("Loading", "Loading"));
 	bAwaitingMap = true;
-	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName());
+	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName(), true, Bots.ToUrlOptions());
 }
 
-void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, bool bThroughSteam)
+void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, bool bThroughSteam, const FBotOptions& Bots)
 {
 	bAwaitingMap = true;
 	if (!bThroughSteam)
 	{
-		OpenListenServer(Map);
+		OpenListenServer(Map, Bots);
 		return;
 	}
 	// The lobby comes first; it opens to others once the level is up (UpdateHostInfo).
 	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("CreatingMatch", "Creating a Steam match"));
 	bSteamPending = true;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> WeakThis(this);
-	Steam->Create([WeakThis, Map](const FText& Error)
+	Steam->Create([WeakThis, Map, Bots](const FText& Error)
 	{
 		if (!WeakThis.IsValid())
 		{
@@ -135,14 +140,14 @@ void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, bool bThroughS
 		}
 		WeakThis->bSteamPending = false;
 		WeakThis->UseSteamNetDriver(true);
-		WeakThis->OpenListenServer(Map);
+		WeakThis->OpenListenServer(Map, Bots);
 	});
 }
 
-void USweepSnipeTravelSubsystem::OpenListenServer(const FSoftObjectPath& Map)
+void USweepSnipeTravelSubsystem::OpenListenServer(const FSoftObjectPath& Map, const FBotOptions& Bots)
 {
 	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("Loading", "Loading"));
-	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName(), true, TEXT("listen"));
+	UGameplayStatics::OpenLevel(GetWorld(), Map.GetLongPackageFName(), true, Bots.Count > 0 ? TEXT("listen?") + Bots.ToUrlOptions() : FString(TEXT("listen")));
 }
 
 bool USweepSnipeTravelSubsystem::Join(const FString& CodeOrAddress, FText& OutError)

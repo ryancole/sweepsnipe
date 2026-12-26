@@ -25,6 +25,10 @@
     A 1v1 duel on the Basin map (or /Game/Maps/Drydock, /Game/Maps/Farfield).
 
 .EXAMPLE
+    .\scripts\launch.ps1 -Duel -Bots 1 -BotDifficulty Hard
+    A duel against a bot: one client. A second one would take the bot's place.
+
+.EXAMPLE
     .\scripts\launch.ps1 -Menu
     The game as a player starts it: one client at the main menu and no server. -Clients 2 opens two, to host and join.
 #>
@@ -46,8 +50,15 @@ param(
     # Build SweepSnipeEditor Win64 Development before launching (the editor must be closed).
     [switch] $Build,
 
-    # Play a duel: the duel map and two clients, unless -Map or -Clients say otherwise.
+    # Play a duel: the duel map and two clients, unless -Map or -Clients say otherwise. One client with -Bots.
     [switch] $Duel,
+
+    # Bots the server keeps in the match, as far as there's room.
+    [ValidateRange(0, 32)]
+    [int] $Bots = 0,
+
+    [ValidateSet('Easy', 'Normal', 'Hard')]
+    [string] $BotDifficulty = 'Normal',
 
     # Start clients at the main menu, with no server.
     [switch] $Menu,
@@ -60,8 +71,9 @@ $ErrorActionPreference = 'Stop'
 
 if ($Duel) {
     if (-not $PSBoundParameters.ContainsKey('Map')) { $Map = '/Game/Maps/Duel' }
-    if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = 2 }
+    if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = if ($Bots -gt 0) { 1 } else { 2 } }
 }
+if ($Bots -gt 0) { $Map += "?Bots=$Bots`?BotDifficulty=$BotDifficulty" }
 
 $ProjectFile = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe\SweepSnipe.uproject')).Path
 

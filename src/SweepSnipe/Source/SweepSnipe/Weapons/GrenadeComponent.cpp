@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
@@ -112,7 +113,10 @@ void UGrenadeComponent::PressThrow()
 	{
 		Rifle->LeaveScope();
 	}
-	ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().GrenadeThrowSound);
+	if (SweepSnipe::IsLocalHuman(GetOwner()))
+	{
+		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().GrenadeThrowSound);
+	}
 	Server_Throw();
 }
 
@@ -189,7 +193,10 @@ void UGrenadeComponent::PickUp()
 
 void UGrenadeComponent::Client_PickedUp_Implementation()
 {
-	ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().GrenadePickupSound);
+	if (SweepSnipe::IsLocalHuman(GetOwner())) // A bot's client calls run on the server.
+	{
+		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().GrenadePickupSound);
+	}
 }
 
 void UGrenadeComponent::ConfirmHit(bool bKilled)

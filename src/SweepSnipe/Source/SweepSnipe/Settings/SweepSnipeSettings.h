@@ -53,6 +53,54 @@ struct FDamageSectionDef
 	float Radius = 10.f;
 };
 
+/** How well a bot plays. */
+UENUM(BlueprintType)
+enum class EBotDifficulty : uint8
+{
+	Easy,
+	Normal,
+	Hard,
+};
+
+/** What makes one bot better than another. Angles are as seen unscoped; zooming in makes them that many times smaller. */
+USTRUCT(BlueprintType)
+struct FBotSkill
+{
+	GENERATED_BODY()
+
+	/** To notice someone who comes into view nearby. Longer the further away they are. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
+	float ReactionSeconds = 0.35f;
+
+	/** Spent lining up each shot, give or take. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
+	float AimSeconds = 0.5f;
+
+	/** How far off its aim usually is. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "deg"))
+	float AimErrorDegrees = 1.2f;
+
+	/** How far it drags the reticle in the one simulation tick a shot sweeps over. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "deg"))
+	float SweepDegrees = 3.f;
+
+	/** How far off it is in pressing the trigger as the reticle crosses the target. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
+	float TimingErrorSeconds = 0.012f;
+
+	/** Its view turns no faster than this. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "1", Units = "deg/s"))
+	float TurnDegreesPerSecond = 400.f;
+
+	/** It aims by where a target was this long ago and how it was moving, so changing direction throws it off. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
+	float TrackingLagSeconds = 0.13f;
+
+	/** Of throwing a grenade when it thinks of it and someone is in range. */
+	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", ClampMax = "1"))
+	float GrenadeChance = 0.4f;
+};
+
 /** A level the main menu offers. */
 USTRUCT(BlueprintType)
 struct FPlayableMap
@@ -383,6 +431,34 @@ public:
 	/** How long the result shows before a new match starts. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelMatchOverSeconds = 8.f;
+
+	// ---- Bots ----
+	// Initial values, to tune by play.
+
+	/** The most bots a mode without a player limit takes. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bots", meta = (ClampMin = "0", ClampMax = "32"))
+	int32 MaxBots = 8;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Bots")
+	FBotSkill EasyBot;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Bots")
+	FBotSkill NormalBot;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Bots")
+	FBotSkill HardBot;
+
+	/** What bots are called, in turn. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bots")
+	TArray<FString> BotNames;
+
+	/** Where a level has fewer player starts than players, bots start on open ground at least this far from anyone. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bots", meta = (ClampMin = "0", Units = "m"))
+	float BotSpawnMinMetres = 40.f;
+
+	/** And at most this far from a player start. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bots", meta = (ClampMin = "0", Units = "m"))
+	float BotSpawnMaxMetres = 120.f;
 
 	// ---- Motion tracker ----
 	// The HUD's radar. Everyone has one, so moving fast near an opponent gives you away. Initial values, to tune by play.
@@ -751,6 +827,11 @@ public:
 	float DebugDrawSeconds = 6.f;
 
 	// ---- Derived values ----
+
+	const FBotSkill& GetBotSkill(EBotDifficulty Difficulty) const
+	{
+		return Difficulty == EBotDifficulty::Easy ? EasyBot : Difficulty == EBotDifficulty::Hard ? HardBot : NormalBot;
+	}
 
 	float WuToCm(float Wu) const { return Wu * CmPerWorldUnit; }
 	float CmToWu(float Cm) const { return Cm / CmPerWorldUnit; }

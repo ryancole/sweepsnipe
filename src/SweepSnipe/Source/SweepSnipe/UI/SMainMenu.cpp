@@ -23,6 +23,9 @@ namespace
 	// The last address joined, remembered per user.
 	const TCHAR* ConfigSection = TEXT("SweepSnipe.Menu");
 	const TCHAR* LastAddressKey = TEXT("LastJoinAddress");
+
+	/** The practice page steps through none to this many. */
+	constexpr int32 MaxPracticeBots = 4;
 }
 
 void SMainMenu::Construct(const FArguments& InArgs)
@@ -92,7 +95,8 @@ void SMainMenu::ShowPage(EPage NewPage)
 	{
 	case EPage::Root:
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
-		AddButton(LOCTEXT("Practice", "Practice"), LOCTEXT("PracticeDetail", "The shooting range, on your own"), [this]() { ShowPage(EPage::Practice); });
+		AddButton(LOCTEXT("Practice", "Practice"), LOCTEXT("PracticeDetail", "The shooting range"), [this]() { ShowPage(EPage::Practice); });
+		AddButton(LOCTEXT("PlayBot", "Duel a bot"), LOCTEXT("PlayBotDetail", "Pick a map and a difficulty"), [this]() { ShowPage(EPage::Bot); });
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and wait for an opponent"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code or an address"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
@@ -100,12 +104,23 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	case EPage::Practice:
 		Heading = LOCTEXT("PracticeHeading", "Practice");
-		AddMapButtons(false, [this](const FSoftObjectPath& Map) { Travel->PlayOffline(Map); });
+		AddMapButtons(false, [this](const FSoftObjectPath& Map) { Travel->PlayOffline(Map, { PracticeBots, BotDifficulty }); });
+		AddButton(
+			TAttribute<FText>::CreateLambda([this]() { return PracticeBots > 0 ? FText::Format(LOCTEXT("PracticeBots", "Bots: {0}"), PracticeBots) : LOCTEXT("NoPracticeBots", "Bots: none"); }),
+			LOCTEXT("PracticeBotsDetail", "Opponents who shoot back"),
+			[this]() { PracticeBots = (PracticeBots + 1) % (MaxPracticeBots + 1); });
+		AddDifficultyButton();
+		break;
+
+	case EPage::Bot:
+		Heading = LOCTEXT("BotHeading", "Duel a bot");
+		AddMapButtons(true, [this](const FSoftObjectPath& Map) { Travel->PlayOffline(Map, { 1, BotDifficulty }); });
+		AddDifficultyButton();
 		break;
 
 	case EPage::Host:
 		Heading = LOCTEXT("HostHeading", "Host a duel");
-		AddMapButtons(true, [this](const FSoftObjectPath& Map) { Travel->Host(Map, IsHostingOnSteam()); });
+		AddMapButtons(true, [this](const FSoftObjectPath& Map) { Travel->Host(Map, IsHostingOnSteam(), { bBotWhileWaiting ? 1 : 0, BotDifficulty }); });
 		AddButton(
 			TAttribute<FText>::CreateLambda([this]() { return IsHostingOnSteam() ? LOCTEXT("OnSteam", "Open to: Steam") : LOCTEXT("OnNetwork", "Open to: local network"); }),
 			TAttribute<FText>::CreateLambda([this]()
@@ -115,6 +130,10 @@ void SMainMenu::ShowPage(EPage NewPage)
 					: LOCTEXT("NoSteamDetail", "Start Steam to invite friends");
 			}),
 			[this]() { bPreferSteam = !IsHostingOnSteam(); });
+		AddButton(
+			TAttribute<FText>::CreateLambda([this]() { return bBotWhileWaiting ? LOCTEXT("BotWhileWaiting", "While waiting: duel a bot") : LOCTEXT("AloneWhileWaiting", "While waiting: warm up alone"); }),
+			LOCTEXT("WhileWaitingDetail", "A bot leaves when your opponent joins"),
+			[this]() { bBotWhileWaiting = !bBotWhileWaiting; });
 		break;
 
 	case EPage::Join:
@@ -185,6 +204,22 @@ void SMainMenu::AddMapButtons(bool bDuel, TFunction<void(const FSoftObjectPath&)
 			AddButton(Map.DisplayName, Map.Description, [Action, Path = Map.Map]() { Action(Path); });
 		}
 	}
+}
+
+void SMainMenu::AddDifficultyButton()
+{
+	AddButton(
+		TAttribute<FText>::CreateLambda([this]()
+		{
+			switch (BotDifficulty)
+			{
+			case EBotDifficulty::Easy: return LOCTEXT("Easy", "Difficulty: easy");
+			case EBotDifficulty::Hard: return LOCTEXT("Hard", "Difficulty: hard");
+			default: return LOCTEXT("Normal", "Difficulty: normal");
+			}
+		}),
+		FText::GetEmpty(),
+		[this]() { BotDifficulty = EBotDifficulty((int32(BotDifficulty) + 1) % (int32(EBotDifficulty::Hard) + 1)); });
 }
 
 void SMainMenu::JoinTyped()

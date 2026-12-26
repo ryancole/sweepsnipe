@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Settings/SweepSnipeSettings.h"
 #include "UObject/WeakObjectPtr.h"
 #include "Widgets/SCompoundWidget.h"
 
@@ -12,7 +13,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: practice, host a duel, join one, quit. Escape goes back a page, or stops joining. */
+/** The main menu: practice, play a bot, host a duel, join one, quit. Escape goes back a page, or stops joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -33,6 +34,7 @@ private:
 	{
 		Root,
 		Practice,
+		Bot,
 		Host,
 		Join,
 	};
@@ -41,6 +43,8 @@ private:
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	/** A button for each map of one kind. */
 	void AddMapButtons(bool bDuel, TFunction<void(const FSoftObjectPath&)> Action);
+	/** Steps through the difficulties. */
+	void AddDifficultyButton();
 	void JoinTyped();
 	/** Host through Steam rather than by address: the player's choice, if Steam is there. */
 	bool IsHostingOnSteam() const;
@@ -57,4 +61,7 @@ private:
 	mutable FText Message;
 	EPage Page = EPage::Root;
 	bool bPreferSteam = true;
+	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
+	int32 PracticeBots = 0;
+	bool bBotWhileWaiting = false;
 };

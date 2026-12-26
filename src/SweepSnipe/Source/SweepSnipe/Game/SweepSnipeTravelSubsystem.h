@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Settings/SweepSnipeSettings.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "SweepSnipeTravelSubsystem.generated.h"
 
@@ -13,6 +14,16 @@ struct FSteamFriend;
 class SLoadingScreen;
 class UNetDriver;
 struct FWorldContext;
+
+/** The bots a match starts with. */
+struct FBotOptions
+{
+	int32 Count = 0;
+	EBotDifficulty Difficulty = EBotDifficulty::Normal;
+
+	/** As travel options, without the leading question mark. Empty for none. */
+	FString ToUrlOptions() const;
+};
 
 /**
  * Moves this client between the main menu and matches, and covers every map change with the loading screen.
@@ -37,11 +48,11 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Play a level on this machine, alone. */
-	void PlayOffline(const FSoftObjectPath& Map);
+	/** Play a level on this machine, alone or against bots. */
+	void PlayOffline(const FSoftObjectPath& Map, const FBotOptions& Bots = FBotOptions());
 
-	/** Play a level on this machine and let others join, through Steam or by address. */
-	void Host(const FSoftObjectPath& Map, bool bThroughSteam);
+	/** Play a level on this machine and let others join, through Steam or by address. Bots make way for them. */
+	void Host(const FSoftObjectPath& Map, bool bThroughSteam, const FBotOptions& Bots = FBotOptions());
 
 	/** Join by join code or server address. Returns false, saying why, if the input can't be either. */
 	bool Join(const FString& CodeOrAddress, FText& OutError);
@@ -93,7 +104,7 @@ private:
 	bool IsConnecting() const;
 	bool HasPendingNetGame() const;
 
-	void OpenListenServer(const FSoftObjectPath& Map);
+	void OpenListenServer(const FSoftObjectPath& Map, const FBotOptions& Bots);
 	void ConnectTo(const FString& Url);
 	/** A Steam step failed before any travel started: back to where we were. */
 	void AbortSteam(const FText& Error);

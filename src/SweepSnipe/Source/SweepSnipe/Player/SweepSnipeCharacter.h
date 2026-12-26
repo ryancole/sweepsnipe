@@ -53,6 +53,9 @@ public:
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
+	/** The middle of the head as shots hit it, in the world. */
+	FVector GetHeadCenter() const;
+
 	USniperRifleComponent* GetRifle() const { return Rifle; }
 	UGrenadeComponent* GetGrenades() const { return Grenades; }
 	UVitalsComponent* GetVitals() const { return Vitals; }

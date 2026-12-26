@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFootstep, Log, All);
@@ -111,8 +112,7 @@ void UFootstepComponent::PlayStep(const FVector& Location, float Volume)
 		return;
 	}
 	LastStepTime = Now;
-	const APawn* Pawn = Cast<APawn>(GetOwner());
-	if (Pawn && Pawn->IsLocallyControlled())
+	if (SweepSnipe::IsLocalHuman(GetOwner()))
 	{
 		Volume *= Settings.FootstepOwnVolume;
 	}

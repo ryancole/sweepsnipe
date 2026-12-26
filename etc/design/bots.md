@@ -1,0 +1,36 @@
+# Bots
+
+A bot is a player whose decisions are made on the server. It has a player state, a slot and a score like anyone else, and it works the same character through the same calls a human's keys make: walk, turn the view, trigger, zoom, reload, grenade. The rules, damage and hit detection don't know the difference, and neither do clients.
+
+## Using them
+
+- **Menu:** *Duel a bot* picks a map and difficulty. *Practice* can add up to four. *Host a duel* can have one to fight while waiting for an opponent.
+- **Server:** `?Bots=1?BotDifficulty=Hard` after the map, or `scripts/launch.ps1 -Duel -Bots 1 -BotDifficulty Hard`.
+- **While playing,** where the match runs: `ss.Bots <count> [Easy|Normal|Hard]`. `LogSweepSnipeBot Verbose` logs what they see and shoot at.
+
+## Rules
+
+- **The number asked for is kept, as far as there's room.** Humans come first: one joining a full duel takes a bot's place, which starts a new match. When a human leaves, a bot comes back.
+- **Every mode has them.** `ASweepSnipeGameMode` adds and removes them. A new mode works with `GetPlayers()` and overrides `OnPlayerJoining`, `OnPlayerJoined`, `Logout` and `GetMaxPlayers`; iterating player controllers would miss bots.
+- **They only know what a player there could:** what's in their field of view (narrower when scoped) and not behind cover or grenade smoke, gunfire, roughly where from, and their motion tracker.
+- **No aim help.** They miss for the same reasons people do.
+
+## How they shoot
+
+They sweep. The aim settles beside the head, then drags across it at a steady rate with the trigger pressed on the way, so the shot's tick covers the target; [the simulation](sweep-sniping.md) does the rest. If only the body shows, they sweep that. `FBotSkill` holds what separates the difficulties, as config (`USweepSnipeSettings`, category *Bots*): reaction time, time to line up, aim error, sweep speed, trigger timing, turning speed, tracking lag and use of grenades. Angles shrink with zoom, as mouse movement does.
+
+**Tracking lag** is what makes dodging work: a bot leads a target by where it was a moment ago and how it was moving, so changing direction throws it off.
+
+Bot against bot in the Arena, a kill takes about 9 shots on easy, 3.5 on normal and 2 on hard. Normal has been played and feels right; easy and hard are initial values, to tune by play. Below 30 frames per second on the machine running the match, bots miss much more, because several simulation ticks then share a frame.
+
+## How they move
+
+They patrol toward the other player starts, investigate the last sign of someone, strafe (sometimes crouching or jumping) in a fight, take cover while the shield is low, run from grenades and pick them up.
+
+Maps hold no navigation data. The first bot has it built from the level's collision (`UBotNavigationSubsystem`), in about a second, so new maps need nothing. It covers walking only: bots don't plan jumps or drops, but if stuck they take a run at the obstacle and jump. The rim of Farfield's dish still stops them now and then.
+
+A level with fewer player starts than players, like the range, starts bots on open ground, 40 m or more from everyone.
+
+## For code that plays sounds or draws for "the local player"
+
+On the server `IsLocallyControlled()` is true of every bot. Use `SweepSnipe::IsLocalHuman()` for anything only the person at this machine should see or hear.

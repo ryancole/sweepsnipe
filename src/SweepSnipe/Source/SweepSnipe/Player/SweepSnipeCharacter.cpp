@@ -27,6 +27,7 @@
 #include "Player/BodyMeshComponent.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/SweepSnipeInput.h"
+#include "Player/LocalPlayer.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Player/ThrowAnimation.h"
 #include "Player/ViewArmComponent.h"
@@ -320,7 +321,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
 	UpdateDuck(DeltaSeconds);
-	if (IsLocallyControlled())
+	if (SweepSnipe::IsLocalHuman(this))
 	{
 		UpdateCamera(DeltaSeconds);
 	}
@@ -350,6 +351,11 @@ void ASweepSnipeCharacter::UpdateDuck(float DeltaSeconds)
 	Ease(BodyDuck, bIsCrouched ? Shortfall(BodyMesh->GetHeadCenter(), CrouchedBodyHeight, HeadRadiusCm) : 0.f);
 }
 
+FVector ASweepSnipeCharacter::GetHeadCenter() const
+{
+	return CastChecked<UBodyMeshComponent>(GetMesh())->GetHeadCenter();
+}
+
 FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 {
 	return GetActorLocation() + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset - EyeDuck);
@@ -358,7 +364,7 @@ FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 void ASweepSnipeCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
-	if (Vitals->IsDead() && IsLocallyControlled() && DeathCamera.Update(*GetWorld(), DeltaTime, OutResult.Location, OutResult.Rotation))
+	if (Vitals->IsDead() && SweepSnipe::IsLocalHuman(this) && DeathCamera.Update(*GetWorld(), DeltaTime, OutResult.Location, OutResult.Rotation))
 	{
 		const APlayerController* PC = Cast<APlayerController>(GetController());
 		if (PC && PC->PlayerCameraManager)
@@ -419,7 +425,7 @@ void ASweepSnipeCharacter::UpdateBody(float DeltaSeconds)
 void ASweepSnipeCharacter::StartReload()
 {
 	ReloadStartTime = GetWorld()->GetTimeSeconds();
-	if (!IsLocallyControlled()) // The owner hears theirs 2D.
+	if (!SweepSnipe::IsLocalHuman(this)) // The owner hears theirs 2D.
 	{
 		ReloadAudio = ShotAudio::PlayAttached(USweepSnipeSettings::Get().ReloadSound, WorldRifle);
 	}
@@ -472,7 +478,7 @@ void ASweepSnipeCharacter::UpdateRifle()
 	SplitWorldRifle(bReloading || BoltCycleStartTime >= 0.0);
 	WorldBolt->SetRelativeTransform(Pose.Bolt);
 	WorldMagazine->SetRelativeTransform(Pose.Magazine);
-	if (IsLocallyControlled())
+	if (SweepSnipe::IsLocalHuman(this))
 	{
 		UpdateViewRifle(Pose);
 	}
@@ -545,7 +551,7 @@ void ASweepSnipeCharacter::EjectCasing()
 		return;
 	}
 	FTransform Port;
-	if (IsLocallyControlled() && !Rifle->IsScoped())
+	if (SweepSnipe::IsLocalHuman(this) && !Rifle->IsScoped())
 	{
 		// The view rifle is drawn with its own field of view and scale. Start the casing, an ordinary object in the world,
 		// where the port appears on screen.
@@ -577,7 +583,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 		// The ragdoll takes over from the body, which hides until the respawn.
 		const FDeathBlow& Blow = Vitals->GetDeathBlow();
 		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);
-		if (IsLocallyControlled())
+		if (SweepSnipe::IsLocalHuman(this))
 		{
 			const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
 			const bool bShowKiller = State && State->IsDuel() && USweepSnipeSettings::Get().bDeathCameraShowsKillerInDuel && Blow.Killer != this;

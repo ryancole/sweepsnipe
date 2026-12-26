@@ -14,6 +14,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
 #include "Weapons/GrenadeComponent.h"
@@ -97,6 +98,14 @@ bool USniperRifleComponent::IsLocallyControlled() const
 	return Pawn && Pawn->IsLocallyControlled();
 }
 
+void USniperRifleComponent::PlayOwnSound(const FSoftObjectPath& Sound) const
+{
+	if (SweepSnipe::IsLocalHuman(GetOwner()))
+	{
+		ShotAudio::Play2D(GetWorld(), Sound);
+	}
+}
+
 bool USniperRifleComponent::IsThrowingGrenade() const
 {
 	return Grenades && Grenades->IsThrowing();
@@ -144,7 +153,7 @@ void USniperRifleComponent::RequestReload()
 	ReloadRequestTime = GetWorld()->GetTimeSeconds();
 	ZoomIndex = 0;
 	Server_Reload();
-	ShotAudio::Play2D(GetWorld(), Settings.ReloadSound);
+	PlayOwnSound(Settings.ReloadSound);
 	OnReloadStarted.Broadcast();
 }
 
@@ -158,7 +167,7 @@ void USniperRifleComponent::CycleZoom()
 	const int32 Levels = Settings.ZoomLevels.Num();
 	ZoomIndex = uint8((ZoomIndex + 1) % (Levels + 1));
 	Server_SetZoom(ZoomIndex);
-	ShotAudio::Play2D(GetWorld(), ZoomIndex > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);
+	PlayOwnSound(ZoomIndex > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);
 }
 
 void USniperRifleComponent::LeaveScope()
@@ -167,7 +176,7 @@ void USniperRifleComponent::LeaveScope()
 	{
 		ZoomIndex = 0;
 		Server_SetZoom(0);
-		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().ZoomOutSound);
+		PlayOwnSound(USweepSnipeSettings::Get().ZoomOutSound);
 	}
 }
 
@@ -241,7 +250,7 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 	else if (MagazineAmmo <= 0 && !IsReloading() && !IsThrowingGrenade())
 	{
 		TriggerQueuedTick = INDEX_NONE; // Empty: just a click until the player reloads.
-		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().DryFireSound);
+		PlayOwnSound(USweepSnipeSettings::Get().DryFireSound);
 	}
 	else if (SimTick.Index - TriggerQueuedTick > TriggerBufferTicks)
 	{
@@ -253,6 +262,12 @@ bool USniperRifleComponent::CanFireOnTick(int64 TickIndex) const
 {
 	return MagazineAmmo > 0 && !IsReloading() && !IsThrowingGrenade() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
 		&& ASweepSnipeGameState::IsCombatAllowed(GetWorld());
+}
+
+bool USniperRifleComponent::IsReadyToFire() const
+{
+	const USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>();
+	return Sim && CanFireOnTick(Sim->GetTickIndex() + 1);
 }
 
 FSweepSurface USniperRifleComponent::BuildSurface(const FShotRequest& Request, bool bScoped) const
@@ -283,10 +298,7 @@ void USniperRifleComponent::StartActionCycle()
 	FTimerHandle Handle;
 	GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
-		if (IsLocallyControlled())
-		{
-			ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().CycleSound);
-		}
+		PlayOwnSound(USweepSnipeSettings::Get().CycleSound);
 		OnActionCycled.Broadcast();
 	}), FMath::Max(USweepSnipeSettings::Get().CycleDelaySeconds, 0.01f), false);
 }
@@ -311,15 +323,18 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 		Request.ClientServerTime = GameState->GetServerWorldTimeSeconds();
 	}
 
-	// Shown at once on the shooter's screen: muzzle flash and tracer.
-	const FSweepSurface Surface = BuildSurface(Request, IsScoped());
-	if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
+	// Shown at once on the shooter's screen: muzzle flash and tracer. A bot has none; a host sees its shots like any other's.
+	if (SweepSnipe::IsLocalHuman(GetOwner()))
 	{
-		Sim->FireCosmeticShot(GetOwner(), Surface, true);
+		const FSweepSurface Surface = BuildSurface(Request, IsScoped());
+		if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
+		{
+			Sim->FireCosmeticShot(GetOwner(), Surface, true);
+		}
+		ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
+		PlayOwnSound(NextFireSound());
+		StartActionCycle();
 	}
-	ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
-	ShotAudio::Play2D(GetWorld(), NextFireSound());
-	StartActionCycle();
 
 	Server_Fire(Request);
 
@@ -571,7 +586,7 @@ void USniperRifleComponent::Client_ShotResult_Implementation(const FShotResult& 
 void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCosmetic& Cosmetic)
 {
 	UWorld* World = GetWorld();
-	if (World->GetNetMode() == NM_DedicatedServer || IsLocallyControlled() || Cosmetic.Path.Num() == 0)
+	if (World->GetNetMode() == NM_DedicatedServer || SweepSnipe::IsLocalHuman(GetOwner()) || Cosmetic.Path.Num() == 0)
 	{
 		return; // The shooter already drew their own.
 	}

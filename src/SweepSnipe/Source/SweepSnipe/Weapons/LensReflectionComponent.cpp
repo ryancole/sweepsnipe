@@ -6,6 +6,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 
 const FName ULensReflectionComponent::LensSlotName(TEXT("Lens"));
@@ -35,8 +36,7 @@ void ULensReflectionComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	const APawn* Pawn = Cast<APawn>(GetOwner());
-	if (!Pawn || !Pawn->IsLocallyControlled() || GetNetMode() == NM_DedicatedServer)
+	if (!SweepSnipe::IsLocalHuman(GetOwner()) || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}

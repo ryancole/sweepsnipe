@@ -76,6 +76,9 @@ public:
 	/** Server: remove every grenade without exploding it, such as between rounds. */
 	static void RemoveAll(UWorld& World);
 
+	/** Server: whether an explosion's smoke hides one point from another, for bots, who can't see it. */
+	static bool IsSmokeBetween(const UWorld& World, const FVector& From, const FVector& To);
+
 	/** For the mesh to be the size grenades are. */
 	static float GetMeshScale();
 

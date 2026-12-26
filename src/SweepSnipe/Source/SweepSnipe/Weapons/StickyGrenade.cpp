@@ -18,6 +18,7 @@
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 
@@ -142,10 +143,24 @@ bool AStickyGrenade::SweepWorld(const UWorld& World, const FVector& From, const 
 	return true;
 }
 
+bool AStickyGrenade::IsSmokeBetween(const UWorld& World, const FVector& From, const FVector& To)
+{
+	// The cloud fills the kill radius, but its edge is thin.
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const double Radius = 0.8 * Settings.WuToCm(Settings.GrenadeKillRadiusWU);
+	for (TActorIterator<AStickyGrenade> It(&World); It; ++It)
+	{
+		if (It->State.Phase == EGrenadePhase::Exploded && FMath::PointDistToSegmentSquared(It->Body.Position, From, To) < Radius * Radius)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool AStickyGrenade::IsLocalPlayer(const AActor* Actor) const
 {
-	const APawn* Pawn = Cast<APawn>(Actor);
-	return Pawn && Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled();
+	return SweepSnipe::IsLocalHuman(Actor);
 }
 
 void AStickyGrenade::BeginPlay()
@@ -380,7 +395,7 @@ void AStickyGrenade::Explode()
 	// Shown first: it shoves the corpses already lying there, and the ones it's about to make get their own push.
 	Publish(EGrenadePhase::Exploded);
 	DamageTargets();
-	SetLifeSpan(ExplodedLingerSeconds);
+	SetLifeSpan(FMath::Max(ExplodedLingerSeconds, USweepSnipeSettings::Get().GrenadeSmokeSeconds)); // Bots need to know where the smoke is.
 }
 
 void AStickyGrenade::DamageTargets()

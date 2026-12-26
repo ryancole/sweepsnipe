@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 
 const FName UScopeDisplayComponent::ScreenSlotName(TEXT("Screen"));
@@ -34,8 +35,7 @@ void UScopeDisplayComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	const APawn* Pawn = Cast<APawn>(GetOwner());
-	if (!Pawn || !Pawn->IsLocallyControlled() || GetNetMode() == NM_DedicatedServer)
+	if (!SweepSnipe::IsLocalHuman(GetOwner()) || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}

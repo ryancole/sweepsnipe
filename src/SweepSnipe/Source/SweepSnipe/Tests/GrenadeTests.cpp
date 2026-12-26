@@ -194,7 +194,9 @@ bool FSweepSnipeGrenadeWorldTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Kills who it stuck to"), VitalsOf(Target)->IsDead());
 		TestTrue(TEXT("Hurts further out"), !VitalsOf(Hurt)->IsDead() && VitalsOf(Hurt)->GetShieldFraction() < 1.f);
 		TestTrue(TEXT("Cover protects"), VitalsOf(Covered)->GetShieldFraction() == 1.f);
-		Test.Run(1.2f);
+		TestTrue(TEXT("Smoke hides what's behind it"), AStickyGrenade::IsSmokeBetween(*Test.World, Grenade->GetActorLocation() - FVector(900, 0, 0), Grenade->GetActorLocation() + FVector(900, 0, 0)));
+		TestFalse(TEXT("But not what's beside it"), AStickyGrenade::IsSmokeBetween(*Test.World, Grenade->GetActorLocation() + FVector(-900, 900, 0), Grenade->GetActorLocation() + FVector(900, 900, 0)));
+		Test.Run(USweepSnipeSettings::Get().GrenadeSmokeSeconds + 0.2f);
 		TestFalse(TEXT("Cleaned up"), WeakGrenade.IsValid());
 	}
 	{

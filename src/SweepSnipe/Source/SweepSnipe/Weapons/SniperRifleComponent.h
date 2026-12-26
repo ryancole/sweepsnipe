@@ -56,6 +56,11 @@ public:
 	bool WasLastHitKill() const { return bLastHitKill; }
 	bool WasLastHitHeadshot() const { return bLastHitHeadshot; }
 
+	/** Whoever controls it: a trigger press now would fire on the next tick. */
+	bool IsReadyToFire() const;
+	/** Server: world time of the last shot, whoever fired it; negative before the first. */
+	double GetLastServerFireTime() const { return LastServerFireTime; }
+
 	/** Server: bring ammo back to spawn values. */
 	void ResetAmmo();
 
@@ -85,7 +90,10 @@ private:
 	void OnFrame();
 	void OnSimTick(const FSweepSnipeSimTick& SimTick);
 
+	/** By this machine: its human, or on the server a bot. */
 	bool IsLocallyControlled() const;
+	/** A cue only the human holding it hears. */
+	void PlayOwnSound(const FSoftObjectPath& Sound) const;
 	bool IsThrowingGrenade() const;
 	FViewSample CaptureView() const;
 	bool CanFireOnTick(int64 TickIndex) const;

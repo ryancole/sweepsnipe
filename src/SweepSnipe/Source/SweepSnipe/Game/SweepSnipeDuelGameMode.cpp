@@ -3,7 +3,7 @@
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
-#include "GameFramework/PlayerController.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -41,11 +41,6 @@ namespace
 	}
 }
 
-ASweepSnipeDuelGameMode::ASweepSnipeDuelGameMode()
-{
-	PrimaryActorTick.bCanEverTick = true;
-}
-
 void ASweepSnipeDuelGameMode::InitGameState()
 {
 	Super::InitGameState();
@@ -59,47 +54,39 @@ int32 ASweepSnipeDuelGameMode::SlotOf(const AController* Controller)
 	return State ? State->GetDuelSlot() : INDEX_NONE;
 }
 
-int32 ASweepSnipeDuelGameMode::CountDuelists() const
+TArray<AController*> ASweepSnipeDuelGameMode::GetDuelists() const
 {
-	int32 Count = 0;
-	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-	{
-		Count += SlotOf(It->Get()) != INDEX_NONE ? 1 : 0;
-	}
-	return Count;
+	TArray<AController*> Duelists = GetPlayers();
+	Duelists.RemoveAll([](const AController* Player) { return SlotOf(Player) == INDEX_NONE; });
+	return Duelists;
 }
 
 void ASweepSnipeDuelGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
 {
 	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
-	if (ErrorMessage.IsEmpty() && CountDuelists() >= 2)
+	// A bot gives up its place.
+	const int32 Humans = GetDuelists().FilterByPredicate([](const AController* Player) { return !Player->PlayerState->IsABot(); }).Num();
+	if (ErrorMessage.IsEmpty() && Humans >= 2)
 	{
 		ErrorMessage = TEXT("This duel already has two players.");
 	}
 }
 
-void ASweepSnipeDuelGameMode::PostLogin(APlayerController* NewPlayer)
+void ASweepSnipeDuelGameMode::OnPlayerJoining(AController& Player)
 {
-	// The slot picks the spawn, so it's set before Super spawns the pawn.
-	if (ASweepSnipePlayerState* State = NewPlayer ? NewPlayer->GetPlayerState<ASweepSnipePlayerState>() : nullptr)
+	// The slot picks the spawn, so it's set before the pawn spawns.
+	if (ASweepSnipePlayerState* State = Player.GetPlayerState<ASweepSnipePlayerState>())
 	{
-		bool bTaken[2] = { false, false };
-		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-		{
-			const int32 Slot = SlotOf(It->Get());
-			if (Slot == 0 || Slot == 1)
-			{
-				bTaken[Slot] = true;
-			}
-		}
-		State->SetDuelSlot(bTaken[0] ? 1 : 0);
+		const bool bFirstTaken = GetDuelists().ContainsByPredicate([](const AController* Duelist) { return SlotOf(Duelist) == 0; });
+		State->SetDuelSlot(bFirstTaken ? 1 : 0);
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s joined as slot %d"), *State->GetPlayerName(), State->GetDuelSlot());
 		State->SetScore(0.f);
 	}
+}
 
-	Super::PostLogin(NewPlayer);
-
-	if (Rules.SetPlayerCount(CountDuelists()))
+void ASweepSnipeDuelGameMode::OnPlayerJoined(AController& Player)
+{
+	if (Rules.SetPlayerCount(GetDuelists().Num()))
 	{
 		RespawnDuelists();
 	}
@@ -114,7 +101,7 @@ void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 	}
 	Super::Logout(Exiting);
 
-	Rules.SetPlayerCount(CountDuelists());
+	Rules.SetPlayerCount(GetDuelists().Num());
 	LastScorerSlot = INDEX_NONE;
 	PublishState();
 }
@@ -176,15 +163,7 @@ void ASweepSnipeDuelGameMode::RespawnDuelists()
 	AStickyGrenade::RemoveAll(*GetWorld());
 	AGrenadePickup::RestoreAll(*GetWorld());
 
-	TArray<APlayerController*> Duelists;
-	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-	{
-		if (SlotOf(It->Get()) != INDEX_NONE)
-		{
-			Duelists.Add(It->Get());
-		}
-	}
-	for (APlayerController* Controller : Duelists)
+	for (AController* Controller : GetDuelists())
 	{
 		if (APawn* Pawn = Controller->GetPawn())
 		{
@@ -198,13 +177,9 @@ void ASweepSnipeDuelGameMode::RespawnDuelists()
 void ASweepSnipeDuelGameMode::PublishState()
 {
 	UE_LOG(LogSweepSnipeDuel, Log, TEXT("Phase %s, score %d - %d"), PhaseName(Rules.GetPhase()), Rules.GetScore(0), Rules.GetScore(1));
-	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	for (const AController* Duelist : GetDuelists())
 	{
-		const int32 Slot = SlotOf(It->Get());
-		if (Slot != INDEX_NONE)
-		{
-			It->Get()->PlayerState->SetScore(float(Rules.GetScore(Slot)));
-		}
+		Duelist->PlayerState->SetScore(float(Rules.GetScore(SlotOf(Duelist))));
 	}
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
