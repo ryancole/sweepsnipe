@@ -178,6 +178,9 @@ private:
 	/** Eye height still to ease out after a crouch change (cm, relative to BaseEyeHeight). */
 	float CrouchEyeOffset = 0.f;
 
+	/** How far the body has brought the rifle to its shoulder for a crouch (0..1). */
+	float CrouchHold = 0.f;
+
 	/** Where the rifle sits in the view when nothing moves it. */
 	FTransform ViewRifleRest;
 

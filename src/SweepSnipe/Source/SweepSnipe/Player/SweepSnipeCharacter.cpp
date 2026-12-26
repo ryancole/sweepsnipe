@@ -37,6 +37,9 @@ namespace
 	/** The hand that holds the rifle's grip. */
 	const FName RifleHandBone(TEXT("hand_r"));
 
+	/** For the body to bring the rifle up to the shoulder when crouching, and to give it back to the animation when standing. */
+	constexpr float CrouchHoldSeconds = 0.2f;
+
 	float GMouseSensitivityOverride = 0.f;
 	FAutoConsoleVariableRef CVarMouseSensitivity(
 		TEXT("ss.MouseSensitivity"),
@@ -172,7 +175,7 @@ void ASweepSnipeCharacter::BeginPlay()
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
-	BodyMesh->SetRifle(WorldRifle, RifleHandBone);
+	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		ViewArms->Setup(BodyAsset, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()), RifleHandBone, WorldRifle->GetRelativeTransform());
@@ -281,6 +284,9 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	{
 		UpdateCamera(DeltaSeconds);
 	}
+	// The crouched animations have empty hands. On the server too: the damage sections follow the arms.
+	CrouchHold = FMath::FInterpConstantTo(CrouchHold, bIsCrouched ? 1.f : 0.f, DeltaSeconds, 1.f / CrouchHoldSeconds);
+	BodyMesh->SetHoldWeight(FMath::SmoothStep(0.f, 1.f, CrouchHold));
 	UpdateReload();
 }
 
@@ -349,7 +355,6 @@ void ASweepSnipeCharacter::UpdateReload()
 	SplitWorldRifle(bReloading);
 	if (bReloading)
 	{
-		// On the server too: the damage sections follow the arms.
 		BodyMesh->SetReload(Pose);
 		WorldBolt->SetRelativeTransform(Pose.Bolt);
 		WorldMagazine->SetRelativeTransform(Pose.Magazine);
