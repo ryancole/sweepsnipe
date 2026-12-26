@@ -23,21 +23,24 @@ using namespace SweepSnipe;
 
 namespace
 {
-	/** Whether a shot straight down the aim would reach someone, with nothing in the way. */
-	bool IsAimOnTarget(const UWorld& World, const ASweepSnipeCharacter& Character, const FVector& Direction)
+	/**
+	 * Follows a shot straight down the aim to the first thing it would reach within Range. Returns the distance, or -1 for
+	 * nothing; bOutPlayer says whether it's someone alive. Without bWantWorld, only someone in plain sight counts.
+	 */
+	float FindAimDistance(const UWorld& World, const ASweepSnipeCharacter& Character, const FVector& Direction, float Range, bool bWantWorld, bool& bOutPlayer)
 	{
-		const USweepSnipeSimSubsystem* Sim = World.GetSubsystem<USweepSnipeSimSubsystem>();
-		if (!Sim)
-		{
-			return false;
-		}
-		TArray<Ballistics::FSectionCapsule> Capsules;
-		Sim->GatherCapsules(-1.0, &Character, Capsules);
+		bOutPlayer = false;
 		const FVector Eye = Character.GetPawnViewLocation();
-		const TArray<Ballistics::FSectionHit> Hits = Ballistics::ResolveRay(Eye, Direction, USweepSnipeSettings::Get().HitscanRangeCm(), Capsules);
-		if (Hits.IsEmpty())
+		TArray<Ballistics::FSectionHit> Hits;
+		if (const USweepSnipeSimSubsystem* Sim = World.GetSubsystem<USweepSnipeSimSubsystem>())
 		{
-			return false;
+			TArray<Ballistics::FSectionCapsule> Capsules;
+			Sim->GatherCapsules(-1.0, &Character, Capsules);
+			Hits = Ballistics::ResolveRay(Eye, Direction, Range, Capsules);
+		}
+		if (Hits.IsEmpty() && !bWantWorld)
+		{
+			return -1.f;
 		}
 		// Blocked by the same things that stop bullets.
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeHudAim), /*bTraceComplex*/ true);
@@ -46,7 +49,13 @@ namespace
 		Objects.AddObjectTypesToQuery(ECC_WorldStatic);
 		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 		FHitResult Blocker;
-		return !World.LineTraceSingleByObjectType(Blocker, Eye, Hits[0].Location, Objects, Params);
+		const FVector End = Hits.IsEmpty() ? Eye + Direction * Range : Hits[0].Location;
+		if (World.LineTraceSingleByObjectType(Blocker, Eye, End, Objects, Params))
+		{
+			return Blocker.Distance;
+		}
+		bOutPlayer = !Hits.IsEmpty();
+		return bOutPlayer ? Hits[0].Distance : -1.f;
 	}
 }
 
@@ -102,7 +111,14 @@ void FHudState::UpdateCharacter(const APlayerController& PC, const ASweepSnipeCh
 	SpreadDegrees = Settings.SpreadUnscopedDegrees;
 	FieldOfView = Settings.BaseFieldOfView;
 	GrenadeCount = Character.GetGrenades()->GetCount();
-	bOnTarget = IsAimOnTarget(*PC.GetWorld(), Character, PC.GetControlRotation().Vector());
+
+	// The scope reads the range to anything a bullet could reach; the crosshair only cares about hitscan range.
+	const FRotator Aim = PC.GetControlRotation();
+	AimPitch = Aim.Pitch;
+	bool bPlayer = false;
+	const float Reach = bScoped ? Settings.MaxRangeCm() : Settings.HitscanRangeCm();
+	AimDistance = FindAimDistance(*PC.GetWorld(), Character, Aim.Vector(), Reach, bScoped, bPlayer);
+	bOnTarget = bPlayer && AimDistance <= Settings.HitscanRangeCm();
 }
 
 void FHudState::UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character)

@@ -65,7 +65,7 @@ public:
 	void Construct(const FArguments& InArgs);
 };
 
-/** The rifle, the ammo in reserve beside it and the rounds in the magazine below. Flashes red when nearly empty. */
+/** The rifle, the ammo in reserve beside it and the rounds in the magazine below. Flashes red when nearly empty. Scoped, the scope shows the magazine instead. */
 class SHudWeapon : public SCompoundWidget
 {
 public:

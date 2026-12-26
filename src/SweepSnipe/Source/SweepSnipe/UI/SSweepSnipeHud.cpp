@@ -33,7 +33,13 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 
 	const FHudState* S = &State;
 	const TAttribute<EVisibility> WhileAlive = TAttribute<EVisibility>::CreateLambda([S]() { return S->bAlive ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
-	const TAttribute<EVisibility> InDuel = TAttribute<EVisibility>::CreateLambda([S]() { return S->bDuel ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
+	const TAttribute<EVisibility> InDuel = TAttribute<EVisibility>::CreateLambda([S]() { return S->bDuel && !S->IsInScope() ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
+	const TAttribute<EVisibility> Unscoped = TAttribute<EVisibility>::CreateLambda([S]() { return S->bAlive && !S->bScoped ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
+	// Taking damage while scoped has to show, so the shield only hides when it has nothing to say.
+	const TAttribute<EVisibility> ShieldVisible = TAttribute<EVisibility>::CreateLambda([S]()
+	{
+		return S->bAlive && (!S->bScoped || S->ShieldFraction < 1.f) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
+	});
 	constexpr float Edge = 48.f;
 
 	ChildSlot
@@ -50,7 +56,7 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 				SNew(SOverlay)
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 32.f, 0.f, 0.f)
 				[
-					SNew(SHudShieldBar).State(S).Visibility(WhileAlive)
+					SNew(SHudShieldBar).State(S).Visibility(ShieldVisible)
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(Edge, Edge, 0.f, 0.f)
 				[
@@ -62,7 +68,7 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(Edge, 0.f, 0.f, Edge)
 				[
-					SNew(SHorizontalBox).Visibility(WhileAlive)
+					SNew(SHorizontalBox).Visibility(Unscoped)
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
 						SNew(SHudMotionTracker).State(S)
@@ -103,8 +109,9 @@ TSharedRef<SWidget> SSweepSnipeHud::MakeMessages() const
 			.ShadowColorAndOpacity(HudStyle::Shadow);
 	};
 	return SNew(SConstraintCanvas)
-		// Above the crosshair.
-		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.5f, 0.5f)).Alignment(FVector2D(0.5, 0.0)).Offset(FMargin(0.f, -160.f, 0.f, 0.f)).AutoSize(true)
+		// Above the crosshair, or above the scope's window.
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.5f, 0.5f)).Alignment(FVector2D(0.5, 0.0)).AutoSize(true)
+		.Offset(TAttribute<FMargin>::CreateLambda([S]() { return FMargin(0.f, S->IsInScope() ? -350.f : -160.f, 0.f, 0.f); }))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)

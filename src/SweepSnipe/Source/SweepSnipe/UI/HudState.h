@@ -35,6 +35,13 @@ struct FHudState
 	float FieldOfView = 90.f;
 	/** The aim is on a living opponent, in plain sight and within hitscan range. */
 	bool bOnTarget = false;
+	/** From the eye to whatever the aim is on (cm), or negative when that's beyond the rifle's range. Only while scoped. */
+	float AimDistance = -1.f;
+	/** Degrees above level. */
+	float AimPitch = 0.f;
+
+	/** Looking through the scope, which has its own readouts and takes the place of some of the HUD. */
+	bool IsInScope() const { return bAlive && bScoped; }
 
 	/** Someone else on the motion tracker. */
 	struct FBlip

@@ -21,6 +21,18 @@ FString SweepSnipe::FormatClock(float Seconds)
 	return FString::Printf(TEXT("%d:%02d"), Whole / 60, Whole % 60);
 }
 
+FString SweepSnipe::FormatDistance(float DistanceCm)
+{
+	return DistanceCm < 0.f ? FString(TEXT("---")) : FString::Printf(TEXT("%dm"), FMath::RoundToInt(DistanceCm / 100.f));
+}
+
+FString SweepSnipe::FormatElevation(float PitchDegrees)
+{
+	// Rounded first, so a hair below level doesn't read -0.0.
+	const int32 Tenths = FMath::RoundToInt(FRotator::NormalizeAxis(PitchDegrees) * 10.f);
+	return FString::Printf(TEXT("%c%d.%d"), Tenths < 0 ? TEXT('-') : TEXT('+'), FMath::Abs(Tenths) / 10, FMath::Abs(Tenths) % 10);
+}
+
 float SweepSnipe::SpreadRadius(float SpreadDegrees, float HorizontalFovDegrees, float ScreenWidth)
 {
 	const float HalfFovTan = FMath::Tan(FMath::DegreesToRadians(HorizontalFovDegrees * 0.5f));

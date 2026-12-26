@@ -19,6 +19,13 @@ namespace SweepSnipe::HudStyle
 	inline const FLinearColor Foe(1.f, 0.06f, 0.04f, 1.f);
 	inline const FLinearColor Friend(1.f, 0.75f, 0.05f, 1.f);
 	inline const FLinearColor Good(0.5f, 1.f, 0.6f, 1.f);
+	/** Over everything outside the scope's window: dark, but not so dark that you can't see someone coming. */
+	inline const FLinearColor ScopeSurround(0.f, 0.004f, 0.008f, 0.72f);
+	/** The scope window's side margins, as if the glass were thicker there. */
+	inline const FLinearColor ScopeGlass(0.5f, 0.75f, 0.72f, 0.16f);
+	/** The scope's etched lines. */
+	inline const FLinearColor ScopeEtching(0.f, 0.01f, 0.015f, 0.8f);
+
 	/** None left. */
 	inline const FLinearColor Empty(0.35f, 0.38f, 0.42f, 0.5f);
 

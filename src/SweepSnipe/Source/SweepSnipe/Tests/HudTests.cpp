@@ -34,6 +34,11 @@ bool FSweepSnipeHudReadoutTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Clock"), FormatClock(490.9f), FString(TEXT("8:10")));
 	TestEqual(TEXT("Clock pads seconds"), FormatClock(5.f), FString(TEXT("0:05")));
 	TestEqual(TEXT("Clock never goes below zero"), FormatClock(-3.f), FString(TEXT("0:00")));
+	TestEqual(TEXT("Distance"), FormatDistance(12840.f), FString(TEXT("128m")));
+	TestEqual(TEXT("Nothing in range"), FormatDistance(-1.f), FString(TEXT("---")));
+	TestEqual(TEXT("Looking up"), FormatElevation(3.24f), FString(TEXT("+3.2")));
+	TestEqual(TEXT("Looking down, from an unwound pitch"), FormatElevation(359.5f), FString(TEXT("-0.5")));
+	TestEqual(TEXT("Level has one sign"), FormatElevation(-0.01f), FString(TEXT("+0.0")));
 	TestEqual(TEXT("A cone as wide as the view reaches its edge"), SpreadRadius(45.f, 90.f, 1000.f), 500.f, 0.01f);
 
 	FShieldFlash Flash;

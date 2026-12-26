@@ -4,6 +4,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Styling/CoreStyle.h"
 #include "UI/HudState.h"
 #include "UI/HudStyle.h"
 #include "UI/MenuStyle.h"
@@ -119,44 +120,148 @@ int32 SHudReticle::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 			PaintCrosshair(AllottedGeometry, OutDrawElements, LayerId + 1);
 		}
 	}
-	PaintHitMarker(AllottedGeometry, OutDrawElements, LayerId + 2);
-	return LayerId + 2;
+	PaintHitMarker(AllottedGeometry, OutDrawElements, LayerId + 3);
+	return LayerId + 3;
 }
 
 void SHudReticle::PaintScope(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
 {
-	// Black everywhere outside a circle, built from horizontal strips, plus crosshair lines.
+	// A window of clear glass in the middle of a darkened view. Everything is measured from the aim, on a screen 1080 high.
+	constexpr float HalfHeight = 224.f;
+	constexpr float HalfWidthTop = 351.f;
+	constexpr float HalfWidthBottom = 363.f;
+	constexpr float CornerRadius = 20.f;
 	const FVector2f Size(Geometry.GetLocalSize());
-	const FVector2f Center = Size * 0.5f;
-	const float Radius = Size.Y * 0.46f;
-	const FLinearColor Black = FLinearColor::Black;
-	DrawBox(Out, Layer, Geometry, FVector2f::ZeroVector, FVector2f(Size.X, Center.Y - Radius), Black);
-	DrawBox(Out, Layer, Geometry, FVector2f(0.f, Center.Y + Radius), FVector2f(Size.X, Center.Y - Radius + 1.f), Black);
-	constexpr int32 Strips = 180;
-	const float StripHeight = 2.f * Radius / Strips;
-	for (int32 Strip = 0; Strip < Strips; ++Strip)
+	const float Scale = Size.Y / 1080.f;
+	if (Scale <= 0.f)
 	{
-		const float Y = Center.Y - Radius + Strip * StripHeight;
-		const float HalfChord = FMath::Sqrt(FMath::Max(FMath::Square(Radius) - FMath::Square(Y + 0.5f * StripHeight - Center.Y), 0.f));
-		DrawBox(Out, Layer, Geometry, FVector2f(0.f, Y), FVector2f(Center.X - HalfChord, StripHeight + 0.5f), Black);
-		DrawBox(Out, Layer, Geometry, FVector2f(Center.X + HalfChord, Y), FVector2f(Center.X - HalfChord + 1.f, StripHeight + 0.5f), Black);
+		return;
+	}
+	const FGeometry Scope = Geometry.MakeChild(FVector2f(1.f, 1.f), FSlateLayoutTransform(Scale, Size * 0.5f));
+	const FVector2f Screen = Size * 0.5f / Scale + FVector2f(1.f);
+	const FVector2f Flip(-1.f, 1.f);
+
+	// The window's right edge from top to bottom, its corners rounded. The left edge mirrors it.
+	auto HalfWidthAt = [&](float Y) { return FMath::Lerp(HalfWidthTop, HalfWidthBottom, (Y + HalfHeight) / (2.f * HalfHeight)); };
+	TArray<FVector2f> Right;
+	constexpr int32 CornerSegments = 10;
+	for (int32 Index = 0; Index <= CornerSegments; ++Index)
+	{
+		const float Angle = UE_HALF_PI * Index / CornerSegments;
+		const float Y = -HalfHeight + CornerRadius * (1.f - FMath::Sin(Angle));
+		Right.Insert(FVector2f(HalfWidthAt(Y) - CornerRadius * (1.f - FMath::Cos(Angle)), Y), 0);
+	}
+	for (int32 Index = 0; Index <= CornerSegments; ++Index)
+	{
+		const float Angle = UE_HALF_PI * Index / CornerSegments;
+		const float Y = HalfHeight - CornerRadius * (1.f - FMath::Sin(Angle));
+		Right.Add(FVector2f(HalfWidthAt(Y) - CornerRadius * (1.f - FMath::Cos(Angle)), Y));
 	}
 
-	const FLinearColor Lines(0.f, 0.f, 0.f, 0.85f);
-	const FVector2f Across(Radius, 0.f);
-	const FVector2f Down(0.f, Radius);
-	DrawLines(Out, Layer + 1, Geometry, { Center - Across, Center + Across }, Lines, 1.f);
-	DrawLines(Out, Layer + 1, Geometry, { Center - Down, Center + Down }, Lines, 1.f);
-	if (State->bOnTarget)
+	DrawBox(Out, Layer, Scope, -Screen, FVector2f(2.f * Screen.X, Screen.Y - HalfHeight), HudStyle::ScopeSurround);
+	DrawBox(Out, Layer, Scope, FVector2f(-Screen.X, HalfHeight), FVector2f(2.f * Screen.X, Screen.Y - HalfHeight), HudStyle::ScopeSurround);
+
+	// Etched lines that bracket the middle of each side, with the glass outside them tinted.
+	constexpr float BracketTop = 162.f;
+	constexpr float BracketDepth = 20.f;
+	constexpr float BracketSlope = 18.f;
+	const TArray<FVector2f> Bracket = {
+		FVector2f(HalfWidthAt(-BracketTop), -BracketTop),
+		FVector2f(HalfWidthAt(-BracketTop + BracketSlope) - BracketDepth, -BracketTop + BracketSlope),
+		FVector2f(HalfWidthAt(BracketTop - BracketSlope) - BracketDepth, BracketTop - BracketSlope),
+		FVector2f(HalfWidthAt(BracketTop), BracketTop) };
+
+	for (const FVector2f& Side : { FVector2f(1.f, 1.f), Flip })
 	{
-		// Only the middle turns red: the lines stay where the eye expects them during a sweep.
-		constexpr float Middle = 0.06f;
-		DrawLines(Out, Layer + 1, Geometry, { Center - Across * Middle, Center + Across * Middle }, HudStyle::Foe, 1.5f);
-		DrawLines(Out, Layer + 1, Geometry, { Center - Down * Middle, Center + Down * Middle }, HudStyle::Foe, 1.5f);
+		TArray<FVector2f> Edge, ScreenEdge, Etched, GlassEdge;
+		for (const FVector2f& Point : Right)
+		{
+			Edge.Add(Point * Side);
+			ScreenEdge.Add(FVector2f(Screen.X, Point.Y) * Side);
+		}
+		for (const FVector2f& Point : Bracket)
+		{
+			Etched.Add(Point * Side);
+			GlassEdge.Add(FVector2f(HalfWidthAt(Point.Y), Point.Y) * Side);
+		}
+		DrawBand(Out, Layer, Scope, Edge, ScreenEdge, HudStyle::ScopeSurround);
+		DrawBand(Out, Layer, Scope, Etched, GlassEdge, HudStyle::ScopeGlass);
+		DrawLines(Out, Layer + 1, Scope, MoveTemp(Etched), HudStyle::ScopeEtching, 2.f);
+
+		// A graduated scale down each side: every fifth mark is longer, and they all grow from the outside in.
+		constexpr int32 Marks = 25; // Either side of the middle one.
+		constexpr float MarkSpacing = 6.f;
+		constexpr float ScaleAt = 312.f;
+		for (int32 Mark = -Marks; Mark <= Marks; ++Mark)
+		{
+			const float Length = Mark == 0 ? 22.f : Mark % 5 == 0 ? 16.f : 9.f;
+			const float Y = Mark * MarkSpacing;
+			const float Left = Side.X > 0.f ? ScaleAt - Length : -ScaleAt;
+			const float Opacity = Mark % 5 == 0 ? 1.f : 0.7f;
+			DrawBox(Out, Layer + 1, Scope, FVector2f(Left - 1.f, Y - 1.75f), FVector2f(Length + 2.f, 3.5f), HudStyle::ScopeEtching.CopyWithNewOpacity(0.55f * Opacity));
+			DrawBox(Out, Layer + 2, Scope, FVector2f(Left, Y - 0.75f), FVector2f(Length, 1.5f), HudStyle::Text.CopyWithNewOpacity(Opacity));
+		}
+
+		// The horizontal hair: fine near the aim, heavy further out.
+		DrawLines(Out, Layer + 1, Scope, { FVector2f(46.f, 0.f) * Side, FVector2f(172.f, 0.f) * Side }, HudStyle::ScopeEtching, 1.5f);
+		DrawBox(Out, Layer + 1, Scope, FVector2f(Side.X > 0.f ? 172.f : -266.f, -5.f), FVector2f(94.f, 10.f), HudStyle::ScopeEtching);
 	}
-	const FVector2f LabelAt = Center + FVector2f(Radius * 0.55f, Radius * 0.75f);
-	FSlateDrawElement::MakeText(Out, Layer + 1, Geometry.ToPaintGeometry(FVector2f(100.f, 40.f), FSlateLayoutTransform(LabelAt)),
-		FString::Printf(TEXT("%.0fx"), State->Magnification), MenuStyle::Font(16), ESlateDrawEffect::None, HudStyle::Text);
+
+	// A light rim hides the steps in the window's edge.
+	TArray<FVector2f> Rim = Right;
+	for (int32 Index = Right.Num() - 1; Index >= 0; --Index)
+	{
+		Rim.Add(Right[Index] * Flip);
+	}
+	Rim.Add(FVector2f(Right[0]));
+	DrawLines(Out, Layer + 1, Scope, MoveTemp(Rim), HudStyle::ScopeGlass.CopyWithNewOpacity(0.35f), 1.5f);
+
+	// Holdover marks below the aim, narrower the further down they are.
+	DrawLines(Out, Layer + 1, Scope, { FVector2f(0.f, 46.f), FVector2f(0.f, 196.f) }, HudStyle::ScopeEtching, 1.f);
+	constexpr int32 Holdovers = 6;
+	for (int32 Index = 0; Index < Holdovers; ++Index)
+	{
+		const float Y = 71.f + 25.f * Index;
+		const float HalfLength = FMath::Lerp(34.f, 8.f, float(Index) / (Holdovers - 1));
+		DrawLines(Out, Layer + 1, Scope, { FVector2f(-HalfLength, Y), FVector2f(HalfLength, Y) }, HudStyle::ScopeEtching, 1.5f);
+	}
+
+	// Hollow, so it never covers what it's on.
+	constexpr float AimRadius = 9.f;
+	DrawRing(Out, Layer + 1, Scope, FVector2f::ZeroVector, AimRadius, HudStyle::Shadow, 4.5f);
+	DrawRing(Out, Layer + 2, Scope, FVector2f::ZeroVector, AimRadius, State->bOnTarget ? HudStyle::Foe : HudStyle::Text, 2.5f);
+
+	// The magazine as a stack of cartridges lying on their sides. The top one goes first. Reloading leaves the scope.
+	constexpr float RoundLength = 48.f;
+	constexpr float RoundWidth = 14.f;
+	constexpr float RoundSpacing = 19.f;
+	constexpr float ReadoutLeft = -268.f;
+	constexpr float StackBottom = 118.f;
+	for (int32 Round = 0; Round < State->MagazineSize; ++Round)
+	{
+		const FLinearColor Color = Round < State->MagazineAmmo ? HudStyle::Text : HudStyle::Empty;
+		// The icon stands upright, and turns about its middle.
+		const FVector2f Middle(ReadoutLeft + 0.5f * RoundLength, StackBottom - RoundSpacing * Round);
+		const FVector2f Upright(RoundWidth, RoundLength);
+		for (const bool bShadow : { true, false })
+		{
+			const FVector2f At = Middle - Upright * 0.5f + (bShadow ? FVector2f(1.5f, 1.5f) : FVector2f::ZeroVector);
+			FSlateDrawElement::MakeRotatedBox(Out, Layer + (bShadow ? 1 : 2), Scope.ToPaintGeometry(Upright, FSlateLayoutTransform(At)),
+				HudStyle::Brush("Cartridge"), ESlateDrawEffect::None, UE_HALF_PI, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement,
+				bShadow ? HudStyle::Shadow : Color);
+		}
+	}
+
+	// Outlined, to be read against bright ground as well as shade.
+	FSlateFontInfo ReadoutFont = FCoreStyle::GetDefaultFontStyle("Mono", 14);
+	ReadoutFont.OutlineSettings = FFontOutlineSettings(2, HudStyle::ScopeEtching);
+	auto Readout = [&](const FVector2f& At, const FString& Text)
+	{
+		FSlateDrawElement::MakeText(Out, Layer + 2, Scope.ToPaintGeometry(FVector2f(200.f, 24.f), FSlateLayoutTransform(At)), Text, ReadoutFont, ESlateDrawEffect::None, HudStyle::Text);
+	};
+	Readout(FVector2f(ReadoutLeft, 155.f), TEXT("DIST ") + FormatDistance(State->AimDistance));
+	Readout(FVector2f(ReadoutLeft, 179.f), TEXT("ELEV ") + FormatElevation(State->AimPitch));
+	Readout(FVector2f(242.f, 179.f), FString::Printf(TEXT("%.0fx"), State->Magnification));
 }
 
 void SHudReticle::PaintCrosshair(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
@@ -308,7 +413,9 @@ void SHudGrenades::Construct(const FArguments& InArgs)
 void SHudWeapon::Construct(const FArguments& InArgs)
 {
 	const FHudState* State = InArgs._State;
-	const TSharedRef<SHorizontalBox> Rounds = SNew(SHorizontalBox);
+	// The scope shows the magazine itself.
+	const TSharedRef<SHorizontalBox> Rounds = SNew(SHorizontalBox)
+		.Visibility_Lambda([State]() { return State->IsInScope() ? EVisibility::Hidden : EVisibility::HitTestInvisible; });
 	for (int32 Round = 0; Round < USweepSnipeSettings::Get().MagazineSize; ++Round)
 	{
 		// The last rounds left are the ones nearest the right, under the stock.

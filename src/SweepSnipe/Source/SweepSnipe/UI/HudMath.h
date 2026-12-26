@@ -16,6 +16,12 @@ namespace SweepSnipe
 	/** Whole minutes and seconds, such as 8:10. */
 	SWEEPSNIPE_API FString FormatClock(float Seconds);
 
+	/** The scope's range readout in whole metres, such as 128m, or dashes when nothing is in range (a negative distance). */
+	SWEEPSNIPE_API FString FormatDistance(float DistanceCm);
+
+	/** The scope's elevation readout: degrees above or below level, always signed, such as +3.2. Takes any winding. */
+	SWEEPSNIPE_API FString FormatElevation(float PitchDegrees);
+
 	/** Radius on screen (pixels from the middle) of a cone SpreadDegrees off the aim, for a view this wide. */
 	SWEEPSNIPE_API float SpreadRadius(float SpreadDegrees, float HorizontalFovDegrees, float ScreenWidth);
 
