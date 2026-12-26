@@ -1,7 +1,8 @@
 """Creates /Game/SweepSnipe/Effects/M_ShotTrail: the unlit, translucent sprite material of bullet trails.
 
-Draws one soft-edged white smoke sprite across UV 0..1. No logic: C++ (Effects/ShotTrail.cpp) sets each sprite's
-opacity in vertex colour A and its edge softness in vertex colour R.
+Draws one soft-edged white smoke sprite across UV 0..1. The trail is a ribbon that stays at V 0.5, where the sprite is
+solid along its length. No logic: C++ (Effects/ShotTrail.cpp) sets opacity in vertex colour A and edge softness in
+vertex colour R.
 Parameters: Color (vector) and Brightness (scalar; a little over 1 so fresh smoke catches some bloom).
 Run in the editor's Python (e.g. through unreal-mcp). Rerunning rebuilds the asset in place.
 """

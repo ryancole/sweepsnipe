@@ -515,36 +515,56 @@ bool FSweepSnipeShotTrailTest::RunTest(const FString& Parameters)
 	FRandomStream Random(1);
 	const FVector Start(1000.f, 0.f, 0.f);
 	const TArray<FVector> Path = { Start, Start + FVector(8000.f, 0.f, 0.f), Start + FVector(8000.f, 4000.f, 0.f) };
-	const TArray<FPuff> Puffs = BuildPuffs(Path, Params, Random);
-	TestEqual(TEXT("One sprite per spacing, over both legs"), Puffs.Num(), 150);
+	const TArray<FTrailPoint> Points = BuildPoints(Path, Params, Random);
+	TestEqual(TEXT("One point per spacing over both legs, plus the start"), Points.Num(), 481);
 
-	bool bInside = true;
-	float LargestGap = 0.f;
-	float MinLife = UE_BIG_NUMBER;
-	float MaxLife = 0.f;
-	for (int32 Index = 0; Index < Puffs.Num(); ++Index)
+	float LargestFreshOffset = 0.f;
+	float LargestDrift = 0.f;
+	float MinFade = UE_BIG_NUMBER;
+	float MaxFade = 0.f;
+	const float FadeStart = Params.HoldSeconds;
+	for (int32 Index = 0; Index < Points.Num(); ++Index)
 	{
-		const FPuff& Puff = Puffs[Index];
-		bInside &= Puff.Position.X + Puff.Axis.X * Puff.HalfLength < 8001.f && Puff.Position.Y + Puff.Axis.Y * Puff.HalfLength < 4001.f;
-		if (Index > 0 && Puff.Axis.Equals(Puffs[Index - 1].Axis))
-		{
-			LargestGap = FMath::Max(LargestGap, (Puff.Position - Puffs[Index - 1].Position).Size());
-		}
-		MinLife = FMath::Min(MinLife, Puff.LifetimeSeconds);
-		MaxLife = FMath::Max(MaxLife, Puff.LifetimeSeconds);
+		const FTrailPoint& Point = Points[Index];
+		const FPointState Held = EvaluatePoint(Point, Params, FadeStart);
+		const FVector3f OnPath(FMath::Min(Index * Params.SpacingCm, 8000.f), FMath::Max(Index * Params.SpacingCm - 8000.f, 0.f), 0.f);
+		LargestFreshOffset = FMath::Max(LargestFreshOffset, Held.Alpha < 1.f ? UE_BIG_NUMBER : (Held.Position - OnPath).Size());
+		LargestDrift = FMath::Max(LargestDrift, Point.Drift.Size());
+		MinFade = FMath::Min(MinFade, Point.FadeSeconds);
+		MaxFade = FMath::Max(MaxFade, Point.FadeSeconds);
 	}
-	TestTrue(TEXT("Sprites stop at the walls"), bInside);
-	TestTrue(TEXT("A fresh trail has no gaps"), LargestGap < Params.LengthCm);
-	TestTrue(TEXT("Sprites fade at different times"), MaxLife - MinLife > 0.5f * Params.LifetimeSeconds);
-	TestTrue(TEXT("The far end starts fading later"), Puffs.Last().FadeDelaySeconds > Puffs[0].FadeDelaySeconds);
+	TestTrue(TEXT("Solid and straight until the hold ends"), LargestFreshOffset < 0.1f);
+	TestTrue(TEXT("The wind bends it well past its own width"), LargestDrift > 3.f * Params.WidthCm);
 
-	FPuff Puff;
-	Puff.LifetimeSeconds = 1.f;
-	constexpr float Step = 1.f / 30.f;
-	TestNearlyEqual(TEXT("Fully visible at first"), PuffAlpha(Puff, 0.f, Step), 1.f, 0.001f);
-	TestNearlyEqual(TEXT("Linear: half at half its life"), PuffAlpha(Puff, 0.5f, Step), 0.5f, 0.001f);
-	TestNearlyEqual(TEXT("Holds between 30 Hz steps"), PuffAlpha(Puff, 0.52f, Step), 0.5f, 0.001f);
-	TestEqual(TEXT("Gone at the end"), PuffAlpha(Puff, 1.01f, Step), 0.f);
+	// The same trail with points twice as close: across a bend the drift between neighbours halves, across a break it wouldn't.
+	auto LargestDriftStep = [](const TArray<FTrailPoint>& InPoints)
+	{
+		float Largest = 0.f;
+		for (int32 Index = 1; Index < InPoints.Num(); ++Index)
+		{
+			Largest = FMath::Max(Largest, (InPoints[Index].Drift - InPoints[Index - 1].Drift).Size());
+		}
+		return Largest;
+	};
+	FParams FineParams = Params;
+	FineParams.SpacingCm *= 0.5f;
+	FRandomStream SameRandom(1);
+	TestTrue(TEXT("It bends without breaking"), LargestDriftStep(BuildPoints(Path, FineParams, SameRandom)) < 0.6f * LargestDriftStep(Points));
+
+	TestTrue(TEXT("Pinned at the muzzle, the ricochet and the end"), Points[0].Drift.IsNearlyZero() && Points[320].Drift.IsNearlyZero() && Points.Last().Drift.IsNearlyZero());
+	TestTrue(TEXT("It fades in patches"), MaxFade > MinFade && MaxFade <= Params.FadeSeconds);
+	TestTrue(TEXT("The far end starts fading later"), Points.Last().DelaySeconds > Points[0].DelaySeconds);
+
+	FTrailPoint Point;
+	Point.Drift = FVector3f(0.f, 0.f, 10.f);
+	Point.HalfWidth = 1.f;
+	Point.FadeSeconds = Params.FadeSeconds;
+	const FPointState Middle = EvaluatePoint(Point, Params, FadeStart + 0.5f * Params.FadeSeconds);
+	TestTrue(TEXT("Midway it's both fading and bending"), Middle.Alpha > 0.f && Middle.Alpha < 1.f && Middle.Position.Z > 1.f && Middle.Position.Z < 10.f);
+	const FPointState End = EvaluatePoint(Point, Params, FadeStart + Params.FadeSeconds);
+	TestNearlyEqual(TEXT("Gone at the end"), End.Alpha, 0.f, 0.001f);
+	TestNearlyEqual(TEXT("Fully bent at the end"), End.Position.Z, 10.f, 0.001f);
+	TestNearlyEqual(TEXT("Gone by the trail's duration"), TrailDuration(MakeArrayView(&Point, 1), Params), FadeStart + Params.FadeSeconds, 0.001f);
 
 	TestEqual(TEXT("Sharp up close"), LodSoftness(100.f, 2500.f), 0.f);
 	TestTrue(TEXT("Softer in steps with distance"), LodSoftness(3000.f, 2500.f) < LodSoftness(6000.f, 2500.f));

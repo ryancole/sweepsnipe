@@ -553,46 +553,50 @@ public:
 	float LensReflectionRate = 30.f;
 
 	// ---- Shot trail ----
-	// A chain of separate smoke sprites along the bullet's path. Up close they overlap into a line; each fades on its
-	// own clock, so the line breaks into pieces as it goes. Initial values, to tune by eye.
+	// One ribbon of smoke along the bullet's path. It holds as a solid line, then bends out of shape and fades at the
+	// same time, like a contrail in the wind. Tuned by eye.
 
-	/** Distance between sprites. */
+	/** Distance between the ribbon's points. Keep it well under the warp wavelength, or bends turn into corners. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "5", Units = "cm"))
-	float TrailSpacingCm = 80.f;
+	float TrailSpacingCm = 25.f;
 
-	/** Length of each sprite along the path. Longer than the spacing, so neighbours overlap. */
-	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "1", Units = "cm"))
-	float TrailSpriteLengthCm = 120.f;
-
-	/** Width of each sprite. */
+	/** Width of a fresh trail. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0.1", Units = "cm"))
-	float TrailSpriteWidthCm = 5.f;
+	float TrailWidthCm = 5.f;
 
-	/** Unevenness along the path, as a fraction of the spacing. */
-	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", ClampMax = "1"))
-	float TrailSpacingJitter = 0.2f;
+	/** Time the trail stays solid and straight. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "s"))
+	float TrailHoldSeconds = 0.5f;
 
-	/** Unevenness across the path: the slight kinks in the line. */
-	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
-	float TrailOffsetJitterCm = 0.6f;
-
-	/** Average time a sprite takes to fade out, linearly. */
+	/** Time it then takes to bend and fade away, both at once. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0.05", Units = "s"))
-	float TrailLifetimeSeconds = 1.5f;
+	float TrailFadeSeconds = 2.f;
 
-	/** How much each sprite's lifetime varies either way. 0 fades the whole trail evenly. */
+	/** Patches of the trail fade up to this fraction sooner. 0 fades it evenly. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", ClampMax = "0.95"))
-	float TrailLifetimeVariation = 0.35f;
+	float TrailFadeVariation = 0.35f;
 
-	/** Opacity of a fresh sprite. */
+	/** Roughly how far the smoke drifts off the line by the end. 0 keeps it straight. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
+	float TrailWarpCm = 80.f;
+
+	/** Length of the bends along the trail. Shorter looks more zigzag. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "50", Units = "cm"))
+	float TrailWarpWavelengthCm = 500.f;
+
+	/** How many times wider the trail is by the end of the fade. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "1"))
+	float TrailSpread = 2.5f;
+
+	/** Opacity of a fresh trail. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", ClampMax = "1"))
 	float TrailOpacity = 0.6f;
 
-	/** Sprites get softer edges past this distance, and again each time it doubles. Zooming in counts as closer. */
+	/** The trail gets softer edges past this distance, and again each time it doubles. Zooming in counts as closer. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
 	float TrailLodDistanceCm = 1500.f;
 
-	/** Far sprites never get thinner on screen than this. */
+	/** The far end never gets thinner on screen than this. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0"))
 	float TrailMinWidthPixels = 2.f;
 

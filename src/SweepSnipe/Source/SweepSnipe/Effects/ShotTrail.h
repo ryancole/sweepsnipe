@@ -9,9 +9,9 @@
 #include "ShotTrail.generated.h"
 
 /**
- * Draws a bullet's smoke trail: a chain of separate camera-facing sprites that fade one by one.
- * Sprites are fixed once laid; the scene proxy works out fade, facing and distance LOD for each view as it draws,
- * so nothing ticks and every view (scope capture included) sees them face-on.
+ * Draws a bullet's smoke trail: one camera-facing ribbon that holds straight, then bends and fades (see ShotTrailMath.h).
+ * The scene proxy works out shape, fade, facing and distance LOD for each view as it draws, so nothing ticks and every
+ * view (scope capture included) sees it face-on.
  */
 UCLASS(NotBlueprintable, Transient)
 class SWEEPSNIPE_API UShotTrailComponent : public UPrimitiveComponent
@@ -21,7 +21,7 @@ class SWEEPSNIPE_API UShotTrailComponent : public UPrimitiveComponent
 public:
 	UShotTrailComponent();
 
-	void SetPuffs(TArray<SweepSnipe::ShotTrail::FPuff> InPuffs, UMaterialInterface* InMaterial);
+	void SetPoints(TArray<SweepSnipe::ShotTrail::FTrailPoint> InPoints, const SweepSnipe::ShotTrail::FParams& InParams, UMaterialInterface* InMaterial);
 
 	virtual FPrimitiveSceneProxy* CreateSceneProxy() override;
 	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
@@ -33,12 +33,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Material;
 
-	TArray<SweepSnipe::ShotTrail::FPuff> Puffs;
+	TArray<SweepSnipe::ShotTrail::FTrailPoint> Points;
+	SweepSnipe::ShotTrail::FParams Params;
 	FBox LocalBox = FBox(ForceInit);
 	double StartTime = 0.0;
 };
 
-/** Holds one trail and removes itself when the last sprite is gone. Client-only. */
+/** Holds one trail and removes itself when it has faded. Client-only. */
 UCLASS(NotPlaceable, Transient)
 class SWEEPSNIPE_API AShotTrailActor : public AActor
 {
@@ -47,7 +48,7 @@ class SWEEPSNIPE_API AShotTrailActor : public AActor
 public:
 	AShotTrailActor();
 
-	void Setup(TArray<SweepSnipe::ShotTrail::FPuff> Puffs, UMaterialInterface* Material);
+	void Setup(TArray<SweepSnipe::ShotTrail::FTrailPoint> Points, const SweepSnipe::ShotTrail::FParams& Params, UMaterialInterface* Material);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Trail")

@@ -19,16 +19,16 @@ namespace
 	class FShotTrailSceneProxy final : public FPrimitiveSceneProxy
 	{
 	public:
-		FShotTrailSceneProxy(const UShotTrailComponent* Component, const TArray<FPuff>& InPuffs, const UMaterialInterface* Material, double InStartTime)
+		FShotTrailSceneProxy(const UShotTrailComponent* Component, const TArray<FTrailPoint>& InPoints, const FParams& InParams, const UMaterialInterface* Material, double InStartTime)
 			: FPrimitiveSceneProxy(Component)
-			, Puffs(InPuffs)
+			, Points(InPoints)
+			, Params(InParams)
 			, MaterialProxy(Material->GetRenderProxy())
 			, Relevance(Material->GetRelevance_Concurrent(GetScene().GetShaderPlatform()))
 			, StartTime(InStartTime)
 		{
 			const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 			StartOpacity = Settings.TrailOpacity;
-			StepSeconds = Settings.SimTickSeconds();
 			LodDistance = Settings.TrailLodDistanceCm;
 			MinWidthPixels = Settings.TrailMinWidthPixels;
 		}
@@ -41,7 +41,7 @@ namespace
 
 		virtual uint32 GetMemoryFootprint() const override
 		{
-			return sizeof(*this) + GetAllocatedSize() + Puffs.GetAllocatedSize();
+			return sizeof(*this) + GetAllocatedSize() + Points.GetAllocatedSize();
 		}
 
 		virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View) const override
@@ -76,43 +76,46 @@ namespace
 			const float PixelsAtUnitDistance = Magnification * 0.5f * FMath::Max(View.UnscaledViewRect.Width(), 1);
 
 			FDynamicMeshBuilder Builder(View.GetFeatureLevel());
-			Builder.ReserveVertices(Puffs.Num() * 4);
-			Builder.ReserveTriangles(Puffs.Num() * 2);
-			bool bAny = false;
-			for (const FPuff& Puff : Puffs)
+			Builder.ReserveVertices(Points.Num() * 2);
+			Builder.ReserveTriangles(Points.Num() * 2);
+
+			TArray<FPointState, TInlineAllocator<256>> States;
+			States.Reserve(Points.Num());
+			for (const FTrailPoint& Point : Points)
 			{
-				const float Alpha = StartOpacity * PuffAlpha(Puff, Age, StepSeconds);
-				if (Alpha <= 0.f)
-				{
-					continue;
-				}
-				const FVector3f ToEye = Eye - Puff.Position;
+				States.Add(EvaluatePoint(Point, Params, Age));
+			}
+
+			bool bAny = false;
+			FVector3f Right = ViewRight;
+			for (int32 Index = 0; Index < States.Num(); ++Index)
+			{
+				const FPointState& State = States[Index];
+				const FVector3f ToEye = Eye - State.Position;
 				const float Distance = FMath::Max(ToEye.Size(), 1.f);
 				const FVector3f Facing = ToEye / Distance;
 
-				// Turn the sprite about the bullet's path to face the eye.
-				const FVector3f Right = FVector3f::CrossProduct(Puff.Axis, Facing).GetSafeNormal(UE_SMALL_NUMBER, ViewRight);
+				// Turn the ribbon about its own direction to face the eye. Seen end-on it has none, so keep the last one.
+				const FVector3f Tangent = (States[FMath::Min(Index + 1, States.Num() - 1)].Position - States[FMath::Max(Index - 1, 0)].Position).GetSafeNormal();
+				Right = FVector3f::CrossProduct(Tangent, Facing).GetSafeNormal(UE_SMALL_NUMBER, Right);
 				const FVector3f Along = FVector3f::CrossProduct(Facing, Right);
-				const float HalfWidth = FMath::Max(Puff.HalfWidth, 0.5f * MinWidthPixels * Distance / PixelsAtUnitDistance);
-				const FVector3f X = Right * HalfWidth;
-				// Seen end-on the stretched sprite has no length left, so it's always at least a round puff.
-				const FVector3f Y = Puff.Axis * Puff.HalfLength + Along * HalfWidth;
+				const float HalfWidth = FMath::Max(State.HalfWidth, 0.5f * MinWidthPixels * Distance / PixelsAtUnitDistance);
 
 				// Vertex colour carries two numbers to the material: opacity in A, edge softness in R.
 				const float Softness = LodSoftness(Distance / Magnification, LodDistance);
-				const FColor Color(uint8(FMath::RoundToInt(Softness * 255.f)), 0, 0, uint8(FMath::RoundToInt(FMath::Min(Alpha, 1.f) * 255.f)));
+				const float Alpha = FMath::Clamp(StartOpacity * State.Alpha, 0.f, 1.f);
+				const FColor Color(uint8(FMath::RoundToInt(Softness * 255.f)), 0, 0, uint8(FMath::RoundToInt(Alpha * 255.f)));
 
-				auto AddCorner = [&](const FVector3f& Position, float U, float V)
+				// V stays at the middle of the material's streak, where it's solid along its length.
+				Builder.AddVertex(State.Position - Right * HalfWidth, FVector2f(0.f, 0.5f), Right, Along, Facing, Color);
+				Builder.AddVertex(State.Position + Right * HalfWidth, FVector2f(1.f, 0.5f), Right, Along, Facing, Color);
+				if (Index > 0 && (State.Alpha > 0.f || States[Index - 1].Alpha > 0.f))
 				{
-					return Builder.AddVertex(Position, FVector2f(U, V), Right, Along, Facing, Color);
-				};
-				const int32 A = AddCorner(Puff.Position - X - Y, 0.f, 0.f);
-				const int32 B = AddCorner(Puff.Position + X - Y, 1.f, 0.f);
-				const int32 C = AddCorner(Puff.Position + X + Y, 1.f, 1.f);
-				const int32 D = AddCorner(Puff.Position - X + Y, 0.f, 1.f);
-				Builder.AddTriangle(A, B, C);
-				Builder.AddTriangle(A, C, D);
-				bAny = true;
+					const int32 Base = 2 * (Index - 1);
+					Builder.AddTriangle(Base, Base + 1, Base + 3);
+					Builder.AddTriangle(Base, Base + 3, Base + 2);
+					bAny = true;
+				}
 			}
 			if (bAny)
 			{
@@ -120,12 +123,12 @@ namespace
 			}
 		}
 
-		const TArray<FPuff> Puffs;
+		const TArray<FTrailPoint> Points;
+		const FParams Params;
 		const FMaterialRenderProxy* MaterialProxy;
 		FMaterialRelevance Relevance;
 		double StartTime;
 		float StartOpacity;
-		float StepSeconds;
 		float LodDistance;
 		float MinWidthPixels;
 	};
@@ -140,15 +143,19 @@ UShotTrailComponent::UShotTrailComponent()
 	bReceivesDecals = false;
 }
 
-void UShotTrailComponent::SetPuffs(TArray<FPuff> InPuffs, UMaterialInterface* InMaterial)
+void UShotTrailComponent::SetPoints(TArray<FTrailPoint> InPoints, const FParams& InParams, UMaterialInterface* InMaterial)
 {
-	Puffs = MoveTemp(InPuffs);
+	Points = MoveTemp(InPoints);
+	Params = InParams;
 	Material = InMaterial;
 	StartTime = GetWorld()->GetTimeSeconds();
 	LocalBox = FBox(ForceInit);
-	for (const FPuff& Puff : Puffs)
+	for (const FTrailPoint& Point : Points)
 	{
-		LocalBox += FBox::BuildAABB(FVector(Puff.Position), FVector(Puff.HalfLength + Puff.HalfWidth));
+		// Room for both ends of its drift, at its widest.
+		const FVector Extent(Point.HalfWidth * FMath::Max(Params.Spread, 1.f));
+		LocalBox += FBox::BuildAABB(FVector(Point.Position), Extent);
+		LocalBox += FBox::BuildAABB(FVector(Point.Position + Point.Drift), Extent);
 	}
 	UpdateBounds();
 	MarkRenderStateDirty();
@@ -156,12 +163,12 @@ void UShotTrailComponent::SetPuffs(TArray<FPuff> InPuffs, UMaterialInterface* In
 
 FPrimitiveSceneProxy* UShotTrailComponent::CreateSceneProxy()
 {
-	if (Puffs.IsEmpty())
+	if (Points.Num() < 2)
 	{
 		return nullptr;
 	}
 	const UMaterialInterface* DrawMaterial = Material ? Material.Get() : UMaterial::GetDefaultMaterial(MD_Surface);
-	return new FShotTrailSceneProxy(this, Puffs, DrawMaterial, StartTime);
+	return new FShotTrailSceneProxy(this, Points, Params, DrawMaterial, StartTime);
 }
 
 FBoxSphereBounds UShotTrailComponent::CalcBounds(const FTransform& LocalToWorld) const
@@ -185,8 +192,8 @@ AShotTrailActor::AShotTrailActor()
 	RootComponent = Trail;
 }
 
-void AShotTrailActor::Setup(TArray<FPuff> Puffs, UMaterialInterface* Material)
+void AShotTrailActor::Setup(TArray<FTrailPoint> Points, const FParams& Params, UMaterialInterface* Material)
 {
-	SetLifeSpan(FMath::Max(TrailDuration(Puffs), 0.01f) + USweepSnipeSettings::Get().SimTickSeconds());
-	Trail->SetPuffs(MoveTemp(Puffs), Material);
+	SetLifeSpan(FMath::Max(TrailDuration(Points, Params), 0.01f) + USweepSnipeSettings::Get().SimTickSeconds());
+	Trail->SetPoints(MoveTemp(Points), Params, Material);
 }

@@ -146,8 +146,8 @@ namespace ShotEffects
 		}
 
 		FRandomStream Random(FMath::Rand32());
-		TArray<FPuff> Puffs = BuildPuffs(Points, Params, Random);
-		if (Puffs.IsEmpty())
+		TArray<FTrailPoint> TrailPoints = BuildPoints(Points, Params, Random);
+		if (TrailPoints.IsEmpty())
 		{
 			return;
 		}
@@ -156,7 +156,7 @@ namespace ShotEffects
 		SpawnParams.ObjectFlags |= RF_Transient;
 		if (AShotTrailActor* Trail = World->SpawnActor<AShotTrailActor>(AShotTrailActor::StaticClass(), FTransform(Points[0]), SpawnParams))
 		{
-			Trail->Setup(MoveTemp(Puffs), LoadCached<UMaterialInterface>(TrailMaterialPath));
+			Trail->Setup(MoveTemp(TrailPoints), Params, LoadCached<UMaterialInterface>(TrailMaterialPath));
 		}
 	}
 
