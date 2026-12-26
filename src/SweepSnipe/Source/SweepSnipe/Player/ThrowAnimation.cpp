@@ -13,6 +13,9 @@ namespace SweepSnipe::ThrowAnimation
 
 		const TKey<float> HandWeight[] = { { 0.f, 0.f }, { 0.08f, 1.f }, { 0.48f, 1.f }, { 0.72f, 0.f } };
 
+		/** Flung open as it lets go, then relaxing to close on the rifle. */
+		const TKey<float> HandOpen[] = { { 0.23f, 0.f }, { 0.28f, 1.f, EEase::Out }, { 0.4f, 0.7f }, { 0.68f, 0.f } };
+
 		/** When the hand is out of view, and so can come back with a grenade. */
 		constexpr float GrabSeconds = 0.08f;
 
@@ -65,6 +68,9 @@ namespace SweepSnipe::ThrowAnimation
 			{ 0.48f, FVector(-0.1f, 0.9f, 0.2f) },
 		};
 
+		/** Wound back, then swung through with the arm. */
+		const TKey<float> BodyTwist[] = { { 0.f, 0.f }, { 0.14f, -28.f }, { 0.31f, 26.f }, { 0.42f, 20.f }, { 0.75f, 0.f } };
+
 		/** Lowered in the right hand, and rocked by the throw. */
 		const TKey<FVector> RifleOffset[] = {
 			{ 0.f, FVector::ZeroVector },
@@ -104,6 +110,8 @@ namespace SweepSnipe::ThrowAnimation
 			Pose.LeftHand.Weight = Sample(HandWeight, Time);
 			Pose.LeftHand.Grip = HandAround(Held, SampleFlowing(FingerKeys, Time), SampleFlowing(PalmKeys, Time), 8.f, 7.f, true);
 			Pose.LeftHand.ForearmDirection = FVector(-0.6f, -0.35f, -0.7f);
+			Pose.LeftHand.Open = Sample(HandOpen, Time);
+			Pose.TorsoTwist = Sample(BodyTwist, Time);
 
 			Pose.bHoldingGrenade = !bReleased && Time >= GrabSeconds;
 			Pose.Grenade = FTransform(Pose.LeftHand.Grip.GetRotation(), Held);

@@ -54,4 +54,52 @@ namespace SweepSnipe::LimbPose
 			}
 		}
 	}
+
+	void OpenFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Open)
+	{
+		if (Open <= 0.f)
+		{
+			return;
+		}
+		// The hand's bones as they were, since each is relative to a parent that has already changed.
+		TMap<int32, FTransform, TInlineSetAllocator<32>> Closed;
+		Closed.Add(Hand, Pose[Hand]);
+		for (int32 Bone = Hand + 1; Bone < Pose.Num(); ++Bone)
+		{
+			const int32 Parent = Skeleton.GetParentIndex(Bone);
+			const FTransform* ClosedParent = Closed.Find(Parent);
+			if (!ClosedParent)
+			{
+				continue;
+			}
+			FTransform Local = Pose[Bone].GetRelativeTransform(*ClosedParent);
+			Local.SetRotation(FQuat::Slerp(Local.GetRotation(), Skeleton.GetRefBonePose()[Bone].GetRotation(), Open));
+			Closed.Add(Bone, Pose[Bone]);
+			Pose[Bone] = Local * Pose[Parent];
+		}
+	}
+
+	void TwistTorso(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, float Degrees)
+	{
+		const int32 Waist = Skeleton.FindBoneIndex(TEXT("spine_02"));
+		const int32 Chest = Skeleton.FindBoneIndex(TEXT("spine_04"));
+		const int32 Neck = Skeleton.FindBoneIndex(TEXT("neck_01"));
+		if (Degrees == 0.f || Waist == INDEX_NONE || Chest == INDEX_NONE || Neck == INDEX_NONE)
+		{
+			return;
+		}
+		// About the line from the waist to the neck, however far the body leans, so the head stays where it is.
+		const FVector Base = Pose[Waist].GetLocation();
+		const FVector Axis = (Pose[Neck].GetLocation() - Base).GetSafeNormal();
+		auto Turn = [&](float Angle)
+		{
+			const FQuat Rotation(Axis, FMath::DegreesToRadians(Angle));
+			return FTransform(Rotation, Base - Rotation.RotateVector(Base));
+		};
+		FMoves Moves;
+		Moves.Add(Waist, Turn(Degrees * 0.5f));
+		Moves.Add(Chest, Turn(Degrees));
+		Moves.Add(Neck, FTransform::Identity);
+		MoveBones(Skeleton, Pose, Moves);
+	}
 }

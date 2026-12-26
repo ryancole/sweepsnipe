@@ -32,4 +32,10 @@ namespace SweepSnipe::LimbPose
 	 * put or, with Rest, all go there.
 	 */
 	void MoveBones(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, const FMoves& Moves, const FTransform* Rest = nullptr);
+
+	/** Straightens a hand's fingers toward the reference pose, where they're open (0..1). */
+	void OpenFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Open);
+
+	/** Turns the chest about the line of the spine, spread along it; the neck and head stay put. Positive brings the left shoulder forward. */
+	void TwistTorso(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, float Degrees);
 }

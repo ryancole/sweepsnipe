@@ -26,6 +26,9 @@ namespace SweepSnipe::ThrowAnimation
 		/** Along the aim, unlike a reload's, which is in the rifle's space. */
 		ReloadAnimation::FHand LeftHand;
 
+		/** Degrees the chest turns into the throw, on the body only: positive brings the left shoulder forward. */
+		float TorsoTwist = 0.f;
+
 		/** The grenade, while it's in the hand. */
 		bool bHoldingGrenade = false;
 		FTransform Grenade = FTransform::Identity;

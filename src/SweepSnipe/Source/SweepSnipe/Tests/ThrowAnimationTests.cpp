@@ -30,6 +30,7 @@ bool FSweepSnipeThrowRestTest::RunTest(const FString& Parameters)
 		{
 			TestTrue(TEXT("The rifle is where it's normally held"), Pose.RifleOffset.IsNearlyZero(0.01) && Pose.RifleTurn.IsNearlyZero(0.01));
 			TestTrue(TEXT("The hand is on the rifle, empty"), FMath::IsNearlyZero(Pose.LeftHand.Weight, 0.001f) && !Pose.bHoldingGrenade);
+			TestTrue(TEXT("Fingers closed, chest straight"), FMath::IsNearlyZero(Pose.LeftHand.Open, 0.001f) && FMath::IsNearlyZero(Pose.TorsoTwist, 0.01f));
 		}
 	}
 	return true;
@@ -70,14 +71,20 @@ bool FSweepSnipeThrowBodyTest::RunTest(const FString& Parameters)
 		for (const float Pitch : { -60.f, 0.f, 60.f })
 		{
 			SweepSnipeTests::FTestWorld Test;
-			ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
-			Player->GetCharacterMovement()->bRunPhysicsWithNoController = true;
-			Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-			Player->SetRemoteViewPitch(Pitch);
-			if (bCrouched)
+			auto Spawn = [&](double Y)
 			{
-				Player->Crouch();
-			}
+				ASweepSnipeCharacter* Character = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, Y, 91), FRotator::ZeroRotator);
+				Character->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+				Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+				Character->SetRemoteViewPitch(Pitch);
+				if (bCrouched)
+				{
+					Character->Crouch();
+				}
+				return Character;
+			};
+			ASweepSnipeCharacter* Player = Spawn(0.0);
+			ASweepSnipeCharacter* Idle = Spawn(500.0); // Breathes just the same, without throwing.
 			TArray<UStaticMeshComponent*> Parts;
 			Player->GetComponents(Parts);
 			UStaticMeshComponent* const* Grenade = Parts.FindByPredicate([](const UStaticMeshComponent* Part) { return Part->GetName() == TEXT("WorldGrenade"); });
@@ -89,6 +96,13 @@ bool FSweepSnipeThrowBodyTest::RunTest(const FString& Parameters)
 			Test.Run(1.5f);
 			auto LeftHandOnRifle = [&]() { return (*Rifle)->GetComponentTransform().InverseTransformPosition(Player->GetMesh()->GetSocketLocation(TEXT("hand_l"))); };
 			const FVector Rest = LeftHandOnRifle();
+			auto Bone = [Player](const TCHAR* Name) { return Player->GetMesh()->GetSocketLocation(Name); };
+			auto FingerReach = [&Bone]() { return FVector::Dist(Bone(TEXT("hand_l")), Bone(TEXT("middle_03_l"))); };
+			auto LeftShoulderAhead = [&Bone]() { return Bone(TEXT("upperarm_l")).X - Bone(TEXT("upperarm_r")).X; }; // It faces +X.
+			const double ClosedReach = FingerReach();
+			auto HeadFromIdle = [&]() { return Bone(TEXT("head")) - Idle->GetMesh()->GetSocketLocation(TEXT("head")); };
+			const FVector Head = HeadFromIdle();
+			double OpenReach = 0.0, HeadMoved = 0.0, Back = UE_BIG_NUMBER, Forward = -UE_BIG_NUMBER;
 			TestFalse(TEXT("Empty-handed"), (*Grenade)->IsVisible());
 
 			Player->GetGrenades()->PressThrow();
@@ -99,6 +113,10 @@ bool FSweepSnipeThrowBodyTest::RunTest(const FString& Parameters)
 			{
 				Test.Run(1.f / 60.f);
 				Furthest = FMath::Max(Furthest, FVector::Dist(LeftHandOnRifle(), Rest));
+				OpenReach = FMath::Max(OpenReach, FingerReach());
+				HeadMoved = FMath::Max(HeadMoved, FVector::Dist(HeadFromIdle(), Head));
+				Back = FMath::Min(Back, LeftShoulderAhead());
+				Forward = FMath::Max(Forward, LeftShoulderAhead());
 				if ((*Grenade)->IsVisible())
 				{
 					bSeen = true;
@@ -110,6 +128,10 @@ bool FSweepSnipeThrowBodyTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("The grenade is seen in the hand, then gone"), bSeen && !(*Grenade)->IsVisible());
 			TestTrue(TEXT("The hand leaves the rifle"), Furthest > 25.0);
 			TestTrue(TEXT("It lets go near where the real one appears"), Gap < 35.0);
+			AddInfo(FString::Printf(TEXT("THROW fingers reach %.1f to %.1f cm, left shoulder %.0f to %.0f cm ahead, head moved %.2f cm by it"), ClosedReach, OpenReach, Back, Forward, HeadMoved));
+			TestTrue(TEXT("The hand opens, then closes"), OpenReach > ClosedReach + 1.0 && FMath::IsNearlyEqual(FingerReach(), ClosedReach, 0.1));
+			TestTrue(TEXT("The chest turns into the throw"), Forward - Back > 15.0);
+			TestTrue(TEXT("The head does what it does without a throw"), HeadMoved < 0.1);
 			TestTrue(TEXT("The hand is back on the rifle"), FVector::Dist(LeftHandOnRifle(), Rest) < 3.0);
 		}
 	}

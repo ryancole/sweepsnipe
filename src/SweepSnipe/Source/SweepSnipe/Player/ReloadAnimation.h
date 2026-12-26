@@ -25,6 +25,9 @@ namespace SweepSnipe::ReloadAnimation
 
 		/** Which way the forearm runs from the hand to the elbow, at Grip. */
 		FVector ForearmDirection = FVector(-1.f, 0.f, 0.f);
+
+		/** 0 = the fingers are closed as in the stance, 1 = open. */
+		float Open = 0.f;
 	};
 
 	struct FPose

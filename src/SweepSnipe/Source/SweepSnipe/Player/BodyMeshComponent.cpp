@@ -191,6 +191,8 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		return;
 	}
 
+	LimbPose::TwistTorso(Skeleton, Pose, Throw.TorsoTwist);
+
 	// Held as in the stance, whichever way the shoulders lean, and turned about them to the aim. The hands and elbows turn
 	// with it, so they stay in reach.
 	auto Shoulders = [&](const TArray<FTransform>& In) { return (In[LeftArm.Upper].GetLocation() + In[RightArm.Upper].GetLocation()) * 0.5f; };
@@ -254,6 +256,8 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 			Pose[Bone] = Stance[Bone].GetRelativeTransform(Stance[HandOf[Bone]]) * Pose[HandOf[Bone]];
 		}
 	}
+
+	LimbPose::OpenFingers(Skeleton, Pose, LeftArm.End, Throw.LeftHand.Open);
 
 	// It hangs from the hand, which may have let go of it.
 	Rifle->SetRelativeTransform(NewRifle.GetRelativeTransform(Pose[RifleHand]));

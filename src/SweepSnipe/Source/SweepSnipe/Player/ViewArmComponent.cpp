@@ -124,4 +124,6 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 	// The rest of the body shrinks to a point between the shoulders, out of sight.
 	const FTransform Collapsed(FQuat::Identity, Shoulders, FVector::ZeroVector);
 	SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Moves, &Collapsed);
+	SweepSnipe::LimbPose::OpenFingers(Skeleton, Pose, SweepSnipe::LimbPose::FLimb::Arm(Skeleton, true).End, LeftHand.Open);
+	SweepSnipe::LimbPose::OpenFingers(Skeleton, Pose, SweepSnipe::LimbPose::FLimb::Arm(Skeleton, false).End, RightHand.Open);
 }
