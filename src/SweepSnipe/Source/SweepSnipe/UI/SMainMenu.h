@@ -41,8 +41,13 @@ private:
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	/** A button for each map. */
 	void AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action);
-	/** Steps through the waiting bot's difficulties. */
-	void AddDifficultyButton();
+	/** A row that shows a setting's value and changes it when clicked. */
+	TSharedRef<SMenuButton> AddSetting(const FText& Label, const TAttribute<FText>& Detail, const TAttribute<FText>& Value, TFunction<void()> Action);
+	TSharedRef<SMenuButton> AddRow(const TSharedRef<SMenuButton>& Row);
+	/** A small title and a line above the rows that follow. */
+	void AddSection(const FText& Title);
+	/** Runs Action on a click, unless a travel is under way. */
+	FSimpleDelegate WhenIdle(TFunction<void()> Action);
 	void JoinTyped();
 	/** Host through Steam rather than by address: the player's choice, if Steam is there. */
 	bool IsHostingOnSteam() const;

@@ -31,6 +31,8 @@ public:
 		SLATE_ATTRIBUTE(FText, Label)
 		/** Optional smaller line underneath. */
 		SLATE_ATTRIBUTE(FText, Detail)
+		/** Makes the row a setting: a smaller label, with this at the right, that a click changes. */
+		SLATE_ATTRIBUTE(FText, Value)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
 	SLATE_END_ARGS()
 

@@ -8,8 +8,10 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/MenuStyle.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -99,21 +101,39 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	case EPage::Host:
 		Heading = LOCTEXT("HostHeading", "Host a duel");
+		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
 		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map, IsHostingOnSteam(), { bBotWhileWaiting ? 1 : 0, BotDifficulty }); });
-		AddButton(
-			TAttribute<FText>::CreateLambda([this]() { return IsHostingOnSteam() ? LOCTEXT("OnSteam", "Open to: Steam") : LOCTEXT("OnNetwork", "Open to: local network"); }),
+		AddSection(LOCTEXT("SettingsSection", "MATCH SETTINGS"));
+		AddSetting(
+			LOCTEXT("OpenTo", "Open to"),
 			TAttribute<FText>::CreateLambda([this]()
 			{
 				return IsHostingOnSteam() ? LOCTEXT("OnSteamDetail", "Invite friends or share a join code")
 					: Travel.IsValid() && Travel->IsSteamAvailable() ? LOCTEXT("OnNetworkDetail", "Opponents connect to your address")
 					: LOCTEXT("NoSteamDetail", "Start Steam to invite friends");
 			}),
+			TAttribute<FText>::CreateLambda([this]() { return IsHostingOnSteam() ? LOCTEXT("OnSteam", "Steam") : LOCTEXT("OnNetwork", "Local network"); }),
 			[this]() { bPreferSteam = !IsHostingOnSteam(); });
-		AddButton(
-			TAttribute<FText>::CreateLambda([this]() { return bBotWhileWaiting ? LOCTEXT("BotWhileWaiting", "While waiting: duel a bot") : LOCTEXT("AloneWhileWaiting", "While waiting: warm up alone"); }),
-			LOCTEXT("WhileWaitingDetail", "A bot leaves when your opponent joins"),
+		AddSetting(
+			LOCTEXT("WhileWaiting", "While waiting"),
+			LOCTEXT("WhileWaitingDetail", "Until your opponent joins"),
+			TAttribute<FText>::CreateLambda([this]() { return bBotWhileWaiting ? LOCTEXT("BotWhileWaiting", "Duel a bot") : LOCTEXT("AloneWhileWaiting", "Warm up alone"); }),
 			[this]() { bBotWhileWaiting = !bBotWhileWaiting; });
-		AddDifficultyButton();
+		AddSetting(
+			LOCTEXT("BotDifficulty", "Bot difficulty"),
+			FText::GetEmpty(),
+			TAttribute<FText>::CreateLambda([this]()
+			{
+				switch (BotDifficulty)
+				{
+				case EBotDifficulty::Easy: return LOCTEXT("Easy", "Easy");
+				case EBotDifficulty::Hard: return LOCTEXT("Hard", "Hard");
+				default: return LOCTEXT("Normal", "Normal");
+				}
+			}),
+			[this]() { BotDifficulty = EBotDifficulty((int32(BotDifficulty) + 1) % (int32(EBotDifficulty::Hard) + 1)); })
+			->SetEnabled(TAttribute<bool>::CreateLambda([this]() { return bBotWhileWaiting; }));
+		Rows->AddSlot().AutoHeight()[ SNew(SSpacer).Size(FVector2D(0.f, 18.f)) ];
 		break;
 
 	case EPage::Join:
@@ -157,7 +177,27 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 TSharedRef<SMenuButton> SMainMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action)
 {
-	const TSharedRef<SMenuButton> Button = SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked_Lambda([this, Action = MoveTemp(Action)]()
+	return AddRow(SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(WhenIdle(MoveTemp(Action))));
+}
+
+TSharedRef<SMenuButton> SMainMenu::AddSetting(const FText& Label, const TAttribute<FText>& Detail, const TAttribute<FText>& Value, TFunction<void()> Action)
+{
+	return AddRow(SNew(SMenuButton).Label(Label).Detail(Detail).Value(Value).OnClicked(WhenIdle(MoveTemp(Action))));
+}
+
+TSharedRef<SMenuButton> SMainMenu::AddRow(const TSharedRef<SMenuButton>& Row)
+{
+	Rows->AddSlot().AutoHeight()[ Row ];
+	if (!FirstFocus.IsValid())
+	{
+		FirstFocus = Row->GetFocusTarget();
+	}
+	return Row;
+}
+
+FSimpleDelegate SMainMenu::WhenIdle(TFunction<void()> Action)
+{
+	return FSimpleDelegate::CreateLambda([this, Action = MoveTemp(Action)]()
 	{
 		if (Travel.IsValid() && !Travel->IsLoading())
 		{
@@ -167,12 +207,26 @@ TSharedRef<SMenuButton> SMainMenu::AddButton(const TAttribute<FText>& Label, con
 			LocalAction();
 		}
 	});
-	Rows->AddSlot().AutoHeight()[ Button ];
-	if (!FirstFocus.IsValid())
-	{
-		FirstFocus = Button->GetFocusTarget();
-	}
-	return Button;
+}
+
+void SMainMenu::AddSection(const FText& Title)
+{
+	// Lines up with the rows' text; the first section follows the page heading closely.
+	Rows->AddSlot().AutoHeight().Padding(20.f, Rows->NumSlots() > 0 ? 26.f : 0.f, 0.f, 6.f)
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(Title).Font(MenuStyle::Font(11)).ColorAndOpacity(MenuStyle::Dim)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(SBox).HeightOverride(2.f) // Thinner ones can vanish when the UI is scaled down.
+			[
+				SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(MenuStyle::Dim.CopyWithNewOpacity(0.5f))
+			]
+		]
+	];
 }
 
 void SMainMenu::AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action)
@@ -181,22 +235,6 @@ void SMainMenu::AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action)
 	{
 		AddButton(Map.DisplayName, Map.Description, [Action, Path = Map.Map]() { Action(Path); });
 	}
-}
-
-void SMainMenu::AddDifficultyButton()
-{
-	AddButton(
-		TAttribute<FText>::CreateLambda([this]()
-		{
-			switch (BotDifficulty)
-			{
-			case EBotDifficulty::Easy: return LOCTEXT("Easy", "Difficulty: easy");
-			case EBotDifficulty::Hard: return LOCTEXT("Hard", "Difficulty: hard");
-			default: return LOCTEXT("Normal", "Difficulty: normal");
-			}
-		}),
-		FText::GetEmpty(),
-		[this]() { BotDifficulty = EBotDifficulty((int32(BotDifficulty) + 1) % (int32(EBotDifficulty::Hard) + 1)); });
 }
 
 void SMainMenu::JoinTyped()
