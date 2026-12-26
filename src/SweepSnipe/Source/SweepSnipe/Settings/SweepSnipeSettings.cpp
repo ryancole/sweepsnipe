@@ -50,6 +50,9 @@ USweepSnipeSettings::USweepSnipeSettings()
 	CrouchEnterAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Crouch/MM_Unarmed_Crouch_Entry.MM_Unarmed_Crouch_Entry"));
 	CrouchExitAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Crouch/MM_Unarmed_Crouch_Exit.MM_Unarmed_Crouch_Exit"));
 	RifleMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rifle.SM_Rifle"));
+	RifleFrameMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rifle_Frame.SM_Rifle_Frame"));
+	RifleBoltMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rifle_Bolt.SM_Rifle_Bolt"));
+	RifleMagazineMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rifle_Magazine.SM_Rifle_Magazine"));
 	CasingMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Casing.SM_Casing"));
 	GrenadeMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Grenade.SM_Grenade"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));

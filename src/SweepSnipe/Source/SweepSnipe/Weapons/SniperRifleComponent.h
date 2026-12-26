@@ -15,6 +15,7 @@ struct FSweepSnipeSimTick;
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnHitConfirmed, const FConfirmedHit&);
 DECLARE_MULTICAST_DELEGATE(FOnShotFired);
 DECLARE_MULTICAST_DELEGATE(FOnActionCycled);
+DECLARE_MULTICAST_DELEGATE(FOnReloadStarted);
 
 /**
  * The sniper rifle: semi-automatic, magazine and reserve, zoom, spread and recoil.
@@ -66,6 +67,8 @@ public:
 	FOnShotFired OnShotFired;
 	/** The bolt opened after a shot, on every client that saw it: time for the spent casing to come out. */
 	FOnActionCycled OnActionCycled;
+	/** A reload begins, on every machine. The owner doesn't wait for the server. */
+	FOnReloadStarted OnReloadStarted;
 
 protected:
 	virtual void BeginPlay() override;
@@ -97,6 +100,9 @@ private:
 
 	void ServerFinishReload();
 
+	UFUNCTION()
+	void OnRep_Reloading();
+
 	UFUNCTION(Server, Reliable)
 	void Server_Fire(const FShotRequest& Request);
 
@@ -125,7 +131,7 @@ private:
 	UPROPERTY(Replicated)
 	int32 ReserveAmmo = 0;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_Reloading)
 	bool bReloading = false;
 
 	UPROPERTY(Replicated)

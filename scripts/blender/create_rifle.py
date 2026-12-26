@@ -2,8 +2,10 @@
 
     blender --background --factory-startup --python scripts/blender/create_rifle.py -- [--no-bake] [--preview DIR]
 
-Writes to etc/art/rifle: SM_Rifle.glb (the mesh), T_Rifle_Mask.png (R ambient occlusion, G edge wear, B grain),
-T_Rifle_Normal.png (surface grain, OpenGL green) and Rifle.blend (to look at; edits there are lost on the next run).
+Writes to etc/art/rifle: SM_Rifle.glb (the whole rifle), the same rifle in the pieces the reload moves (SM_Rifle_Frame.glb,
+SM_Rifle_Bolt.glb and SM_Rifle_Magazine.glb, all with the rifle's origin), T_Rifle_Mask.png (R ambient occlusion, G edge
+wear, B grain), T_Rifle_Normal.png (surface grain, OpenGL green) and Rifle.blend (to look at; edits there are lost on the
+next run).
 Then run scripts/editor/create_rifle.py in the Unreal editor to import them.
 
 An original anti-materiel rifle, about 1.9 m long. Everything below is in Unreal's axes and centimetres: +X forward,
@@ -30,6 +32,11 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0  # No .blend1 backups.
 scene = bpy.context.scene
 parts = []
+
+# Which piece each part belongs to. Parts are filed under current_piece as they're finished.
+FRAME, BOLT, MAGAZINE = range(3)
+PIECES = {FRAME: "SM_Rifle_Frame", BOLT: "SM_Rifle_Bolt", MAGAZINE: "SM_Rifle_Magazine"}
+current_piece = FRAME
 
 MATERIALS = {}
 for slot, color, metallic, roughness in (
@@ -112,6 +119,8 @@ def finish(obj, slot, bevel=0.0, cuts=(), segments=2, smooth_angle=35):
     obj.data.materials.append(MATERIALS[slot])
     for polygon in obj.data.polygons:
         polygon.material_index = 0
+    piece = obj.data.attributes.new("piece", "INT", "POINT")
+    piece.data.foreach_set("value", [current_piece] * len(obj.data.vertices))
     parts.append(obj)
     return obj
 
@@ -263,18 +272,16 @@ unwrapped = []  # Parts with their own 0..1 UVs, left out of the texture atlas.
 
 upper = symmetric([(2.4, -0.2), (3.3, 0.9), (3.3, 7.0), (2.2, 9.0)])
 finish(section(upper, (-12, 42)), "Body", 0.14, [
-    side([(13.5, 3.4), (26.5, 3.4), (26.5, 6.4), (25.7, 7.2), (14.3, 7.2), (13.5, 6.4)], (1.9, 5)),  # Ejection port.
-    hexagon_slot((-1.5, 11), 5.2, 0.9, (3.1, 5)),  # Channel the bolt handle runs in.
+    side([(13.5, 3.4), (26.5, 3.4), (26.5, 6.4), (25.7, 7.2), (14.3, 7.2), (13.5, 6.4)], (-1.6, 5)),  # Ejection port, deep enough to show the chamber with the bolt back.
+    hexagon_slot((-2.8, 11.6), 5.7, 1.4, (2.45, 5)),  # Channel the bolt handle runs in, tall enough to lift it.
     side([(-8, 1.9), (9, 1.9), (10.5, 3.4), (10.5, 5.9), (-6.5, 5.9), (-8, 4.4)], (-5, -3.12)),  # Panels, left side.
     side([(13, 1.9), (36, 1.9), (37.5, 3.4), (37.5, 6.2), (14.5, 6.2), (13, 4.7)], (-5, -3.12)),
     side([(29, 1.9), (37.5, 1.9), (37.5, 6.2), (29, 6.2)], (3.12, 5)),
 ])
-finish(rod("x", (12.5, 27.5), 1.75, (0, 0.55, 5.2), 0.1), "Metal")  # Bolt body in the port.
-for i in range(4):
-    finish(rod("x", (15 + i * 2.6, 15.5 + i * 2.6), 1.86, (0, 0.55, 5.2), 0.05), "Metal")
 lower = [(-12, 1), (-12, -1.2), (-9.5, -2.8), (5.5, -2.8), (6.6, -5.6), (19.4, -5.6), (20.6, -2.4), (30, -1.2), (32, 1)]
-finish(side(lower, (-2.75, 2.75)), "Body", 0.18)
-finish(side([(5.9, -5.0), (6.2, -6.2), (19.8, -6.2), (19.9, -5.0)], (-3.1, 3.1)), "Body", 0.15)  # Magazine well lip.
+well = lambda: side([(6.95, -1.1), (18.75, -1.1), (19.1, -7.5), (7.35, -7.5)], (-2.45, 2.45))  # Raked like the magazine.
+finish(side(lower, (-2.75, 2.75)), "Body", 0.18, [well()])
+finish(side([(5.9, -5.0), (6.2, -6.2), (19.8, -6.2), (19.9, -5.0)], (-3.1, 3.1)), "Body", 0.15, [well()])  # Magazine well lip.
 for x, z in ((-9.2, 0.2), (3.4, -1.4), (22.6, -0.6), (39.5, 1.6)):  # Take-down pins, through both sides.
     finish(rod("y", (-3.42, 3.42) if z > 1 else (-2.95, 2.95), 0.5, (x, 0, z), 0.08, 24), "Metal")
 for x in (15, 35.8):
@@ -292,11 +299,18 @@ for i in range(88):
     x = -11 + i
     finish(section(tooth, (x + 0.05, x + 0.62)), "Metal", 0.04, segments=1)
 
-# Bolt handle, right side: swept back and down, with a round knob.
-finish(rod("y", (2.4, 4.5), 0.75, (9.2, 0, 5.2), 0.1, 28), "Metal")
+# ---- Bolt: the body in the port and the handle on the right side, swept back and down, with a round knob. It turns about
+# the body's axis and slides back. ----
+
+current_piece = BOLT
+finish(rod("x", (12.5, 27.5), 1.75, (0, 0.55, 5.2), 0.1), "Metal")
+for i in range(4):
+    finish(rod("x", (15 + i * 2.6, 15.5 + i * 2.6), 1.86, (0, 0.55, 5.2), 0.05), "Metal")
+finish(rod("y", (2.0, 4.5), 0.75, (9.2, 0, 5.2), 0.1, 28), "Metal")
 finish(tube([(9.2, 4.0, 5.2), (9.1, 5.4, 5.1), (8.5, 7.0, 4.3), (7.9, 8.4, 3.2)], 0.52, 20), "Metal")
 knob = [(-1.25, 0.55), (-1.1, 0.9), (-0.6, 1.2), (0.2, 1.32), (0.9, 1.1), (1.25, 0.6)]
 finish(lathe(knob, "y", (7.7, 9.0, 2.8), 40), "Polymer")
+current_piece = FRAME
 
 # ---- Grip, trigger, magazine ----
 
@@ -304,17 +318,23 @@ grip = [(-5.4, -2.4), (2.3, -2.4), (2.0, -4.2), (0.9, -5.6), (1.0, -7.2), (0.0, 
         (-1.7, -14.2), (-8.6, -14.8), (-8.4, -12.5), (-6.9, -8.5), (-6.4, -5.2), (-7.6, -3.4)]
 finish(side(grip, (-1.75, 1.75)), "Polymer", 0.85, segments=5)
 finish(side([(-9.0, -14.5), (-1.5, -13.9), (-1.7, -14.9), (-8.8, -15.5)], (-1.9, 1.9)), "Metal", 0.2)  # Grip cap.
-guard = [(1.8, -2.6), (1.4, -5.4), (2.4, -6.7), (6.4, -6.7), (7.6, -5.4), (7.6, -2.6)]
-hole = [(2.4, -2.0), (2.1, -5.3), (2.8, -6.15), (6.1, -6.15), (6.9, -5.2), (6.9, -2.0)]
+guard = [(1.8, -2.6), (1.4, -5.4), (2.4, -6.7), (6.0, -6.7), (6.85, -5.4), (6.85, -2.6)]
+hole = [(2.4, -2.0), (2.1, -5.3), (2.8, -6.15), (5.8, -6.15), (6.3, -5.2), (6.3, -2.0)]
 finish(side(guard, (-0.95, 0.95)), "Body", 0.12, [side(hole, (-3, 3))])
 finish(side([(3.3, -2.2), (4.6, -2.2), (4.3, -3.4), (4.5, -4.6), (5.2, -5.5), (4.7, -5.7), (3.9, -4.8), (3.5, -3.6)], (-0.45, 0.45)), "Metal", 0.14)
 
-magazine = [(7.4, -5.4), (18.6, -5.4), (19.2, -17.0), (8.4, -17.0)]
+current_piece = MAGAZINE
+magazine = [(7.15, -2.3), (18.45, -2.3), (19.2, -17.0), (8.4, -17.0)]
 finish(side(magazine, (-2.35, 2.35)), "Polymer", 0.35, [
+    box((7.9, 20), (-1.15, 1.15), (-4.0, -1)),  # Open top between the feed lips, showing the first round.
+] + [
     side([(9.2 + i * 2.7, -7.6), (10.7 + i * 2.7, -7.6), (11.3 + i * 2.7, -15.6), (9.8 + i * 2.7, -15.6)], ys)
     for i in range(3) for ys in ((-4, -2.15), (2.15, 4))
 ], segments=3)
 finish(side([(7.8, -16.8), (19.8, -16.8), (19.9, -18.0), (19.3, -18.6), (8.3, -18.6), (7.8, -18.0)], (-2.75, 2.75)), "Polymer", 0.25)
+round_profile = [(8.2, 0.85), (8.3, 0.95), (8.6, 0.95), (8.7, 0.82), (8.9, 0.82), (9.1, 0.95), (14.6, 0.9), (15.2, 0.62), (15.9, 0.6), (17.2, 0.4), (18.2, 0.08)]
+finish(lathe(round_profile, "x", (0, 0, -2.55), 32), "Metal")
+current_piece = FRAME
 
 # ---- Stock: an open frame with a riser and a ribbed pad ----
 
@@ -527,6 +547,8 @@ def bake():
         print("Baking on the CPU:", error)
     scene.render.bake.margin = 8
 
+    # Apart, so what one piece hides on another isn't baked black: it shows once they move.
+    spread_pieces(1)
     originals = list(rifle.data.materials)
     for kind in ("Mask", "Normal"):
         image = bpy.data.images.new(f"T_Rifle_{kind}", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
@@ -597,6 +619,14 @@ def bake():
         image.save()
     for index, original in enumerate(originals):
         rifle.data.materials[index] = original
+    spread_pieces(-1)
+
+
+def spread_pieces(direction):
+    pieces = rifle.data.attributes["piece"].data
+    for vertex in rifle.data.vertices:
+        vertex.co.y += direction * 100 * pieces[vertex.index].value
+    rifle.data.update()
 
 
 os.makedirs(OUT, exist_ok=True)
@@ -658,6 +688,37 @@ rifle.data.transform(Matrix.Scale(0.01, 4))
 bpy.ops.object.select_all(action="DESELECT")
 rifle.select_set(True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "Rifle.blend"), compress=True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "SM_Rifle.glb"), use_selection=True, export_format="GLB",
-                          export_materials="EXPORT", export_image_format="NONE", export_animations=False)
+
+
+def export(obj, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"{name}.glb"), use_selection=True, export_format="GLB",
+                              export_materials="EXPORT", export_image_format="NONE", export_animations=False)
+
+
+def separate(piece, name):
+    """A copy of the rifle with only one piece's parts, and only the material slots they use."""
+    mesh = rifle.data.copy()
+    mesh.name = name
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    layer = bm.verts.layers.int["piece"]
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v[layer] != piece], context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.material_slot_remove_unused()
+    mesh.calc_loop_triangles()
+    print("RIFLE: %s has %d triangles, slots %s" % (name, len(mesh.loop_triangles), [m.name for m in mesh.materials]))
+    return obj
+
+
+export(rifle, "SM_Rifle")
+for piece, name in PIECES.items():
+    bpy.ops.object.select_all(action="DESELECT")
+    export(separate(piece, name), name)
 print("RIFLE: written to", OUT)

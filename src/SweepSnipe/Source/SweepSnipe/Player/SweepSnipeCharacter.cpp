@@ -21,6 +21,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "Player/BodyAnimationComponent.h"
+#include "Player/BodyMeshComponent.h"
+#include "Player/ReloadAnimation.h"
 #include "Player/SweepSnipeInput.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Player/ViewArmComponent.h"
@@ -51,7 +53,7 @@ namespace
 }
 
 ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBodyMeshComponent>(ACharacter::MeshComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	// Sniping reaches far past the default 150 m replication cull distance; every client sees every player.
@@ -98,25 +100,39 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	ViewRifle->SetupAttachment(Camera);
 	// The rifle mesh's origin is its grip: held low and to the right, stock toward the shoulder.
 	ViewRifle->SetRelativeLocationAndRotation(FVector(58.f, 17.f, -21.f), FRotator(0.f, -2.f, 0.f));
-	ViewRifle->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-	ViewRifle->SetOnlyOwnerSee(true);
-	ViewRifle->SetCastShadow(false);
-	ViewRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ViewBolt = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewBolt"));
+	ViewBolt->SetupAttachment(ViewRifle);
+	ViewMagazine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewMagazine"));
+	ViewMagazine->SetupAttachment(ViewRifle);
+	for (UStaticMeshComponent* Piece : { ViewRifle.Get(), ViewBolt.Get(), ViewMagazine.Get() })
+	{
+		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		Piece->SetOnlyOwnerSee(true);
+		Piece->SetCastShadow(false);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// Until the first UpdateCamera: the opening frames are drawn from before the camera reaches the eye.
+		Piece->SetVisibility(false);
+	}
 
-	ViewArm = CreateDefaultSubobject<UViewArmComponent>(TEXT("ViewArm"));
-	ViewArm->SetupAttachment(ViewRifle);
-	// Until the first UpdateCamera: the opening frames are drawn from before the camera reaches the eye.
-	ViewRifle->SetVisibility(false);
-	ViewArm->SetVisibility(false);
+	ViewArms = CreateDefaultSubobject<UViewArmComponent>(TEXT("ViewArms"));
+	ViewArms->SetupAttachment(ViewRifle);
+	ViewArms->SetVisibility(false);
 
 	WorldRifle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldRifle"));
 	WorldRifle->SetupAttachment(Body); // Moved to the hand socket in BeginPlay, once the mesh is set.
 	// In hand_r's space: grip in the palm, pointing where the body faces in the rifle idle pose (worked out from
 	// MF_Rifle_Idle_ADS's hand transform).
 	WorldRifle->SetRelativeLocationAndRotation(FVector(-3.94f, -0.78f, 4.23f), FRotator(-8.97f, 168.66f, 17.92f));
-	// Hidden from its owner like the body, but still in their shadow and reflections (OwnerNoSee would drop those too).
-	WorldRifle->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
-	WorldRifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// All hidden from their owner like the body, but still in their shadow and reflections (OwnerNoSee would drop those too).
+	WorldBolt = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldBolt"));
+	WorldBolt->SetupAttachment(WorldRifle);
+	WorldMagazine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldMagazine"));
+	WorldMagazine->SetupAttachment(WorldRifle);
+	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get() })
+	{
+		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 
 	CorpsePusher = CreateDefaultSubobject<UCapsuleComponent>(TEXT("CorpsePusher"));
 	ACorpse::ConfigurePusher(*GetCapsuleComponent(), *CorpsePusher);
@@ -139,25 +155,27 @@ void ASweepSnipeCharacter::BeginPlay()
 	USkeletalMesh* BodyAsset = Cast<USkeletalMesh>(Settings.CharacterMesh.TryLoad());
 	SetupMesh(GetMesh(), BodyAsset);
 	SetupMesh(OwnerBody, BodyAsset);
-	if (UStaticMesh* RifleAsset = Cast<UStaticMesh>(Settings.RifleMesh.TryLoad()))
-	{
-		ViewRifle->SetStaticMesh(RifleAsset);
-		WorldRifle->SetStaticMesh(RifleAsset);
-	}
+	WorldRifleAsset = Cast<UStaticMesh>(Settings.RifleMesh.TryLoad());
+	WorldRifle->SetStaticMesh(WorldRifleAsset);
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
+		ViewRifle->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleFrameMesh.TryLoad()));
+		ViewBolt->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleBoltMesh.TryLoad()));
+		ViewMagazine->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleMagazineMesh.TryLoad()));
 		CasingAsset = Settings.CasingMesh.TryLoad();
 	}
 
-	ViewRifleLocation = ViewRifle->GetRelativeLocation();
+	ViewRifleRest = ViewRifle->GetRelativeTransform();
 	ScopeDisplay->Setup(ViewRifle, Camera);
 	LensReflection->Setup(ViewRifle, Camera);
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
+	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
+	BodyMesh->SetRifle(WorldRifle, RifleHandBone);
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		ViewArm->Setup(BodyAsset, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()), RifleHandBone, WorldRifle->GetRelativeTransform());
+		ViewArms->Setup(BodyAsset, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()), RifleHandBone, WorldRifle->GetRelativeTransform());
 	}
 
 	// Only the hips and legs: the upper body would clip through the camera, and the arms would double the rifle's.
@@ -171,6 +189,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	BodyAnimation->AddMesh(OwnerBody);
 	DamageSections->SetSourceMesh(GetMesh());
 
+	Rifle->OnReloadStarted.AddWeakLambda(this, [this]() { ReloadStartTime = GetWorld()->GetTimeSeconds(); });
 	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::EjectCasing);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
 	if (HasAuthority())
@@ -262,6 +281,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	{
 		UpdateCamera(DeltaSeconds);
 	}
+	UpdateReload();
 }
 
 FVector ASweepSnipeCharacter::GetPawnViewLocation() const
@@ -308,7 +328,61 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
 	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped(), true);
-	ViewRifle->SetRelativeLocation(ViewRifleLocation + ThrowRifleOffset * FMath::Sin(UE_PI * Grenades->GetThrowAlpha()));
+}
+
+void ASweepSnipeCharacter::UpdateReload()
+{
+	using namespace SweepSnipe;
+	float Fraction = 0.f;
+	if (ReloadStartTime >= 0.0)
+	{
+		const float Seconds = USweepSnipeSettings::Get().ReloadSeconds;
+		Fraction = Seconds > 0.f ? float(GetWorld()->GetTimeSeconds() - ReloadStartTime) / Seconds : 1.f;
+		if (Fraction >= 1.f || Vitals->IsDead())
+		{
+			ReloadStartTime = -1.0;
+			Fraction = 0.f;
+		}
+	}
+	const ReloadAnimation::FPose Pose = ReloadAnimation::Evaluate(Fraction);
+	const bool bReloading = ReloadStartTime >= 0.0;
+	SplitWorldRifle(bReloading);
+	if (bReloading)
+	{
+		// On the server too: the damage sections follow the arms.
+		BodyMesh->SetReload(Pose);
+		WorldBolt->SetRelativeTransform(Pose.Bolt);
+		WorldMagazine->SetRelativeTransform(Pose.Magazine);
+	}
+	else
+	{
+		BodyMesh->ClearReload();
+	}
+	if (IsLocallyControlled())
+	{
+		UpdateViewRifle(Pose);
+	}
+}
+
+void ASweepSnipeCharacter::SplitWorldRifle(bool bSplit)
+{
+	// The first-person rifle has the pieces. A dedicated server shows neither.
+	if (GetNetMode() == NM_DedicatedServer || bSplit == (WorldMagazine->GetStaticMesh() != nullptr))
+	{
+		return;
+	}
+	WorldRifle->SetStaticMesh(bSplit ? ViewRifle->GetStaticMesh().Get() : WorldRifleAsset.Get());
+	WorldBolt->SetStaticMesh(bSplit ? ViewBolt->GetStaticMesh().Get() : nullptr);
+	WorldMagazine->SetStaticMesh(bSplit ? ViewMagazine->GetStaticMesh().Get() : nullptr);
+}
+
+void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose)
+{
+	const FVector Throw = ThrowRifleOffset * FMath::Sin(UE_PI * Grenades->GetThrowAlpha());
+	ViewRifle->SetRelativeLocationAndRotation(ViewRifleRest.GetLocation() + Throw + Pose.RifleOffset, Pose.RifleTurn.Quaternion() * ViewRifleRest.GetRotation());
+	ViewBolt->SetRelativeTransform(Pose.Bolt);
+	ViewMagazine->SetRelativeTransform(Pose.Magazine);
+	ViewArms->SetHands(Pose.LeftHand, Pose.RightHand);
 }
 
 void ASweepSnipeCharacter::EjectCasing()
@@ -342,6 +416,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	DamageSections->SetHittable(!bDead);
 	if (bDead)
 	{
+		SplitWorldRifle(false); // It drops whole.
 		// The ragdoll takes over from the body, which hides until the respawn.
 		const FDeathBlow& Blow = Vitals->GetDeathBlow();
 		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);

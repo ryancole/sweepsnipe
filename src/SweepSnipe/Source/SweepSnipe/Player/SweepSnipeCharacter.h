@@ -15,15 +15,21 @@ class UVitalsComponent;
 class USniperRifleComponent;
 class UGrenadeComponent;
 class UBodyAnimationComponent;
+class UBodyMeshComponent;
 class UFootstepComponent;
 class UScopeDisplayComponent;
 class ULensReflectionComponent;
 class UViewArmComponent;
 struct FInputActionValue;
 
+namespace SweepSnipe::ReloadAnimation
+{
+	struct FPose;
+}
+
 /**
  * The first-person player. Others see the full body (GetMesh); the owner sees their own body from the neck down
- * (OwnerBody, head and arms hidden) plus the rifle and their left arm on it (ViewArm), rendered as first-person primitives
+ * (OwnerBody, head and arms hidden) plus the rifle and their arms on it (ViewArms), rendered as first-person primitives
  * with their own field of view.
  * Hits only ever use the damage sections.
  */
@@ -70,6 +76,11 @@ private:
 	void HandleDeath(AController* Killer);
 	void EjectCasing();
 	void UpdateCamera(float DeltaSeconds);
+	void UpdateReload();
+	void UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose);
+
+	/** Shows WorldRifle in pieces, for a reload to move, or whole. */
+	void SplitWorldRifle(bool bSplit);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UCameraComponent> Camera;
@@ -78,17 +89,34 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USkeletalMeshComponent> OwnerBody;
 
-	/** Rifle in the owner's view, drawn as a first-person primitive. */
+	/** Rifle in the owner's view, drawn as a first-person primitive. Its bolt and magazine are apart, for the reload to move. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> ViewRifle;
 
-	/** The owner's arm on ViewRifle, in the stance others see. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UViewArmComponent> ViewArm;
+	TObjectPtr<UStaticMeshComponent> ViewBolt;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewMagazine;
+
+	/** The owner's arms on ViewRifle, in the stance others see. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UViewArmComponent> ViewArms;
 
 	/** Rifle in the body's hands, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldRifle;
+
+	/** WorldRifle's moving pieces. Empty except during a reload: the rest of the time it's one mesh, with LODs. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldBolt;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldMagazine;
+
+	/** GetMesh, as what it is. */
+	UPROPERTY(Transient)
+	TObjectPtr<UBodyMeshComponent> BodyMesh;
 
 	/** Shoves corpses and dropped rifles aside. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -131,7 +159,7 @@ private:
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	TArray<FName> OwnerBodyHiddenBones = { TEXT("spine_03") };
 
-	/** Field of view of first-person primitives (the rifle and arm). */
+	/** Field of view of first-person primitives (the rifle and arms). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	float FirstPersonFieldOfView = 70.f;
 
@@ -151,7 +179,14 @@ private:
 	float CrouchEyeOffset = 0.f;
 
 	/** Where the rifle sits in the view when nothing moves it. */
-	FVector ViewRifleLocation = FVector::ZeroVector;
+	FTransform ViewRifleRest;
+
+	/** When the reload being shown began on this machine; negative for none. */
+	double ReloadStartTime = -1.0;
+
+	/** The whole rifle, for others. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> WorldRifleAsset;
 
 	/** Kept loaded, so the first shot doesn't stall on it. */
 	UPROPERTY(Transient)

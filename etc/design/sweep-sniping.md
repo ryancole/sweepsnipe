@@ -47,7 +47,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 | Reserve ammo (max) | **20 rounds** (5 magazines) | Halopedia, Halo 3 |
 | Ammo at spawn | Full magazine + full reserve | Our choice; Halo 3's spawn ammo not found |
 | Time between shots | **0.7 s** (~1.4 shots/s) | Halopedia, Halo 3; Bungie GDC talk (raised from 0.5 s during Halo 3's development) |
-| Reload time | **Placeholder, tune by feel** | Not found in any source |
+| Reload time | **1.3 s** | Our reload animation: bolt back by 0.25 s, magazine swapped by 0.8 s, bolt home by 1.0 s, then it settles |
 | Zoom levels | **2: 4x and 9x** | Halopedia, Halo 3 |
 | Projectile speed | **1200 wu/s** | Halopedia, Halo 3 |
 | Hitscan range | **80 wu** (~244 m) | Halopedia, Halo 3 (Editing Kit) |
@@ -154,7 +154,7 @@ Consequence worth watching: the sweep only covers the **hitscan segment**. Targe
 | Hit feedback | **Wait for the server** to confirm before showing blood or hit markers. No bloodshots. |
 | Penetration | **Passes through players with no shield left**, enabling multi-kills. A shielded player stops the bullet. No damage loss or limit by default; both configurable. |
 | Ricochet | **In from the start**, with configurable angle, bounce count and speed loss. |
-| Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is a placeholder. |
+| Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is 1.3 s, the length of the reload animation. |
 | Unscoped accuracy | **As in Halo 3:** 0.5° spread unscoped, 0° scoped. |
 | Bullet speed | **Halo 3's figure**, configurable: default **1200 wu/s** at **304.8 cm per wu** (about 3,660 m/s). |
 | Duel match | **First to N kills; every kill ends the round** and both players respawn at their own ends for a countdown (move, no firing), then fight again. Initial values, configurable and to tune by play: first to 5, 3 s countdown, 3 s round over, 8 s result. |

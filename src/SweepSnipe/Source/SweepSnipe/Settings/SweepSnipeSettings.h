@@ -125,9 +125,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "s"))
 	float FireIntervalSeconds = 0.7f;
 
-	/** Placeholder: Halo 3's reload time is unknown. Tune by feel. */
+	/** No firing or zooming for this long. The first-person reload animation stretches to fit; its sound is made for 1.3 s. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "s"))
-	float ReloadSeconds = 2.5f;
+	float ReloadSeconds = 1.3f;
 
 	/** Zoom magnifications, cycled by the zoom input after unscoped. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling")
@@ -500,12 +500,24 @@ public:
 	FSoftObjectPath CrouchExitAnimation;
 
 	/**
-	 * The rifle shown in first person and in the world: forward is +X, up is +Z, the origin is the grip and the scale
+	 * The rifle others hold, and the one dropped on death: forward is +X, up is +Z, the origin is the grip and the scale
 	 * is real (cm). Its "Screen" material slot shows the thermal feed and its "Lens" slot is the scope's glass. Modelled
 	 * by scripts/blender/create_rifle.py and imported by scripts/editor/create_rifle.py.
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;
+
+	/** The same rifle in first person, in the pieces its reload moves, all with the rifle's origin: everything else, */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath RifleFrameMesh;
+
+	/** the bolt with its handle, */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath RifleBoltMesh;
+
+	/** and the magazine. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath RifleMagazineMesh;
 
 	/**
 	 * The rifle's spent casing: 9.9 cm long at real scale, +Z toward the mouth, origin at the middle. Modelled by

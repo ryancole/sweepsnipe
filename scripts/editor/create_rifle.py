@@ -1,4 +1,4 @@
-"""Import the rifle into /Game/SweepSnipe/Weapons: the mesh SM_Rifle, its textures and its materials.
+"""Import the rifle into /Game/SweepSnipe/Weapons: its meshes, textures and materials.
 
 Run inside the editor (Python), after scripts/blender/create_rifle.py has written the files in etc/art/rifle.
 Re-running rebuilds everything. No logic: UScopeDisplayComponent and ULensReflectionComponent (C++) drive the screen
@@ -6,6 +6,8 @@ and the glass.
 
 - SM_Rifle: forward is +X, up is +Z, the origin is the grip and the scale is real. Slots: Body, Metal, Polymer, Marking,
   Screen and Lens.
+- SM_Rifle_Frame, SM_Rifle_Bolt, SM_Rifle_Magazine: the same rifle in pieces, sharing its origin, for the first-person
+  rifle, whose reload moves them.
 - M_Rifle: the painted, metal and polymer surfaces, with an instance per slot (MI_Rifle*). T_Rifle_Mask gives it
   occlusion (R), worn edges (G) and grain (B); T_Rifle_Normal the fine surface texture.
 - M_RifleLens: the scope's glass. For the player holding the rifle it shows the texture parameter Reflection (a capture
@@ -317,24 +319,33 @@ mesh_pipeline = pipeline.get_editor_property("mesh_pipeline")
 mesh_pipeline.set_editor_property("build_nanite", False)
 mesh_pipeline.set_editor_property("generate_lightmap_u_vs", False)
 mesh_pipeline.set_editor_property("collision", False)
-mesh_path = f"{FOLDER}/SM_Rifle"
-if eal.does_asset_exist(mesh_path):
-    eal.delete_asset(mesh_path)
-mesh = import_file("SM_Rifle.glb", "SM_Rifle", pipeline)
 
-slots = []
-for old in mesh.get_editor_property("static_materials"):
-    # Code finds the Screen and Lens slots by name.
-    name = str(old.get_editor_property("material_slot_name"))
-    slot = unreal.StaticMaterial()
-    slot.set_editor_property("material_interface", materials[name])
-    slot.set_editor_property("material_slot_name", name)
-    slots.append(slot)
-if len(slots) != len(materials):
-    raise RuntimeError(f"Expected the slots {list(materials)}, got {len(slots)}")
-mesh.set_editor_property("static_materials", slots)
 
-# Other players' rifles are mostly far away.
+def import_mesh(name):
+    path = f"{FOLDER}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    mesh = import_file(f"{name}.glb", name, pipeline)
+    slots = []
+    for old in mesh.get_editor_property("static_materials"):
+        # Code finds the Screen and Lens slots by name.
+        slot_name = str(old.get_editor_property("material_slot_name"))
+        slot = unreal.StaticMaterial()
+        slot.set_editor_property("material_interface", materials[slot_name])
+        slot.set_editor_property("material_slot_name", slot_name)
+        slots.append(slot)
+    mesh.set_editor_property("static_materials", slots)
+    eal.save_asset(path)
+    return mesh
+
+
+mesh = import_mesh("SM_Rifle")
+pieces = [import_mesh(name) for name in ("SM_Rifle_Frame", "SM_Rifle_Bolt", "SM_Rifle_Magazine")]
+for whole in (mesh, pieces[0]):
+    if len(whole.get_editor_property("static_materials")) != len(materials):
+        raise RuntimeError(f"{whole.get_name()} should have the slots {list(materials)}")
+
+# Other players' rifles are mostly far away. The pieces are only ever seen up close.
 reduction = unreal.StaticMeshReductionOptions()
 reduction.set_editor_property("auto_compute_lod_screen_size", False)
 levels = []
@@ -345,13 +356,14 @@ for triangles, screen_size in ((1.0, 1.0), (0.4, 0.35), (0.12, 0.12), (0.03, 0.0
     levels.append(level)
 reduction.set_editor_property("reduction_settings", levels)
 unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lods(mesh, reduction)
-eal.save_asset(mesh_path)
+eal.save_asset(f"{FOLDER}/SM_Rifle")
 
 for old in ("M_RifleBody", "M_RifleTrim"):  # From the rifle made of basic shapes.
     if eal.does_asset_exist(f"{FOLDER}/{old}"):
         eal.delete_asset(f"{FOLDER}/{old}")
 
-bounds = mesh.get_bounding_box()
-RESULT = f"{mesh_path}: slots {[str(s.get_editor_property('material_slot_name')) for s in slots]}, {mesh.get_num_triangles(0)} triangles, bounds {bounds.min} .. {bounds.max}"
+RESULT = "\n".join(
+    f"{m.get_name()}: slots {[str(x.get_editor_property('material_slot_name')) for x in m.get_editor_property('static_materials')]}, "
+    f"{m.get_num_triangles(0)} triangles, bounds {m.get_bounding_box().min} .. {m.get_bounding_box().max}" for m in [mesh] + pieces)
 unreal.log(RESULT)
 RESULT

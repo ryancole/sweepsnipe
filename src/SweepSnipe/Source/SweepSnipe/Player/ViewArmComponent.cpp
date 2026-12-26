@@ -3,13 +3,7 @@
 #include "Player/ViewArmComponent.h"
 #include "Animation/AnimationAsset.h"
 #include "Engine/SkeletalMesh.h"
-
-namespace
-{
-	const FName UpperArmBone(TEXT("upperarm_l"));
-	const FName ForearmBone(TEXT("lowerarm_l"));
-	const FName HandBone(TEXT("hand_l"));
-}
+#include "Player/ArmPose.h"
 
 UViewArmComponent::UViewArmComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -37,21 +31,39 @@ void UViewArmComponent::Setup(USkeletalMesh* InMesh, UAnimationAsset* Stance, FN
 	Stop();
 	SetPosition(0.f, false);
 	TickAnimation(0.f, false);
-	RefreshBoneTransforms();
+	RefreshPose();
 	SetRelativeTransform(RifleInMesh.Inverse());
+	bReady = true;
+}
 
-	// The pose never changes again.
+void UViewArmComponent::SetHands(const FHand& Left, const FHand& Right)
+{
+	const bool bWasAtRest = LeftHand.Weight <= 0.f && RightHand.Weight <= 0.f;
+	const bool bAtRest = Left.Weight <= 0.f && Right.Weight <= 0.f;
+	LeftHand = Left;
+	RightHand = Right;
+	if (bReady && !(bWasAtRest && bAtRest))
+	{
+		RefreshPose();
+	}
+}
+
+void UViewArmComponent::RefreshPose()
+{
+	// Between these calls the pose doesn't change, so the component needn't update it.
+	bNoSkeletonUpdate = false;
+	RefreshBoneTransforms();
 	bNoSkeletonUpdate = true;
 	MarkRenderDynamicDataDirty();
 }
 
 void UViewArmComponent::FinalizeBoneTransform()
 {
-	PoseArm(GetEditableComponentSpaceTransforms());
+	PoseArms(GetEditableComponentSpaceTransforms());
 	Super::FinalizeBoneTransform();
 }
 
-void UViewArmComponent::PoseArm(TArray<FTransform>& Pose)
+void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 {
 	const USkeletalMesh* Asset = GetSkeletalMeshAsset();
 	if (!Asset || Pose.Num() != Asset->GetRefSkeleton().GetNum())
@@ -60,50 +72,56 @@ void UViewArmComponent::PoseArm(TArray<FTransform>& Pose)
 	}
 	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
 	const int32 RifleHand = Skeleton.FindBoneIndex(RifleHandBone);
-	const int32 UpperArm = Skeleton.FindBoneIndex(UpperArmBone);
-	const int32 Forearm = Skeleton.FindBoneIndex(ForearmBone);
-	const int32 Hand = Skeleton.FindBoneIndex(HandBone);
-	if (RifleHand == INDEX_NONE || UpperArm == INDEX_NONE || Forearm == INDEX_NONE || Hand == INDEX_NONE)
+	if (RifleHand == INDEX_NONE)
 	{
 		return;
 	}
 	RifleInMesh = RifleInHand * Pose[RifleHand];
 
-	// Swing the forearm around the wrist and the upper arm around the elbow, keeping their lengths.
-	const FVector OldShoulder = Pose[UpperArm].GetLocation();
-	const FVector OldElbow = Pose[Forearm].GetLocation();
-	const FVector Wrist = Pose[Hand].GetLocation();
-	const FVector ToElbow = RifleInMesh.TransformVectorNoScale(ForearmDirection.GetSafeNormal());
-	const FVector ToShoulder = RifleInMesh.TransformVectorNoScale(UpperArmDirection.GetSafeNormal());
-	const FVector Elbow = Wrist + ToElbow * FVector::Dist(OldElbow, Wrist);
-	const FVector Shoulder = Elbow + ToShoulder * FVector::Dist(OldShoulder, OldElbow);
-	const FQuat ForearmTurn = FQuat::FindBetweenVectors(OldElbow - Wrist, ToElbow);
-	const FQuat UpperArmTurn = FQuat::FindBetweenVectors(OldShoulder - OldElbow, ToShoulder);
-
-	// Each bone moves with the nearest of the three joints above it; parents come before their children.
-	TArray<int32> Joint;
-	Joint.Init(INDEX_NONE, Pose.Num());
-	for (int32 Bone = 0; Bone < Pose.Num(); ++Bone)
+	// How each joint moves everything that hangs from it.
+	SweepSnipe::ArmPose::FMoves Moves;
+	FVector Shoulders = FVector::ZeroVector;
+	auto SwingArm = [&](bool bLeft, const FHand& Hold, const FVector& ForearmDirection, const FVector& UpperArmDirection)
 	{
-		const int32 Parent = Skeleton.GetParentIndex(Bone);
-		const bool bJoint = Bone == UpperArm || Bone == Forearm || Bone == Hand;
-		Joint[Bone] = bJoint ? Bone : (Parent != INDEX_NONE ? Joint[Parent] : INDEX_NONE);
+		const SweepSnipe::ArmPose::FArmBones Arm(Skeleton, bLeft);
+		if (!Arm.IsValid())
+		{
+			return false;
+		}
+		const FTransform OldHand = Pose[Arm.Hand];
+		const FVector OldElbow = Pose[Arm.Forearm].GetLocation();
+		const FVector OldShoulder = Pose[Arm.UpperArm].GetLocation();
 
-		FTransform& Transform = Pose[Bone];
-		if (Joint[Bone] == UpperArm)
+		FTransform NewHand = OldHand;
+		FVector ToElbow = ForearmDirection.GetSafeNormal();
+		if (Hold.Weight > 0.f)
 		{
-			Transform.SetLocation(Elbow + UpperArmTurn.RotateVector(Transform.GetLocation() - OldElbow));
-			Transform.SetRotation(UpperArmTurn * Transform.GetRotation());
+			const FTransform Held = Hold.Grip * RifleInMesh;
+			NewHand.SetLocation(FMath::Lerp(OldHand.GetLocation(), Held.GetLocation(), Hold.Weight));
+			NewHand.SetRotation(FQuat::Slerp(OldHand.GetRotation(), Held.GetRotation(), Hold.Weight));
+			ToElbow = FMath::Lerp(ToElbow, Hold.ForearmDirection.GetSafeNormal(), Hold.Weight).GetSafeNormal();
 		}
-		else if (Joint[Bone] == Forearm)
-		{
-			Transform.SetLocation(Wrist + ForearmTurn.RotateVector(Transform.GetLocation() - Wrist));
-			Transform.SetRotation(ForearmTurn * Transform.GetRotation());
-		}
-		else if (Joint[Bone] == INDEX_NONE)
-		{
-			// The rest of the body shrinks to a point in the shoulder, out of sight.
-			Transform = FTransform(FQuat::Identity, Shoulder, FVector::ZeroVector);
-		}
+		ToElbow = RifleInMesh.TransformVectorNoScale(ToElbow);
+		const FVector ToShoulder = RifleInMesh.TransformVectorNoScale(UpperArmDirection.GetSafeNormal());
+
+		// From the hand up, the forearm swings around the wrist and the upper arm around the elbow, keeping their lengths.
+		const FVector Wrist = NewHand.GetLocation();
+		const FVector Elbow = Wrist + ToElbow * FVector::Dist(OldElbow, OldHand.GetLocation());
+		const FVector Shoulder = Elbow + ToShoulder * FVector::Dist(OldShoulder, OldElbow);
+		auto MoveTo = [](const FVector& From, const FVector& To, const FQuat& Turn) { return FTransform(Turn, To - Turn.RotateVector(From)); };
+		Moves.Add(Arm.Hand, MoveTo(OldHand.GetLocation(), Wrist, NewHand.GetRotation() * OldHand.GetRotation().Inverse()));
+		Moves.Add(Arm.Forearm, MoveTo(OldElbow, Elbow, FQuat::FindBetweenVectors(OldElbow - OldHand.GetLocation(), ToElbow)));
+		Moves.Add(Arm.UpperArm, MoveTo(OldShoulder, Shoulder, FQuat::FindBetweenVectors(OldShoulder - OldElbow, ToShoulder)));
+		Shoulders += Shoulder * 0.5f;
+		return true;
+	};
+	if (!SwingArm(true, LeftHand, LeftForearmDirection, LeftUpperArmDirection)
+		|| !SwingArm(false, RightHand, RightForearmDirection, RightUpperArmDirection))
+	{
+		return;
 	}
+
+	// The rest of the body shrinks to a point between the shoulders, out of sight.
+	const FTransform Collapsed(FQuat::Identity, Shoulders, FVector::ZeroVector);
+	SweepSnipe::ArmPose::MoveBones(Skeleton, Pose, Moves, &Collapsed);
 }

@@ -145,6 +145,7 @@ void USniperRifleComponent::RequestReload()
 	ZoomIndex = 0;
 	Server_Reload();
 	ShotAudio::Play2D(GetWorld(), Settings.ReloadSound);
+	OnReloadStarted.Broadcast();
 }
 
 void USniperRifleComponent::CycleZoom()
@@ -239,8 +240,7 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 	}
 	else if (MagazineAmmo <= 0 && !IsReloading())
 	{
-		TriggerQueuedTick = INDEX_NONE;
-		RequestReload();
+		TriggerQueuedTick = INDEX_NONE; // Empty: nothing happens until the player reloads.
 	}
 	else if (SimTick.Index - TriggerQueuedTick > TriggerBufferTicks)
 	{
@@ -493,6 +493,15 @@ void USniperRifleComponent::Server_Reload_Implementation()
 	bReloading = true;
 	ZoomIndex = 0;
 	ReloadEndTime = GetWorld()->GetTimeSeconds() + Settings.ReloadSeconds;
+	OnRep_Reloading();
+}
+
+void USniperRifleComponent::OnRep_Reloading()
+{
+	if (bReloading && !IsLocallyControlled()) // The owner's began with the key press.
+	{
+		OnReloadStarted.Broadcast();
+	}
 }
 
 void USniperRifleComponent::ServerFinishReload()
