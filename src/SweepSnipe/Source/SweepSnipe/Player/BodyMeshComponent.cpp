@@ -21,6 +21,9 @@ namespace
 	/** How far a shoulder moves to help its arm reach (cm). */
 	constexpr double FurthestShoulderPush = 12.0;
 
+	/** Where the elbow of a throwing arm points from the shoulder: along the aim, X forward, Y right, Z up (cm). */
+	const FVector ThrowElbow(-10.f, -30.f, -15.f);
+
 	/** Up by this many degrees. In mesh space, where +Y is forward and +X left. */
 	FQuat PitchTurn(float Degrees)
 	{
@@ -199,6 +202,11 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		NewRifle = FTransform(Reload.RifleTurn * RifleMovement, Reload.RifleOffset * RifleMovement) * NewRifle;
 	}
 
+	// At rest these change nothing. A throw is never during a reload.
+	NewRifle = FTransform(Throw.RifleTurn * RifleMovement, Throw.RifleOffset * RifleMovement) * NewRifle;
+	// Along the aim, X forward and Y right, from between the shoulders.
+	const FTransform AimSpace(Aim * FRotator(0.f, 90.f, 0.f).Quaternion(), Shoulders(Pose));
+
 	LimbPose::FMoves Moves;
 	auto Hold = [&](const LimbPose::FLimb& Arm, const ReloadAnimation::FHand& Held)
 	{
@@ -209,9 +217,15 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 			Hand = Blend(Hand, Held.Grip, Held.Weight);
 		}
 		Hand = Hand * NewRifle;
+		const float ThrowWeight = &Arm == &LeftArm ? Throw.LeftHand.Weight : 0.f;
+		if (ThrowWeight > 0.f)
+		{
+			Hand = Blend(Hand, Throw.LeftHand.Grip * AimSpace, ThrowWeight);
+		}
 
 		const FVector Shoulder = Pose[Arm.Upper].GetLocation();
-		const FVector Elbow = Shoulder + Aim.RotateVector(Stance[Arm.Lower].GetLocation() - Stance[Arm.Upper].GetLocation());
+		const FVector StanceElbow = Aim.RotateVector(Stance[Arm.Lower].GetLocation() - Stance[Arm.Upper].GetLocation());
+		const FVector Elbow = Shoulder + FMath::Lerp(StanceElbow, AimSpace.TransformVectorNoScale(ThrowElbow), ThrowWeight);
 
 		// A running torso twists the shoulders away from the rifle: one pushes forward when its arm is too short.
 		const double Length = FVector::Dist(Shoulder, Pose[Arm.Lower].GetLocation()) + FVector::Dist(Pose[Arm.Lower].GetLocation(), Pose[Arm.End].GetLocation());

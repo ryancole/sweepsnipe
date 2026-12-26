@@ -76,6 +76,9 @@ public:
 	/** Server: remove every grenade without exploding it, such as between rounds. */
 	static void RemoveAll(UWorld& World);
 
+	/** For the mesh to be the size grenades are. */
+	static float GetMeshScale();
+
 	/** First world geometry a grenade-sized ball meets on From -> To. */
 	static bool SweepWorld(const UWorld& World, const FVector& From, const FVector& To, SweepSnipe::Ballistics::FWorldHit& OutHit);
 

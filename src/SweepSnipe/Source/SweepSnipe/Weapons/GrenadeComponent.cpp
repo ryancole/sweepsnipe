@@ -24,6 +24,9 @@ namespace
 	constexpr float HandForwardCm = 35.f;
 	constexpr float HandLeftCm = 15.f;
 	constexpr float HandDownCm = 10.f;
+
+	/** Others see the arm swing for at least this long, however little of the wait the thrower's ping leaves. */
+	constexpr float MinShownReleaseSeconds = 0.1f;
 }
 
 UGrenadeComponent::UGrenadeComponent()
@@ -70,9 +73,23 @@ bool UGrenadeComponent::IsThrowingForServer() const
 	return GetWorld()->GetTimeSeconds() - ServerThrowStartTime < USweepSnipeSettings::Get().GrenadeThrowSeconds - ServerThrowTolerance;
 }
 
-float UGrenadeComponent::GetThrowAlpha() const
+float UGrenadeComponent::GetThrowTime() const
 {
-	return IsThrowing() ? float((GetWorld()->GetTimeSeconds() - ThrowStartTime) / USweepSnipeSettings::Get().GrenadeThrowSeconds) : 0.f;
+	return IsThrowing() ? float(GetWorld()->GetTimeSeconds() - ThrowStartTime) : 0.f;
+}
+
+void UGrenadeComponent::GetShownThrow(float& OutTime, float& OutReleaseSeconds, float& OutThrowSeconds) const
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	OutReleaseSeconds = ShownReleaseSeconds;
+	OutThrowSeconds = ShownReleaseSeconds + FMath::Max(Settings.GrenadeThrowSeconds - Settings.GrenadeReleaseSeconds, 0.f);
+	const double Time = GetWorld()->GetTimeSeconds() - ShownThrowStartTime;
+	OutTime = Time < OutThrowSeconds ? float(Time) : 0.f;
+}
+
+FVector UGrenadeComponent::GetHandLocation(const FVector& Eye, const FRotator& Aim)
+{
+	return Eye + FRotationMatrix(Aim).TransformVector(FVector(HandForwardCm, -HandLeftCm, -HandDownCm));
 }
 
 bool UGrenadeComponent::CanThrow() const
@@ -89,6 +106,8 @@ void UGrenadeComponent::PressThrow()
 		return;
 	}
 	ThrowStartTime = GetWorld()->GetTimeSeconds();
+	ShownThrowStartTime = ThrowStartTime;
+	ShownReleaseSeconds = USweepSnipeSettings::Get().GrenadeReleaseSeconds;
 	if (USniperRifleComponent* Rifle = GetOwner()->FindComponentByClass<USniperRifleComponent>())
 	{
 		Rifle->LeaveScope();
@@ -112,6 +131,18 @@ void UGrenadeComponent::Server_Throw_Implementation()
 	ServerThrowStartTime = GetWorld()->GetTimeSeconds();
 	ReleaseTime = ServerThrowStartTime + FMath::Max(0.0, USweepSnipeSettings::Get().GrenadeReleaseSeconds - RoundTrip);
 	bReleasePending = true;
+	Multicast_ThrowStarted(float(ReleaseTime - ServerThrowStartTime));
+}
+
+void UGrenadeComponent::Multicast_ThrowStarted_Implementation(float ReleaseSeconds)
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	if (Pawn && Pawn->IsLocallyControlled())
+	{
+		return; // The thrower's began when they pressed the key.
+	}
+	ShownThrowStartTime = GetWorld()->GetTimeSeconds();
+	ShownReleaseSeconds = FMath::Max(ReleaseSeconds, MinShownReleaseSeconds);
 }
 
 void UGrenadeComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
@@ -135,7 +166,7 @@ void UGrenadeComponent::Release()
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const FRotator Aim = Pawn->GetController()->GetControlRotation();
 	const FVector Eye = Pawn->GetPawnViewLocation();
-	const FVector Hand = Eye + FRotationMatrix(Aim).TransformVector(FVector(HandForwardCm, -HandLeftCm, -HandDownCm));
+	const FVector Hand = GetHandLocation(Eye, Aim);
 
 	// Against a wall the hand would be inside it.
 	SweepSnipe::Ballistics::FWorldHit Hit;

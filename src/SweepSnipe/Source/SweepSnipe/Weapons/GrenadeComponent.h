@@ -40,8 +40,17 @@ public:
 	bool IsThrowing() const;
 	/** The same on the server, a little lenient about when the throw ends, for checking requests. */
 	bool IsThrowingForServer() const;
-	/** 0..1 through the owner's current throw; 0 when not throwing. */
-	float GetThrowAlpha() const;
+	/** How long ago the owner's current throw began; 0 when not throwing. */
+	float GetThrowTime() const;
+
+	/**
+	 * The current throw as this machine shows it: how long ago it began (0 for none), when it lets go and when it ends.
+	 * Others hear of it from the server, which lets go sooner than the thrower's screen does.
+	 */
+	void GetShownThrow(float& OutTime, float& OutReleaseSeconds, float& OutThrowSeconds) const;
+
+	/** Where a grenade leaves the hand. */
+	static FVector GetHandLocation(const FVector& Eye, const FRotator& Aim);
 
 	/** Server: tell the thrower a grenade stuck to or hurt someone. */
 	void ConfirmHit(bool bKilled);
@@ -60,6 +69,10 @@ private:
 	UFUNCTION(Server, Reliable)
 	void Server_Throw();
 
+	/** For the throw others see. The grenade leaves the hand after ReleaseSeconds. */
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_ThrowStarted(float ReleaseSeconds);
+
 	UFUNCTION(Client, Unreliable)
 	void Client_HitConfirmed(bool bKilled);
 
@@ -73,6 +86,10 @@ private:
 	double ThrowStartTime = -1000.0;
 	double LastHitConfirmTime = -1000.0;
 	bool bLastHitKill = false;
+
+	// Every machine
+	double ShownThrowStartTime = -1000.0;
+	float ShownReleaseSeconds = 0.f;
 
 	// Server
 	double ServerThrowStartTime = -1000.0;

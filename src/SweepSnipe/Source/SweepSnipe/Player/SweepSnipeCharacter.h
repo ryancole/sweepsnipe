@@ -81,6 +81,7 @@ private:
 	void CycleBolt();
 	void UpdateBody(float DeltaSeconds);
 	void UpdateRifle();
+	void UpdateBodyThrow();
 
 	/** Keeps the crouched eye and head, which are above the capsule, out of low ceilings. */
 	void UpdateDuck(float DeltaSeconds);
@@ -110,6 +111,10 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UViewArmComponent> ViewArms;
 
+	/** The grenade in the owner's hand while they throw it, until the real one leaves. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewGrenade;
+
 	/** Rifle in the body's hands, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldRifle;
@@ -120,6 +125,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldMagazine;
+
+	/** The grenade in the body's hand during a throw, for everyone else. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldGrenade;
 
 	/** GetMesh, as what it is. */
 	UPROPERTY(Transient)
@@ -173,10 +182,6 @@ private:
 	/** Seconds to blend between zoom levels. */
 	UPROPERTY(EditAnywhere, Category = "First Person")
 	float ZoomBlendSeconds = 0.06f;
-
-	/** How far the rifle dips out of the way in the middle of a grenade throw (cm, camera space). */
-	UPROPERTY(EditAnywhere, Category = "First Person")
-	FVector ThrowRifleOffset = FVector(-10.f, 12.f, -30.f);
 
 	/** How quickly the eye eases to its new height after crouching or standing up (higher is faster). */
 	UPROPERTY(EditAnywhere, Category = "First Person", meta = (ClampMin = "0"))

@@ -31,6 +31,8 @@ namespace SweepSnipeTests
 
 		~FTestWorld()
 		{
+			// Otherwise garbage collection ends play for the actors later, in a dead world.
+			World->EndPlay(EEndPlayReason::Quit);
 			GEngine->DestroyWorldContext(World);
 			World->DestroyWorld(false);
 		}

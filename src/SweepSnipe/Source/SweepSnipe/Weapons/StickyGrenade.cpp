@@ -111,6 +111,11 @@ void AStickyGrenade::RemoveAll(UWorld& World)
 	}
 }
 
+float AStickyGrenade::GetMeshScale()
+{
+	return USweepSnipeSettings::Get().GrenadeRadiusCm / MeshRadiusCm;
+}
+
 bool AStickyGrenade::SweepWorld(const UWorld& World, const FVector& From, const FVector& To, FWorldHit& OutHit)
 {
 	// The same geometry that stops bullets.
@@ -154,7 +159,7 @@ void AStickyGrenade::BeginPlay()
 	}
 
 	Mesh->SetStaticMesh(Cast<UStaticMesh>(Settings.GrenadeMesh.TryLoad()));
-	Mesh->SetWorldScale3D(FVector(Settings.GrenadeRadiusCm / MeshRadiusCm));
+	Mesh->SetWorldScale3D(FVector(GetMeshScale()));
 	Smoke->SetWorldLocation(GetActorLocation());
 	Glow->SetLightColor(Settings.GrenadeColor);
 	if (GetNetMode() != NM_DedicatedServer)

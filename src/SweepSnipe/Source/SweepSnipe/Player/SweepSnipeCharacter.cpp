@@ -22,22 +22,26 @@
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/BodyAnimationComponent.h"
 #include "Player/BodyMeshComponent.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/SweepSnipeInput.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Player/ThrowAnimation.h"
 #include "Player/ViewArmComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/LensReflectionComponent.h"
 #include "Weapons/ScopeDisplayComponent.h"
 #include "Weapons/SniperRifleComponent.h"
+#include "Weapons/StickyGrenade.h"
 
 namespace
 {
 	/** The hand that holds the rifle's grip. */
 	const FName RifleHandBone(TEXT("hand_r"));
+	const FName ThrowingHandBone(TEXT("hand_l"));
 
 	/** For the body to get down to its crouched height, or back up. About as long as the eye takes. */
 	constexpr float CrouchSeconds = 0.2f;
@@ -51,11 +55,25 @@ namespace
 	/** The helmet's, and a little to spare. */
 	constexpr float HeadRadiusCm = 14.f;
 
+	/** Of the core of a grenade in the owner's hand: as bright as one lying on the map, since its fuse isn't lit. */
+	constexpr float HeldGrenadeBrightness = 2.5f;
+
 	float GMouseSensitivityOverride = 0.f;
 	FAutoConsoleVariableRef CVarMouseSensitivity(
 		TEXT("ss.MouseSensitivity"),
 		GMouseSensitivityOverride,
 		TEXT("Degrees of view rotation per mouse count, for tuning while playing. 0 uses MouseSensitivity from the game settings."));
+
+	void SetupHeldGrenade(UStaticMeshComponent& Grenade)
+	{
+		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+		Grenade.SetStaticMesh(Cast<UStaticMesh>(Settings.GrenadeMesh.TryLoad()));
+		if (UMaterialInstanceDynamic* Core = Grenade.CreateDynamicMaterialInstance(Grenade.GetMaterialIndex(TEXT("Core"))))
+		{
+			Core->SetVectorParameterValue(TEXT("Color"), Settings.GrenadeColor);
+			Core->SetScalarParameterValue(TEXT("Brightness"), HeldGrenadeBrightness);
+		}
+	}
 
 	void SetupMesh(USkeletalMeshComponent* Mesh, USkeletalMesh* Asset)
 	{
@@ -119,7 +137,9 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	ViewBolt->SetupAttachment(ViewRifle);
 	ViewMagazine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewMagazine"));
 	ViewMagazine->SetupAttachment(ViewRifle);
-	for (UStaticMeshComponent* Piece : { ViewRifle.Get(), ViewBolt.Get(), ViewMagazine.Get() })
+	ViewGrenade = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewGrenade"));
+	ViewGrenade->SetupAttachment(Camera);
+	for (UStaticMeshComponent* Piece : { ViewRifle.Get(), ViewBolt.Get(), ViewMagazine.Get(), ViewGrenade.Get() })
 	{
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		Piece->SetOnlyOwnerSee(true);
@@ -143,7 +163,10 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	WorldBolt->SetupAttachment(WorldRifle);
 	WorldMagazine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldMagazine"));
 	WorldMagazine->SetupAttachment(WorldRifle);
-	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get() })
+	WorldGrenade = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldGrenade"));
+	WorldGrenade->SetupAttachment(Body); // Moved to the hand in BeginPlay.
+	WorldGrenade->SetVisibility(false);
+	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get(), WorldGrenade.Get() })
 	{
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -178,6 +201,8 @@ void ASweepSnipeCharacter::BeginPlay()
 		ViewRifle->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleFrameMesh.TryLoad()));
 		ViewBolt->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleBoltMesh.TryLoad()));
 		ViewMagazine->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleMagazineMesh.TryLoad()));
+		SetupHeldGrenade(*ViewGrenade);
+		SetupHeldGrenade(*WorldGrenade);
 		CasingAsset = Settings.CasingMesh.TryLoad();
 	}
 
@@ -186,6 +211,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	LensReflection->Setup(ViewRifle, Camera);
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
+	WorldGrenade->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, ThrowingHandBone);
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
 	OwnerBody->SetLeader(BodyMesh);
 	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
@@ -300,6 +326,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	}
 	UpdateBody(DeltaSeconds);
 	UpdateRifle();
+	UpdateBodyThrow();
 }
 
 void ASweepSnipeCharacter::UpdateDuck(float DeltaSeconds)
@@ -451,6 +478,24 @@ void ASweepSnipeCharacter::UpdateRifle()
 	}
 }
 
+void ASweepSnipeCharacter::UpdateBodyThrow()
+{
+	// On the server too, like the reload: the damage sections follow the arm.
+	using namespace SweepSnipe;
+	float Time, ReleaseSeconds, ThrowSeconds;
+	Grenades->GetShownThrow(Time, ReleaseSeconds, ThrowSeconds);
+	const ThrowAnimation::FPose Throw = ThrowAnimation::EvaluateBody(Vitals->IsDead() ? 0.f : Time, ReleaseSeconds, ThrowSeconds);
+	BodyMesh->SetThrow(Throw);
+
+	WorldGrenade->SetVisibility(Throw.bHoldingGrenade);
+	if (Throw.bHoldingGrenade)
+	{
+		FTransform InHand = Throw.Grenade.GetRelativeTransform(Throw.LeftHand.Grip);
+		InHand.SetScale3D(FVector(AStickyGrenade::GetMeshScale()));
+		WorldGrenade->SetRelativeTransform(InHand);
+	}
+}
+
 void ASweepSnipeCharacter::SplitWorldRifle(bool bSplit)
 {
 	// The first-person rifle has the pieces. A dedicated server shows neither.
@@ -465,11 +510,32 @@ void ASweepSnipeCharacter::SplitWorldRifle(bool bSplit)
 
 void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose)
 {
-	const FVector Throw = ThrowRifleOffset * FMath::Sin(UE_PI * Grenades->GetThrowAlpha());
-	ViewRifle->SetRelativeLocationAndRotation(ViewRifleRest.GetLocation() + Throw + Pose.RifleOffset, Pose.RifleTurn.Quaternion() * ViewRifleRest.GetRotation());
+	using namespace SweepSnipe;
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const float ThrowTime = Vitals->IsDead() ? 0.f : Grenades->GetThrowTime();
+	const ThrowAnimation::FPose Throw = ThrowAnimation::Evaluate(ThrowTime, Settings.GrenadeReleaseSeconds, Settings.GrenadeThrowSeconds);
+
+	const FTransform InView((Throw.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * ViewRifleRest.GetRotation()).GetNormalized(),
+		ViewRifleRest.GetLocation() + Throw.RifleOffset + Pose.RifleOffset, ViewRifleRest.GetScale3D());
+	ViewRifle->SetRelativeTransform(InView);
 	ViewBolt->SetRelativeTransform(Pose.Bolt);
 	ViewMagazine->SetRelativeTransform(Pose.Magazine);
-	ViewArms->SetHands(Pose.LeftHand, Pose.RightHand);
+
+	// There's no reloading during a throw, so the left hand does one or the other. The arms hang from the rifle.
+	ReloadAnimation::FHand LeftHand = Pose.LeftHand;
+	if (Throw.LeftHand.Weight > 0.f)
+	{
+		LeftHand = Throw.LeftHand;
+		LeftHand.Grip = LeftHand.Grip.GetRelativeTransform(InView);
+		LeftHand.ForearmDirection = InView.InverseTransformVectorNoScale(LeftHand.ForearmDirection);
+	}
+	ViewArms->SetHands(LeftHand, Pose.RightHand);
+
+	ViewGrenade->SetVisibility(Throw.bHoldingGrenade);
+	if (Throw.bHoldingGrenade)
+	{
+		ViewGrenade->SetRelativeTransform(FTransform(Throw.Grenade.GetRotation(), Throw.Grenade.GetLocation(), FVector(AStickyGrenade::GetMeshScale())));
+	}
 }
 
 void ASweepSnipeCharacter::EjectCasing()
