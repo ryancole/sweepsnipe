@@ -543,8 +543,9 @@ TSharedRef<SWidget> SHudScoreboard::MakeRow(const FHudState* State, int32 Row) c
 
 namespace
 {
-	/** A name and three numbers, in the same columns for the headings and every row. */
-	TSharedRef<SWidget> MakeScoreColumns(const TSharedRef<STextBlock>& Name, const TSharedRef<STextBlock>& Kills, const TSharedRef<STextBlock>& Deaths, const TSharedRef<STextBlock>& Assists)
+	/** A name and four numbers, in the same columns for the headings and every row. */
+	TSharedRef<SWidget> MakeScoreColumns(const TSharedRef<STextBlock>& Name, const TSharedRef<STextBlock>& Kills, const TSharedRef<STextBlock>& Deaths,
+		const TSharedRef<STextBlock>& Assists, const TSharedRef<STextBlock>& Kda)
 	{
 		constexpr float NameWidth = 380.f;
 		constexpr float NumberWidth = 110.f;
@@ -554,7 +555,7 @@ namespace
 			[
 				SNew(SBox).WidthOverride(NameWidth)[ Name ]
 			];
-		for (const TSharedRef<STextBlock>& Number : { Kills, Deaths, Assists })
+		for (const TSharedRef<STextBlock>& Number : { Kills, Deaths, Assists, Kda })
 		{
 			Columns->AddSlot().AutoWidth().VAlign(VAlign_Center)
 			[
@@ -594,7 +595,7 @@ void SHudScoreScreen::Construct(const FArguments& InArgs)
 			+ SVerticalBox::Slot().AutoHeight().Padding(12.f, 0.f, 12.f, 4.f)
 			[
 				MakeScoreColumns(MakeText(14, LOCTEXT("Player", "Player")), MakeText(14, LOCTEXT("Kills", "Kills")),
-					MakeText(14, LOCTEXT("Deaths", "Deaths")), MakeText(14, LOCTEXT("Assists", "Assists")))
+					MakeText(14, LOCTEXT("Deaths", "Deaths")), MakeText(14, LOCTEXT("Assists", "Assists")), MakeText(14, LOCTEXT("Kda", "KDA")))
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
@@ -610,7 +611,7 @@ void SHudScoreScreen::Tick(const FGeometry& AllottedGeometry, const double InCur
 	while (Rows->NumSlots() < State->ScoreLines.Num())
 	{
 		const int32 Row = Rows->NumSlots();
-		Rows->AddSlot().AutoHeight().Padding(0.f, 2.f)[ MakeRow(Row) ];
+		Rows->AddSlot().AutoHeight().Padding(0.f, 1.f)[ MakeRow(Row) ];
 	}
 }
 
@@ -620,19 +621,38 @@ TSharedRef<SWidget> SHudScoreScreen::MakeRow(int32 Row) const
 	auto Line = [S, Row]() { return S->ScoreLines.IsValidIndex(Row) ? S->ScoreLines[Row] : FScoreLine(); };
 	auto Number = [Line](int32 FScoreLine::* Field)
 	{
-		return MakeText(18, TAttribute<FText>::CreateLambda([Line, Field]() { return FText::AsNumber(Line().*Field); }));
+		return MakeText(18, TAttribute<FText>::CreateLambda([Line, Field]() { return FText::AsNumber(Line().*Field); }), FSlateColor(MenuStyle::Text));
 	};
-	return SNew(SOverlay)
-		.Visibility_Lambda([S, Row]() { return S->ScoreLines.IsValidIndex(Row) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+	const TSharedRef<SWidget> Bar = SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
 			SNew(SImage).Image(MenuStyle::White())
-			.ColorAndOpacity_Lambda([Line]() { return FSlateColor(Line().bMine ? HudStyle::Shield.CopyWithNewOpacity(0.45f) : HudStyle::Panel); })
+			.ColorAndOpacity_Lambda([Line]() { return FSlateColor(Line().bMine ? HudStyle::OwnRow : Line().bFriendly ? HudStyle::FriendlyRow : HudStyle::FoeRow); })
 		]
 		+ SOverlay::Slot().Padding(12.f, 5.f)
 		[
-			MakeScoreColumns(MakeText(18, TAttribute<FText>::CreateLambda([Line]() { return FText::FromString(Line().Name); })),
-				Number(&FScoreLine::Kills), Number(&FScoreLine::Deaths), Number(&FScoreLine::Assists))
+			MakeScoreColumns(MakeText(18, TAttribute<FText>::CreateLambda([Line]() { return FText::FromString(Line().Name); }), FSlateColor(MenuStyle::Text)),
+				Number(&FScoreLine::Kills), Number(&FScoreLine::Deaths), Number(&FScoreLine::Assists),
+				MakeText(18, TAttribute<FText>::CreateLambda([Line]() { return FText::AsCultureInvariant(FormatKda(Line().GetKda())); }), FSlateColor(MenuStyle::Text)))
+		];
+	return SNew(SVerticalBox)
+		.Visibility_Lambda([S, Row]() { return S->ScoreLines.IsValidIndex(Row) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		// A line across the gap between one team and the next.
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f)
+		[
+			SNew(SBox).HeightOverride(2.f)
+			.Visibility_Lambda([S, Row]()
+			{
+				const bool bNewTeam = Row > 0 && S->ScoreLines.IsValidIndex(Row) && S->ScoreLines[Row].Team != S->ScoreLines[Row - 1].Team;
+				return bNewTeam ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[
+				SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(HudStyle::Text.CopyWithNewOpacity(0.5f))
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Bar
 		];
 }
 

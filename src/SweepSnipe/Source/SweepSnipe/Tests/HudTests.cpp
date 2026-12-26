@@ -63,6 +63,20 @@ bool FSweepSnipeScoreRankTest::RunTest(const FString& Parameters)
 		Order += Line.Name;
 	}
 	TestEqual(TEXT("Kills, then deaths, then assists, then name"), Order, FString(TEXT("ABCDE")));
+
+	// Name, kills, deaths, assists, mine, friendly, team.
+	auto Teams = [](int32 MyKills)
+	{
+		TArray<FScoreLine> Players = { { TEXT("Foe2"), 1, 0, 0, false, false, 0 }, { TEXT("Me"), MyKills, 0, 0, true, true, 1 }, { TEXT("Foe1"), 5, 0, 0, false, false, 0 }, { TEXT("Mate"), 3, 0, 0, false, true, 1 }, { TEXT("Rival"), 7, 0, 0, false, false, 2 } };
+		RankScores(Players);
+		return FString::JoinBy(Players, TEXT(" "), [](const FScoreLine& Line) { return Line.Name; });
+	};
+	TestEqual(TEXT("Yours first even when behind, then most kills"), Teams(1), FString(TEXT("Mate Me Rival Foe1 Foe2")));
+	TestEqual(TEXT("And when ahead"), Teams(9), FString(TEXT("Me Mate Rival Foe1 Foe2")));
+
+	TestEqual(TEXT("KDA"), FormatKda(FScoreLine{ TEXT(""), 19, 11, 2 }.GetKda()), FString(TEXT("8.7")));
+	TestEqual(TEXT("KDA below zero"), FormatKda(FScoreLine{ TEXT(""), 3, 9, 4 }.GetKda()), FString(TEXT("-4.7")));
+	TestEqual(TEXT("KDA has no negative zero"), FormatKda(-0.01f), FString(TEXT("0.0")));
 	return true;
 }
 

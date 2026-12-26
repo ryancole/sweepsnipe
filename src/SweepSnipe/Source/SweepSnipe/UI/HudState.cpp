@@ -249,13 +249,15 @@ void FHudState::UpdateScoreLines(const APlayerController& PC)
 		return;
 	}
 	ScoreLines.Reset();
+	const ASweepSnipePlayerState* Mine = PC.GetPlayerState<ASweepSnipePlayerState>();
 	for (const APlayerState* Other : State->PlayerArray)
 	{
 		const ASweepSnipePlayerState* Player = Cast<ASweepSnipePlayerState>(Other);
 		// In a duel, someone without a slot is on their way in or out.
 		if (Player && (!State->IsDuel() || Player->GetDuelSlot() != INDEX_NONE))
 		{
-			ScoreLines.Add({ Player->GetPlayerName(), Player->GetKills(), Player->GetDeaths(), Player->GetAssists(), Player == PC.PlayerState });
+			const bool bSameTeam = Mine && Player->GetTeam() != INDEX_NONE && Player->GetTeam() == Mine->GetTeam();
+			ScoreLines.Add({ Player->GetPlayerName(), Player->GetKills(), Player->GetDeaths(), Player->GetAssists(), Player == Mine, Player == Mine || bSameTeam, Player->GetTeam() });
 		}
 	}
 	RankScores(ScoreLines);

@@ -76,6 +76,9 @@ public:
 	int32 GetDuelSlot() const { return DuelSlot; }
 	void SetDuelSlot(int32 Slot) { DuelSlot = int8(Slot); }
 
+	/** Players with the same team are on the same side. INDEX_NONE without teams. In a duel, each is a team of one. */
+	int32 GetTeam() const { return DuelSlot; }
+
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
 	int32 GetAssists() const { return Assists; }

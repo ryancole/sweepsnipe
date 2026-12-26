@@ -26,6 +26,11 @@ namespace SweepSnipe::HudStyle
 	/** The scope's etched lines. */
 	inline const FLinearColor ScopeEtching(0.f, 0.01f, 0.015f, 0.8f);
 
+	/** Score screen rows: yours, your team's and everyone else's. */
+	inline const FLinearColor OwnRow(0.1f, 0.5f, 0.95f, 0.9f);
+	inline const FLinearColor FriendlyRow(0.01f, 0.1f, 0.65f, 0.8f);
+	inline const FLinearColor FoeRow(0.65f, 0.015f, 0.05f, 0.8f);
+
 	/** None left. */
 	inline const FLinearColor Empty(0.35f, 0.38f, 0.42f, 0.5f);
 

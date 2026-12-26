@@ -83,7 +83,7 @@ struct FHudState
 
 	// ---- Score screen ----
 	bool bScoresShown = false;
-	/** Everyone in the match, best first. Only kept up to date while shown. */
+	/** Everyone in the match, your team first. Only kept up to date while shown. */
 	TArray<SweepSnipe::FScoreLine> ScoreLines;
 
 private:

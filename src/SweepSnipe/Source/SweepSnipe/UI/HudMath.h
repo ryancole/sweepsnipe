@@ -13,6 +13,9 @@ namespace SweepSnipe
 	 */
 	SWEEPSNIPE_API bool FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees, const FVector& Target, float Range, FVector2f& OutPosition);
 
+	/** One decimal, such as 8.7 or -4.7, and never -0.0. */
+	SWEEPSNIPE_API FString FormatKda(float Kda);
+
 	/** Whole minutes and seconds, such as 8:10. */
 	SWEEPSNIPE_API FString FormatClock(float Seconds);
 
@@ -33,9 +36,19 @@ namespace SweepSnipe
 		int32 Deaths = 0;
 		int32 Assists = 0;
 		bool bMine = false;
+		/** On your team, or you. */
+		bool bFriendly = false;
+		/** Players with the same one share a section. INDEX_NONE without teams. */
+		int32 Team = INDEX_NONE;
+
+		/** What the KDA column shows: kills and a third of assists, less deaths. */
+		float GetKda() const { return Kills + Assists / 3.f - Deaths; }
 	};
 
-	/** Best first: most kills, then fewest deaths, then most assists, then by name. */
+	/**
+	 * Team by team: yours first, then the others by most kills. Within a team, best first: most kills, then
+	 * fewest deaths, then most assists, then by name.
+	 */
 	SWEEPSNIPE_API void RankScores(TArray<FScoreLine>& Lines);
 
 	/** Says when the shield bar flashes: while the shield is below LowFraction and not refilling, as the warning sound does. */

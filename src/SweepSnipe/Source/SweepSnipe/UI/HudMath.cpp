@@ -17,8 +17,21 @@ bool SweepSnipe::FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees
 
 void SweepSnipe::RankScores(TArray<FScoreLine>& Lines)
 {
-	Lines.StableSort([](const FScoreLine& A, const FScoreLine& B)
+	TMap<int32, int32> TeamKills;
+	for (const FScoreLine& Line : Lines)
 	{
+		TeamKills.FindOrAdd(Line.Team) += Line.Kills;
+	}
+	Lines.StableSort([&TeamKills](const FScoreLine& A, const FScoreLine& B)
+	{
+		if (A.Team != B.Team)
+		{
+			if (A.bFriendly != B.bFriendly)
+			{
+				return A.bFriendly;
+			}
+			return TeamKills[A.Team] != TeamKills[B.Team] ? TeamKills[A.Team] > TeamKills[B.Team] : A.Team < B.Team;
+		}
 		if (A.Kills != B.Kills)
 		{
 			return A.Kills > B.Kills;
@@ -29,6 +42,12 @@ void SweepSnipe::RankScores(TArray<FScoreLine>& Lines)
 		}
 		return A.Assists != B.Assists ? A.Assists > B.Assists : A.Name < B.Name;
 	});
+}
+
+FString SweepSnipe::FormatKda(float Kda)
+{
+	const int32 Tenths = FMath::RoundToInt(Kda * 10.f);
+	return FString::Printf(TEXT("%.1f"), Tenths / 10.0);
 }
 
 FString SweepSnipe::FormatClock(float Seconds)
