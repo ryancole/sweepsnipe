@@ -87,13 +87,67 @@ bool FSweepSnipeHitboxHeightTest::RunTest(const FString& Parameters)
 	Player->SetActorLocation(FVector(2000, 0, Outside.Z));
 	Test.Run(0.1f);
 	TestTrue(TEXT("The eye ducks under a low ceiling"), Player->GetPawnViewLocation().Z < 92.0 - 10.0);
+	TestTrue(TEXT("So does the head"), HitboxTop(*Player) < 92.0 && HitboxTop(*Player) > 80.0);
+	TestTrue(TEXT("Hips off the ground"), Player->GetMesh()->GetSocketLocation(TEXT("pelvis")).Z > 20.0);
 	Player->SetActorLocation(Outside);
 	Test.Run(1.f);
-	TestTrue(TEXT("And comes back up"), FMath::IsNearlyEqual(Player->GetPawnViewLocation().Z, Eye, 0.5));
+	TestTrue(TEXT("And comes back up"), FMath::IsNearlyEqual(Player->GetPawnViewLocation().Z, Eye, 0.5) && FMath::IsNearlyEqual(HitboxTop(*Player), Crouched, 2.0));
 
 	Player->UnCrouch();
 	Test.Run(1.5f);
 	TestTrue(TEXT("Back to standing height"), FMath::IsNearlyEqual(HitboxTop(*Player), Standing, 5.0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeBodyAimTest, "SweepSnipe.Combat.BodyAim", TestFlags)
+bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test;
+	ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	Player->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+	Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	TArray<USceneComponent*> Parts;
+	Player->GetComponents(Parts);
+	USceneComponent* const* Rifle = Parts.FindByPredicate([](const USceneComponent* Part) { return Part->GetName() == TEXT("WorldRifle"); });
+	if (!TestNotNull(TEXT("Rifle"), Rifle))
+	{
+		return false;
+	}
+
+	auto OnRifle = [Player, Rifle](const TCHAR* Bone) { return (*Rifle)->GetComponentTransform().InverseTransformPosition(Player->GetMesh()->GetSocketLocation(Bone)); };
+	Test.Run(0.5f);
+	const FVector LeftHand = OnRifle(TEXT("hand_l"));
+	const FVector RightHand = OnRifle(TEXT("hand_r"));
+	for (const bool bCrouched : { false, true })
+	{
+		bCrouched ? Player->Crouch() : Player->UnCrouch();
+		for (const FVector& Move : { FVector::ZeroVector, FVector::ForwardVector, FVector::RightVector, -FVector::RightVector })
+		{
+			for (const float Pitch : { -70.f, -30.f, 0.f, 30.f, 70.f })
+			{
+				Player->SetActorLocation(FVector(0, 0, Player->GetActorLocation().Z));
+				Player->SetRemoteViewPitch(Pitch); // As it reaches other clients.
+				double WorstPitch = 0.0, WorstYaw = 0.0, WorstLeft = 0.0, WorstRight = 0.0;
+				for (int32 Frame = 0; Frame < 60; ++Frame)
+				{
+					Player->AddMovementInput(Move);
+					Test.Run(1.f / 60.f);
+					if (Frame >= 30)
+					{
+						const FRotator Barrel = (*Rifle)->GetForwardVector().Rotation();
+						WorstPitch = FMath::Max(WorstPitch, FMath::Abs(Barrel.Pitch - Pitch));
+						WorstYaw = FMath::Max(WorstYaw, FMath::Abs(Barrel.Yaw));
+						WorstLeft = FMath::Max(WorstLeft, FVector::Dist(LeftHand, OnRifle(TEXT("hand_l"))));
+						WorstRight = FMath::Max(WorstRight, FVector::Dist(RightHand, OnRifle(TEXT("hand_r"))));
+					}
+				}
+				AddInfo(FString::Printf(TEXT("AIM %s moving %s aim %.0f: barrel off by %.1f pitch %.1f yaw, hands off by %.1f left %.1f right"),
+					bCrouched ? TEXT("crouched") : TEXT("standing"), *Move.ToCompactString(), Pitch, WorstPitch, WorstYaw, WorstLeft, WorstRight));
+				TestTrue(TEXT("The rifle points where the player looks"), WorstPitch < 3.0 && WorstYaw < 3.0 / FMath::Cos(FMath::DegreesToRadians(Pitch)));
+				TestTrue(TEXT("Both hands stay on it"), WorstLeft < 3.0 && WorstRight < 3.0);
+			}
+		}
+	}
 	return true;
 }
 

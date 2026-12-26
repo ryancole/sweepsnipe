@@ -79,10 +79,11 @@ private:
 	void UpdateCamera(float DeltaSeconds);
 	void StartReload();
 	void CycleBolt();
+	void UpdateBody(float DeltaSeconds);
 	void UpdateRifle();
 
-	/** Keeps the crouched eye, which is above the capsule, out of low ceilings. */
-	void UpdateEyeDuck(float DeltaSeconds);
+	/** Keeps the crouched eye and head, which are above the capsule, out of low ceilings. */
+	void UpdateDuck(float DeltaSeconds);
 	void UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose);
 
 	/** Shows WorldRifle in pieces, for a reload or the bolt to move, or whole. */
@@ -187,6 +188,9 @@ private:
 	/** How far a low ceiling pushes the eye down (cm). */
 	float EyeDuck = 0.f;
 
+	/** The same for the top of the head, as others see it. */
+	float BodyDuck = 0.f;
+
 	/**
 	 * The top of the head when crouched (cm), moving or still: how tall the kneeling animation is. The crouched walk is
 	 * taller, which would show, and expose, a head that its player thinks is behind cover.
@@ -194,8 +198,11 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Body", meta = (ClampMin = "0"))
 	float CrouchedBodyHeight = 115.f;
 
-	/** How far the body has gone into a crouch: down to its height, with the rifle at the shoulder (0..1). */
-	float CrouchHold = 0.f;
+	/** How far the body has gone down into a crouch (0..1). */
+	float CrouchAlpha = 0.f;
+
+	/** Where the player looks, up or down, as the body shows it (degrees). */
+	float AimPitch = 0.f;
 
 	/** Where the rifle sits in the view when nothing moves it. */
 	FTransform ViewRifleRest;

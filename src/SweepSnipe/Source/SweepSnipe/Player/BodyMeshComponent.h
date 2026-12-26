@@ -10,10 +10,11 @@
 class UStaticMeshComponent;
 
 /**
- * The body other players see, with a rifle in its hands. On top of whatever it's playing, it can:
- * - stoop under a height, so a crouched player is no taller moving than still;
- * - hold the rifle at the shoulder as in the standing stance, for animations made with empty hands (the crouched ones);
- * - reload it: the rifle moves from where it's held, and the arms reach for what the hands hold.
+ * The body other players see, with a rifle in its hands. On top of whatever it's playing, it:
+ * - holds the rifle at the shoulder as in the standing stance, pointed where the player looks, and turns the head with it:
+ *   the running animations carry it low, and the crouched ones have empty hands;
+ * - stoops under a height, so a crouched player is no taller moving than still;
+ * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold.
  * It works on the finished pose, so the damage sections follow, on the server as on every client.
  */
 UCLASS(ClassGroup = (SweepSnipe))
@@ -28,14 +29,17 @@ public:
 	 */
 	void SetRifle(UStaticMeshComponent* InRifle, FName InRifleHandBone, UAnimationAsset* InStance);
 
-	/** The body sinks at the knees to stay under this (cm above its feet). 0 for no limit. */
+	/** The body sinks at the knees, then leans forward, to stay under this (cm above its feet). 0 for no limit. */
 	void SetMaxHeight(float InMaxHeight) { MaxHeight = InMaxHeight; }
 
 	/** Sinks just as far as another body, whose head may be the only one shown. */
 	void SetLeader(const UBodyMeshComponent* InLeader) { Leader = InLeader; }
 
-	/** 0 leaves the rifle and arms to the animation, 1 holds them as in the stance. Shown from the next time the pose updates. */
-	void SetHoldWeight(float InHoldWeight) { HoldWeight = InHoldWeight; }
+	/** The middle of the head as shots hit it, in the world. */
+	FVector GetHeadCenter() const;
+
+	/** Degrees above level the player looks. Shown from the next time the pose updates. */
+	void SetAimPitch(float InAimPitch) { AimPitch = InAimPitch; }
 
 	/** Shown from the next time the pose updates. */
 	void SetReload(const SweepSnipe::ReloadAnimation::FPose& InReload);
@@ -49,11 +53,13 @@ protected:
 	virtual void FinalizeBoneTransform() override;
 
 private:
+	void AimHead(TArray<FTransform>& Pose);
 	void Lower(TArray<FTransform>& Pose);
 	void PoseRifle(TArray<FTransform>& Pose);
 
 	float MaxHeight = 0.f;
-	float LoweredBy = 0.f;
+	float HipDrop = 0.f;
+	float LeanRadians = 0.f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UBodyMeshComponent> Leader;
@@ -66,11 +72,8 @@ private:
 
 	/** The standing stance, in component space. */
 	TArray<FTransform> Stance;
-	float HoldWeight = 0.f;
+	float AimPitch = 0.f;
 
 	SweepSnipe::ReloadAnimation::FPose Reload;
 	bool bReloading = false;
-
-	/** The rifle isn't where RifleInHand puts it. */
-	bool bRifleMoved = false;
 };

@@ -12,6 +12,24 @@ namespace
 	/** Knees that must bend further bend this way (cm, mesh space: +Y is forward). */
 	constexpr float KneeForward = 20.f;
 
+	/** How far the head turns up or down with the aim: necks don't bend as far as players look (degrees). */
+	constexpr float HeadPitchLimit = 50.f;
+
+	/** An arm is never quite straight, or the elbow would snap as it locks (fraction of its length). */
+	constexpr double StraightestArm = 0.99;
+
+	/** How far a shoulder moves to help its arm reach (cm). */
+	constexpr double FurthestShoulderPush = 12.0;
+
+	/** Up by this many degrees. In mesh space, where +Y is forward and +X left. */
+	FQuat PitchTurn(float Degrees)
+	{
+		return FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Degrees));
+	}
+
+	/** Lower than this, the hips would be on the ground: the body leans forward instead (cm). */
+	constexpr float LowestHips = 24.f;
+
 	/** The top of the head as shots hit it, in the pose's space; it fits the helmet. */
 	float HeadTop(const FReferenceSkeleton& Skeleton, const TArray<FTransform>& Pose)
 	{
@@ -61,17 +79,40 @@ void UBodyMeshComponent::SetReload(const SweepSnipe::ReloadAnimation::FPose& InR
 
 void UBodyMeshComponent::FinalizeBoneTransform()
 {
-	Lower(GetEditableComponentSpaceTransforms());
-	if (bReloading || HoldWeight > 0.f)
-	{
-		PoseRifle(GetEditableComponentSpaceTransforms());
-	}
-	else if (bRifleMoved)
-	{
-		Rifle->SetRelativeTransform(RifleInHand);
-		bRifleMoved = false;
-	}
+	TArray<FTransform>& Pose = GetEditableComponentSpaceTransforms();
+	AimHead(Pose);
+	Lower(Pose);
+	PoseRifle(Pose);
 	Super::FinalizeBoneTransform();
+}
+
+FVector UBodyMeshComponent::GetHeadCenter() const
+{
+	for (const FDamageSectionDef& Section : USweepSnipeSettings::Get().DamageSections)
+	{
+		if (Section.Type == EDamageSection::Head)
+		{
+			const FTransform A = GetSocketTransform(Section.BoneA);
+			const FTransform B = Section.BoneB.IsNone() ? A : GetSocketTransform(Section.BoneB);
+			return (A.TransformPosition(Section.OffsetA) + B.TransformPosition(Section.OffsetB)) * 0.5;
+		}
+	}
+	return GetSocketLocation(TEXT("head"));
+}
+
+void UBodyMeshComponent::AimHead(TArray<FTransform>& Pose)
+{
+	const USkeletalMesh* Asset = GetSkeletalMeshAsset();
+	const int32 Neck = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("neck_01")) : INDEX_NONE;
+	if (Neck == INDEX_NONE || Pose.Num() != Asset->GetRefSkeleton().GetNum() || AimPitch == 0.f)
+	{
+		return;
+	}
+	const FVector Base = Pose[Neck].GetLocation();
+	const FQuat Turn = PitchTurn(FMath::Clamp(AimPitch, -HeadPitchLimit, HeadPitchLimit));
+	SweepSnipe::LimbPose::FMoves Moves;
+	Moves.Add(Neck, FTransform(Turn, Base - Turn.RotateVector(Base)));
+	SweepSnipe::LimbPose::MoveBones(Asset->GetRefSkeleton(), Pose, Moves);
 }
 
 void UBodyMeshComponent::Lower(TArray<FTransform>& Pose)
@@ -84,25 +125,45 @@ void UBodyMeshComponent::Lower(TArray<FTransform>& Pose)
 	}
 	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
 	const int32 Pelvis = Skeleton.FindBoneIndex(TEXT("pelvis"));
+	const int32 Spine = Skeleton.FindBoneIndex(TEXT("spine_01"));
+	const int32 Head = Skeleton.FindBoneIndex(TEXT("head"));
 	const LimbPose::FLimb Legs[] = { LimbPose::FLimb::Leg(Skeleton, true), LimbPose::FLimb::Leg(Skeleton, false) };
-	if (Pelvis == INDEX_NONE || !Legs[0].IsValid() || !Legs[1].IsValid())
+	if (Pelvis == INDEX_NONE || Spine == INDEX_NONE || Head == INDEX_NONE || !Legs[0].IsValid() || !Legs[1].IsValid())
 	{
 		return;
 	}
-	if (!Leader)
+	if (Leader)
 	{
-		LoweredBy = MaxHeight > 0.f ? FMath::Max(HeadTop(Skeleton, Pose) - MaxHeight, 0.f) : 0.f;
+		HipDrop = Leader->HipDrop;
+		LeanRadians = Leader->LeanRadians;
 	}
-	const float Drop = Leader ? Leader->LoweredBy : LoweredBy;
-	if (Drop <= 0.f)
+	else
+	{
+		const float Drop = MaxHeight > 0.f ? FMath::Max(HeadTop(Skeleton, Pose) - MaxHeight, 0.f) : 0.f;
+		HipDrop = FMath::Min(Drop, FMath::Max(float(Pose[Pelvis].GetLocation().Z) - LowestHips, 0.f));
+		// The head swings forward and down around the base of the spine, staying level.
+		const FVector Reach = Pose[Head].GetLocation() - Pose[Spine].GetLocation();
+		const double Length = FMath::Sqrt(Reach.Y * Reach.Y + Reach.Z * Reach.Z);
+		LeanRadians = Drop > HipDrop && Length > 1.0
+			? FMath::Max(float(FMath::Acos(FMath::Clamp((Reach.Z - (Drop - HipDrop)) / Length, 0.0, 1.0)) - FMath::Atan2(Reach.Y, Reach.Z)), 0.f) : 0.f;
+	}
+	if (HipDrop <= 0.f && LeanRadians <= 0.f)
 	{
 		return;
 	}
 
 	// The hips sink and the knees bend; the feet stay where the animation puts them.
-	const FVector Down(0.f, 0.f, -Drop);
+	const FVector Down(0.f, 0.f, -HipDrop);
 	LimbPose::FMoves Moves;
 	Moves.Add(Pelvis, FTransform(Down));
+	if (LeanRadians > 0.f)
+	{
+		const FVector Base = Pose[Spine].GetLocation();
+		const FQuat Lean = PitchTurn(-FMath::RadiansToDegrees(LeanRadians));
+		auto Leaned = [&](const FVector& Point) { return Base + Lean.RotateVector(Point - Base) + Down; };
+		Moves.Add(Spine, FTransform(Lean, Leaned(FVector::ZeroVector)));
+		Moves.Add(Head, FTransform(Leaned(Pose[Head].GetLocation()) - Pose[Head].GetLocation()));
+	}
 	for (const LimbPose::FLimb& Leg : Legs)
 	{
 		LimbPose::Reach(Pose, Leg, Pose[Leg.Upper].GetLocation() + Down, Pose[Leg.Lower].GetLocation() + FVector(0.f, KneeForward, 0.f), Pose[Leg.End], Moves);
@@ -127,13 +188,12 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		return;
 	}
 
-	// Held as in the stance, it points where the body faces, whichever way the shoulders lean, and moves with them.
+	// Held as in the stance, whichever way the shoulders lean, and turned about them to the aim. The hands and elbows turn
+	// with it, so they stay in reach.
 	auto Shoulders = [&](const TArray<FTransform>& In) { return (In[LeftArm.Upper].GetLocation() + In[RightArm.Upper].GetLocation()) * 0.5f; };
-	const FTransform OldRifle = RifleInHand * Pose[RifleHand];
 	const FTransform StanceRifle = RifleInHand * Stance[RifleHand];
-	FTransform StanceHeld = StanceRifle;
-	StanceHeld.AddToTranslation(Shoulders(Pose) - Shoulders(Stance));
-	FTransform NewRifle = Blend(OldRifle, StanceHeld, HoldWeight);
+	const FQuat Aim = PitchTurn(AimPitch);
+	FTransform NewRifle(Aim * StanceRifle.GetRotation(), Shoulders(Pose) + Aim.RotateVector(StanceRifle.GetLocation() - Shoulders(Stance)));
 	if (bReloading)
 	{
 		NewRifle = FTransform(Reload.RifleTurn * RifleMovement, Reload.RifleOffset * RifleMovement) * NewRifle;
@@ -143,7 +203,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 	auto Hold = [&](const LimbPose::FLimb& Arm, const ReloadAnimation::FHand& Held)
 	{
 		// The hand keeps its place on the rifle, or goes to what it holds.
-		FTransform Hand = Blend(Pose[Arm.End].GetRelativeTransform(OldRifle), Stance[Arm.End].GetRelativeTransform(StanceRifle), HoldWeight);
+		FTransform Hand = Stance[Arm.End].GetRelativeTransform(StanceRifle);
 		if (bReloading)
 		{
 			Hand = Blend(Hand, Held.Grip, Held.Weight);
@@ -151,34 +211,36 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		Hand = Hand * NewRifle;
 
 		const FVector Shoulder = Pose[Arm.Upper].GetLocation();
-		const FVector StanceElbow = Shoulder + Stance[Arm.Lower].GetLocation() - Stance[Arm.Upper].GetLocation();
-		LimbPose::Reach(Pose, Arm, Shoulder, FMath::Lerp(Pose[Arm.Lower].GetLocation(), StanceElbow, HoldWeight), Hand, Moves);
+		const FVector Elbow = Shoulder + Aim.RotateVector(Stance[Arm.Lower].GetLocation() - Stance[Arm.Upper].GetLocation());
+
+		// A running torso twists the shoulders away from the rifle: one pushes forward when its arm is too short.
+		const double Length = FVector::Dist(Shoulder, Pose[Arm.Lower].GetLocation()) + FVector::Dist(Pose[Arm.Lower].GetLocation(), Pose[Arm.End].GetLocation());
+		const FVector ToHand = Hand.GetLocation() - Shoulder;
+		const FVector Push = ToHand.GetSafeNormal() * FMath::Clamp(ToHand.Size() - Length * StraightestArm, 0.0, FurthestShoulderPush);
+		Moves.Add(Skeleton.GetParentIndex(Arm.Upper), FTransform(Push * 0.5)); // The collarbone, halfway.
+		LimbPose::Reach(Pose, Arm, Shoulder + Push, Elbow + Push, Hand, Moves);
 	};
 	Hold(LeftArm, Reload.LeftHand);
 	Hold(RightArm, Reload.RightHand);
 	LimbPose::MoveBones(Skeleton, Pose, Moves);
 
-	if (HoldWeight > 0.f)
+	// Close the fingers as in the stance.
+	TArray<int32, TInlineAllocator<128>> HandOf;
+	HandOf.Init(INDEX_NONE, Pose.Num());
+	for (int32 Bone = 0; Bone < Pose.Num(); ++Bone)
 	{
-		// Close the fingers as in the stance.
-		TArray<int32, TInlineAllocator<128>> HandOf;
-		HandOf.Init(INDEX_NONE, Pose.Num());
-		for (int32 Bone = 0; Bone < Pose.Num(); ++Bone)
+		const int32 Parent = Skeleton.GetParentIndex(Bone);
+		if (Bone == LeftArm.End || Bone == RightArm.End)
 		{
-			const int32 Parent = Skeleton.GetParentIndex(Bone);
-			if (Bone == LeftArm.End || Bone == RightArm.End)
-			{
-				HandOf[Bone] = Bone;
-			}
-			else if (Parent != INDEX_NONE && HandOf[Parent] != INDEX_NONE)
-			{
-				const int32 Hand = HandOf[Bone] = HandOf[Parent];
-				Pose[Bone] = Blend(Pose[Bone].GetRelativeTransform(Pose[Hand]), Stance[Bone].GetRelativeTransform(Stance[Hand]), HoldWeight) * Pose[Hand];
-			}
+			HandOf[Bone] = Bone;
+		}
+		else if (Parent != INDEX_NONE && HandOf[Parent] != INDEX_NONE)
+		{
+			HandOf[Bone] = HandOf[Parent];
+			Pose[Bone] = Stance[Bone].GetRelativeTransform(Stance[HandOf[Bone]]) * Pose[HandOf[Bone]];
 		}
 	}
 
 	// It hangs from the hand, which may have let go of it.
 	Rifle->SetRelativeTransform(NewRifle.GetRelativeTransform(Pose[RifleHand]));
-	bRifleMoved = true;
 }

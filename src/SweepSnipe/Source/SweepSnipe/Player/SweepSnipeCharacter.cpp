@@ -39,11 +39,17 @@ namespace
 	/** The hand that holds the rifle's grip. */
 	const FName RifleHandBone(TEXT("hand_r"));
 
-	/** For the body to get down to its crouched height with the rifle at the shoulder, or back up. About as long as the eye takes. */
-	constexpr float CrouchHoldSeconds = 0.2f;
+	/** For the body to get down to its crouched height, or back up. About as long as the eye takes. */
+	constexpr float CrouchSeconds = 0.2f;
+
+	/** How quickly another player's rifle follows their aim up and down (higher is faster). */
+	constexpr float AimPitchInterpSpeed = 25.f;
 
 	/** Kept clear around the eye: more than the camera's near plane. */
 	constexpr float EyeRadiusCm = 12.f;
+
+	/** The helmet's, and a little to spare. */
+	constexpr float HeadRadiusCm = 14.f;
 
 	float GMouseSensitivityOverride = 0.f;
 	FAutoConsoleVariableRef CVarMouseSensitivity(
@@ -287,37 +293,34 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
-	UpdateEyeDuck(DeltaSeconds);
+	UpdateDuck(DeltaSeconds);
 	if (IsLocallyControlled())
 	{
 		UpdateCamera(DeltaSeconds);
 	}
-	// The crouched walk is too tall and the crouched animations have empty hands. On the server too: the damage sections
-	// follow the body.
-	CrouchHold = FMath::FInterpConstantTo(CrouchHold, bIsCrouched ? 1.f : 0.f, DeltaSeconds, 1.f / CrouchHoldSeconds);
-	const float Crouched = FMath::SmoothStep(0.f, 1.f, CrouchHold);
-	const float StandingHeight = 2.f * GetDefault<ASweepSnipeCharacter>(GetClass())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
-	BodyMesh->SetMaxHeight(Crouched > 0.f ? FMath::Lerp(StandingHeight, CrouchedBodyHeight, Crouched) : 0.f);
-	BodyMesh->SetHoldWeight(Crouched);
+	UpdateBody(DeltaSeconds);
 	UpdateRifle();
 }
 
-void ASweepSnipeCharacter::UpdateEyeDuck(float DeltaSeconds)
+void ASweepSnipeCharacter::UpdateDuck(float DeltaSeconds)
 {
-	float Duck = 0.f;
-	if (bIsCrouched)
+	// How far below Top (cm above the feet) something Radius wide has to be, over a point that's inside the capsule or near it.
+	const double Feet = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	auto Shortfall = [this, Feet](const FVector& Over, float Top, float Radius)
 	{
-		const FVector Middle = GetActorLocation(); // Inside the capsule, so always clear.
-		const FVector Eye = Middle + FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset);
+		const FVector From(Over.X, Over.Y, GetActorLocation().Z);
+		const FVector To(Over.X, Over.Y, FMath::Max(Feet + Top - Radius, From.Z));
 		FHitResult Ceiling;
-		const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeEyeDuck), false, this);
-		if (GetWorld()->SweepSingleByObjectType(Ceiling, Middle, Eye, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(EyeRadiusCm), Params))
-		{
-			Duck = float(Eye.Z - Ceiling.Location.Z);
-		}
-	}
-	// Down at once, so the eye is never inside the ceiling; back up gently.
-	EyeDuck = Duck >= EyeDuck ? Duck : FMath::FInterpTo(EyeDuck, Duck, DeltaSeconds, CrouchEyeInterpSpeed);
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeDuck), false, this);
+		const bool bHit = GetWorld()->SweepSingleByObjectType(Ceiling, From, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(Radius), Params);
+		return bHit && !Ceiling.bStartPenetrating ? float(To.Z - Ceiling.Location.Z) : 0.f; // Starting inside something is a wall, not a ceiling.
+	};
+	// Down at once, so nothing is ever inside the ceiling; back up gently.
+	auto Ease = [this, DeltaSeconds](float& Duck, float Target) { Duck = Target >= Duck ? Target : FMath::FInterpTo(Duck, Target, DeltaSeconds, CrouchEyeInterpSpeed); };
+
+	const float EyeHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + BaseEyeHeight + CrouchEyeOffset;
+	Ease(EyeDuck, bIsCrouched ? Shortfall(GetActorLocation(), EyeHeight + EyeRadiusCm, EyeRadiusCm) : 0.f);
+	Ease(BodyDuck, bIsCrouched ? Shortfall(BodyMesh->GetHeadCenter(), CrouchedBodyHeight, HeadRadiusCm) : 0.f);
 }
 
 FVector ASweepSnipeCharacter::GetPawnViewLocation() const
@@ -364,6 +367,26 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
 	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped(), true);
+}
+
+void ASweepSnipeCharacter::UpdateBody(float DeltaSeconds)
+{
+	// On the server too: the damage sections follow the body. The crouched walk is too tall by itself.
+	CrouchAlpha = FMath::FInterpConstantTo(CrouchAlpha, bIsCrouched ? 1.f : 0.f, DeltaSeconds, 1.f / CrouchSeconds);
+	const float StandingHeight = 2.f * GetDefault<ASweepSnipeCharacter>(GetClass())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	BodyMesh->SetMaxHeight(CrouchAlpha > 0.f ? FMath::Lerp(StandingHeight, CrouchedBodyHeight - BodyDuck, FMath::SmoothStep(0.f, 1.f, CrouchAlpha)) : 0.f);
+
+	// The owner and the server have the controller. Everyone else gets the pitch now and then, so ease between.
+	if (const AController* Looking = GetController())
+	{
+		AimPitch = FRotator::NormalizeAxis(Looking->GetControlRotation().Pitch);
+	}
+	else
+	{
+		const float Replicated = FRotator::NormalizeAxis(FRotator::DecompressAxisFromShort(GetRemoteViewPitch()));
+		AimPitch = FMath::FInterpTo(AimPitch, Replicated, DeltaSeconds, AimPitchInterpSpeed);
+	}
+	BodyMesh->SetAimPitch(AimPitch);
 }
 
 void ASweepSnipeCharacter::StartReload()
