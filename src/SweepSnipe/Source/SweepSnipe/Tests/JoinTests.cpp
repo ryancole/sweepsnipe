@@ -1,9 +1,11 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Game/SweepSnipeTravelSubsystem.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
 #include "Misc/AutomationTest.h"
 #include "Online/JoinCode.h"
 #include "Online/MatchService.h"
+#include "Settings/SweepSnipeSettings.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -60,6 +62,10 @@ bool FSweepSnipeMatchAnswerTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Starting"), FMatchService::ParseMatch(TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"starting\"}"), Match) == EMatchStatus::Starting);
 	TestTrue(TEXT("Failed"), FMatchService::ParseMatch(TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"failed\"}"), Match) == EMatchStatus::Failed);
+
+	// Packaged games' own address, which nothing else here uses. An unquoted // in the config would cut it short.
+	const FString& Url = USweepSnipeSettings::Get().MatchServiceUrl;
+	TestTrue(FString::Printf(TEXT("'%s' is a whole address"), *Url), Url.StartsWith(TEXT("https://")) && FGenericPlatformHttp::GetUrlDomain(Url).Contains(TEXT(".")));
 
 	for (const TCHAR* Private : { TEXT("https://play.example.com"), TEXT("http://127.0.0.1:8080"), TEXT("http://localhost:8080") })
 	{
