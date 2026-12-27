@@ -150,12 +150,20 @@ bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
 	auto IsReady = [](const ASweepSnipePlayerController* Player) { return Player->GetPlayerState<ASweepSnipePlayerState>()->IsReady(); };
 
 	ASweepSnipePlayerController* First = Join();
+	auto IsHost = [](const ASweepSnipePlayerController* Player) { return Player->GetPlayerState<ASweepSnipePlayerState>()->IsHost(); };
 	First->Server_SetReady(true);
 	Test.Run(1.f);
 	TestTrue(TEXT("Alone in the lobby, ready, without a pawn"), State->IsInLobby() && IsReady(First) && !First->GetPawn());
 	ASweepSnipePlayerController* Second = Join();
 	Test.Run(1.f);
 	TestTrue(TEXT("Joining doesn't start the match"), State->IsInLobby() && !Second->GetPawn() && IsReady(First) && !IsReady(Second));
+	TestTrue(TEXT("The other has a limited time now"), State->GetPhaseTimeLeft() > 0.f);
+	TestTrue(TEXT("The first one here hosts"), IsHost(First) && !IsHost(Second));
+	Second->Server_SetBot(true, EBotDifficulty::Hard);
+	TestEqual(TEXT("Only the host sets the bot"), State->GetBots(), 0);
+	First->Server_SetBot(true, EBotDifficulty::Hard);
+	TestTrue(TEXT("Which everyone sees"), State->GetBots() == 1 && State->GetBotDifficulty() == EBotDifficulty::Hard);
+	First->Server_SetBot(false, EBotDifficulty::Easy);
 	GameMode->RestartPlayer(Second);
 	TestFalse(TEXT("Nobody spawns in the lobby"), Second->GetPawn() != nullptr);
 
@@ -163,11 +171,14 @@ bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
 	Second->Server_SetReady(true);
 	Test.Run(0.1f);
 	TestTrue(TEXT("Changing one's mind counts"), State->IsInLobby());
+	First->Server_SetBot(true, EBotDifficulty::Easy);
+	First->Server_SetBot(false, EBotDifficulty::Easy);
 	First->Server_SetReady(true);
 	Test.Run(0.1f);
 	TestTrue(TEXT("Both ready: the match starts"), State->GetDuelPhase() == EDuelPhase::Countdown && First->GetPawn() && Second->GetPawn());
 	First->Server_SetReady(false);
-	TestTrue(TEXT("Too late to change it"), IsReady(First));
+	First->Server_SetBot(true, EBotDifficulty::Easy);
+	TestTrue(TEXT("Too late to change anything"), IsReady(First) && State->GetBots() == 0);
 
 	Second->Destroy();
 	Test.Run(0.1f);
@@ -177,6 +188,42 @@ bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
 	Second = Join();
 	Second->Destroy();
 	TestFalse(TEXT("Leaving the lobby: the other has to be ready again"), IsReady(First));
+
+	Second = Join();
+	First->Destroy();
+	TestTrue(TEXT("The one left hosts"), IsHost(Second));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeLobbyWaitTest, "SweepSnipe.Game.LobbyWait", TestFlags)
+bool FSweepSnipeLobbyWaitTest::RunTest(const FString& Parameters)
+{
+	FDuelParams P = Params();
+	P.ReadySeconds = 10.f;
+	FDuelRules Rules(P);
+	Rules.SetPlayerCount(2);
+	Rules.Tick(100.f);
+	TestFalse(TEXT("No limit while nobody waits"), Rules.IsWaitOver());
+	Rules.SetWaiting(true);
+	Rules.Tick(6.f);
+	Rules.SetWaiting(true);
+	TestTrue(TEXT("Still waiting isn't waiting anew"), Rules.GetPhaseTimeLeft() < 5.f && !Rules.IsWaitOver());
+	Rules.SetWaiting(false);
+	Rules.Tick(6.f);
+	TestFalse(TEXT("Called off"), Rules.IsWaitOver());
+	Rules.SetWaiting(true);
+	Rules.Tick(6.f);
+	TestFalse(TEXT("The time starts over"), Rules.IsWaitOver());
+	Rules.Tick(6.f);
+	TestTrue(TEXT("Too long"), Rules.IsWaitOver() && Rules.GetPhase() == EDuelPhase::Lobby);
+	TestTrue(TEXT("A match has its own times"), Rules.Start() && Rules.GetPhaseTimeLeft() == P.CountdownSeconds && !Rules.IsWaitOver());
+
+	P.ReadySeconds = 0.f;
+	FDuelRules Patient(P);
+	Patient.SetPlayerCount(2);
+	Patient.SetWaiting(true);
+	Patient.Tick(1000.f);
+	TestFalse(TEXT("0 is no limit"), Patient.IsWaitOver());
 	return true;
 }
 
@@ -461,7 +508,10 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("Lobby"), RunUntil(EDuelPhase::Lobby));
+	const FDuelResult& Result = State->GetLastResult();
+	TestTrue(TEXT("The lobby still knows who won"), Result.IsSet() && Result.Winner == Players[1]->PlayerState->GetPlayerName() && Result.WinnerKills == KillsToWin && Result.LoserKills == 1);
 	StartMatch(Test, Players);
+	TestFalse(TEXT("Until another match begins"), Result.IsSet());
 	TestEqual(TEXT("No winner yet"), State->GetWinnerSlot(), int32(INDEX_NONE));
 	TestEqual(TEXT("Loser starts from nothing"), Kda(0), FString(TEXT("0/0/0")));
 	TestEqual(TEXT("Winner starts from nothing"), Kda(1), FString(TEXT("0/0/0")));

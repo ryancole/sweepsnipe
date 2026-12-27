@@ -5,14 +5,18 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Effects/ShotAudio.h"
 #include "EnhancedInputComponent.h"
 #include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
+#include "GenericPlatform/GenericWindow.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Player/SweepSnipeCameraManager.h"
 #include "Player/SweepSnipeInput.h"
 #include "UI/SLobby.h"
 #include "UI/SPauseMenu.h"
+#include "Widgets/SWindow.h"
 
 ASweepSnipePlayerController::ASweepSnipePlayerController()
 {
@@ -35,6 +39,11 @@ void ASweepSnipePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReas
 	Menu.Reset();
 	RemoveWidget(Lobby);
 	Lobby.Reset();
+	if (UnfocusedVolume)
+	{
+		FApp::SetUnfocusedVolumeMultiplier(*UnfocusedVolume);
+		UnfocusedVolume.Reset();
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -90,6 +99,7 @@ void ASweepSnipePlayerController::CloseMenu()
 void ASweepSnipePlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	AlertInLobby();
 	UpdateLobby();
 }
 
@@ -131,6 +141,102 @@ void ASweepSnipePlayerController::Server_SetReady_Implementation(bool bReady)
 	if (Mine && State && State->IsInLobby())
 	{
 		Mine->SetReady(bReady); // The game mode looks at everyone's.
+	}
+}
+
+ASweepSnipeGameState* ASweepSnipePlayerController::GetStateToChange() const
+{
+	ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	const ASweepSnipePlayerState* Mine = GetPlayerState<ASweepSnipePlayerState>();
+	return State && State->IsInLobby() && Mine && Mine->IsHost() ? State : nullptr;
+}
+
+void ASweepSnipePlayerController::Server_ChangeMap_Implementation(const FString& Map)
+{
+	const FPlayableMap* Playable = USweepSnipeSettings::Get().FindMap(Map);
+	const ASweepSnipeGameState* State = GetStateToChange();
+	if (State && Playable && Playable != USweepSnipeSettings::Get().FindMap(GetWorld()->GetOutermost()->GetName()))
+	{
+		State->OnMapRequested.ExecuteIfBound(*Playable);
+	}
+}
+
+void ASweepSnipePlayerController::Server_SetBot_Implementation(bool bBot, EBotDifficulty Difficulty)
+{
+	const ASweepSnipeGameState* State = GetStateToChange();
+	if (State && Difficulty <= EBotDifficulty::Hard)
+	{
+		State->OnBotsRequested.ExecuteIfBound(bBot ? 1 : 0, Difficulty);
+	}
+}
+
+void ASweepSnipePlayerController::ClientWasKicked_Implementation(const FText& KickReason)
+{
+	if (USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance()))
+	{
+		Travel->HandleKicked(KickReason);
+	}
+}
+
+void ASweepSnipePlayerController::AlertInLobby()
+{
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	const bool bInLobby = State && State->IsInLobby();
+	// Through the countdown, so the start is heard too.
+	const bool bHeard = bInLobby || (State && State->IsDuel() && State->GetDuelPhase() == SweepSnipe::EDuelPhase::Countdown);
+	if (bHeard && !UnfocusedVolume)
+	{
+		UnfocusedVolume = FApp::GetUnfocusedVolumeMultiplier();
+		FApp::SetUnfocusedVolumeMultiplier(1.f);
+	}
+	else if (!bHeard && UnfocusedVolume)
+	{
+		FApp::SetUnfocusedVolumeMultiplier(*UnfocusedVolume);
+		UnfocusedVolume.Reset();
+	}
+
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	if (!bInLobby)
+	{
+		if (OthersInLobby >= 0 && bHeard)
+		{
+			Alert(Settings.LobbyReadySound); // The match starts.
+		}
+		OthersInLobby = -1;
+		return;
+	}
+	int32 Others = 0;
+	int32 Ready = 0;
+	for (const APlayerState* Someone : State->PlayerArray)
+	{
+		const ASweepSnipePlayerState* Other = Cast<ASweepSnipePlayerState>(Someone);
+		if (Other && Other != PlayerState && !Other->IsABot() && Other->GetDuelSlot() != INDEX_NONE)
+		{
+			++Others;
+			Ready += Other->IsReady() ? 1 : 0;
+		}
+	}
+	if (OthersInLobby >= 0 && Others > OthersInLobby)
+	{
+		Alert(Settings.LobbyJoinSound);
+	}
+	else if (OthersInLobby >= 0 && Ready > OthersReady)
+	{
+		Alert(Settings.LobbyReadySound);
+	}
+	OthersInLobby = Others;
+	OthersReady = Ready;
+}
+
+void ASweepSnipePlayerController::Alert(const FSoftObjectPath& Sound)
+{
+	ShotAudio::Play2D(GetWorld(), Sound);
+	const UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	const TSharedPtr<SWindow> Window = Viewport ? Viewport->GetWindow() : nullptr;
+	const TSharedPtr<FGenericWindow> Native = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+	if (Native.IsValid() && !Native->IsForegroundWindow())
+	{
+		Window->DrawAttention(FWindowDrawAttentionParameters(EWindowDrawAttentionRequestType::UntilActivated));
 	}
 }
 

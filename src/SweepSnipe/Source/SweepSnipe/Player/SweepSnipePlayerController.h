@@ -4,8 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipePlayerController.generated.h"
 
+class ASweepSnipeGameState;
 class SLobby;
 class SPauseMenu;
 class USweepSnipeInput;
@@ -33,6 +35,17 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_SetReady(bool bReady);
 
+	/** In the lobby, from the host: play on another map, given its package. Does nothing otherwise. */
+	UFUNCTION(Server, Reliable)
+	void Server_ChangeMap(const FString& Map);
+
+	/** In the lobby, from the host: whether a bot fills an empty place, and how good. Does nothing otherwise. */
+	UFUNCTION(Server, Reliable)
+	void Server_SetBot(bool bBot, EBotDifficulty Difficulty);
+
+	/** The main menu says why. */
+	virtual void ClientWasKicked_Implementation(const FText& KickReason) override;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -45,6 +58,11 @@ private:
 	void CloseMenu();
 	/** Shows the lobby screen while the match state says that's where everyone is. */
 	void UpdateLobby();
+	/** Tells the player with a sound, and a flash of the window if they're elsewhere, who joins, who gets ready and that the match starts. */
+	void AlertInLobby();
+	void Alert(const FSoftObjectPath& Sound);
+	/** The match state, if this player may change the match now. */
+	ASweepSnipeGameState* GetStateToChange() const;
 	void Leave();
 	void Quit();
 	/** The mouse and keyboard work a menu, or the game again. */
@@ -55,6 +73,12 @@ private:
 	TSharedPtr<SPauseMenu> Menu;
 	TSharedPtr<SLobby> Lobby;
 	bool bScoresShown = false;
+
+	/** The other humans in the lobby, and how many of them are ready. Negative before the first look. */
+	int32 OthersInLobby = -1;
+	int32 OthersReady = 0;
+	/** Set while the game is heard without the focus: what to go back to. */
+	TOptional<float> UnfocusedVolume;
 
 	UPROPERTY(Transient)
 	mutable TObjectPtr<USweepSnipeInput> InputConfig;

@@ -16,7 +16,7 @@ class SMatchMenu : public SCompoundWidget
 public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
-	/** Escape goes back from the friends page. */
+	/** Escape goes back to the main page. */
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
 protected:
@@ -33,13 +33,15 @@ protected:
 	virtual void AddMainRows() = 0;
 
 	virtual TSharedRef<SMenuButton> MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const;
-	void AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked);
-	bool IsOnFriendsPage() const { return bOnFriendsPage; }
+	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked);
+	bool IsOnMainPage() const { return PageTitle.IsEmpty(); }
+	void ShowMain();
+	/** Another page, with a way back and the rows AddRows adds. */
+	void ShowPage(const FText& NewTitle, TFunctionRef<void()> AddRows);
 
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
 
 private:
-	void ShowMain();
 	void ShowFriends();
 	void ClearPage();
 	void FocusFirst();
@@ -49,5 +51,6 @@ private:
 	TSharedPtr<SVerticalBox> Rows;
 	TWeakPtr<SWidget> FirstFocus;
 	FText Notice;
-	bool bOnFriendsPage = false;
+	/** Empty on the main page. */
+	FText PageTitle;
 };

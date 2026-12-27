@@ -7,6 +7,7 @@ namespace SweepSnipe
 	void FDuelRules::Enter(EDuelPhase NewPhase)
 	{
 		Phase = NewPhase;
+		bWaiting = false;
 		switch (NewPhase)
 		{
 		case EDuelPhase::Countdown: PhaseTimeLeft = Params.CountdownSeconds; break;
@@ -43,6 +44,15 @@ namespace SweepSnipe
 		return true;
 	}
 
+	void FDuelRules::SetWaiting(bool bNewWaiting)
+	{
+		if (Phase == EDuelPhase::Lobby && bWaiting != bNewWaiting)
+		{
+			bWaiting = bNewWaiting;
+			PhaseTimeLeft = bWaiting ? Params.ReadySeconds : 0.f;
+		}
+	}
+
 	bool FDuelRules::OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer)
 	{
 		const bool bCounts = Phase == EDuelPhase::Playing || (bAnswer && Phase == EDuelPhase::MatchOver);
@@ -67,12 +77,12 @@ namespace SweepSnipe
 
 	void FDuelRules::Tick(float DeltaSeconds)
 	{
-		if (Phase == EDuelPhase::Lobby || Phase == EDuelPhase::Playing)
+		if (Phase == EDuelPhase::Playing || (Phase == EDuelPhase::Lobby && !bWaiting))
 		{
 			return;
 		}
 		PhaseTimeLeft -= DeltaSeconds;
-		if (PhaseTimeLeft > 0.f)
+		if (PhaseTimeLeft > 0.f || Phase == EDuelPhase::Lobby)
 		{
 			return;
 		}

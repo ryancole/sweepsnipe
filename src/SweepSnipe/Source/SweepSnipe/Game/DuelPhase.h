@@ -20,7 +20,7 @@ namespace SweepSnipe
 	struct FDuelStatus
 	{
 		EDuelPhase Phase = EDuelPhase::Lobby;
-		/** Seconds left in a timed phase. */
+		/** Seconds left in a timed phase, or in the lobby for whoever keeps the other waiting. */
 		float PhaseTimeLeft = 0.f;
 		int32 KillsToWin = 0;
 		/** Slot of the match's winner during MatchOver, else INDEX_NONE. */

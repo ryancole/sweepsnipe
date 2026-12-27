@@ -319,7 +319,7 @@ def normalize(track, peak=0.9):
 
 # Peak levels for sounds that shouldn't be as loud as the rest: a casing is small, footsteps never stop, and the scope is
 # used constantly and is right at the ear.
-PEAKS = {"S_CasingBounce": 0.5, "S_RifleDryFire": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4,
+PEAKS = {"S_CasingBounce": 0.5, "S_RifleDryFire": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4, "S_LobbyJoin": 0.45, "S_LobbyReady": 0.45,
     **{f"S_Footstep{variant}": 0.45 for variant in range(1, FOOTSTEPS + 1)}}
 
 
@@ -393,6 +393,9 @@ def make_sounds():
     # Melee: a short, heavy whoosh, and the stock landing: a knock over a thud. Last, so the noise in the others stays as it was.
     sounds["S_MeleeSwing"] = high_pass([v * math.sin(math.pi * i / (0.2 * RATE)) ** 2 for i, v in enumerate(noise(0.2, 1.0, cutoff=0.15))], 0.985)
     sounds["S_MeleeHit"] = mix(tone(0.16, 170, 70, 0.05, gain=1.0), noise(0.08, 0.015, cutoff=0.35, gain=0.8), tone(0.05, 620, 540, 0.012, gain=0.4))
+    # Lobby: two notes rising as someone joins, three quicker ones, higher, for ready.
+    sounds["S_LobbyJoin"] = mix(tone(0.35, 440, 440, 0.12, gain=0.7), offset(tone(0.5, 660, 660, 0.16, gain=0.7), 0.13))
+    sounds["S_LobbyReady"] = mix(*[offset(tone(0.4, hz, hz, 0.11, gain=0.6), 0.08 * i) for i, hz in enumerate((660, 880, 1320))])
     return sounds
 
 

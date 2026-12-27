@@ -56,7 +56,7 @@ void SPauseMenu::AddMainRows()
 
 FReply SPauseMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (!IsOnFriendsPage() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
+	if (IsOnMainPage() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
 	{
 		OnResume.ExecuteIfBound();
 		return FReply::Handled();

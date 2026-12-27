@@ -53,6 +53,9 @@ public:
 	/** Leave the match for the main menu. It goes on for whoever is left. */
 	void ReturnToMainMenu();
 
+	/** The server is about to end the connection, for this reason. */
+	void HandleKicked(const FText& Reason) { SetFailure(Reason); }
+
 	/** Why the last match or connection ended, if it failed. Clears it. */
 	FText TakeFailureMessage();
 

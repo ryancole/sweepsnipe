@@ -20,6 +20,8 @@ namespace SweepSnipe
 		int32 KillsToWin = 5;
 		float CountdownSeconds = 3.f;
 		float MatchOverSeconds = 8.f;
+		/** For the last one to get ready once the other is. 0 for as long as they like. */
+		float ReadySeconds = 60.f;
 	};
 
 	/** The two duelists are slots 0 and 1. */
@@ -32,6 +34,11 @@ namespace SweepSnipe
 
 		/** Everyone is ready. Returns true if that starts a match: from the lobby, with two players. */
 		bool Start();
+
+		/** In the lobby: someone is ready and waits for someone who isn't. The time for that runs from when it starts. */
+		void SetWaiting(bool bNewWaiting);
+		/** They've waited long enough. */
+		bool IsWaitOver() const { return bWaiting && Params.ReadySeconds > 0.f && PhaseTimeLeft <= 0.f; }
 
 		/**
 		 * A kill. Killer is the scoring slot, or INDEX_NONE when nobody gets the point (the victim's own doing). Only
@@ -59,6 +66,7 @@ namespace SweepSnipe
 		FDuelParams Params;
 		EDuelPhase Phase = EDuelPhase::Lobby;
 		float PhaseTimeLeft = 0.f;
+		bool bWaiting = false;
 		int32 Scores[2] = { 0, 0 };
 		int32 Winner = INDEX_NONE;
 		int32 PlayerCount = 0;

@@ -11,7 +11,7 @@ public class SweepSnipeMatch : ModuleRules
 
 		PublicIncludePaths.Add(ModuleDirectory);
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "AIModule", "NavigationSystem", "SweepSnipe" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "CoreOnline", "Engine", "DeveloperSettings", "AIModule", "NavigationSystem", "SweepSnipe" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "NetCore", "PhysicsCore" });
 	}

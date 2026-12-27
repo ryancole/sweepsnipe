@@ -37,6 +37,11 @@ private:
 	/** Null while that place is free. */
 	const ASweepSnipePlayerState* GetPlayer(int32 Slot) const;
 	const ASweepSnipePlayerState* GetMine() const;
+	/** "Easy" and so on, or that there's none. */
+	FText GetBotText() const;
+	void ShowMaps();
+	/** From no bot through each difficulty and round again. */
+	void ChangeBot();
 	/** What the match is waiting for. */
 	FText GetStatus() const;
 

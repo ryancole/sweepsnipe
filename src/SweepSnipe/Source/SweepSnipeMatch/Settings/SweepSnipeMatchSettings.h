@@ -128,6 +128,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelMatchOverSeconds = 8.f;
 
+	/** In the lobby, how long a player can keep one who is ready waiting before they're removed. 0 for ever. */
+	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
+	float DuelReadySeconds = 60.f;
+
 	// ---- Bots ----
 	// Initial values, to tune by play.
 

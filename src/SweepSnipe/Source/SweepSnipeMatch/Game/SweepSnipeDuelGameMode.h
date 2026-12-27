@@ -40,6 +40,8 @@ private:
 	TArray<AController*> GetDuelists() const;
 	/** In the lobby: two players and each has said they're ready. Bots always are. */
 	bool IsEveryoneReady() const;
+	/** Times a human who keeps one who is ready waiting, and removes them when it's up. */
+	void WatchIdlePlayers();
 	/** Both players at their own ends with full shield and ammo, for a new match. */
 	void StartDuelists();
 	/** The match is over or can't go on: everyone out of the level, with nothing scored and nobody ready. */

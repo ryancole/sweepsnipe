@@ -3,12 +3,15 @@
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "Combat/VitalsComponent.h"
 #include "Game/SweepSnipeGameState.h"
-#include "GameFramework/Controller.h"
+#include "GameFramework/GameSession.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/GrenadePickup.h"
 #include "Weapons/StickyGrenade.h"
+
+#define LOCTEXT_NAMESPACE "SweepSnipeGame"
 
 using namespace SweepSnipe;
 
@@ -35,6 +38,7 @@ namespace
 		Params.KillsToWin = Settings.DuelKillsToWin;
 		Params.CountdownSeconds = Settings.DuelCountdownSeconds;
 		Params.MatchOverSeconds = Settings.DuelMatchOverSeconds;
+		Params.ReadySeconds = Settings.DuelReadySeconds;
 		return Params;
 	}
 }
@@ -129,6 +133,10 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 		{
 			StartDuelists();
 		}
+		else
+		{
+			WatchIdlePlayers();
+		}
 	}
 	else if (Rules.GetPhase() == EDuelPhase::Lobby)
 	{
@@ -137,6 +145,36 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 	if (Rules.GetPhase() != Before)
 	{
 		PublishState();
+	}
+}
+
+void ASweepSnipeDuelGameMode::WatchIdlePlayers()
+{
+	APlayerController* Idle = nullptr;
+	bool bSomeoneWaits = false;
+	for (AController* Duelist : GetDuelists())
+	{
+		const ASweepSnipePlayerState* State = Duelist->GetPlayerState<ASweepSnipePlayerState>();
+		if (!State->IsReady())
+		{
+			Idle = Cast<APlayerController>(Duelist);
+		}
+		else if (!State->IsABot()) // Bots don't mind.
+		{
+			bSomeoneWaits = true;
+		}
+	}
+	const float Before = Rules.GetPhaseTimeLeft();
+	Rules.SetWaiting(Idle && bSomeoneWaits);
+	if (Rules.IsWaitOver())
+	{
+		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s kept the other player waiting too long"), *Idle->PlayerState->GetPlayerName());
+		Rules.SetWaiting(false);
+		GameSession->KickPlayer(Idle, LOCTEXT("NotReady", "You were removed from the lobby for not getting ready."));
+	}
+	else if (Rules.GetPhaseTimeLeft() != Before)
+	{
+		PublishState(); // The time began or was called off.
 	}
 }
 
@@ -205,6 +243,24 @@ void ASweepSnipeDuelGameMode::PublishState()
 	}
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
+		if (Rules.GetPhase() == EDuelPhase::MatchOver)
+		{
+			FDuelResult Result;
+			for (const AController* Duelist : GetDuelists())
+			{
+				const int32 Slot = SlotOf(Duelist);
+				const bool bWon = Slot == Rules.GetWinner();
+				(bWon ? Result.Winner : Result.Loser) = Duelist->PlayerState->GetPlayerName();
+				(bWon ? Result.WinnerKills : Result.LoserKills) = Rules.GetScore(Slot);
+			}
+			State->SetLastResult(Result);
+		}
+		else if (Rules.GetPhase() != EDuelPhase::Lobby)
+		{
+			State->SetLastResult(FDuelResult()); // Another match, or this one goes on after all.
+		}
 		State->SetDuelState({ Rules.GetPhase(), Rules.GetPhaseTimeLeft(), Rules.GetParams().KillsToWin, Rules.GetWinner() });
 	}
 }
+
+#undef LOCTEXT_NAMESPACE

@@ -101,6 +101,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 	MeleeHitSound = Sound(TEXT("S_MeleeHit"));
 	LowShieldWarningSound = Sound(TEXT("S_LowShieldBeep"));
 	ShieldRechargeSound = Sound(TEXT("S_ShieldRecharge"));
+	LobbyJoinSound = Sound(TEXT("S_LobbyJoin"));
+	LobbyReadySound = Sound(TEXT("S_LobbyReady"));
 
 	// Defaults fit the UE5 mannequin (Manny) skeleton, and the head fits SKM_Soldier's helmet. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
 	DamageSections = {

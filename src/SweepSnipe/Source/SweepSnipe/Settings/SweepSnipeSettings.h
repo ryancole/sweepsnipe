@@ -836,6 +836,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath ShieldRechargeSound;
 
+	/** In the lobby, when someone joins. Heard even with the game in the background, as is the next. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LobbyJoinSound;
+
+	/** In the lobby, when the other player gets ready and when the match starts. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LobbyReadySound;
+
 	// ---- Debug ----
 
 	/** How long the shot debug view (ss.Debug.Shots) keeps each shot on screen. */

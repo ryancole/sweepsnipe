@@ -36,7 +36,7 @@ TSharedRef<SWidget> SMatchMenu::MakeRows()
 
 FText SMatchMenu::GetTitle(const FText& MainTitle) const
 {
-	return bOnFriendsPage ? LOCTEXT("InviteTitle", "Invite a friend") : MainTitle;
+	return IsOnMainPage() ? MainTitle : PageTitle;
 }
 
 void SMatchMenu::ClearPage()
@@ -60,7 +60,7 @@ TSharedRef<SMenuButton> SMatchMenu::MakeButton(const TAttribute<FText>& Label, c
 	return SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(OnClicked);
 }
 
-void SMatchMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked)
+TSharedRef<SMenuButton> SMatchMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked)
 {
 	const TSharedRef<SMenuButton> Button = MakeButton(Label, Detail, FSimpleDelegate::CreateLambda([this, OnClicked]()
 	{
@@ -74,11 +74,12 @@ void SMatchMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FTex
 	{
 		FirstFocus = Button->GetFocusTarget();
 	}
+	return Button;
 }
 
 void SMatchMenu::ShowMain()
 {
-	bOnFriendsPage = false;
+	PageTitle = FText::GetEmpty();
 	ClearPage();
 	AddMainRows();
 	if (Travel.IsValid() && Travel->CanInvite())
@@ -101,25 +102,33 @@ void SMatchMenu::ShowMain()
 	FocusFirst();
 }
 
+void SMatchMenu::ShowPage(const FText& NewTitle, TFunctionRef<void()> AddRows)
+{
+	PageTitle = NewTitle;
+	ClearPage();
+	AddButton(LOCTEXT("Back", "Back"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowMain));
+	AddRows();
+	FocusFirst();
+}
+
 void SMatchMenu::ShowFriends()
 {
-	bOnFriendsPage = true;
-	ClearPage();
-	const TArray<FSteamFriend> Friends = Travel.IsValid() ? Travel->GetOnlineSteamFriends() : TArray<FSteamFriend>();
-	AddButton(LOCTEXT("Back", "Back"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowMain));
-	for (const FSteamFriend& Friend : Friends)
+	ShowPage(LOCTEXT("InviteTitle", "Invite a friend"), [this]()
 	{
-		const FText Name = FText::FromString(Friend.Name);
-		AddButton(Name, Friend.bInThisGame ? LOCTEXT("InGame", "In game") : FText::GetEmpty(), FSimpleDelegate::CreateSPLambda(this, [this, Name, Id = Friend.Id]()
+		const TArray<FSteamFriend> Friends = Travel.IsValid() ? Travel->GetOnlineSteamFriends() : TArray<FSteamFriend>();
+		for (const FSteamFriend& Friend : Friends)
 		{
-			Notice = FText::Format(Travel.IsValid() && Travel->InviteSteamFriend(Id) ? LOCTEXT("Invited", "Invited {0}.") : LOCTEXT("InviteFailed", "Steam couldn't invite {0}."), Name);
-		}));
-	}
-	if (Friends.IsEmpty())
-	{
-		Notice = LOCTEXT("NoFriends", "None of your Steam friends are online. You can still send them the join code.");
-	}
-	FocusFirst();
+			const FText Name = FText::FromString(Friend.Name);
+			AddButton(Name, Friend.bInThisGame ? LOCTEXT("InGame", "In game") : FText::GetEmpty(), FSimpleDelegate::CreateSPLambda(this, [this, Name, Id = Friend.Id]()
+			{
+				Notice = FText::Format(Travel.IsValid() && Travel->InviteSteamFriend(Id) ? LOCTEXT("Invited", "Invited {0}.") : LOCTEXT("InviteFailed", "Steam couldn't invite {0}."), Name);
+			}));
+		}
+		if (Friends.IsEmpty())
+		{
+			Notice = LOCTEXT("NoFriends", "None of your Steam friends are online. You can still send them the join code.");
+		}
+	});
 }
 
 FReply SMatchMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
@@ -133,7 +142,7 @@ FReply SMatchMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEven
 
 FReply SMatchMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (bOnFriendsPage && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
+	if (!IsOnMainPage() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
 	{
 		ShowMain();
 		return FReply::Handled();

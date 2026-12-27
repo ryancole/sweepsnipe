@@ -116,7 +116,7 @@ void SLobby::Construct(const FArguments& InArgs)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 56.f, 108.f, 0.f)
 		[
-			SNew(SBox).WidthOverride(560.f)[ MakePlayers() ]
+			SNew(SBox).WidthOverride(640.f)[ MakePlayers() ]
 		]);
 }
 
@@ -126,7 +126,7 @@ TSharedRef<SWidget> SLobby::MakePanel()
 	const FString Map = State ? State->GetWorld()->GetOutermost()->GetName() : FString();
 	const FPlayableMap* Playable = USweepSnipeSettings::Get().FindMap(Map);
 	const FString Code = Travel.IsValid() ? Travel->GetJoinCode() : FString();
-	const TAttribute<EVisibility> OnMainPage = TAttribute<EVisibility>::CreateLambda([this]() { return IsOnFriendsPage() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; });
+	const TAttribute<EVisibility> OnMainPage = TAttribute<EVisibility>::CreateLambda([this]() { return IsOnMainPage() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
 
 	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)[ InfoLine(FText::Format(LOCTEXT("MapLine", "Map: {0}"), USweepSnipeTravelSubsystem::GetMapTitle(Map))) ]
@@ -134,11 +134,27 @@ TSharedRef<SWidget> SLobby::MakePanel()
 		[
 			SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(Info)
 			.Text_Lambda([this]() { return GetState() ? FText::Format(LOCTEXT("GameLine", "GAME: DUEL TO {0}"), GetState()->GetKillsToWin()) : FText::GetEmpty(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+		[
+			SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(Info)
+			.Text_Lambda([this]() { return FText::Format(LOCTEXT("BotLine", "BOT: {0}"), GetBotText().ToUpper()); })
 		];
 	if (!Code.IsEmpty())
 	{
 		Lines->AddSlot().AutoHeight().Padding(0.f, 3.f)[ InfoLine(FText::Format(LOCTEXT("CodeLine", "Join code: {0}"), FText::FromString(Code))) ];
 	}
+
+	Lines->AddSlot().AutoHeight().Padding(0.f, 3.f)
+	[
+		SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
+		.Visibility_Lambda([this]() { return GetState() && GetState()->GetLastResult().IsSet() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		.Text_Lambda([this]()
+		{
+			const FDuelResult Result = GetState() ? GetState()->GetLastResult() : FDuelResult();
+			return FText::Format(LOCTEXT("LastResult", "Last match: {0} beat {1}, {2} to {3}"), FText::FromString(Result.Winner), FText::FromString(Result.Loser), Result.WinnerKills, Result.LoserKills);
+		})
+	];
 
 	return SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SFade).Top(PanelTop).Bottom(PanelBottom) ]
@@ -159,26 +175,29 @@ TSharedRef<SWidget> SLobby::MakePanel()
 			[
 				SNew(SBox).Visibility(OnMainPage)[ Lines ]
 			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 38.f, 0.f, 0.f)[ Rule() ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 0.f)[ Rule() ]
 			+ SVerticalBox::Slot().AutoHeight()[ MakeRows() ]
 			+ SVerticalBox::Slot().AutoHeight()[ Rule() ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(Inset, 14.f, Inset, 0.f)
 			[
 				SNew(STextBlock).Font(MenuStyle::Font(18, false)).ColorAndOpacity(Info).AutoWrapText(true)
-				.Text_Lambda([this]() { return GetNotice().IsEmpty() && !IsOnFriendsPage() ? GetStatus() : GetNotice(); })
+				.Text_Lambda([this]() { return GetNotice().IsEmpty() && IsOnMainPage() ? GetStatus() : GetNotice(); })
 			]
-			+ SVerticalBox::Slot().FillHeight(1.f)[ SNew(SBox) ]
-			+ SVerticalBox::Slot().AutoHeight()
+			// Shrinks when the rows above need the room.
+			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 14.f, 0.f, 0.f)
 			[
-				SNew(SBox).Visibility(OnMainPage).HeightOverride(210.f)
+				SNew(SBox).VAlign(VAlign_Bottom)
 				[
-					SNew(SOverlay)
-					+ SOverlay::Slot()[ Fill(Band) ]
-					+ SOverlay::Slot().Padding(60.f, 30.f)
+					SNew(SBox).Visibility(OnMainPage).HeightOverride(210.f)
 					[
-						SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+						SNew(SOverlay)
+						+ SOverlay::Slot()[ Fill(Band) ]
+						+ SOverlay::Slot().Padding(60.f, 30.f)
 						[
-							SNew(SImage).Image(HudStyle::Brush("Rifle")).ColorAndOpacity(Info.CopyWithNewOpacity(0.55f))
+							SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+							[
+								SNew(SImage).Image(HudStyle::Brush("Rifle")).ColorAndOpacity(Info.CopyWithNewOpacity(0.55f))
+							]
 						]
 					]
 				]
@@ -199,7 +218,7 @@ TSharedRef<SWidget> SLobby::MakePanel()
 					+ SHorizontalBox::Slot().AutoWidth()[ KeyHint(LOCTEXT("ArrowKeys", "Up / Down"), LOCTEXT("MoveHint", "Move")) ]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
-						SNew(SBox).Visibility_Lambda([this]() { return IsOnFriendsPage() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						SNew(SBox).Visibility_Lambda([this]() { return IsOnMainPage() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 						[
 							KeyHint(LOCTEXT("EscapeKey", "Esc"), LOCTEXT("Back", "Back"))
 						]
@@ -207,7 +226,7 @@ TSharedRef<SWidget> SLobby::MakePanel()
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight()[ Rule() ]
-			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).HeightOverride(64.f) ]
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).HeightOverride(40.f) ]
 		];
 }
 
@@ -279,7 +298,15 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 						.Text_Lambda([this, Slot]()
 						{
 							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							return !Player ? FText::GetEmpty() : Player == GetMine() ? LOCTEXT("You", "you") : Player->IsABot() ? LOCTEXT("Bot", "bot") : FText::GetEmpty();
+							if (!Player)
+							{
+								return FText::GetEmpty();
+							}
+							if (Player == GetMine())
+							{
+								return Player->IsHost() ? LOCTEXT("YouHost", "you, host") : LOCTEXT("You", "you");
+							}
+							return Player->IsABot() ? LOCTEXT("Bot", "bot") : Player->IsHost() ? LOCTEXT("Host", "host") : FText::GetEmpty();
 						})
 					]
 				]
@@ -326,6 +353,56 @@ void SLobby::AddMainRows()
 				PlayerController->Server_SetReady(!GetMine()->IsReady());
 			}
 		}));
+	const TAttribute<EVisibility> ForHost = TAttribute<EVisibility>::CreateSPLambda(this, [this]() { return GetMine() && GetMine()->IsHost() ? EVisibility::Visible : EVisibility::Collapsed; });
+	AddButton(LOCTEXT("ChangeMap", "Change map"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps))->SetVisibility(ForHost);
+	AddButton(TAttribute<FText>::CreateSPLambda(this, [this]() { return FText::Format(LOCTEXT("ChangeBot", "Bot: {0}"), GetBotText()); }), FText::GetEmpty(),
+		FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))->SetVisibility(ForHost);
+}
+
+FText SLobby::GetBotText() const
+{
+	const ASweepSnipeGameState* State = GetState();
+	if (!State || State->GetBots() == 0)
+	{
+		return LOCTEXT("NoBot", "None");
+	}
+	switch (State->GetBotDifficulty())
+	{
+	case EBotDifficulty::Easy: return LOCTEXT("Easy", "Easy");
+	case EBotDifficulty::Hard: return LOCTEXT("Hard", "Hard");
+	default: return LOCTEXT("Normal", "Normal");
+	}
+}
+
+void SLobby::ShowMaps()
+{
+	ShowPage(LOCTEXT("ChangeMap", "Change map"), [this]()
+	{
+		const FPlayableMap* Current = GetState() ? USweepSnipeSettings::Get().FindMap(GetState()->GetWorld()->GetOutermost()->GetName()) : nullptr;
+		for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
+		{
+			AddButton(Map.DisplayName, &Map == Current ? LOCTEXT("CurrentMap", "You're here") : Map.Description, FSimpleDelegate::CreateSPLambda(this, [this, Path = Map.Map.GetLongPackageName()]()
+			{
+				if (PlayerController.IsValid())
+				{
+					PlayerController->Server_ChangeMap(Path); // Nothing happens for the current one.
+				}
+				ShowMain();
+			}));
+		}
+	});
+}
+
+void SLobby::ChangeBot()
+{
+	const ASweepSnipeGameState* State = GetState();
+	if (!State || !PlayerController.IsValid())
+	{
+		return;
+	}
+	const bool bBot = State->GetBots() == 0 || State->GetBotDifficulty() != EBotDifficulty::Hard;
+	const EBotDifficulty Next = State->GetBots() == 0 || !bBot ? EBotDifficulty::Easy : EBotDifficulty(int32(State->GetBotDifficulty()) + 1);
+	PlayerController->Server_SetBot(bBot, Next);
 }
 
 const ASweepSnipeGameState* SLobby::GetState() const
@@ -363,7 +440,14 @@ FText SLobby::GetStatus() const
 	{
 		return LOCTEXT("WaitingForOpponent", "Waiting for an opponent to join");
 	}
-	return Mine && Mine->IsReady()
+	const bool bReady = Mine && Mine->IsReady();
+	const float Left = GetState()->GetPhaseTimeLeft();
+	if (Left > 0.f)
+	{
+		return FText::Format(bReady ? LOCTEXT("TheyHave", "{0} has {1} s to get ready") : LOCTEXT("YouHave", "{0} is ready. Get ready within {1} s, or you'll be removed"),
+			FText::FromString(Other->GetPlayerName()), FMath::CeilToInt(Left));
+	}
+	return bReady
 		? FText::Format(LOCTEXT("WaitingForThem", "Waiting for {0}"), FText::FromString(Other->GetPlayerName()))
 		: LOCTEXT("StartsWhenReady", "The match starts once you're both ready");
 }

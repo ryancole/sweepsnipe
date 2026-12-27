@@ -6,6 +6,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Game/DuelPhase.h"
+#include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeGameState.generated.h"
 
 /** Something the server told everyone, such as who joined. */
@@ -14,6 +15,27 @@ struct FServerMessage
 	FText Text;
 	/** World time here when it arrived. */
 	double Time = 0.0;
+};
+
+/** How a duel ended. */
+USTRUCT()
+struct FDuelResult
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Winner;
+
+	UPROPERTY()
+	FString Loser;
+
+	UPROPERTY()
+	int32 WinnerKills = 0;
+
+	UPROPERTY()
+	int32 LoserKills = 0;
+
+	bool IsSet() const { return WinnerKills > 0; }
 };
 
 /** Match state everyone sees. Without scoring it stays in play; the duel game mode drives it through a match. */
@@ -33,13 +55,28 @@ public:
 	/** Players are gathering for a match: nobody has a pawn, and SLobby is on screen. */
 	bool IsInLobby() const { return bIsDuel && GetDuelPhase() == SweepSnipe::EDuelPhase::Lobby; }
 	SweepSnipe::EDuelPhase GetDuelPhase() const { return static_cast<SweepSnipe::EDuelPhase>(DuelPhase); }
-	/** Seconds left in a timed phase (countdown, match over). */
+	/** Seconds left in a timed phase (countdown, match over), or for whoever keeps the other waiting in the lobby; 0 if nobody does. */
 	float GetPhaseTimeLeft() const;
 	/** Seconds since play began in the match. Stops when the match is won; 0 before it starts. */
 	float GetMatchSeconds() const;
 	int32 GetKillsToWin() const { return KillsToWin; }
 	/** The match winner's slot during MatchOver, else INDEX_NONE. */
 	int32 GetWinnerSlot() const { return WinnerSlot; }
+
+	/** The last match played here, until the next begins. */
+	const FDuelResult& GetLastResult() const { return LastResult; }
+	/** Server only. */
+	void SetLastResult(const FDuelResult& Result) { LastResult = Result; }
+
+	/** How many bots the match has when there's room, and how good. */
+	int32 GetBots() const { return Bots; }
+	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
+	/** Server only. */
+	void SetBots(int32 Count, EBotDifficulty Difficulty) { Bots = Count; BotDifficulty = Difficulty; }
+
+	/** Server: the host asked for this in the lobby. The game mode, which this module doesn't know, listens. */
+	TDelegate<void(const FPlayableMap&)> OnMapRequested;
+	TDelegate<void(int32, EBotDifficulty)> OnBotsRequested;
 
 	/** Server: publish the duel's state. */
 	void SetDuelState(const SweepSnipe::FDuelStatus& Status);
@@ -77,6 +114,15 @@ private:
 
 	UPROPERTY(Replicated)
 	int8 WinnerSlot = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	FDuelResult LastResult;
+
+	UPROPERTY(Replicated)
+	int32 Bots = 0;
+
+	UPROPERTY(Replicated)
+	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
 };
 
 /** A player's duel slot (0 or 1, which also picks the end they start at), whether they're ready, and their kills, deaths and assists. APlayerState's score is the kills. */
@@ -99,6 +145,11 @@ public:
 	/** Server only. */
 	void SetReady(bool bNewReady);
 
+	/** The one who may change the match in the lobby: whoever has been here longest. Never a bot. */
+	bool IsHost() const { return bHost; }
+	/** Server only. */
+	void SetHost(bool bNewHost);
+
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
 	int32 GetAssists() const { return Assists; }
@@ -118,6 +169,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bReady = false;
+
+	UPROPERTY(Replicated)
+	bool bHost = false;
 
 	UPROPERTY(Replicated)
 	int32 Deaths = 0;

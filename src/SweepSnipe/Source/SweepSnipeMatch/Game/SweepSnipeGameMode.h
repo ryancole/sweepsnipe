@@ -11,6 +11,8 @@
 class APlayerStart;
 class ASweepSnipeBotController;
 class ASweepSnipeCharacter;
+class ASweepSnipePlayerState;
+struct FPlayableMap;
 
 /**
  * The basic rules: spawn, die, respawn. Counts kills, deaths and assists, but nobody wins. Runs on the dedicated server.
@@ -33,6 +35,7 @@ public:
 	ASweepSnipeGameMode();
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void InitGameState() override;
 	/** Tells whoever started the server that it takes players now. */
 	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
@@ -54,6 +57,9 @@ public:
 	/** How many bots to keep in the match from now on, and how good. Ones of another difficulty are replaced. */
 	void SetBots(int32 Count, EBotDifficulty Difficulty);
 	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
+
+	/** Moves the server and everyone on it to another map, with the same bots and host. */
+	void ChangeMap(const FPlayableMap& Map);
 
 protected:
 	/** Listens for the new pawn's death. */
@@ -88,6 +94,9 @@ protected:
 private:
 	/** Ends the process once no human has been here for long enough, if the command line asks for that. */
 	void ExitWhenEmpty(float DeltaSeconds);
+
+	/** Makes the newcomer the host if there's none, or if they were before the map changed. */
+	void WelcomeHost(ASweepSnipePlayerState& Newcomer);
 
 	/** Bots leave at once to make room, but join one at a time and only once they can find their way around. */
 	void UpdateBots(bool bMayAdd);

@@ -21,6 +21,9 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(ASweepSnipeGameState, MatchEndServerTime);
 	DOREPLIFETIME(ASweepSnipeGameState, KillsToWin);
 	DOREPLIFETIME(ASweepSnipeGameState, WinnerSlot);
+	DOREPLIFETIME(ASweepSnipeGameState, LastResult);
+	DOREPLIFETIME(ASweepSnipeGameState, Bots);
+	DOREPLIFETIME(ASweepSnipeGameState, BotDifficulty);
 }
 
 bool ASweepSnipeGameState::IsCombatAllowed() const
@@ -84,6 +87,7 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASweepSnipePlayerState, DuelSlot);
 	DOREPLIFETIME(ASweepSnipePlayerState, bReady);
+	DOREPLIFETIME(ASweepSnipePlayerState, bHost);
 	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
 	DOREPLIFETIME(ASweepSnipePlayerState, Assists);
 }
@@ -92,6 +96,12 @@ void ASweepSnipePlayerState::SetReady(bool bNewReady)
 {
 	bReady = bNewReady;
 	ForceNetUpdate(); // Player states only replicate about once a second unless told to.
+}
+
+void ASweepSnipePlayerState::SetHost(bool bNewHost)
+{
+	bHost = bNewHost;
+	ForceNetUpdate();
 }
 
 void ASweepSnipePlayerState::ResetScores()

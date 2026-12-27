@@ -39,6 +39,15 @@ namespace
 	/** Before looking again for somewhere to spawn, when everything is taken. */
 	constexpr float NoRoomRetrySeconds = 0.25f;
 
+	/** Who hosted before the map changed: everyone has to reconnect, in whatever order. Outlives the world. */
+	FString HostToWelcome;
+
+	/** Names a player across a reconnect. */
+	FString KeyOf(const APlayerState& Player)
+	{
+		return Player.GetUniqueId().IsValid() ? Player.GetUniqueId().ToString() : Player.GetPlayerName();
+	}
+
 	SweepSnipe::FSpawnPlayer SpawnPlayerOf(const AController& Controller)
 	{
 		const ASweepSnipePlayerState* State = Controller.GetPlayerState<ASweepSnipePlayerState>();
@@ -99,6 +108,58 @@ void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Option
 	}
 }
 
+void ASweepSnipeGameMode::InitGameState()
+{
+	Super::InitGameState();
+	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
+	{
+		State->SetBots(WantedBots, BotDifficulty);
+		State->OnMapRequested.BindUObject(this, &ASweepSnipeGameMode::ChangeMap);
+		State->OnBotsRequested.BindUObject(this, &ASweepSnipeGameMode::SetBots);
+	}
+}
+
+void ASweepSnipeGameMode::ChangeMap(const FPlayableMap& Map)
+{
+	HostToWelcome.Reset();
+	for (const AController* Player : GetPlayers())
+	{
+		const ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+		if (State && State->IsHost())
+		{
+			HostToWelcome = KeyOf(*State);
+		}
+	}
+	GetWorld()->ServerTravel(FString::Printf(TEXT("%s?Bots=%d?BotDifficulty=%s"), *Map.Map.GetLongPackageName(), WantedBots, *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(BotDifficulty))));
+}
+
+void ASweepSnipeGameMode::WelcomeHost(ASweepSnipePlayerState& Newcomer)
+{
+	const bool bReturning = !HostToWelcome.IsEmpty() && KeyOf(Newcomer) == HostToWelcome;
+	ASweepSnipePlayerState* Host = nullptr;
+	for (const AController* Player : GetPlayers())
+	{
+		ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+		if (State && State->IsHost())
+		{
+			Host = State;
+		}
+	}
+	if (Host && !bReturning)
+	{
+		return;
+	}
+	if (Host)
+	{
+		Host->SetHost(false);
+	}
+	Newcomer.SetHost(true);
+	if (bReturning)
+	{
+		HostToWelcome.Reset();
+	}
+}
+
 void ASweepSnipeGameMode::StartPlay()
 {
 	Super::StartPlay();
@@ -121,6 +182,10 @@ void ASweepSnipeGameMode::PostLogin(APlayerController* NewPlayer)
 	if (NewPlayer)
 	{
 		OnPlayerJoined(*NewPlayer);
+		if (ASweepSnipePlayerState* State = NewPlayer->GetPlayerState<ASweepSnipePlayerState>())
+		{
+			WelcomeHost(*State);
+		}
 		if (NewPlayer->PlayerState)
 		{
 			Announce(JoinedMessage(*NewPlayer));
@@ -252,6 +317,20 @@ void ASweepSnipeGameMode::Logout(AController* Exiting)
 		{
 			Announce(LeftMessage(*Exiting));
 		}
+		ASweepSnipePlayerState* Left = Exiting->GetPlayerState<ASweepSnipePlayerState>();
+		if (Left && Left->IsHost())
+		{
+			Left->SetHost(false);
+			for (const AController* Player : GetPlayers())
+			{
+				ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+				if (State && State != Left && !State->IsABot())
+				{
+					State->SetHost(true);
+					break;
+				}
+			}
+		}
 	}
 	Super::Logout(Exiting);
 }
@@ -373,6 +452,10 @@ void ASweepSnipeGameMode::SetBots(int32 Count, EBotDifficulty Difficulty)
 {
 	WantedBots = FMath::Max(Count, 0);
 	BotDifficulty = Difficulty;
+	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
+	{
+		State->SetBots(WantedBots, BotDifficulty);
+	}
 }
 
 void ASweepSnipeGameMode::UpdateBots(bool bMayAdd)

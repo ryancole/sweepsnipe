@@ -15,10 +15,13 @@ Every match runs on a dedicated server of its own. The game can't run one: *Host
 Hosting or joining takes you to a lobby, never into a match in progress. It isn't a level or server of its own: it's a phase of the match's server (`EDuelPhase::Lobby`) in which nobody has a pawn, and the client shows `SLobby` over the level.
 
 - **The match starts once both players are ready.** Bots always are.
-- **When it ends,** the result shows for 8 s (`DuelMatchOverSeconds`) and everyone goes back to the lobby, to get ready for another.
+- **When it ends,** the result shows for 8 s (`DuelMatchOverSeconds`) and everyone goes back to the lobby, to get ready for another. It says who won the last one.
 - **When someone leaves,** in the lobby or a match, whoever is left is back in the lobby and no longer ready.
 - **Someone joining while the host plays a bot** takes the bot's place, which ends that match: both are in the lobby. A duel between two people takes nobody else.
 - **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The panel covers the left, so frame what matters right of the middle.
+- **The host can change the map and the bot.** That's whoever has been there longest. A new map keeps the server, and so the join code and address: everyone reconnects to it, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
+- **Keeping someone waiting** has a limit: once one player is ready, the other has 60 s (`DuelReadySeconds`) before they're removed. Someone alone with a bot can take as long as they like.
+- **Joining, getting ready and the start** play a sound, also in the background, and flash the window if it doesn't have the focus.
 - **Readiness** is on the player state (`ASweepSnipePlayerState::IsReady`), set through `ASweepSnipePlayerController::Server_SetReady`. `ASweepSnipeDuelGameMode` starts the match.
 
 ## The pieces
