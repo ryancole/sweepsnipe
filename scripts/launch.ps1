@@ -64,6 +64,9 @@ param(
     # Start clients at the main menu, with no server.
     [switch] $Menu,
 
+    # The match service clients at the menu ask, such as the one deploy.ps1 puts on Azure. This machine's when omitted.
+    [string] $MatchService,
+
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
     [string] $EngineDir
 )
@@ -119,6 +122,7 @@ $NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.
 
 # Joining by address doesn't need Steam. From the menu it's left on, for invites.
 $SteamArgs = if ($Menu) { @() } else { @('-nosteam') }
+$ServiceArgs = if ($MatchService) { @("-MatchService=$MatchService") } else { @() }
 
 Write-Host "Engine:  $EngineDir"
 $Server = $null
@@ -142,7 +146,7 @@ for ($Index = 0; $Index -lt $Clients; $Index++) {
     $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList (@(
         "`"$ProjectFile`"", $Target, '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
         "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash', $NoMcpServer
-    ) + $SteamArgs)
+    ) + $SteamArgs + $ServiceArgs)
 }
 
 Write-Host ""

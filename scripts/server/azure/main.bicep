@@ -1,5 +1,6 @@
-// Everything the dedicated server needs on Azure, starting with its resource group. Deployed by scripts/server/deploy.ps1,
-// first without an image (the registry must exist to push to), then with one.
+// Everything hosting needs on Azure, starting with its resource group: the match service, and what it starts servers with.
+// Deployed by scripts/server/deploy.ps1, first without images (the registry must exist to push to, and the key vault to
+// put the Steam key in), then with them. Design: etc/design/azure-matches.md.
 //
 // Names are <workload>-<type>, with the type abbreviations from
 // https://learn.microsoft.com/azure/cloud-adoption-framework/ready/azure-best-practices/resource-abbreviations
@@ -10,41 +11,53 @@ param location string = deployment().location
 
 param workload string = 'sweepsnipe'
 
-@description('Image to run, as repository:tag in the registry. Empty: everything but the container.')
-param image string = ''
+@description('Image of the match service, as repository:tag in the registry. Empty: everything but the service.')
+param serviceImage string = ''
 
-param map string = '/Game/Maps/Drydock'
+@description('Image of the servers it starts, as repository:tag in the registry.')
+param serverImage string = ''
 
-@description('Bots to keep in the match, as far as there is room.')
-@minValue(0)
-param bots int = 0
+@description('The game\'s Steam app id. 480 is Valve\'s test app, which anyone can get tickets for.')
+param steamAppId int = 480
 
-@allowed(['Easy', 'Normal', 'Hard'])
-param botDifficulty string = 'Normal'
+@description('Steam IDs that may start matches, separated by commas. Empty: everyone who has the game, which app 480 doesn\'t allow.')
+param allowedHosts string = ''
 
-param cpu int = 1
-param memoryGb int = 2
+@description('Servers that may run at once. This is what limits the cost.')
+@minValue(1)
+@maxValue(50)
+param maxServers int = 4
+
+@description('Azure emails the subscription\'s owners when a month\'s spending nears this, in the billing currency. It doesn\'t stop anything.')
+@minValue(1)
+param monthlyBudget int = 50
+
+@description('First day of the month the budget began. It can\'t change once the budget exists.')
+param budgetStart string = utcNow('yyyy-MM-01')
 
 resource group 'Microsoft.Resources/resourceGroups@2025-04-01' = {
   name: '${workload}-rg'
   location: location
 }
 
-module server 'server.bicep' = {
+module resources 'resources.bicep' = {
   scope: group
   params: {
     location: location
     workload: workload
-    image: image
-    map: map
-    bots: bots
-    botDifficulty: botDifficulty
-    cpu: cpu
-    memoryGb: memoryGb
+    serviceImage: serviceImage
+    serverImage: serverImage
+    steamAppId: steamAppId
+    allowedHosts: allowedHosts
+    maxServers: maxServers
+    monthlyBudget: monthlyBudget
+    budgetStart: budgetStart
+    deployerId: deployer().objectId
   }
 }
 
 output resourceGroupName string = group.name
-output registryName string = server.outputs.registryName
-output loginServer string = server.outputs.loginServer
-output address string = server.outputs.address
+output registryName string = resources.outputs.registryName
+output loginServer string = resources.outputs.loginServer
+output vaultName string = resources.outputs.vaultName
+output serviceUrl string = resources.outputs.serviceUrl

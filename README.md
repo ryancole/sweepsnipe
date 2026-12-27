@@ -36,10 +36,10 @@ Every match runs on a dedicated server; the game can't run one itself. The serve
 
 With the service running, *Host a duel* in the game's menu starts a server for the match. See [etc/design/match-service.md](etc/design/match-service.md). It needs the .NET 11 SDK.
 
-To put one server on Azure that's always up and joined by address, without the service:
+To put the match service on Azure, where it starts a server for each match:
 
 ```powershell
-.\scripts\server\deploy.ps1 -Tag <tag> -Location <azure region>  # Prints the address to join
+.\scripts\server\deploy.ps1 -Tag <tag> -Location <azure region> -AllowedHosts <Steam IDs>  # Prints the service's address
 ```
 
-It creates the resource group `sweepsnipe-rg` from the Bicep templates in `scripts/server/azure/`, in the subscription `az account show` names. The server runs on Azure Container Instances, which bills while it runs; the script's help says how to stop it. Clients must be built from the same commit as the server.
+It creates the resource group `sweepsnipe-rg` from the Bicep templates in `scripts/server/azure/`, in the subscription `az account show` names, and asks for a Steam Web API key the first time. `-WhatIf` shows what it would change. It costs about $11 a month, plus about $0.05 an hour for each server while it runs. See [etc/design/azure-matches.md](etc/design/azure-matches.md). Clients must be built from the same commit as the server.

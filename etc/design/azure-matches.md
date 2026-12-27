@@ -1,6 +1,6 @@
 # Matches on Azure
 
-**The service and the game's side are built. The service has started servers on the real Azure, and the game has got a real Steam ticket and sent it, but Steam has never checked one for the service. The Bicep for the service isn't built.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
+**The service and the game's side are built. The service has started servers on the real Azure, and the game has got a real Steam ticket and sent it, but Steam has never checked one for the service. The Bicep and `scripts/server/deploy.ps1` are written and previewed against Azure, but have never been deployed.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
 
 ## What happens
 
@@ -26,9 +26,11 @@ All in `sweepsnipe-rg`:
 | Managed identity | `sweepsnipe-server-id` | Servers: may only pull images |
 | Key vault | `sweepsnipe-kv-<suffix>` | The Steam Web API key |
 | Log Analytics workspace | `sweepsnipe-log` | The service's logs |
-| Budget | `sweepsnipe-budget` | An email when spending passes a set amount |
+| Budget | `sweepsnipe-budget` | An email to the subscription's owners when a month's spending nears $50 |
 
-Container Apps can't run the servers themselves: it takes HTTP and TCP, not UDP. The always-on `sweepsnipe-ci` goes away; the service replaces it.
+Container Apps can't run the servers themselves: it takes HTTP and TCP, not UDP. An earlier version had an always-on server, `sweepsnipe-ci`, with the identity `sweepsnipe-id`. The templates no longer have them, but deploying doesn't delete them.
+
+The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key vault.
 
 ## Who may start a server
 
@@ -96,7 +98,7 @@ These could change the design, so they come before the rest:
 1. The checks above that are still open.
 2. ~~The service: status and polling, limits, `AzureServerHost`, Steam check, with tests.~~ Done.
 3. ~~The game: ticket, polling, messages.~~ Done.
-4. Bicep and `deploy.ps1`.
+4. ~~Bicep and `deploy.ps1`.~~ Written.
 5. Deploy, and play a match between two networks.
 
 ## Not included
