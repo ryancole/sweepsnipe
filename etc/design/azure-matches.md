@@ -1,6 +1,6 @@
 # Matches on Azure
 
-**The service's side is built. It has started servers on the real Azure, but its Steam check has only been tested against a stand-in. The game's side and the Bicep for the service aren't built.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
+**The service and the game's side are built. The service has started servers on the real Azure, but no real Steam ticket has been sent or checked yet. The Bicep for the service isn't built.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
 
 ## What happens
 
@@ -10,7 +10,7 @@
 4. Everyone connects straight to the server's own public address on UDP 7777. The service carries no game traffic.
 5. The server ends itself after two minutes without players, as it does now. The service then deletes the container.
 
-The service answers at once because a server's image has to be pulled for each match, which takes [about 40 s](#to-check-first) but could take longer than the 90 s the game waits today, or the 240 s Azure lets a request take. With the Docker host it still answers once the server is ready, so the game must take both answers.
+The service answers at once because a server's image has to be pulled for each match, which takes [about 40 s](#to-check-first) but could take longer than the 90 s the game waits today, or the 240 s Azure lets a request take. With the Docker host it still answers once the server is ready, so the game takes both answers.
 
 ## Azure resources
 
@@ -63,10 +63,12 @@ Container Apps can't run the servers themselves: it takes HTTP and TCP, not UDP.
 
 ## In the game
 
-- `FMatchService` gets the ticket for the identity `sweepsnipe-match-service`, sends it as `Authorization: Steam <hexadecimal>`, and polls. It must not log the ticket. Without Steam, *Host a duel* says Steam is needed.
-- New messages: not allowed to host (401, 403), already hosting a match (409), too many matches (429), Steam isn't answering (502), server still starting (202).
+- `FMatchService` gets a ticket (`FSteamTicket`) for the identity `sweepsnipe-match-service`, sends it as `Authorization: Steam <hexadecimal>`, and polls. It never logs the ticket, and only sends it over HTTPS or to this machine.
+- It sends a ticket whenever Steam is running, and none otherwise. The service says if it needed one, and *Host a duel* then says Steam is needed.
+- It has a message for each refusal: no valid ticket (401), not allowed to host (403), already hosting (409), too many matches (429), Steam isn't answering (502).
+- While a server starts, it puts up with a few lost answers in a row.
 - After a player leaves a match they hosted, its server runs for two more minutes, and they can't host another until it ends.
-- `MatchServiceUrl` in released builds becomes the container app's address.
+- Still to do: `MatchServiceUrl` in released builds becomes the container app's address.
 
 ## Cost
 
@@ -93,7 +95,7 @@ These could change the design, so they come before the rest:
 
 1. The checks above that are still open.
 2. ~~The service: status and polling, limits, `AzureServerHost`, Steam check, with tests.~~ Done.
-3. The game: ticket, polling, messages.
+3. ~~The game: ticket, polling, messages.~~ Done.
 4. Bicep and `deploy.ps1`.
 5. Deploy, and play a match between two networks.
 

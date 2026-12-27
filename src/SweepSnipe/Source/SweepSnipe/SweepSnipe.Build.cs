@@ -15,7 +15,13 @@ public class SweepSnipe : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "HTTP", "Json", "ApplicationCore", "RenderCore", "RHI", "AnimationCore", "OnlineSubsystem", "OnlineSubsystemUtils" });
 
-		// The platforms the engine's Steam plugins support. It's only for invites, which a dedicated server has nothing to do with.
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("HTTPServer"); // Tests stand in for the match service with it.
+		}
+
+		// The platforms the engine's Steam plugins support. It's for invites and for proving who starts a match, which a
+		// dedicated server has nothing to do with.
 		bool bSteam = Target.Type != TargetType.Server
 			&& ((Target.Platform == UnrealTargetPlatform.Win64 && Target.Architecture != UnrealArch.Arm64)
 				|| Target.Platform == UnrealTargetPlatform.Linux || Target.Platform == UnrealTargetPlatform.Mac);

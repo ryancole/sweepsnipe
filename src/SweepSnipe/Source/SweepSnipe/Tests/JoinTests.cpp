@@ -51,12 +51,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMatchAnswerTest, "SweepSnipe.Game.Ma
 bool FSweepSnipeMatchAnswerTest::RunTest(const FString& Parameters)
 {
 	FMatchInfo Match;
-	TestTrue(TEXT("Reads a match"), FMatchService::ParseMatch(TEXT("{\"code\":\"7K3M-Q2XP\",\"address\":\"play.example.com:32768\"}"), Match));
+	TestTrue(TEXT("Reads a match"), FMatchService::ParseMatch(TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"ready\",\"address\":\"play.example.com:32768\"}"), Match) == EMatchStatus::Ready);
 	TestEqual(TEXT("Code"), Match.Code, FString(TEXT("7K3M-Q2XP")));
 	TestEqual(TEXT("Address"), Match.Address, FString(TEXT("play.example.com:32768")));
 	for (const TCHAR* Bad : { TEXT(""), TEXT("[]"), TEXT("{\"code\":\"7K3M-Q2XP\"}"), TEXT("{\"code\":\"7K3M-Q2XP\",\"address\":\"/Game/Maps/Drydock?listen\"}"), TEXT("<html>") })
 	{
-		TestFalse(FString::Printf(TEXT("Rejects '%s'"), Bad), FMatchService::ParseMatch(Bad, Match));
+		TestTrue(FString::Printf(TEXT("Rejects '%s'"), Bad), FMatchService::ParseMatch(Bad, Match) == EMatchStatus::Invalid);
+	}
+	TestTrue(TEXT("Starting"), FMatchService::ParseMatch(TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"starting\"}"), Match) == EMatchStatus::Starting);
+	TestTrue(TEXT("Failed"), FMatchService::ParseMatch(TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"failed\"}"), Match) == EMatchStatus::Failed);
+
+	for (const TCHAR* Private : { TEXT("https://play.example.com"), TEXT("http://127.0.0.1:8080"), TEXT("http://localhost:8080") })
+	{
+		TestTrue(FString::Printf(TEXT("Tickets can go to %s"), Private), FMatchService::IsPrivate(Private));
+	}
+	for (const TCHAR* Open : { TEXT("http://play.example.com"), TEXT("http://192.168.1.20:8080"), TEXT("http://127.0.0.1.example.com") })
+	{
+		TestFalse(FString::Printf(TEXT("Tickets can't go to %s"), Open), FMatchService::IsPrivate(Open));
 	}
 	return true;
 }

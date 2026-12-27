@@ -92,7 +92,7 @@ void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, const FBotOpti
 	JoinCode.Reset();
 	Steam->Leave();
 	bAwaitingMap = true;
-	BeginLoading(GetMapTitle(Map.ToString()), LOCTEXT("StartingServer", "Starting a server"));
+	BeginLoading(GetMapTitle(Map.ToString()), LOCTEXT("StartingServer", "Starting a server. This can take a minute."));
 	MatchService.Create(Map, Bots, [this](const FText& Error, const FMatchInfo& Match) { HandleMatch(Error, Match, true); });
 }
 

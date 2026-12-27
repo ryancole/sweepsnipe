@@ -7,7 +7,7 @@ Every match runs on a dedicated server of its own. The game can't run one: *Host
 1. The menu sends the map and bots to the service (`FMatchService`): `POST /matches`.
 2. The service (`src/MatchService`) starts a server container for it and waits until the server says it takes players.
 3. It answers with a **join code** and an **address**. The game connects to the address and shows the code in the [lobby](#the-lobby).
-4. Others type the code, which the game looks up with `GET /matches/<code>`, or the address itself. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam.
+4. Others type the code, which the game looks up with `GET /matches/<code>`, or the address itself. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam. The game also sends the service a Steam ticket, which only [the Azure host](azure-matches.md) asks for.
 5. A server that has had nobody connected for two minutes ends, and its container goes with it. Bots don't count.
 
 ## The lobby

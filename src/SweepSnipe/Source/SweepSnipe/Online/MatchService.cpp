@@ -3,12 +3,14 @@
 #include "Online/MatchService.h"
 #include "Dom/JsonObject.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Online/JoinCode.h"
+#include "Online/SteamTicket.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -20,8 +22,16 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeMatchService, Log, All);
 
 namespace
 {
-	/** Longer than the service gives a server to start. */
+	/** The service may answer only once the server has started, within 60 s. */
 	constexpr float TimeoutSeconds = 90.f;
+	constexpr float AskAgainSeconds = 2.f;
+	/** Longer than the service gives a server to start, after which it says it failed. */
+	constexpr double StartSeconds = 330.0;
+	/** While a server starts, a few lost answers don't matter. */
+	constexpr int32 MaxMisses = 5;
+	constexpr double TicketSeconds = 10.0;
+	/** The service's name for Steam tickets: SteamAuth.Identity in src/MatchService. */
+	const char* TicketService = "sweepsnipe-match-service";
 
 	FString BaseUrl()
 	{
@@ -31,11 +41,18 @@ namespace
 		return Url;
 	}
 
-	FText ErrorFor(int32 Status)
+	FText ErrorFor(int32 Status, bool bSentTicket)
 	{
 		switch (Status)
 		{
+		case 0: return LOCTEXT("Unreachable", "The match service isn't answering.");
+		case 401: return bSentTicket ? LOCTEXT("BadTicket", "Steam couldn't confirm who you are. Restart Steam and the game, then try again.")
+			: LOCTEXT("NeedsSteam", "Starting a match needs Steam. Sign in to Steam, then restart the game.");
+		case 403: return LOCTEXT("NotAllowed", "Your Steam account can't start matches yet. You can still join them.");
 		case 404: return LOCTEXT("NoSuchMatch", "There's no match with that code. It may have ended.");
+		case 409: return LOCTEXT("AlreadyHosting", "Your last match is still running. It ends about two minutes after everyone has left.");
+		case 429: return LOCTEXT("TooMany", "Too many tries. Wait a while, then try again.");
+		case 502: return LOCTEXT("SteamDown", "Steam isn't answering. Try again in a few minutes.");
 		case 503: return LOCTEXT("Full", "Every server is taken. Try again in a few minutes.");
 		default: return LOCTEXT("Failed", "The match service couldn't start a match.");
 		}
@@ -47,8 +64,10 @@ FMatchService::~FMatchService()
 	Cancel();
 }
 
-void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch OnDone)
+void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch InOnDone)
 {
+	Cancel();
+	OnDone = MoveTemp(InOnDone);
 	FString Body;
 	const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Body);
 	Writer->WriteObjectStart();
@@ -57,16 +76,38 @@ void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, 
 	Writer->WriteValue(TEXT("botDifficulty"), StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(Bots.Difficulty)));
 	Writer->WriteObjectEnd();
 	Writer->Close();
-	Send(TEXT("POST"), TEXT("/matches"), Body, MoveTemp(OnDone));
+
+	Ticket = IsPrivate(BaseUrl()) ? FSteamTicket::Request(TicketService) : nullptr;
+	if (!Ticket)
+	{
+		Send(TEXT("POST"), TEXT("/matches"), Body);
+		return;
+	}
+	// Cancel, which the destructor calls too, removes this.
+	WaitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this, Body, Deadline = FPlatformTime::Seconds() + TicketSeconds](float)
+	{
+		if (!Ticket->IsDone() && FPlatformTime::Seconds() < Deadline)
+		{
+			return true;
+		}
+		WaitHandle.Reset();
+		Send(TEXT("POST"), TEXT("/matches"), Body);
+		return false;
+	}));
 }
 
-void FMatchService::Find(const FString& Code, FOnMatch OnDone)
+void FMatchService::Find(const FString& Code, FOnMatch InOnDone)
 {
-	Send(TEXT("GET"), TEXT("/matches/") + Code, FString(), MoveTemp(OnDone));
+	Cancel();
+	OnDone = MoveTemp(InOnDone);
+	Send(TEXT("GET"), TEXT("/matches/") + Code);
 }
 
 void FMatchService::Cancel()
 {
+	OnDone.Reset();
+	FTSTicker::RemoveTicker(WaitHandle);
+	WaitHandle.Reset();
 	if (Request.IsValid())
 	{
 		const TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Old = MoveTemp(Request);
@@ -74,55 +115,141 @@ void FMatchService::Cancel()
 		Old->OnProcessRequestComplete().Unbind();
 		Old->CancelRequest();
 	}
+	Ticket.Reset();
+	StartingCode.Reset();
+	Misses = 0;
 }
 
-void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& Body, FOnMatch OnDone)
+void FMatchService::Finish(const FText& Error, const FMatchInfo& Match)
 {
+	const FOnMatch Done = MoveTemp(OnDone); // Outlives the request, and lets it start another.
 	Cancel();
+	Done(Error, Match);
+}
+
+void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& Body)
+{
 	const FString Url = BaseUrl() + Path;
 	UE_LOG(LogSweepSnipeMatchService, Log, TEXT("%s %s %s"), Verb, *Url, *Body);
 	Request = FHttpModule::Get().CreateRequest().ToSharedPtr();
 	Request->SetVerb(Verb);
 	Request->SetURL(Url);
 	Request->SetTimeout(TimeoutSeconds);
-	Request->SetActivityTimeout(TimeoutSeconds); // It says nothing while the server starts.
+	Request->SetActivityTimeout(TimeoutSeconds); // It may say nothing while the server starts.
 	if (!Body.IsEmpty())
 	{
 		Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 		Request->SetContentAsString(Body);
 	}
-	// Cancel, which the destructor calls too, unbinds this.
-	Request->OnProcessRequestComplete().BindLambda([this, OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	if (Ticket && !Ticket->GetHex().IsEmpty())
 	{
-		const FOnMatch Done = OnDone; // Outlives the request, and lets it start another.
+		Request->SetHeader(TEXT("Authorization"), TEXT("Steam ") + Ticket->GetHex());
+	}
+	// Cancel, which the destructor calls too, unbinds this.
+	Request->OnProcessRequestComplete().BindLambda([this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
 		Request.Reset();
 		const int32 Status = bConnected && Response.IsValid() ? Response->GetResponseCode() : 0;
-		UE_LOG(LogSweepSnipeMatchService, Log, TEXT("Answer %d: %s"), Status, Status ? *Response->GetContentAsString().Left(300) : TEXT("none"));
-		FMatchInfo Match;
-		if (Status == 0)
-		{
-			Done(LOCTEXT("Unreachable", "The match service isn't answering."), Match);
-		}
-		else if (Status < 200 || Status >= 300 || !ParseMatch(Response->GetContentAsString(), Match))
-		{
-			Done(ErrorFor(Status), Match);
-		}
-		else
-		{
-			Done(FText::GetEmpty(), Match);
-		}
+		const FString Content = Status ? Response->GetContentAsString() : FString();
+		UE_LOG(LogSweepSnipeMatchService, Log, TEXT("Answer %d: %s"), Status, Status ? *Content.Left(300) : TEXT("none"));
+		HandleAnswer(Status, Content);
 	});
 	Request->ProcessRequest();
 }
 
-bool FMatchService::ParseMatch(const FString& Json, FMatchInfo& OutMatch)
+void FMatchService::HandleAnswer(int32 Status, const FString& Content)
+{
+	const bool bSentTicket = Ticket && !Ticket->GetHex().IsEmpty();
+	Ticket.Reset(); // Only for the first question.
+	const FText StartFailed = LOCTEXT("StartFailed", "The match's server couldn't start. Try again.");
+
+	FMatchInfo Match;
+	switch (Status >= 200 && Status < 300 ? ParseMatch(Content, Match) : EMatchStatus::Invalid)
+	{
+	case EMatchStatus::Ready:
+		Finish(FText::GetEmpty(), Match);
+		return;
+	case EMatchStatus::Failed:
+		Finish(StartFailed);
+		return;
+	case EMatchStatus::Starting:
+		if (StartingCode.IsEmpty())
+		{
+			StartingCode = Match.Code;
+			StartDeadline = FPlatformTime::Seconds() + StartSeconds;
+		}
+		Misses = 0;
+		AskAgain();
+		return;
+	default:
+		break;
+	}
+	if (StartingCode.IsEmpty())
+	{
+		Finish(ErrorFor(Status, bSentTicket));
+	}
+	else if (Status == 404) // It was there, so it has ended.
+	{
+		Finish(StartFailed);
+	}
+	else if (++Misses < MaxMisses)
+	{
+		AskAgain();
+	}
+	else
+	{
+		Finish(ErrorFor(Status, false));
+	}
+}
+
+void FMatchService::AskAgain()
+{
+	if (FPlatformTime::Seconds() >= StartDeadline)
+	{
+		Finish(LOCTEXT("StartTimeout", "The match's server is taking too long to start. Try again."));
+		return;
+	}
+	// Cancel, which the destructor calls too, removes this.
+	WaitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this](float)
+	{
+		WaitHandle.Reset();
+		Send(TEXT("GET"), TEXT("/matches/") + StartingCode);
+		return false;
+	}), AskAgainSeconds);
+}
+
+EMatchStatus FMatchService::ParseMatch(const FString& Json, FMatchInfo& OutMatch)
 {
 	TSharedPtr<FJsonObject> Object;
 	FString Code;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid()
+		|| !Object->TryGetStringField(TEXT("code"), Code) || !SweepSnipe::JoinCode::Normalize(Code, OutMatch.Code))
+	{
+		return EMatchStatus::Invalid;
+	}
+	FString Status;
+	Object->TryGetStringField(TEXT("status"), Status);
+	if (Status == TEXT("starting"))
+	{
+		return EMatchStatus::Starting;
+	}
+	if (Status == TEXT("failed"))
+	{
+		return EMatchStatus::Failed;
+	}
 	FString Address;
-	return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) && Object.IsValid()
-		&& Object->TryGetStringField(TEXT("code"), Code) && SweepSnipe::JoinCode::Normalize(Code, OutMatch.Code)
-		&& Object->TryGetStringField(TEXT("address"), Address) && USweepSnipeTravelSubsystem::NormalizeAddress(Address, OutMatch.Address);
+	return (Status.IsEmpty() || Status == TEXT("ready")) && Object->TryGetStringField(TEXT("address"), Address)
+		&& USweepSnipeTravelSubsystem::NormalizeAddress(Address, OutMatch.Address) ? EMatchStatus::Ready : EMatchStatus::Invalid;
+}
+
+bool FMatchService::IsPrivate(const FString& Url)
+{
+	if (Url.StartsWith(TEXT("https://")))
+	{
+		return true;
+	}
+	const FString Host = FGenericPlatformHttp::GetUrlDomain(Url);
+	return Host == TEXT("127.0.0.1") || Host == TEXT("localhost");
 }
 
 #undef LOCTEXT_NAMESPACE
