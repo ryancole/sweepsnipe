@@ -1,7 +1,7 @@
 """Creates placeholder combat sounds in /Game/SweepSnipe/Audio, synthesized here so no outside audio is used.
 
 Each cue is a short WAV (mono, except the stereo rifle reports) generated with plain Python (written under Saved/PlaceholderAudio), imported as a
-SoundWave, and given an attenuation asset: SA_Report (heard across the range) for the rifle report, SA_Casing (heard
+SoundWave, and given an attenuation asset: SA_Report (heard across the map, quieter and duller with distance) for the rifle report, SA_Casing (heard
 only close by) for a spent casing landing, SA_Footstep for footsteps, SA_Impact for
 everything that happens at a point in the world. Owner-only cues (cycle, dry fire, zoom, shield warning, recharge)
 are played 2D by the game, so their attenuation is ignored. A reload is 2D for its owner and carries as far as footsteps
@@ -399,7 +399,9 @@ def make_sounds():
     return sounds
 
 
-def make_attenuation(name, inner_radius, falloff_distance):
+def make_attenuation(name, inner_radius, falloff_distance, far_db=None, far_hz=None):
+    """Full volume within inner_radius, then fading over falloff_distance: evenly to nothing, or with far_db by that many dB,
+    each metre as much as the last to the ear, and no further beyond it. far_hz dulls it on the way, to that low-pass."""
     path = f"{PACKAGE}/{name}"
     # Update in place when it exists: the sounds reference it, so it can't simply be deleted and recreated.
     asset = unreal.load_asset(f"{path}.{name}")
@@ -410,13 +412,25 @@ def make_attenuation(name, inner_radius, falloff_distance):
     settings.set_editor_property("spatialize", True)
     settings.set_editor_property("falloff_distance", falloff_distance)
     settings.set_editor_property("attenuation_shape_extents", unreal.Vector(inner_radius, 0.0, 0.0))
+    if far_db is not None:
+        settings.set_editor_property("distance_algorithm", unreal.AttenuationDistanceModel.NATURAL_SOUND)
+        settings.set_editor_property("falloff_mode", unreal.NaturalSoundFalloffMode.HOLD)
+        settings.set_editor_property("dBAttenuationAtMax", far_db)
+    if far_hz is not None:
+        settings.set_editor_property("bAttenuateWithLPF", True)
+        settings.set_editor_property("bEnableLogFrequencyScaling", True)
+        settings.set_editor_property("LPFRadiusMin", inner_radius)
+        settings.set_editor_property("LPFRadiusMax", inner_radius + falloff_distance)
+        settings.set_editor_property("LPFFrequencyAtMin", 20000.0)
+        settings.set_editor_property("LPFFrequencyAtMax", far_hz)
     asset.set_editor_property("attenuation", settings)
     unreal.EditorAssetLibrary.save_asset(path)
     return asset
 
 
 M = 100.0
-report_attenuation = make_attenuation("SA_Report", 30 * M, 500 * M)
+# Heard from end to end of the maps (112 m and 174 m), but how far off it was has to be plain.
+report_attenuation = make_attenuation("SA_Report", 10 * M, 180 * M, far_db=-22.0, far_hz=2500.0)
 impact_attenuation = make_attenuation("SA_Impact", 3 * M, 60 * M)
 casing_attenuation = make_attenuation("SA_Casing", 2 * M, 15 * M)
 footstep_attenuation = make_attenuation("SA_Footstep", 2 * M, 25 * M)

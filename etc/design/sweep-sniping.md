@@ -60,6 +60,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 - **Hitscan range: 80 wu.** Within it the shot is instant (and sweeps); beyond it the bullet is a projectile. See "Our model" below.
 - **Reloading is manual and can be heard.** Pulling the trigger on an empty magazine only clicks. Others hear a reload from about as far as footsteps (about 25 m), so it can be punished up close.
 - **The bolt cycles by itself after each shot,** 0.3 s later, in both first and third person. In first person the rifle leans briefly to show it; the aim doesn't move.
+- **Shots tell how far off they were.** The report is full within 10 m, then gets steadily quieter and duller: 6 dB at 60 m, 12 dB at the far end of Drydock, 20 dB at that of Farfield, where it can still be heard. A bullet passing within 2.5 m of your head also cracks right there, however far away the shooter is.
 - **Spent casings:** every shot throws a brass casing out of the ejection port on the rifle's right as the bolt cycles (0.3 s after the shot). It tumbles, clinks as it bounces (heard only close by) and lies on the ground for a while. Purely cosmetic: each client simulates its own, and it never touches players, bullets or grenades.
 - **Bullet marks:** a bullet leaves a hole where it hits or bounces off a wall or the ground, whoever fired it. Marks stay until there are 200, then the newest replaces the oldest. Purely cosmetic: each client draws its own, and players, corpses, casings and grenades never show them.
 
