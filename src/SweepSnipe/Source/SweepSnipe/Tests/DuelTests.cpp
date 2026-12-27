@@ -190,6 +190,54 @@ bool FSweepSnipeKillCountTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeDuelSpawnTest, "SweepSnipe.Game.DuelSpawns", TestFlags)
+bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test(ASweepSnipeDuelGameMode::StaticClass());
+	ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+	const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+	APlayerStart* Starts[2];
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Starts[Index] = Test.World->SpawnActor<APlayerStart>(FVector(Index * 2000.0 - 1000.0, 0.0, 100.0), FRotator::ZeroRotator);
+		Starts[Index]->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+	}
+	ASweepSnipePlayerController* Players[2];
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Players[Index] = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		Players[Index]->Player = NewObject<UPlayer>(Players[Index]);
+		Players[Index]->StartSpot = Starts[1 - Index]; // Logging in picks one at random; here, always the wrong one.
+		GameMode->PostLogin(Players[Index]);
+	}
+	auto TestSides = [&](const TCHAR* When)
+	{
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			const APawn* Pawn = Players[Index]->GetPawn();
+			TestTrue(FString::Printf(TEXT("%s, player %d is at their own end"), When, Index), Pawn && FVector::Dist2D(Pawn->GetActorLocation(), Starts[Index]->GetActorLocation()) < 100.0);
+		}
+	};
+	auto RunUntil = [&Test, State](EDuelPhase Phase)
+	{
+		for (float Time = 0.f; Time < 30.f && State->GetDuelPhase() != Phase; Time += 0.1f)
+		{
+			Test.Run(0.1f);
+		}
+		return State->GetDuelPhase() == Phase;
+	};
+
+	TestSides(TEXT("First round"));
+	if (!TestTrue(TEXT("Round starts"), RunUntil(EDuelPhase::Playing)))
+	{
+		return false;
+	}
+	CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1], FVector::ZeroVector, FVector::ForwardVector);
+	TestTrue(TEXT("Next round"), RunUntil(EDuelPhase::Countdown));
+	TestSides(TEXT("Next round"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeFullMatchTest, "SweepSnipe.Game.FullMatch", TestFlags)
 bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 {

@@ -22,6 +22,8 @@ public:
 	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	/** Never where they last started: logging in picks a start at random, before the player has a slot. */
+	virtual bool ShouldSpawnAtStartSpot(AController* Player) override { return false; }
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer) override;
 
