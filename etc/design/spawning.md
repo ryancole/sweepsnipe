@@ -30,7 +30,17 @@ The writeup is measurements from outside, and says itself that the engine's valu
 - **Heaviest or weighted dice.** It uses the language of both. In its worked examples the heavier point always wins.
 - **Your own whereabouts.** Its examples count your last position in favour of the point you died at until you respawn. That would mostly cancel the death, whose purpose is to send you elsewhere.
 
-Left out, as no mode has a use for them yet: respawn areas for teams (+300 in Slayer, enforced in objective modes), flags and territories. The writeup advises against areas on small Slayer maps anyway.
+## When we add team games
+
+Reread [the writeup](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) first: much of it is about teams. The teammate weight above is already in and follows `ASweepSnipePlayerState::GetTeam()`. Left out so far, as no mode has a use for it (weights are the author's estimates):
+
+- **Respawn areas** mark which points belong to a team. In Team Slayer they add 300 to their team's points but don't enforce anything: a team can still get the other side's. In objective modes they are enforced. Standing in one changes nothing.
+- **Areas can hurt small Slayer maps,** where they lead to spawn camping. The writeup advises leaving them out there.
+- **Your own flag on its post** adds 700 to points within 3 to 3.5 tiles. Areas can also be active only while the flag is home, or only while it's away.
+- **A captured territory** adds 300 to the points in it for the team that holds it.
+- **Free-for-all** uses only the neutral area.
+- **More points for more players** (minimum / best): 2v2 10 / 25, 3v3 25 / 40, 4v4 Slayer 40 / 55-60, 4v4 objective 50 / 70, 8v8 75-80 / 90-100. Our maps have 22 and 24.
+- **One starting point per team** is enough in Halo 3, whose other players then spawn around the first. Ours takes one player each, so a team needs several.
 
 ## Maps
 
