@@ -80,7 +80,7 @@ struct FHudState
 		bool bMine = false;
 		bool bPresent = false;
 	};
-	/** The leader first. */
+	/** You first, whoever leads, as on the score screen. */
 	FScore Scores[2];
 
 	// ---- Score screen ----

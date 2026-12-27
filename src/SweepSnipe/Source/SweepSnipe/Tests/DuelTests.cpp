@@ -1,13 +1,18 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Combat/VitalsComponent.h"
+#include "Engine/Player.h"
 #include "Game/DuelRules.h"
+#include "Game/SweepSnipeDuelGameMode.h"
 #include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
+#include "GameFramework/PlayerStart.h"
 #include "Misc/AutomationTest.h"
 #include "Online/JoinCode.h"
+#include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Tests/TestWorld.h"
+#include "UI/HudState.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -182,6 +187,99 @@ bool FSweepSnipeKillCountTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Still hurt"), Vitals->GetAttackers().Num(), 1);
 	Test.Run(15.f);
 	TestTrue(TEXT("Full recovery forgets"), Vitals->GetAttackers().IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeFullMatchTest, "SweepSnipe.Game.FullMatch", TestFlags)
+bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test(ASweepSnipeDuelGameMode::StaticClass());
+	ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+	const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+	if (!TestNotNull(TEXT("Game mode"), GameMode) || !TestNotNull(TEXT("Game state"), State))
+	{
+		return false;
+	}
+
+	ASweepSnipePlayerController* Players[2];
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		APlayerStart* Start = Test.World->SpawnActor<APlayerStart>(FVector(Index * 2000.0 - 1000.0, 0.0, 100.0), FRotator::ZeroRotator);
+		Start->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+		Players[Index] = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		Players[Index]->Player = NewObject<UPlayer>(Players[Index]); // Logging in needs one; this one has no screen or connection.
+		GameMode->PostLogin(Players[Index]);
+	}
+
+	auto RunUntil = [&Test, State](EDuelPhase Phase)
+	{
+		for (float Time = 0.f; Time < 30.f && State->GetDuelPhase() != Phase; Time += 0.1f)
+		{
+			Test.Run(0.1f);
+		}
+		return State->GetDuelPhase() == Phase;
+	};
+	auto Kda = [&Players](int32 Index)
+	{
+		const ASweepSnipePlayerState* Player = Players[Index]->GetPlayerState<ASweepSnipePlayerState>();
+		return FString::Printf(TEXT("%d/%d/%d"), Player->GetKills(), Player->GetDeaths(), Player->GetAssists());
+	};
+	auto VitalsOf = [&Players](int32 Index)
+	{
+		const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Players[Index]->GetPawn());
+		return Character ? Character->GetVitals() : nullptr;
+	};
+	// The next round, up to Killer hurting Victim and one of them then finishing Victim off.
+	auto PlayRound = [&](int32 Victim, int32 Killer)
+	{
+		if (!TestTrue(TEXT("Round starts"), RunUntil(EDuelPhase::Playing)) || !TestNotNull(TEXT("Victim is alive"), VitalsOf(Victim)))
+		{
+			return false;
+		}
+		VitalsOf(Victim)->ApplyHit(EDamageSection::Limb, 1.f, Players[1 - Victim], FVector::ZeroVector, FVector::ForwardVector);
+		VitalsOf(Victim)->ApplyBlast(0.f, true, Players[Killer], FVector::ZeroVector, FVector::ForwardVector);
+		return true;
+	};
+
+	// Player 1 kills themselves, which is an assist for player 0. Then each scores, and player 1 goes on to win.
+	const int32 KillsToWin = State->GetKillsToWin();
+	if (!PlayRound(1, 1) || !PlayRound(1, 0))
+	{
+		return false;
+	}
+	for (int32 Kill = 0; Kill < KillsToWin; ++Kill)
+	{
+		TestTrue(TEXT("Match isn't over early"), State->GetDuelPhase() != EDuelPhase::MatchOver);
+		if (!PlayRound(0, 1))
+		{
+			return false;
+		}
+	}
+	TestTrue(TEXT("Match over"), State->GetDuelPhase() == EDuelPhase::MatchOver);
+	TestEqual(TEXT("Winner"), State->GetWinnerSlot(), 1);
+	TestEqual(TEXT("Loser's scores stay up"), Kda(0), FString::Printf(TEXT("1/%d/1"), KillsToWin));
+	TestEqual(TEXT("Winner's scores stay up"), Kda(1), FString::Printf(TEXT("%d/2/0"), KillsToWin));
+
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		FHudState Hud;
+		Hud.Update(*Players[Index]);
+		TestTrue(TEXT("Your score bar is on top, ahead or behind"), Hud.Scores[0].bMine && !Hud.Scores[1].bMine);
+		TestEqual(TEXT("Your kills"), Hud.Scores[0].Kills, Index == 0 ? 1 : KillsToWin);
+		TestEqual(TEXT("Their kills"), Hud.Scores[1].Kills, Index == 0 ? KillsToWin : 1);
+	}
+
+	TestTrue(TEXT("New match"), RunUntil(EDuelPhase::Countdown));
+	TestEqual(TEXT("No winner yet"), State->GetWinnerSlot(), int32(INDEX_NONE));
+	TestEqual(TEXT("Loser starts from nothing"), Kda(0), FString(TEXT("0/0/0")));
+	TestEqual(TEXT("Winner starts from nothing"), Kda(1), FString(TEXT("0/0/0")));
+
+	if (!PlayRound(1, 0))
+	{
+		return false;
+	}
+	TestTrue(TEXT("One kill doesn't win the new match"), State->GetDuelPhase() == EDuelPhase::RoundOver);
+	TestEqual(TEXT("Counts from nothing"), Kda(0) + TEXT(" ") + Kda(1), FString(TEXT("1/0/0 0/1/0")));
 	return true;
 }
 

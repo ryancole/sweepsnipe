@@ -77,7 +77,7 @@ public:
 	void Construct(const FArguments& InArgs);
 };
 
-/** The match clock, the mode and a bar per player with their kills, leader on top and an arrow by yours. */
+/** The match clock, the mode and a bar per player with their kills, yours on top with an arrow by it. */
 class SHudScoreboard : public SCompoundWidget
 {
 public:

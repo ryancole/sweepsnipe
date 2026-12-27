@@ -4,9 +4,11 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameFramework/WorldSettings.h"
 #include "Range/SweepSnipeDummy.h"
 
@@ -19,13 +21,26 @@ namespace SweepSnipeTests
 	{
 		UWorld* World = nullptr;
 
-		FTestWorld()
+		/** Without a game mode, nobody respawns and nothing is scored. */
+		explicit FTestWorld(TSubclassOf<AGameModeBase> GameMode = nullptr)
 		{
 			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("SweepSnipeTest"));
-			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+			Context.SetCurrentWorld(World);
+			if (GameMode)
+			{
+				// Only a game instance can make one. It isn't initialized, so it has no subsystems.
+				Context.OwningGameInstance = NewObject<UGameInstance>(GEngine);
+				World->SetGameInstance(Context.OwningGameInstance);
+				World->GetWorldSettings()->DefaultGameMode = GameMode;
+				World->SetGameMode(FURL());
+			}
 			World->InitializeActorsForPlay(FURL());
 			World->BeginPlay();
-			World->GetWorldSettings()->NotifyBeginPlay(); // Usually the game mode's job; there isn't one.
+			if (!GameMode)
+			{
+				World->GetWorldSettings()->NotifyBeginPlay(); // Usually the game mode's job.
+			}
 			Box(FVector(0, 0, -50), FVector(100, 100, 1));
 		}
 

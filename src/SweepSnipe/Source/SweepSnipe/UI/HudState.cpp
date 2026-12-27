@@ -201,9 +201,8 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 			Them.bPresent = true;
 		}
 	}
-	const bool bTheyLead = Them.Kills > Me.Kills;
-	Scores[0] = bTheyLead ? Them : Me;
-	Scores[1] = bTheyLead ? Me : Them;
+	Scores[0] = Me;
+	Scores[1] = Them;
 	KillsToWin = FMath::Max(1, State->GetKillsToWin());
 	Mode = FText::Format(LOCTEXT("Mode", "Duel to {0}"), KillsToWin);
 
