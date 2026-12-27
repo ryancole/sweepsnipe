@@ -30,6 +30,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+& (Join-Path $PSScriptRoot '..\restore-epic-content.ps1') -Check
+
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Tag = git -C $Root rev-parse --short HEAD
 if (git -C $Root status --porcelain) {

@@ -29,6 +29,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+& (Join-Path $PSScriptRoot 'restore-epic-content.ps1') -Check
+
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ProjectDir = Join-Path $Root 'src\SweepSnipe'
 $ProjectFile = Join-Path $ProjectDir 'SweepSnipe.uproject'

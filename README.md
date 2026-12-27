@@ -21,7 +21,10 @@ An Unreal Engine 5.9.0 game.
 ```powershell
 git lfs install
 git lfs pull
+.\scripts\restore-epic-content.ps1
 ```
+
+The last one copies Epic's mannequin (skeleton, physics and animations) into the project from the engine on this machine, as we may not publish it. That needs the engine installed with *Templates and Feature Packs*.
 
 Then open `src/SweepSnipe/SweepSnipe.uproject`, or right-click it and choose **Generate Visual Studio project files**.
 

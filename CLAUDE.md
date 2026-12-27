@@ -33,5 +33,6 @@ This project is written entirely by AI agents, so **all gameplay logic is C++**.
 
 ## Repo conventions
 
+- Epic's mannequin (`Content/Characters/Mannequins/`, `etc/art/soldier/Rig.fbx`) is ignored, as we may not publish it: `scripts/restore-epic-content.ps1` puts it there from the installed engine, and `scripts/epic-content.txt` lists what we use. Run it once in a new clone or worktree.
 - Binary assets (`.uasset`, `.umap`, art, audio) are tracked with Git LFS; see `.gitattributes`.
 - Generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`) and project files (`.sln`) are ignored; never commit them.

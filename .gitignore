@@ -84,3 +84,7 @@ desktop.ini
 
 # Python
 __pycache__/
+
+# Epic's mannequin, which mustn't be published: scripts/restore-epic-content.ps1 gets it from the installed engine
+/src/SweepSnipe/Content/Characters/Mannequins/
+/etc/art/soldier/Rig.fbx
