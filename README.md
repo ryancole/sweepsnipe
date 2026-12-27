@@ -42,4 +42,4 @@ To put one server on Azure that's always up and joined by address, without the s
 .\scripts\server\deploy.ps1 -Tag <tag> -Location <azure region>  # Prints the address to join
 ```
 
-It uses Azure Container Instances, which bills while the server runs; its help says how to stop it. Clients must be built from the same commit as the server.
+It creates the resource group `sweepsnipe-rg` from the Bicep templates in `scripts/server/azure/`, in the subscription `az account show` names. The server runs on Azure Container Instances, which bills while it runs; the script's help says how to stop it. Clients must be built from the same commit as the server.

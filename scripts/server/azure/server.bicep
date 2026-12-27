@@ -1,36 +1,30 @@
-// Hosting for the dedicated server: a private registry for its image and a container with a public UDP port.
-// Deployed by scripts/server/deploy.ps1, first without an image (the registry must exist to push to), then with one.
+// What's in the resource group: a private registry for the server's image, and a container with a public UDP port.
+// Deployed through main.bicep, which describes the parameters.
 
-param location string = resourceGroup().location
-
-@description('Image to run, as repository:tag in the registry. Empty: only the registry.')
-param image string = ''
-
-param map string = '/Game/Maps/Drydock'
-
-@description('Bots to keep in the match, as far as there is room.')
-@minValue(0)
-param bots int = 0
-
-@allowed(['Easy', 'Normal', 'Hard'])
-param botDifficulty string = 'Normal'
-
-param cpu int = 1
-param memoryGb int = 2
+param location string
+param workload string
+param image string
+param map string
+param bots int
+param botDifficulty string
+param cpu int
+param memoryGb int
 
 var port = 7777
+// For names that must be unique across Azure.
 var suffix = uniqueString(resourceGroup().id)
 var acrPull = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
 
-resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
-  name: 'sweepsnipe${suffix}'
+resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
+  // Registry names can't have hyphens.
+  name: '${workload}cr${suffix}'
   location: location
   sku: { name: 'Basic' }
   properties: { adminUserEnabled: false }
 }
 
-resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: 'sweepsnipe-server'
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: '${workload}-id'
   location: location
 }
 
@@ -44,8 +38,8 @@ resource mayPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource server 'Microsoft.ContainerInstance/containerGroups@2023-05-01' = if (!empty(image)) {
-  name: 'sweepsnipe-server'
+resource server 'Microsoft.ContainerInstance/containerGroups@2025-09-01' = if (!empty(image)) {
+  name: '${workload}-ci'
   location: location
   dependsOn: [mayPull]
   identity: {
@@ -61,7 +55,7 @@ resource server 'Microsoft.ContainerInstance/containerGroups@2023-05-01' = if (!
     // The address can change when the container restarts; the name doesn't.
     ipAddress: {
       type: 'Public'
-      dnsNameLabel: 'sweepsnipe-${suffix}'
+      dnsNameLabel: '${workload}-${suffix}'
       ports: [{ port: port, protocol: 'UDP' }]
     }
     containers: [

@@ -3,11 +3,13 @@
     Puts a server image built by build.ps1 on Azure and prints the address players join.
 
 .DESCRIPTION
-    Creates or updates a resource group with a private container registry and one Azure Container Instance. Uses the
-    subscription "az account show" names. The container is billed while it runs:
-        az container stop  --resource-group sweepsnipe --name sweepsnipe-server
-        az container start --resource-group sweepsnipe --name sweepsnipe-server
-    Deleting the resource group removes everything.
+    Creates or updates the resource group sweepsnipe-rg, with a private container registry and one Azure Container
+    Instance, from azure\main.bicep. Uses the subscription "az account show" names, and needs the Owner role on it (or
+    Contributor and User Access Administrator), as it lets the container pull from the registry. The container is billed
+    while it runs, the registry always:
+        az container stop  --resource-group sweepsnipe-rg --name sweepsnipe-ci
+        az container start --resource-group sweepsnipe-rg --name sweepsnipe-ci
+    Deleting the resource group removes everything. Do that first to move to another region.
 
 .EXAMPLE
     .\scripts\server\deploy.ps1 -Tag 856b71d -Location westus2
@@ -24,8 +26,6 @@ param(
     # Azure region. Choose one close to the players.
     [Parameter(Mandatory)]
     [string] $Location,
-
-    [string] $ResourceGroup = 'sweepsnipe',
 
     [string] $Map = '/Game/Maps/Drydock',
 
@@ -54,14 +54,17 @@ Invoke-Checked "Finding $Image" { docker image inspect $Image --format 'Found {{
 
 function Deploy-Template([string[]] $Parameters) {
     $Json = Invoke-Checked 'Deployment' {
-        az deployment group create --resource-group $ResourceGroup --name sweepsnipe `
-            --template-file (Join-Path $PSScriptRoot 'azure.bicep') --query properties.outputs --output json `
+        az deployment sub create --location $Location --name "sweepsnipe-$Location" `
+            --template-file (Join-Path $PSScriptRoot 'azure\main.bicep') --query properties.outputs --output json `
             --parameters "location=$Location" @Parameters
     }
     $Json | ConvertFrom-Json
 }
 
-Invoke-Checked 'Creating the resource group' { az group create --name $ResourceGroup --location $Location --output none }
+# A subscription that hasn't used these services before has to turn them on. Takes no time if it has.
+foreach ($Provider in 'Microsoft.ContainerRegistry', 'Microsoft.ContainerInstance', 'Microsoft.ManagedIdentity') {
+    Invoke-Checked "Registering $Provider" { az provider register --namespace $Provider --wait }
+}
 $Registry = Deploy-Template @()
 
 $Remote = "$($Registry.loginServer.value)/$Image"
