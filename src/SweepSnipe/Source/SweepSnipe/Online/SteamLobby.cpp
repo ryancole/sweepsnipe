@@ -114,6 +114,11 @@ FSteamLobby::~FSteamLobby()
 	Leave();
 }
 
+FString FSteamLobby::GetPlayerName()
+{
+	return IOnlineSubsystem::Get(STEAM_SUBSYSTEM) && SteamFriends() ? FString(UTF8_TO_TCHAR(SteamFriends()->GetPersonaName())) : FString();
+}
+
 bool FSteamLobby::IsAvailable() const
 {
 	return Impl.IsValid() && SteamUser()->BLoggedOn();
@@ -325,6 +330,7 @@ struct FSteamLobby::FImpl {};
 
 FSteamLobby::FSteamLobby() = default;
 FSteamLobby::~FSteamLobby() = default;
+FString FSteamLobby::GetPlayerName() { return FString(); }
 bool FSteamLobby::IsAvailable() const { return false; }
 void FSteamLobby::Create(FOnCreated OnDone) { OnDone(LOCTEXT("Unsupported", "Steam isn't supported here.")); }
 void FSteamLobby::Open(const FMatchInfo& Match) {}

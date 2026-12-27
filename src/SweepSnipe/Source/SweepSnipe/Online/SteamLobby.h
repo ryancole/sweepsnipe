@@ -32,6 +32,9 @@ public:
 	FSteamLobby();
 	~FSteamLobby();
 
+	/** What this player is called on Steam. Empty without Steam. */
+	static FString GetPlayerName();
+
 	/** Steam is running and signed in. */
 	bool IsAvailable() const;
 

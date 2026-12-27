@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "Online/JoinCode.h"
 #include "Online/MatchService.h"
+#include "Player/SweepSnipeLocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -46,6 +47,19 @@ bool FSweepSnipeJoinCodeTest::RunTest(const FString& Parameters)
 	{
 		TestFalse(FString::Printf(TEXT("'%s' isn't a code"), Bad), SweepSnipe::JoinCode::Normalize(Bad, Code));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipePlayerNameTest, "SweepSnipe.Game.PlayerName", TestFlags)
+bool FSweepSnipePlayerNameTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("The engine uses our local player"), GEngine && GEngine->LocalPlayerClass && GEngine->LocalPlayerClass->IsChildOf<USweepSnipeLocalPlayer>());
+	auto Clean = [](const TCHAR* Name) { return USweepSnipeLocalPlayer::CleanName(Name); };
+	TestEqual(TEXT("Leaves names alone"), Clean(TEXT("J\u00F6rg =[42]= \u732B")), FString(TEXT("J\u00F6rg =[42]= \u732B")));
+	TestEqual(TEXT("Can't add options to the URL"), Clean(TEXT(" a?Bots=9#b\n ")), FString(TEXT("aBots=9b")));
+	TestEqual(TEXT("Fits what the server keeps"), Clean(TEXT("1234567890123456789012345")), FString(TEXT("12345678901234567890")));
+	TestEqual(TEXT("Doesn't cut an emoji in half"), Clean(TEXT("1234567890123456789\xD83D\xDE00")), FString(TEXT("1234567890123456789")));
+	TestEqual(TEXT("Nothing left"), Clean(TEXT(" ?? ")), FString());
 	return true;
 }
 
