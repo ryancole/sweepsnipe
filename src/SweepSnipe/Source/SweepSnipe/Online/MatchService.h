@@ -37,7 +37,8 @@ enum class EMatchStatus : uint8
 
 /**
  * Asks the match service (src/MatchService) for dedicated servers: the game never runs a match itself. One request at a
- * time. Its address is USweepSnipeSettings::MatchServiceUrl, or -MatchService=<url> on the command line. Game thread only.
+ * time. Its address is USweepSnipeSettings::MatchServiceUrl, EditorMatchServiceUrl when run through the editor's binary, or
+ * -MatchService=<url> on the command line. Game thread only.
  *
  * A service on the internet only starts servers for players who prove who they are with a Steam ticket. The game sends one
  * if it can, and the service says if it needed one.

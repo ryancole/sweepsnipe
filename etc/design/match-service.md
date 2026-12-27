@@ -28,7 +28,7 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 
 - **The service keeps no state.** Join codes are labels on the containers, so it can restart without losing matches.
 - **`IServerHost` is where servers run.** `DockerServerHost`, the default, runs them on the service's own machine. `AzureServerHost` starts an Azure container instance per match: see [azure-matches.md](azure-matches.md), which isn't finished.
-- **Which service the game asks** is `USweepSnipeSettings::MatchServiceUrl`, by default `http://127.0.0.1:8080`. `-MatchService=<url>` overrides it.
+- **Which service the game asks:** packaged games ask the one on Azure (`USweepSnipeSettings::MatchServiceUrl`, set in `DefaultGame.ini`). Run through the editor's binary, as `launch.ps1` does, it asks `http://127.0.0.1:8080` (`EditorMatchServiceUrl`). `-MatchService=<url>` overrides both.
 - **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `BOTS`, `BOT_DIFFICULTY`, `PORT`, `EMPTY_EXIT_SECONDS`, `MAX_LIFE_SECONDS`.
 - **Ready** is the line `SWEEPSNIPE READY` on the server's output, printed even by Shipping builds. So are `SWEEPSNIPE EMPTY` and `SWEEPSNIPE OCCUPIED`, which only the Azure host reads.
 - **Tests:** `dotnet test src/MatchService.Tests`. They need neither Docker nor Azure.

@@ -611,9 +611,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Menu")
 	TArray<FPlayableMap> Maps;
 
-	/** Where to ask for dedicated servers: src/MatchService. -MatchService=<url> on the command line overrides it. */
+	/** Where packaged games ask for dedicated servers: src/MatchService, on Azure. -MatchService=<url> on the command line overrides it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Menu")
-	FString MatchServiceUrl = TEXT("http://127.0.0.1:8080");
+	FString MatchServiceUrl;
+
+	/** The same for the project run through the editor's binary: a service on this machine. */
+	UPROPERTY(Config, EditAnywhere, Category = "Menu")
+	FString EditorMatchServiceUrl = TEXT("http://127.0.0.1:8080");
 
 	/** The loading screen stays at least this long, so quick loads don't flash it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (ClampMin = "0", Units = "s"))

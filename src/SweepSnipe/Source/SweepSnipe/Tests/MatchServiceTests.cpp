@@ -63,8 +63,8 @@ namespace SweepSnipeMatchServiceTests
 				})));
 				FHttpServerModule::Get().StartAllListeners();
 			}
-			OldUrl = USweepSnipeSettings::Get().MatchServiceUrl;
-			GetMutableDefault<USweepSnipeSettings>()->MatchServiceUrl = FString::Printf(TEXT("http://127.0.0.1:%u"), Port);
+			OldUrl = USweepSnipeSettings::Get().EditorMatchServiceUrl;
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = FString::Printf(TEXT("http://127.0.0.1:%u"), Port);
 			Deadline = FPlatformTime::Seconds() + TimeoutSeconds;
 			auto OnDone = [this](const FText& InError, const FMatchInfo& InMatch)
 			{
@@ -85,7 +85,7 @@ namespace SweepSnipeMatchServiceTests
 		~FRun()
 		{
 			Service.Cancel();
-			GetMutableDefault<USweepSnipeSettings>()->MatchServiceUrl = OldUrl;
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = OldUrl;
 			for (const FHttpRouteHandle& Route : Routes)
 			{
 				Router->UnbindRoute(Route);

@@ -35,7 +35,7 @@ namespace
 
 	FString BaseUrl()
 	{
-		FString Url = USweepSnipeSettings::Get().MatchServiceUrl;
+		FString Url = WITH_EDITOR ? USweepSnipeSettings::Get().EditorMatchServiceUrl : USweepSnipeSettings::Get().MatchServiceUrl;
 		FParse::Value(FCommandLine::Get(), TEXT("MatchService="), Url);
 		Url.RemoveFromEnd(TEXT("/"));
 		return Url;

@@ -1,6 +1,6 @@
 # Matches on Azure
 
-**The service and the game's side are built. The service has started servers on the real Azure, and the game has got a real Steam ticket and sent it, but Steam has never checked one for the service. The Bicep and `scripts/server/deploy.ps1` are written and previewed against Azure, but have never been deployed.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
+**Built, and live on Azure since 27 December 2026.** Hosting, cancelling, leaving and the cleanup all worked from the game. Not tried yet: two players on different networks, and the four-hour limit. How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
 
 ## What happens
 
@@ -72,7 +72,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 - It has a message for each refusal: no valid ticket (401), not allowed to host (403), already hosting (409), too many matches (429), Steam isn't answering (502).
 - While a server starts, it puts up with a few lost answers in a row.
 - A player who leaves a match they hosted can host another at once if it's empty: the service deletes the old one. If someone else is still in it, they have to wait until it's empty.
-- Still to do: `MatchServiceUrl` in released builds becomes the container app's address.
+- Packaged games ask the container app (`MatchServiceUrl` in `DefaultGame.ini`), and the project run through the editor's binary asks this machine (`EditorMatchServiceUrl`). If the environment `sweepsnipe-cae` is ever deleted, a new one has another address, and games already sent out can't host or join by code.
 
 ## Cost
 
@@ -92,16 +92,16 @@ The budget only sends email; it doesn't stop anything.
 These could change the design, so they come before the rest:
 
 1. ~~How long a server takes to start on Azure.~~ **37 to 41 s** from asking to ready, in five starts in South Central US (December 2026): about 6 s until Azure begins, 13 to 17 s to pull the image (246 MB compressed), 9 to 10 s to start the container, and the rest for the server to load and the service to notice. Short enough to need no warm servers. A much bigger image would change that.
-2. **Whether Steam checks tickets for app 480 with an ordinary Web API key.** Valve's documentation doesn't say, and describes a publisher key, which needs an app of our own. If it doesn't work, use personal invite keys for hosting until then.
+2. ~~Whether Steam checks tickets for app 480 with an ordinary Web API key.~~ **It does,** at `api.steampowered.com`, though Valve's documentation doesn't say so.
 3. **That an ended container stops billing** before it's deleted. Azure's documentation suggests so.
 
 ## Building it
 
-1. The checks above that are still open.
+1. The check above that's still open: billing.
 2. ~~The service: status and polling, limits, `AzureServerHost`, Steam check, with tests.~~ Done.
 3. ~~The game: ticket, polling, messages.~~ Done.
-4. ~~Bicep and `deploy.ps1`.~~ Written.
-5. Deploy, and play a match between two networks.
+4. ~~Bicep and `deploy.ps1`.~~ Done.
+5. ~~Deploy.~~ Done. Play a match between two networks.
 
 ## Not included
 
