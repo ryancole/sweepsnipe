@@ -442,7 +442,6 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 		Result.Path.Add(Record.Path[Index]);
 	}
 
-	TArray<FVector_NetQuantize> Blood;
 	for (int32 Index = FirstEvent; Index < Record.Events.Num(); ++Index)
 	{
 		const FShotEvent& Event = Record.Events[Index];
@@ -471,7 +470,6 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 			Hit.SectionB = Capsules[Event.CapsuleIndex].B;
 			Hit.SectionRadius = Capsules[Event.CapsuleIndex].Radius;
 		}
-		Blood.Add(Event.Location);
 	}
 
 	if (USweepSnipeSimSubsystem::IsShotDebugEnabled())
@@ -489,10 +487,6 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 	}
 
 	Client_ShotResult(Result);
-	if (Blood.Num() > 0)
-	{
-		Multicast_Blood(Blood);
-	}
 
 	// Everyone else draws the shot from the server's hitscan path, then flies the rest cosmetically.
 	if (FirstPathPoint == 0 && FirstEvent == 0)
@@ -644,13 +638,5 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 			Bullet.bAlive = true;
 			Sim->ContinueCosmeticShot(GetOwner(), Bullet);
 		}
-	}
-}
-
-void USniperRifleComponent::Multicast_Blood_Implementation(const TArray<FVector_NetQuantize>& Locations)
-{
-	for (const FVector_NetQuantize& Location : Locations)
-	{
-		ShotEffects::SpawnBlood(GetWorld(), Location, FVector::UpVector);
 	}
 }

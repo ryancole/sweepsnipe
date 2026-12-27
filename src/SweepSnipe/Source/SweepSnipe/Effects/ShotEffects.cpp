@@ -174,18 +174,6 @@ namespace ShotEffects
 		ABulletMark::Place(World, Location, Normal);
 	}
 
-	void SpawnBlood(UWorld* World, const FVector& Location, const FVector& Normal)
-	{
-		if (!ShouldSpawn(World))
-		{
-			return;
-		}
-		if (AShotEffectActor* Effect = SpawnEffect(World, FTransform(FQuat::Identity, Location, FVector(18.f / ShapeSize))))
-		{
-			Effect->Setup(LoadCached<UStaticMesh>(SpherePath), FLinearColor(0.6f, 0.f, 0.f), 0.6f, false, 0.f);
-		}
-	}
-
 	void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction)
 	{
 		if (!ShouldSpawn(World))

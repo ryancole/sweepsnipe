@@ -134,9 +134,6 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_ShotCosmetic(const FShotCosmetic& Cosmetic);
 
-	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_Blood(const TArray<FVector_NetQuantize>& Locations);
-
 	/** The owner's grenades, if they have any: throwing one keeps the hands off the rifle. */
 	UPROPERTY(Transient)
 	TObjectPtr<UGrenadeComponent> Grenades;

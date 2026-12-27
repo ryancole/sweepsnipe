@@ -74,6 +74,9 @@ USweepSnipeSettings::USweepSnipeSettings()
 	GrenadeMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Grenade.SM_Grenade"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));
 	BulletMarkMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark"));
+	BloodDropMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodDrop.M_BloodDrop"));
+	BloodMistMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodMist.M_BloodMist"));
+	BloodStainMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodStain.M_BloodStain"));
 	ScopeScreenMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_RifleScreen.M_RifleScreen"));
 	ScopeThermalMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_ThermalFeed.M_ThermalFeed"));
 

@@ -90,8 +90,9 @@ protected:
 private:
 	SweepSnipe::FVitalsParams GetParams() const;
 	void PushReplicated();
-	/** Replicate what a hit did, play its cue and report a death. */
-	void FinishHit(const SweepSnipe::FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer = false);
+	/** Replicate what a hit did, play its cue, bleed at BloodLocation and report a death. */
+	void FinishHit(const SweepSnipe::FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& BloodLocation,
+		const FVector& Direction, bool bAnswer = false);
 
 	UFUNCTION()
 	void OnRep_Dead();
@@ -99,6 +100,10 @@ private:
 	/** Hit sound where the hit landed; the shooter also hears it 2D. Cosmetic, so unreliable. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_HitCue(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter);
+
+	/** Blood where damage was done, from a hit going along Direction. Cosmetic, so unreliable. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Blood(FVector_NetQuantize Location, FVector_NetQuantizeNormal Direction);
 
 	/** Owning client: low-shield warning and recharge sounds from the replicated shield. */
 	void TickShieldCues(float DeltaTime);

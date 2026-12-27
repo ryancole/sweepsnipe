@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Combat/VitalsComponent.h"
+#include "Effects/Blood.h"
 #include "Effects/ShotAudio.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
@@ -114,7 +115,7 @@ FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
-	FinishHit(Outcome, Section, Instigator, Location, Direction);
+	FinishHit(Outcome, Section, Instigator, Location, Location, Direction);
 	return Outcome;
 }
 
@@ -122,7 +123,7 @@ FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = bLethal ? State.Kill() : State.ApplyDamage(Damage, GetParams());
-	FinishHit(Outcome, EDamageSection::Body, Instigator, Center, Direction);
+	FinishHit(Outcome, EDamageSection::Body, Instigator, Center, GetOwner()->GetActorLocation(), Direction);
 	return Outcome;
 }
 
@@ -130,13 +131,15 @@ FHitOutcome UVitalsComponent::ApplyMelee(float Damage, bool bFromBehind, AContro
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = bFromBehind ? State.Kill() : State.ApplyDamage(Damage, GetParams());
-	FinishHit(Outcome, EDamageSection::Body, Instigator, Location, Direction, bAnswer);
+	FinishHit(Outcome, EDamageSection::Body, Instigator, Location, Location, Direction, bAnswer);
 	return Outcome;
 }
 
-void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer)
+void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& BloodLocation,
+	const FVector& Direction, bool bAnswer)
 {
-	if (Instigator && Outcome.ShieldDamage + Outcome.HealthDamage > 0.f)
+	const bool bDamaged = Outcome.ShieldDamage + Outcome.HealthDamage > 0.f;
+	if (Instigator && bDamaged)
 	{
 		Attackers.AddUnique(Instigator);
 	}
@@ -150,6 +153,10 @@ void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Sect
 	}
 	PushReplicated();
 	Multicast_HitCue(uint8(HitCueFor(Outcome)), Location, Instigator ? Instigator->GetPawn() : nullptr);
+	if (bDamaged)
+	{
+		Multicast_Blood(BloodLocation, Direction);
+	}
 	if (Outcome.bKilled)
 	{
 		OnDeath.Broadcast(Instigator);
@@ -175,4 +182,9 @@ void UVitalsComponent::OnRep_Dead()
 void UVitalsComponent::Multicast_HitCue_Implementation(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter)
 {
 	ShotAudio::PlayHit(GetWorld(), static_cast<EHitCue>(Cue), Location, Shooter);
+}
+
+void UVitalsComponent::Multicast_Blood_Implementation(FVector_NetQuantize Location, FVector_NetQuantizeNormal Direction)
+{
+	ABloodSpray::Burst(GetWorld(), Location, Direction);
 }

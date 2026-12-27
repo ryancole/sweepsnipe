@@ -487,6 +487,21 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Bullet Marks", meta = (ClampMin = "0.1", Units = "cm"))
 	float BulletMarkSizeCm = 20.f;
 
+	// ---- Blood ----
+	// Sprays from anyone who takes damage; cosmetic. Initial values, to tune by eye.
+
+	/** Drops that fly from each hit. About a third leave stains where they land. 0 turns blood off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "0"))
+	int32 BloodDrops = 30;
+
+	/** How many stains there can be before a new one replaces the oldest. 0 leaves none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "0"))
+	int32 MaxBloodStains = 200;
+
+	/** Typical width of a whole stain, specks around it included. */
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "0.1", Units = "cm"))
+	float BloodStainSizeCm = 28.f;
+
 	// ---- Death camera ----
 	// What a dead player sees until they respawn: a fixed angle on their corpse. Initial values, to tune by eye.
 
@@ -709,6 +724,18 @@ public:
 	/** The decal a bullet leaves on what it hits. Made by scripts/editor/create_bullet_mark_material.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	FSoftObjectPath BulletMarkMaterial;
+
+	/** What drops of blood are drawn with. This and the next two are made by scripts/editor/create_blood_materials.py. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath BloodDropMaterial;
+
+	/** The puff of blood at a hit. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath BloodMistMaterial;
+
+	/** The decal a drop of blood leaves where it lands. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath BloodStainMaterial;
 
 	// ---- Scope screen ----
 	// The rifle's thermal screen, seen by the player holding it: a small capture along the aim, shown on the rifle.

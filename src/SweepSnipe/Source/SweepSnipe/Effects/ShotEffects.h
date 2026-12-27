@@ -53,7 +53,6 @@ namespace ShotEffects
 	SWEEPSNIPE_API void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, bool bFromMuzzle);
 	/** A puff where a bullet hits or bounces off the world, and the mark it leaves there (see BulletMark.h). */
 	SWEEPSNIPE_API void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal);
-	SWEEPSNIPE_API void SpawnBlood(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction);
 
 	/** A flash and a cloud of glowing smoke that fills about Radius, then thins out. */

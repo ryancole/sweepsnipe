@@ -6,7 +6,6 @@
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
 #include "Effects/ShotAudio.h"
-#include "Effects/ShotEffects.h"
 #include "Engine/World.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/Controller.h"
@@ -359,7 +358,6 @@ void UMeleeComponent::Multicast_Swing_Implementation()
 void UMeleeComponent::Multicast_Landed_Implementation(FVector_NetQuantize Location)
 {
 	ShotAudio::PlayAt(GetWorld(), USweepSnipeSettings::Get().MeleeHitSound, Location);
-	ShotEffects::SpawnBlood(GetWorld(), Location, FVector::UpVector);
 }
 
 void UMeleeComponent::Client_HitConfirmed_Implementation(bool bKilled, bool bFromBehind)
