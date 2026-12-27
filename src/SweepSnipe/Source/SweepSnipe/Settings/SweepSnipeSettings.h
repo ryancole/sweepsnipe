@@ -143,9 +143,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "s"))
 	float FireIntervalSeconds = 0.7f;
 
-	/** No firing or zooming for this long. The first-person reload animation stretches to fit; its sound is made for 1.3 s. */
+	/** No firing or zooming for this long. The first-person reload animation stretches to fit; its sound is made for 2.5 s. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (ClampMin = "0", Units = "s"))
-	float ReloadSeconds = 1.3f;
+	float ReloadSeconds = 2.5f;
 
 	/** Zoom magnifications, cycled by the zoom input after unscoped. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling")
@@ -723,7 +723,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath CycleSound;
 
-	/** The trigger pulled on an empty magazine (shooter only). */
+	/** The trigger pulled with no rounds left, in the magazine or in reserve (shooter only). */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath DryFireSound;
 

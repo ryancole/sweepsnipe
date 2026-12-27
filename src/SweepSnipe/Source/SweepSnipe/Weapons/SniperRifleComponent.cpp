@@ -270,8 +270,15 @@ void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 	}
 	else if (MagazineAmmo <= 0 && !IsReloading() && !AreHandsBusy())
 	{
-		TriggerQueuedTick = INDEX_NONE; // Empty: just a click until the player reloads.
-		PlayOwnSound(USweepSnipeSettings::Get().DryFireSound);
+		TriggerQueuedTick = INDEX_NONE;
+		if (ReserveAmmo > 0)
+		{
+			RequestReload();
+		}
+		else
+		{
+			PlayOwnSound(USweepSnipeSettings::Get().DryFireSound);
+		}
 	}
 	else if (SimTick.Index - TriggerQueuedTick > TriggerBufferTicks)
 	{

@@ -350,10 +350,12 @@ def make_sounds():
     sounds["S_ZoomIn"] = low_pass(scope_sound(zoom_in=True), 11000)
     sounds["S_ZoomOut"] = low_pass(scope_sound(zoom_in=False), 11000)
     sounds["S_CasingBounce"] = casing_clink()
-    # Reload, timed to the 1.3 s reload animation (Player/ReloadAnimation.cpp): bolt up and back, magazine out, magazine in
-    # (it touches the well, then locks), bolt home.
-    sounds["S_RifleReload"] = mix(offset(click(0.4), 0.13), offset(click(0.8), 0.24), offset(click(0.6), 0.32), offset(click(0.4), 0.66),
-        offset(click(0.9), 0.76), offset(tone(0.05, 220, 150, 0.02, 0.35), 0.76), offset(click(1.0), 0.98), offset(tone(0.05, 300, 200, 0.02, 0.25), 0.98))
+    # Reload, timed to the reload animation: bolt up and back, magazine out, magazine in (it touches the well, then locks),
+    # bolt home. The times are those of its keys (Player/ReloadAnimation.cpp, 1.3 s), stretched as it is to ReloadSeconds.
+    stretch = 2.5 / 1.3
+    sounds["S_RifleReload"] = mix(*[offset(track, seconds * stretch) for track, seconds in (
+        (click(0.4), 0.13), (click(0.8), 0.24), (click(0.6), 0.32), (click(0.4), 0.66), (click(0.9), 0.76),
+        (tone(0.05, 220, 150, 0.02, 0.35), 0.76), (click(1.0), 0.98), (tone(0.05, 300, 200, 0.02, 0.25), 0.98))])
     # Near miss: a sharp supersonic crack with a short whiz.
     sounds["S_NearMiss"] = mix(high_pass(noise(0.02, 0.004, gain=1.0), 0.7), high_pass(noise(0.15, 0.05, cutoff=0.6, gain=0.4), 0.9))
     sounds["S_WorldImpact"] = mix(noise(0.12, 0.03, cutoff=0.3, gain=1.0), click(0.5))

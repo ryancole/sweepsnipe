@@ -47,7 +47,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 | Reserve ammo (max) | **20 rounds** (5 magazines) | Halopedia, Halo 3 |
 | Ammo at spawn | Full magazine + full reserve | Our choice; Halo 3's spawn ammo not found |
 | Time between shots | **0.7 s** (~1.4 shots/s) | Halopedia, Halo 3; Bungie GDC talk (raised from 0.5 s during Halo 3's development) |
-| Reload time | **1.3 s** | Our reload animation: bolt back by 0.25 s, magazine swapped by 0.8 s, bolt home by 1.0 s, then it settles |
+| Reload time | **2.5 s** | Our choice: long enough that emptying the magazine carelessly costs you. The reload animation stretches to fit: bolt back by 0.5 s, magazine swapped by 1.5 s, bolt home by 1.9 s, then it settles |
 | Zoom levels | **2: 4x and 9x** | Halopedia, Halo 3 |
 | Projectile speed | **1200 wu/s** | Halopedia, Halo 3 |
 | Hitscan range | **80 wu** (~244 m) | Halopedia, Halo 3 (Editing Kit) |
@@ -58,7 +58,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 - **Unscoped has a small spread, as in Halo 3:** each unscoped shot leaves up to 0.5° off the aim direction; scoped shots go exactly where you aim. Spread applies to the aim used for the shot, so the hitscan sweep still runs between the two (spread-adjusted) tick aims.
 - **Reference damage figures** (not yet used): Halopedia lists **80 damage** per shot, **0.5x against shields**, headshot-capable. With the 70 shield / 45 health defaults, that wouldn't give Halo 3's well-known two-body-shot kill, so either the maximums or this figure is off. Until it's resolved, the tuning target stays: **headshot kills, two body shots kill a full-shield player**.
 - **Hitscan range: 80 wu.** Within it the shot is instant (and sweeps); beyond it the bullet is a projectile. See "Our model" below.
-- **Reloading is manual and can be heard.** Pulling the trigger on an empty magazine only clicks. Others hear a reload from about as far as footsteps (about 25 m), so it can be punished up close.
+- **Pulling the trigger on an empty magazine reloads,** as does the reload key at any time. With no reserve left it only clicks. Others hear a reload from about as far as footsteps (about 25 m), so it can be punished up close.
 - **The bolt cycles by itself after each shot,** 0.3 s later, in both first and third person. In first person the rifle leans briefly to show it; the aim doesn't move.
 - **Shots tell how far off they were.** The report is full within 10 m, then gets steadily quieter and duller: 6 dB at 60 m, 12 dB at the far end of Drydock, 20 dB at that of Farfield, where it can still be heard. A bullet passing within 2.5 m of your head also cracks right there, however far away the shooter is.
 - **Spent casings:** every shot throws a brass casing out of the ejection port on the rifle's right as the bolt cycles (0.3 s after the shot). It tumbles, clinks as it bounces (heard only close by) and lies on the ground for a while. Purely cosmetic: each client simulates its own, and it never touches players, bullets or grenades.
@@ -161,7 +161,7 @@ Consequence worth watching: the sweep only covers the **hitscan segment**. Targe
 | Hit feedback | **Wait for the server** to confirm before showing blood or hit markers. No bloodshots. |
 | Penetration | **Passes through players with no shield left**, enabling multi-kills. A shielded player stops the bullet. No damage loss or limit by default; both configurable. |
 | Ricochet | **In from the start**, with configurable angle, bounce count and speed loss. |
-| Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is 1.3 s, the length of the reload animation. |
+| Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is 2.5 s, so firing freely has a cost. |
 | Unscoped accuracy | **As in Halo 3:** 0.5° spread unscoped, 0° scoped. |
 | Bullet speed | **Halo 3's figure**, configurable: default **1200 wu/s** at **304.8 cm per wu** (about 3,660 m/s). |
 | Duel match | **First to N kills, without rounds.** Both players start at their own ends for a countdown (move, no firing). After that kills don't stop play: whoever died [respawns](spawning.md) 5 s later, away from their opponent and where they died. Two players who kill each other with crossed [melee](melee.md) blows both score. Initial values, configurable and to tune by play: first to 5, 3 s countdown, 8 s result. |
