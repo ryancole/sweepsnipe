@@ -233,8 +233,8 @@ void SHudReticle::PaintScope(const FGeometry& Geometry, FSlateWindowElementList&
 
 	// The magazine as a stack of cartridges lying on their sides. The top one goes first. Reloading leaves the scope.
 	constexpr float RoundLength = 48.f;
-	constexpr float RoundWidth = 14.f;
-	constexpr float RoundSpacing = 19.f;
+	const float RoundWidth = State->bLauncherHeld ? 24.f : 14.f;
+	const float RoundSpacing = State->bLauncherHeld ? 30.f : 19.f;
 	constexpr float ReadoutLeft = -268.f;
 	constexpr float StackBottom = 118.f;
 	for (int32 Round = 0; Round < State->MagazineSize; ++Round)
@@ -247,7 +247,7 @@ void SHudReticle::PaintScope(const FGeometry& Geometry, FSlateWindowElementList&
 		{
 			const FVector2f At = Middle - Upright * 0.5f + (bShadow ? FVector2f(1.5f, 1.5f) : FVector2f::ZeroVector);
 			FSlateDrawElement::MakeRotatedBox(Out, Layer + (bShadow ? 1 : 2), Scope.ToPaintGeometry(Upright, FSlateLayoutTransform(At)),
-				HudStyle::Brush("Cartridge"), ESlateDrawEffect::None, UE_HALF_PI, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement,
+				HudStyle::Brush(State->bLauncherHeld ? "Rocket" : "Cartridge"), ESlateDrawEffect::None, UE_HALF_PI, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement,
 				bShadow ? HudStyle::Shadow : Color);
 		}
 	}
@@ -266,10 +266,33 @@ void SHudReticle::PaintScope(const FGeometry& Geometry, FSlateWindowElementList&
 
 void SHudReticle::PaintCrosshair(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
 {
+	const FVector2f Middle = FVector2f(Geometry.GetLocalSize()) * 0.5f;
+	if (State->bLauncherHeld)
+	{
+		// Broken into four arcs, and wide: a rocket goes exactly where the dot is, but needn't hit to hurt.
+		constexpr float ArcRadius = 30.f;
+		constexpr float HalfArcDegrees = 27.f;
+		constexpr int32 Segments = 8;
+		const FLinearColor ArcColor = State->bOnTarget ? HudStyle::Foe : HudStyle::Main;
+		for (const float Center : { 0.f, 90.f, 180.f, 270.f })
+		{
+			TArray<FVector2f> Arc;
+			for (int32 Index = 0; Index <= Segments; ++Index)
+			{
+				const float Angle = FMath::DegreesToRadians(Center + FMath::Lerp(-HalfArcDegrees, HalfArcDegrees, float(Index) / Segments));
+				Arc.Add(Middle + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * ArcRadius);
+			}
+			DrawLines(Out, Layer, Geometry, Arc, HudStyle::Shadow.CopyWithNewOpacity(0.35f), 4.5f);
+			DrawLines(Out, Layer, Geometry, MoveTemp(Arc), ArcColor, 2.5f);
+		}
+		DrawDisc(Out, Layer, Geometry, Middle, 2.f, ArcColor);
+		return;
+	}
+
 	// The ring is the cone unscoped shots leave in, but never too small to see.
 	constexpr float MinRadius = 14.f;
 	const FVector2f Size(Geometry.GetLocalSize());
-	const FVector2f Center = Size * 0.5f;
+	const FVector2f& Center = Middle;
 	const FLinearColor Color = State->bOnTarget ? HudStyle::Foe : HudStyle::Main;
 	const float Radius = FMath::Max(MinRadius, SpreadRadius(State->SpreadDegrees, State->FieldOfView, Size.X));
 	DrawRing(Out, Layer, Geometry, Center, Radius, HudStyle::Shadow.CopyWithNewOpacity(0.35f), 4.f);
@@ -413,23 +436,40 @@ void SHudGrenades::Construct(const FArguments& InArgs)
 void SHudWeapon::Construct(const FArguments& InArgs)
 {
 	const FHudState* State = InArgs._State;
+	const auto ShownWhile = [State](bool bLauncher)
+	{
+		return TAttribute<EVisibility>::CreateLambda([State, bLauncher]() { return State->bLauncherHeld == bLauncher ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
+	};
+	const TAttribute<FSlateColor> GunColor = TAttribute<FSlateColor>::CreateLambda([State]()
+	{
+		const bool bLow = State->MagazineAmmo <= (State->bLauncherHeld ? 0 : LowMagazine) && !State->bReloading;
+		return FSlateColor(bLow ? HudStyle::Flash(State->Time, HudStyle::Foe, HudStyle::Text) : HudStyle::Text);
+	});
+
 	// The scope shows the magazine itself.
 	const TSharedRef<SHorizontalBox> Rounds = SNew(SHorizontalBox)
 		.Visibility_Lambda([State]() { return State->IsInScope() ? EVisibility::Hidden : EVisibility::HitTestInvisible; });
-	for (int32 Round = 0; Round < USweepSnipeSettings::Get().MagazineSize; ++Round)
+	for (const bool bLauncher : { false, true })
 	{
-		// The last rounds left are the ones nearest the right, under the stock.
-		Rounds->AddSlot().AutoWidth().Padding(10.f, 0.f)
-		[
-			MakeIcon("Cartridge", TAttribute<FSlateColor>::CreateLambda([State, Round]()
-			{
-				if (State->bReloading)
-				{
-					return FSlateColor(HudStyle::Flash(State->Time, HudStyle::Main, HudStyle::Empty));
-				}
-				return FSlateColor(State->MagazineSize - Round <= State->MagazineAmmo ? HudStyle::Text : HudStyle::Empty);
-			}))
-		];
+		const int32 Size = bLauncher ? USweepSnipeSettings::Get().LauncherMagazineSize : USweepSnipeSettings::Get().MagazineSize;
+		for (int32 Round = 0; Round < Size; ++Round)
+		{
+			// The last rounds left are the ones nearest the right, under the stock.
+			Rounds->AddSlot().AutoWidth()
+			[
+				SNew(SBox).Padding(10.f, 0.f).Visibility(ShownWhile(bLauncher))
+				[
+					MakeIcon(bLauncher ? "Rocket" : "Cartridge", TAttribute<FSlateColor>::CreateLambda([State, Round]()
+					{
+						if (State->bReloading)
+						{
+							return FSlateColor(HudStyle::Flash(State->Time, HudStyle::Main, HudStyle::Empty));
+						}
+						return FSlateColor(State->MagazineSize - Round <= State->MagazineAmmo ? HudStyle::Text : HudStyle::Empty);
+					}))
+				]
+			];
+		}
 	}
 
 	ChildSlot
@@ -445,16 +485,46 @@ void SHudWeapon::Construct(const FArguments& InArgs)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				MakeIcon("Rifle", TAttribute<FSlateColor>::CreateLambda([State]()
-				{
-					const bool bLow = State->MagazineAmmo <= LowMagazine && !State->bReloading;
-					return FSlateColor(bLow ? HudStyle::Flash(State->Time, HudStyle::Foe, HudStyle::Text) : HudStyle::Text);
-				}))
+				SNew(SBox).Visibility(ShownWhile(false))
+				[
+					MakeIcon("Rifle", GunColor)
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).Visibility(ShownWhile(true))
+				[
+					MakeIcon("Launcher", GunColor)
+				]
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 10.f, 0.f, 0.f)
 		[
 			Rounds
+		]
+		// The other gun, and the key that brings it out.
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 16.f, 0.f, 0.f)
+		[
+			SNew(SHorizontalBox)
+			.Visibility_Lambda([State]() { return State->bLauncherCarried && !State->IsInScope() ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)
+			[
+				MakeText(14, NSLOCTEXT("SweepSnipeHud", "SwitchKey", "Q"), FSlateColor(HudStyle::Main))
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).Visibility(ShownWhile(true))
+				[
+					MakeIcon("RifleSmall", FSlateColor(HudStyle::Main))
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).Visibility(ShownWhile(false))
+				[
+					MakeIcon("LauncherSmall", FSlateColor(HudStyle::Main))
+				]
+			]
 		]
 	];
 }

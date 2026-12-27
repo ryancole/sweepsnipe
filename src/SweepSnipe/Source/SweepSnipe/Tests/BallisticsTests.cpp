@@ -152,7 +152,7 @@ bool FSweepSnipeUnitsTest::RunTest(const FString& Parameters)
 	TestNearlyEqual(TEXT("80 wu is 24384 cm"), Fresh->HitscanRangeCm(), 24384.f, 0.01f);
 	TestNearlyEqual(TEXT("1200 wu/s is 365760 cm/s"), Fresh->ProjectileSpeedCm(), 365760.f, 0.1f);
 	TestNearlyEqual(TEXT("One tick of flight is 40 wu"), Fresh->CmToWu(Fresh->ProjectileSpeedCm() * Fresh->SimTickSeconds()), 40.f, 0.001f);
-	TestEqual(TEXT("0.7 s between shots is 21 ticks at 30 Hz"), Fresh->FireIntervalTicks(), 21);
+	TestEqual(TEXT("0.7 s between shots is 21 ticks at 30 Hz"), Fresh->ToTicks(Fresh->FireIntervalSeconds), 21);
 	TestTrue(TEXT("Project settings load"), Settings.SimTickRateHz > 0.f);
 	return true;
 }

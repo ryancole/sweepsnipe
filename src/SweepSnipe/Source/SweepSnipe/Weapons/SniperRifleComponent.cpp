@@ -3,22 +3,15 @@
 #include "Weapons/SniperRifleComponent.h"
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
-#include "Components/AudioComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
-#include "Game/SweepSnipeGameState.h"
 #include "Engine/World.h"
-#include "GameFramework/Controller.h"
-#include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
-#include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
-#include "Weapons/GrenadeComponent.h"
-#include "Weapons/MeleeComponent.h"
 
 using namespace SweepSnipe::Ballistics;
 
@@ -26,63 +19,25 @@ DEFINE_LOG_CATEGORY_STATIC(LogSniperRifle, Log, All);
 
 namespace
 {
-	/** A trigger press waits this many ticks for the rifle to become ready before it's dropped. */
-	constexpr int64 TriggerBufferTicks = 6;
-	/** Server tolerance on the fire interval, for network jitter. */
-	constexpr double ServerFireIntervalTolerance = 0.1;
-
 	uint32 SpreadSeed(int32 ShotId)
 	{
 		return HashCombine(GetTypeHash(ShotId), 0x5EEDu);
 	}
-
-	bool IsUnitDirection(const FVector& V)
-	{
-		return !V.ContainsNaN() && FMath::IsNearlyEqual(V.SizeSquared(), 1.f, 0.01f);
-	}
 }
 
-USniperRifleComponent::USniperRifleComponent()
+FGunStats USniperRifleComponent::GetStats() const
 {
-	PrimaryComponentTick.bCanEverTick = false;
-	SetIsReplicatedByDefault(true);
-}
-
-void USniperRifleComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
-{
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION(USniperRifleComponent, MagazineAmmo, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(USniperRifleComponent, ReserveAmmo, COND_OwnerOnly);
-	DOREPLIFETIME(USniperRifleComponent, bReloading);
-	DOREPLIFETIME_CONDITION(USniperRifleComponent, ZoomIndex, COND_SkipOwner);
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	return { Settings.MagazineSize, Settings.FireIntervalSeconds, Settings.ReloadSeconds, Settings.ZoomLevels, Settings.ReloadSound };
 }
 
 void USniperRifleComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	Grenades = GetOwner()->FindComponentByClass<UGrenadeComponent>();
-	Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
-
 	if (GetOwner()->HasAuthority())
 	{
 		ResetAmmo();
 	}
-
-	if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
-	{
-		FrameHandle = Sim->OnFrame.AddUObject(this, &USniperRifleComponent::OnFrame);
-		TickHandle = Sim->OnSimTick.AddUObject(this, &USniperRifleComponent::OnSimTick);
-	}
-}
-
-void USniperRifleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
-	{
-		Sim->OnFrame.Remove(FrameHandle);
-		Sim->OnSimTick.Remove(TickHandle);
-	}
-	Super::EndPlay(EndPlayReason);
 }
 
 void USniperRifleComponent::ResetAmmo()
@@ -94,208 +49,10 @@ void USniperRifleComponent::ResetAmmo()
 	ZoomIndex = 0;
 }
 
-bool USniperRifleComponent::IsLocallyControlled() const
-{
-	const APawn* Pawn = Cast<APawn>(GetOwner());
-	return Pawn && Pawn->IsLocallyControlled();
-}
-
-void USniperRifleComponent::PlayOwnSound(const FSoftObjectPath& Sound) const
-{
-	if (SweepSnipe::IsLocalHuman(GetOwner()))
-	{
-		ShotAudio::Play2D(GetWorld(), Sound);
-	}
-}
-
-bool USniperRifleComponent::AreHandsBusy() const
-{
-	return (Grenades && Grenades->IsThrowing()) || (Melee && Melee->IsAttacking());
-}
-
-bool USniperRifleComponent::AreHandsBusyForServer() const
-{
-	return (Grenades && Grenades->IsThrowingForServer()) || (Melee && Melee->IsAttackingForServer());
-}
-
-float USniperRifleComponent::GetMagnification() const
-{
-	const TArray<float>& Levels = USweepSnipeSettings::Get().ZoomLevels;
-	return ZoomIndex > 0 && Levels.IsValidIndex(ZoomIndex - 1) ? FMath::Max(Levels[ZoomIndex - 1], 1.f) : 1.f;
-}
-
-float USniperRifleComponent::GetFieldOfView() const
-{
-	// Magnification scales the tangent of the half-angle.
-	const float BaseHalf = FMath::DegreesToRadians(USweepSnipeSettings::Get().BaseFieldOfView * 0.5f);
-	return FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(BaseHalf) / GetMagnification()));
-}
-
 float USniperRifleComponent::SpreadDegrees(bool bScoped) const
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	return bScoped ? Settings.SpreadScopedDegrees : Settings.SpreadUnscopedDegrees;
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Input
-
-void USniperRifleComponent::PressTrigger()
-{
-	if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
-	{
-		// Handled on the next simulation tick.
-		TriggerQueuedTick = Sim->GetTickIndex();
-	}
-}
-
-void USniperRifleComponent::RequestReload()
-{
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	if (IsReloading() || AreHandsBusy() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
-	{
-		return;
-	}
-	bReloadRequested = true;
-	ReloadRequestTime = GetWorld()->GetTimeSeconds();
-	ZoomIndex = 0;
-	Server_Reload();
-	if (SweepSnipe::IsLocalHuman(GetOwner()))
-	{
-		OwnReloadAudio = ShotAudio::Start2D(GetWorld(), Settings.ReloadSound);
-	}
-	OnReloadStarted.Broadcast();
-}
-
-void USniperRifleComponent::InterruptReload()
-{
-	bReloading = false;
-	bReloadRequested = false;
-	if (OwnReloadAudio.IsValid())
-	{
-		OwnReloadAudio->FadeOut(0.05f, 0.f);
-	}
-	OnReloadInterrupted.Broadcast();
-}
-
-void USniperRifleComponent::CycleZoom()
-{
-	if (IsReloading() || AreHandsBusy())
-	{
-		return;
-	}
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	const int32 Levels = Settings.ZoomLevels.Num();
-	ZoomIndex = uint8((ZoomIndex + 1) % (Levels + 1));
-	Server_SetZoom(ZoomIndex);
-	PlayOwnSound(ZoomIndex > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);
-}
-
-void USniperRifleComponent::LeaveScope()
-{
-	if (ZoomIndex > 0)
-	{
-		ZoomIndex = 0;
-		Server_SetZoom(0);
-		PlayOwnSound(USweepSnipeSettings::Get().ZoomOutSound);
-	}
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Simulation
-
-USniperRifleComponent::FViewSample USniperRifleComponent::CaptureView() const
-{
-	FViewSample Sample;
-	const APawn* Pawn = Cast<APawn>(GetOwner());
-	if (Pawn && Pawn->GetController())
-	{
-		Sample.Origin = Pawn->GetPawnViewLocation();
-		Sample.Rotation = Pawn->GetController()->GetControlRotation().Quaternion();
-		Sample.bValid = true;
-	}
-	return Sample;
-}
-
-void USniperRifleComponent::OnFrame()
-{
-	if (!IsLocallyControlled())
-	{
-		return;
-	}
-	LastFrameView = ThisFrameView;
-	ThisFrameView = CaptureView();
-	if (!LastFrameView.bValid)
-	{
-		LastFrameView = ThisFrameView;
-	}
-}
-
-void USniperRifleComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
-{
-	if (GetOwner()->HasAuthority() && bReloading && GetWorld()->GetTimeSeconds() >= ReloadEndTime)
-	{
-		ServerFinishReload();
-	}
-
-	if (!IsLocallyControlled() || !ThisFrameView.bValid)
-	{
-		return;
-	}
-
-	// The view at this tick's moment, between the last two rendered frames.
-	PrevTickView = CurTickView;
-	CurTickView.Origin = FMath::Lerp(LastFrameView.Origin, ThisFrameView.Origin, SimTick.FrameAlpha);
-	CurTickView.Rotation = FQuat::Slerp(LastFrameView.Rotation, ThisFrameView.Rotation, SimTick.FrameAlpha);
-	CurTickView.bValid = true;
-	if (!PrevTickView.bValid)
-	{
-		PrevTickView = CurTickView;
-	}
-
-	// The server has the reload once it replicates; give up on a request it never took.
-	if (bReloadRequested && (bReloading || GetWorld()->GetTimeSeconds() - ReloadRequestTime > 1.0))
-	{
-		bReloadRequested = false;
-	}
-
-	if (TriggerQueuedTick == INDEX_NONE)
-	{
-		return;
-	}
-	if (CanFireOnTick(SimTick.Index))
-	{
-		TriggerQueuedTick = INDEX_NONE;
-		FireLocal(SimTick.Index);
-	}
-	else if (MagazineAmmo <= 0 && !IsReloading() && !AreHandsBusy())
-	{
-		TriggerQueuedTick = INDEX_NONE;
-		if (ReserveAmmo > 0)
-		{
-			RequestReload();
-		}
-		else
-		{
-			PlayOwnSound(USweepSnipeSettings::Get().DryFireSound);
-		}
-	}
-	else if (SimTick.Index - TriggerQueuedTick > TriggerBufferTicks)
-	{
-		TriggerQueuedTick = INDEX_NONE;
-	}
-}
-
-bool USniperRifleComponent::CanFireOnTick(int64 TickIndex) const
-{
-	return MagazineAmmo > 0 && !IsReloading() && !AreHandsBusy() && TickIndex - LastFireTick >= USweepSnipeSettings::Get().FireIntervalTicks()
-		&& ASweepSnipeGameState::IsCombatAllowed(GetWorld());
-}
-
-bool USniperRifleComponent::IsReadyToFire() const
-{
-	const USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>();
-	return Sim && CanFireOnTick(Sim->GetTickIndex() + 1);
 }
 
 FSweepSurface USniperRifleComponent::BuildSurface(const FShotRequest& Request, bool bScoped) const
@@ -333,23 +90,7 @@ void USniperRifleComponent::StartActionCycle()
 
 void USniperRifleComponent::FireLocal(int64 TickIndex)
 {
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	LastFireTick = TickIndex;
-	if (!GetOwner()->HasAuthority())
-	{
-		--MagazineAmmo; // Predicted; the server's value replaces it. Offline or hosting, Server_Fire below takes the round.
-	}
-
-	FShotRequest Request;
-	Request.ShotId = NextShotId++;
-	Request.PrevOrigin = PrevTickView.Origin;
-	Request.PrevDirection = PrevTickView.Rotation.GetForwardVector();
-	Request.CurOrigin = CurTickView.Origin;
-	Request.CurDirection = CurTickView.Rotation.GetForwardVector();
-	if (const AGameStateBase* GameState = GetWorld()->GetGameState())
-	{
-		Request.ClientServerTime = GameState->GetServerWorldTimeSeconds();
-	}
+	const FShotRequest Request = BeginShot(TickIndex);
 
 	// Shown at once on the shooter's screen: muzzle flash and tracer. A bot has none; a host sees its shots like any other's.
 	if (SweepSnipe::IsLocalHuman(GetOwner()))
@@ -366,17 +107,7 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 
 	Server_Fire(Request);
 
-	// Recoil kicks the view up after the shot.
-	if (APawn* Pawn = Cast<APawn>(GetOwner()))
-	{
-		if (AController* Controller = Pawn->GetController())
-		{
-			FRotator Rotation = Controller->GetControlRotation();
-			Rotation.Pitch += Settings.RecoilDegrees;
-			Controller->SetControlRotation(Rotation);
-		}
-	}
-
+	KickView(USweepSnipeSettings::Get().RecoilDegrees);
 	OnShotFired.Broadcast();
 }
 
@@ -385,54 +116,13 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 
 void USniperRifleComponent::Server_Fire_Implementation(const FShotRequest& Request)
 {
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	UWorld* World = GetWorld();
-	const double Now = World->GetTimeSeconds();
-	APawn* Pawn = Cast<APawn>(GetOwner());
-
-	auto Reject = [&Request](const TCHAR* Reason)
+	if (!AcceptShot(Request))
 	{
-		UE_LOG(LogSniperRifle, Warning, TEXT("Rejected shot %d: %s"), Request.ShotId, Reason);
-	};
-
-	if (!Pawn || Request.ShotId <= LastServerShotId)
-	{
-		return Reject(TEXT("stale or duplicate"));
+		return;
 	}
-	LastServerShotId = Request.ShotId;
-	if (bReloading || MagazineAmmo <= 0)
+	if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
 	{
-		return Reject(TEXT("no ammo or reloading"));
-	}
-	if (AreHandsBusyForServer())
-	{
-		return Reject(TEXT("throwing a grenade or in a melee"));
-	}
-	if (!ASweepSnipeGameState::IsCombatAllowed(World))
-	{
-		return Reject(TEXT("firing isn't allowed in this phase of the match"));
-	}
-	if (Now - LastServerFireTime < Settings.FireIntervalSeconds - ServerFireIntervalTolerance)
-	{
-		return Reject(TEXT("faster than the fire interval"));
-	}
-	if (!IsUnitDirection(Request.PrevDirection) || !IsUnitDirection(Request.CurDirection))
-	{
-		return Reject(TEXT("bad aim"));
-	}
-	const FVector ServerEye = Pawn->GetPawnViewLocation();
-	if (FVector::Dist(FVector(Request.CurOrigin), ServerEye) > Settings.MaxViewOriginErrorCm
-		|| FVector::Dist(FVector(Request.PrevOrigin), FVector(Request.CurOrigin)) > Settings.MaxViewOriginErrorCm)
-	{
-		return Reject(TEXT("view origin too far from the server's"));
-	}
-
-	LastServerFireTime = Now;
-	--MagazineAmmo;
-
-	if (USweepSnipeSimSubsystem* Sim = World->GetSubsystem<USweepSnipeSimSubsystem>())
-	{
-		Sim->FireAuthoritativeShot(this, Request.ShotId, BuildSurface(Request, IsScoped()), Sim->GetRewindSeconds(*Pawn, Request.ClientServerTime));
+		Sim->FireAuthoritativeShot(this, Request.ShotId, BuildSurface(Request, IsScoped()), Sim->GetRewindSeconds(*CastChecked<APawn>(GetOwner()), Request.ClientServerTime));
 	}
 }
 
@@ -518,44 +208,6 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 		Cosmetic.ContinueSpeed = Bullet.Speed;
 		Cosmetic.DistanceTravelled = Bullet.DistanceTravelled;
 		Multicast_ShotCosmetic(Cosmetic);
-	}
-}
-
-void USniperRifleComponent::Server_Reload_Implementation()
-{
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	if (bReloading || AreHandsBusyForServer() || ReserveAmmo <= 0 || MagazineAmmo >= Settings.MagazineSize)
-	{
-		return;
-	}
-	bReloading = true;
-	ZoomIndex = 0;
-	ReloadEndTime = GetWorld()->GetTimeSeconds() + Settings.ReloadSeconds;
-	OnRep_Reloading();
-}
-
-void USniperRifleComponent::OnRep_Reloading()
-{
-	if (bReloading && !IsLocallyControlled()) // The owner's began with the key press.
-	{
-		OnReloadStarted.Broadcast();
-	}
-}
-
-void USniperRifleComponent::ServerFinishReload()
-{
-	const int32 Needed = USweepSnipeSettings::Get().MagazineSize - MagazineAmmo;
-	const int32 Moved = FMath::Clamp(Needed, 0, ReserveAmmo);
-	MagazineAmmo += Moved;
-	ReserveAmmo -= Moved;
-	bReloading = false;
-}
-
-void USniperRifleComponent::Server_SetZoom_Implementation(uint8 InZoomIndex)
-{
-	if (!bReloading)
-	{
-		ZoomIndex = uint8(FMath::Min<int32>(InZoomIndex, USweepSnipeSettings::Get().ZoomLevels.Num()));
 	}
 }
 

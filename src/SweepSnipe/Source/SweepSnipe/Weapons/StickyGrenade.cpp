@@ -2,6 +2,7 @@
 
 #include "Weapons/StickyGrenade.h"
 #include "Combat/DamageSectionsComponent.h"
+#include "Combat/Explosion.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/AudioComponent.h"
@@ -21,6 +22,7 @@
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
+#include "Weapons/Rocket.h"
 
 using namespace SweepSnipe;
 using namespace SweepSnipe::Ballistics;
@@ -120,28 +122,7 @@ float AStickyGrenade::GetMeshScale()
 
 bool AStickyGrenade::SweepWorld(const UWorld& World, const FVector& From, const FVector& To, FWorldHit& OutHit)
 {
-	// The same geometry that stops bullets.
-	const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeGrenade), /*bTraceComplex*/ true);
-	FCollisionObjectQueryParams Objects;
-	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
-	const FCollisionShape Ball = FCollisionShape::MakeSphere(USweepSnipeSettings::Get().GrenadeRadiusCm);
-
-	FHitResult Hit;
-	if (!World.SweepSingleByObjectType(Hit, From, To, FQuat::Identity, Objects, Ball, Params))
-	{
-		return false;
-	}
-	OutHit.Distance = Hit.Distance;
-	OutHit.Location = Hit.Location;
-	OutHit.Normal = Hit.ImpactNormal;
-	if (Hit.bStartPenetrating)
-	{
-		OutHit.Distance = 0.f;
-		OutHit.Location = From + Hit.Normal * Hit.PenetrationDepth;
-		OutHit.Normal = Hit.Normal;
-	}
-	return true;
+	return Explosions::SweepBall(World, From, To, USweepSnipeSettings::Get().GrenadeRadiusCm, OutHit);
 }
 
 bool AStickyGrenade::IsSmokeBetween(const UWorld& World, const FVector& From, const FVector& To)
@@ -401,90 +382,16 @@ void AStickyGrenade::Explode()
 
 void AStickyGrenade::DamageTargets()
 {
-	struct FVictim
-	{
-		TWeakObjectPtr<UVitalsComponent> Vitals;
-		FBlast Blast;
-		FVector Location = FVector::ZeroVector;
-		bool bThrower = false;
-	};
-
 	const FGrenadeParams Params = FGrenadeParams::FromSettings(USweepSnipeSettings::Get());
-	const USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>();
+	const Explosions::FResult Result = Explosions::Damage(*GetWorld(), Body.Position, Params.DamageRadius,
+		[&Params](float Distance) { return BlastAt(Distance, Params); }, ThrowerController.Get(), StuckSections.Get());
 	const APawn* ThrowerPawn = ThrowerController.IsValid() ? ThrowerController->GetPawn() : nullptr;
-	const FVector Center = Body.Position;
-
-	// Cover protects: a target only counts through the sections the explosion can see.
-	auto IsExposed = [this, &Center](const FVector& Point)
+	UGrenadeComponent* Grenades = ThrowerPawn ? ThrowerPawn->FindComponentByClass<UGrenadeComponent>() : nullptr;
+	if (Result.bHitOther && Grenades)
 	{
-		const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SweepSnipeGrenadeBlast), /*bTraceComplex*/ true);
-		FCollisionObjectQueryParams Objects;
-		Objects.AddObjectTypesToQuery(ECC_WorldStatic);
-		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
-		return !GetWorld()->LineTraceTestByObjectType(Center, Point, Objects, QueryParams);
-	};
-
-	TArray<FSectionCapsule> Capsules;
-	Sim->GatherCapsules(-1.0, nullptr, Capsules);
-	TMap<int32, float> NearestByTarget;
-	for (const FSectionCapsule& Capsule : Capsules)
-	{
-		const float Distance = DistanceToCapsule(Center, Capsule);
-		const float* Nearest = NearestByTarget.Find(Capsule.TargetIndex);
-		if (Distance < Params.DamageRadius && (!Nearest || Distance < *Nearest) && IsExposed(0.5 * (Capsule.A + Capsule.B)))
-		{
-			NearestByTarget.Add(Capsule.TargetIndex, Distance);
-		}
+		Grenades->ConfirmHit(Result.bKilledOther);
 	}
-	// Whoever it's stuck to always dies.
-	if (StuckSections.IsValid() && StuckSections->IsHittable())
-	{
-		NearestByTarget.Add(StuckSections->GetTargetIndex(), 0.f);
-	}
-
-	TArray<FVictim> Victims;
-	for (const TPair<int32, float>& Pair : NearestByTarget)
-	{
-		const UDamageSectionsComponent* Sections = Sim->GetTarget(Pair.Key);
-		UVitalsComponent* Vitals = Sections ? Sections->GetOwner()->FindComponentByClass<UVitalsComponent>() : nullptr;
-		if (!Vitals)
-		{
-			continue;
-		}
-		FVictim& Victim = Victims.AddDefaulted_GetRef();
-		Victim.Vitals = Vitals;
-		Victim.Blast = BlastAt(Pair.Value, Params);
-		Victim.Blast.bLethal |= Sections == StuckSections.Get();
-		Victim.Location = Sections->GetOwner()->GetActorLocation();
-		Victim.bThrower = Sections->GetOwner() == ThrowerPawn;
-	}
-	// A match can end on the first death, so a thrower who takes their opponent with them still scores.
-	Victims.StableSort([](const FVictim& A, const FVictim& B) { return !A.bThrower && B.bThrower; });
-
-	bool bHitOther = false;
-	bool bKilledOther = false;
-	for (const FVictim& Victim : Victims)
-	{
-		UVitalsComponent* Vitals = Victim.Vitals.Get();
-		if (!Vitals || Vitals->IsDead())
-		{
-			continue;
-		}
-		const FVector Direction = (Victim.Location - Center).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		const FHitOutcome Outcome = Vitals->ApplyBlast(Victim.Blast.Damage, Victim.Blast.bLethal, ThrowerController.Get(), Center, Direction);
-		if (!Victim.bThrower)
-		{
-			bHitOther = true;
-			bKilledOther |= Outcome.bKilled;
-		}
-	}
-	if (bHitOther && ThrowerPawn)
-	{
-		if (UGrenadeComponent* Grenades = ThrowerPawn->FindComponentByClass<UGrenadeComponent>())
-		{
-			Grenades->ConfirmHit(bKilledOther);
-		}
-	}
+	ARocket::KnockAll(*GetWorld(), Body.Position, Params.DamageRadius);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -542,7 +449,7 @@ void AStickyGrenade::HandleState()
 			{
 				FuseAudio->Stop();
 			}
-			ShotEffects::SpawnExplosion(World, Body.Position, Settings.WuToCm(Settings.GrenadeKillRadiusWU), Settings.GrenadeColor);
+			ShotEffects::SpawnExplosion(World, Body.Position, Settings.WuToCm(Settings.GrenadeKillRadiusWU), Settings.GrenadeSmokeSeconds, Settings.GrenadeColor);
 			ShotAudio::PlayAt(World, Settings.GrenadeExplosionSound, Body.Position);
 			ACorpse::PushFromBlast(World, Body.Position, Settings.WuToCm(Settings.GrenadeDamageRadiusWU));
 		}

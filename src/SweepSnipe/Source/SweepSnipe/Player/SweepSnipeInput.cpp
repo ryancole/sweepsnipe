@@ -34,6 +34,7 @@ void USweepSnipeInput::Build()
 	Fire = MakeAction(this, TEXT("IA_Fire"), EInputActionValueType::Boolean);
 	Zoom = MakeAction(this, TEXT("IA_Zoom"), EInputActionValueType::Boolean);
 	Reload = MakeAction(this, TEXT("IA_Reload"), EInputActionValueType::Boolean);
+	SwitchWeapon = MakeAction(this, TEXT("IA_SwitchWeapon"), EInputActionValueType::Boolean);
 	Grenade = MakeAction(this, TEXT("IA_Grenade"), EInputActionValueType::Boolean);
 	Melee = MakeAction(this, TEXT("IA_Melee"), EInputActionValueType::Boolean);
 	Menu = MakeAction(this, TEXT("IA_Menu"), EInputActionValueType::Boolean);
@@ -62,6 +63,9 @@ void USweepSnipeInput::Build()
 	Context->MapKey(Fire, EKeys::LeftMouseButton);
 	Context->MapKey(Zoom, EKeys::RightMouseButton);
 	Context->MapKey(Reload, EKeys::R);
+	Context->MapKey(SwitchWeapon, EKeys::Q);
+	Context->MapKey(SwitchWeapon, EKeys::MouseScrollUp);
+	Context->MapKey(SwitchWeapon, EKeys::MouseScrollDown);
 	Context->MapKey(Grenade, EKeys::E);
 	Context->MapKey(Melee, EKeys::F);
 	Context->MapKey(Menu, EKeys::Escape);

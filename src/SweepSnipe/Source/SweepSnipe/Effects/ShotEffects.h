@@ -55,6 +55,9 @@ namespace ShotEffects
 	SWEEPSNIPE_API void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction);
 
-	/** A flash and a cloud of glowing smoke that fills about Radius, then thins out. */
-	SWEEPSNIPE_API void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, const FLinearColor& Color);
+	/** A flash and a cloud of glowing smoke that fills about Radius, then thins out over Seconds. */
+	SWEEPSNIPE_API void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, float Seconds, const FLinearColor& Color);
+
+	/** Smoke out of the back of a rocket launcher whose muzzle is at Location, as it fires along Direction. */
+	SWEEPSNIPE_API void SpawnBackblast(UWorld* World, const FVector& Location, const FVector& Direction);
 }

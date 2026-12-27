@@ -12,7 +12,10 @@ class UStaticMeshComponent;
 class UCapsuleComponent;
 class UDamageSectionsComponent;
 class UVitalsComponent;
+class UGunComponent;
+class URocketLauncherComponent;
 class USniperRifleComponent;
+class UWeaponSlotsComponent;
 class UGrenadeComponent;
 class UMeleeComponent;
 class UAudioComponent;
@@ -58,6 +61,10 @@ public:
 	FVector GetHeadCenter() const;
 
 	USniperRifleComponent* GetRifle() const { return Rifle; }
+	URocketLauncherComponent* GetLauncher() const { return Launcher; }
+	UWeaponSlotsComponent* GetWeaponSlots() const { return WeaponSlots; }
+	/** Whichever of the two is in the hands. */
+	UGunComponent* GetHeldGun() const;
 	UGrenadeComponent* GetGrenades() const { return Grenades; }
 	UMeleeComponent* GetMelee() const { return Melee; }
 	UVitalsComponent* GetVitals() const { return Vitals; }
@@ -78,6 +85,7 @@ private:
 	void OnReload();
 	void OnGrenade();
 	void OnMelee();
+	void OnSwitchWeapon();
 
 	void HandleDeadChanged();
 	void EjectCasing();
@@ -85,7 +93,10 @@ private:
 	void StartReload();
 	void StopReload();
 	void CycleBolt();
+	void ShowLauncherShot();
 	void UpdateBody(float DeltaSeconds);
+	/** Puts the gun to show in the hands. */
+	void UpdateShownGun();
 	void UpdateRifle();
 	void UpdateBodyThrow();
 	void UpdateBodyMelee();
@@ -114,7 +125,14 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> ViewMagazine;
 
-	/** The owner's arms on ViewRifle, in the stance others see. */
+	/** The rocket launcher in the owner's view, and its tubes, which move apart from it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewLauncher;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewTubes;
+
+	/** The owner's arms on the gun shown, in the stance others see. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UViewArmComponent> ViewArms;
 
@@ -132,6 +150,13 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldMagazine;
+
+	/** The rocket launcher in the body's hands, for everyone else. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldLauncher;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldTubes;
 
 	/** The grenade in the body's hand during a throw, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -153,6 +178,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USniperRifleComponent> Rifle;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<URocketLauncherComponent> Launcher;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UWeaponSlotsComponent> WeaponSlots;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UGrenadeComponent> Grenades;
@@ -219,13 +250,21 @@ private:
 	/** Where the player looks, up or down, as the body shows it (degrees). */
 	float AimPitch = 0.f;
 
-	/** Where the rifle sits in the view when nothing moves it. */
+	/** Where the body holds the rocket launcher, from where it holds the rifle: beside the head, which the tubes would go through. */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	FVector LauncherHoldOffset = FVector(0.f, 9.f, -2.f);
+
+	/** Where the guns sit in the view when nothing moves them. */
 	FTransform ViewRifleRest;
+	FTransform ViewLauncherRest;
+
+	/** Which gun is in the owner's view and in the body's hands. */
+	bool bLauncherShown = false;
 
 	/** When the reload being shown began on this machine; negative for none. */
 	double ReloadStartTime = -1.0;
 
-	/** When the bolt last began to cycle after a shot; negative for none. */
+	/** When the bolt last began to cycle after a shot, or the launcher last fired; negative for none. */
 	double BoltCycleStartTime = -1.0;
 
 	/** Someone else's reload, as the local player hears it. */

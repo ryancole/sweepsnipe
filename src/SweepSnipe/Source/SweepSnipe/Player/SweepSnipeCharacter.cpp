@@ -24,6 +24,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Player/BodyAnimationComponent.h"
 #include "Player/BodyMeshComponent.h"
+#include "Player/LauncherAnimation.h"
 #include "Player/MeleeAnimation.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/SweepSnipeInput.h"
@@ -34,11 +35,14 @@
 #include "Player/ViewArmComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
+#include "Weapons/LauncherPickup.h"
 #include "Weapons/LensReflectionComponent.h"
 #include "Weapons/MeleeComponent.h"
+#include "Weapons/RocketLauncherComponent.h"
 #include "Weapons/ScopeDisplayComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
+#include "Weapons/WeaponSlotsComponent.h"
 
 namespace
 {
@@ -143,9 +147,15 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	ViewBolt->SetupAttachment(ViewRifle);
 	ViewMagazine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewMagazine"));
 	ViewMagazine->SetupAttachment(ViewRifle);
+	ViewLauncher = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewLauncher"));
+	ViewLauncher->SetupAttachment(Camera);
+	// Its origin is its grip too, but it rides higher, on the shoulder.
+	ViewLauncher->SetRelativeLocationAndRotation(FVector(68.f, 26.f, -39.f), FRotator(1.f, -3.f, 0.f));
+	ViewTubes = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewTubes"));
+	ViewTubes->SetupAttachment(ViewLauncher);
 	ViewGrenade = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewGrenade"));
 	ViewGrenade->SetupAttachment(Camera);
-	for (UStaticMeshComponent* Piece : { ViewRifle.Get(), ViewBolt.Get(), ViewMagazine.Get(), ViewGrenade.Get() })
+	for (UStaticMeshComponent* Piece : { ViewRifle.Get(), ViewBolt.Get(), ViewMagazine.Get(), ViewLauncher.Get(), ViewTubes.Get(), ViewGrenade.Get() })
 	{
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		Piece->SetOnlyOwnerSee(true);
@@ -170,10 +180,17 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	WorldBolt->SetupAttachment(WorldRifle);
 	WorldMagazine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldMagazine"));
 	WorldMagazine->SetupAttachment(WorldRifle);
+	WorldLauncher = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldLauncher"));
+	WorldLauncher->SetupAttachment(Body); // Moved to the hand in BeginPlay, held as the rifle is.
+	WorldLauncher->SetRelativeTransform(WorldRifle->GetRelativeTransform());
+	WorldLauncher->SetVisibility(false);
+	WorldTubes = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldTubes"));
+	WorldTubes->SetupAttachment(WorldLauncher);
+	WorldTubes->SetVisibility(false);
 	WorldGrenade = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldGrenade"));
 	WorldGrenade->SetupAttachment(Body); // Moved to the hand in BeginPlay.
 	WorldGrenade->SetVisibility(false);
-	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get(), WorldGrenade.Get() })
+	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get(), WorldLauncher.Get(), WorldTubes.Get(), WorldGrenade.Get() })
 	{
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 		Piece->bReceivesDecals = false;
@@ -186,6 +203,8 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	DamageSections = CreateDefaultSubobject<UDamageSectionsComponent>(TEXT("DamageSections"));
 	Vitals = CreateDefaultSubobject<UVitalsComponent>(TEXT("Vitals"));
 	Rifle = CreateDefaultSubobject<USniperRifleComponent>(TEXT("Rifle"));
+	Launcher = CreateDefaultSubobject<URocketLauncherComponent>(TEXT("Launcher"));
+	WeaponSlots = CreateDefaultSubobject<UWeaponSlotsComponent>(TEXT("WeaponSlots"));
 	Grenades = CreateDefaultSubobject<UGrenadeComponent>(TEXT("Grenades"));
 	Melee = CreateDefaultSubobject<UMeleeComponent>(TEXT("Melee"));
 	BodyAnimation = CreateDefaultSubobject<UBodyAnimationComponent>(TEXT("BodyAnimation"));
@@ -210,16 +229,24 @@ void ASweepSnipeCharacter::BeginPlay()
 		ViewRifle->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleFrameMesh.TryLoad()));
 		ViewBolt->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleBoltMesh.TryLoad()));
 		ViewMagazine->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleMagazineMesh.TryLoad()));
+		UStaticMesh* LauncherFrame = Cast<UStaticMesh>(Settings.LauncherFrameMesh.TryLoad());
+		UStaticMesh* LauncherTubes = Cast<UStaticMesh>(Settings.LauncherTubesMesh.TryLoad());
+		ViewLauncher->SetStaticMesh(LauncherFrame);
+		ViewTubes->SetStaticMesh(LauncherTubes);
+		WorldLauncher->SetStaticMesh(LauncherFrame);
+		WorldTubes->SetStaticMesh(LauncherTubes);
 		SetupHeldGrenade(*ViewGrenade);
 		SetupHeldGrenade(*WorldGrenade);
 		CasingAsset = Settings.CasingMesh.TryLoad();
 	}
 
 	ViewRifleRest = ViewRifle->GetRelativeTransform();
+	ViewLauncherRest = ViewLauncher->GetRelativeTransform();
 	ScopeDisplay->Setup(ViewRifle, Camera);
 	LensReflection->Setup(ViewRifle, Camera);
 
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
+	WorldLauncher->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
 	WorldGrenade->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, ThrowingHandBone);
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
 	OwnerBody->SetLeader(BodyMesh);
@@ -240,8 +267,12 @@ void ASweepSnipeCharacter::BeginPlay()
 	BodyAnimation->AddMesh(OwnerBody);
 	DamageSections->SetSourceMesh(GetMesh());
 
-	Rifle->OnReloadStarted.AddUObject(this, &ASweepSnipeCharacter::StartReload);
-	Rifle->OnReloadInterrupted.AddUObject(this, &ASweepSnipeCharacter::StopReload);
+	for (UGunComponent* Gun : TArray<UGunComponent*>{ Rifle, Launcher })
+	{
+		Gun->OnReloadStarted.AddUObject(this, &ASweepSnipeCharacter::StartReload);
+		Gun->OnReloadInterrupted.AddUObject(this, &ASweepSnipeCharacter::StopReload);
+	}
+	Launcher->OnShotShown.AddUObject(this, &ASweepSnipeCharacter::ShowLauncherShot);
 	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::CycleBolt);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
 }
@@ -286,6 +317,7 @@ void ASweepSnipeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Input->BindAction(Config->Fire, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnFire);
 	Input->BindAction(Config->Zoom, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnZoom);
 	Input->BindAction(Config->Reload, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnReload);
+	Input->BindAction(Config->SwitchWeapon, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnSwitchWeapon);
 	Input->BindAction(Config->Grenade, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnGrenade);
 	Input->BindAction(Config->Melee, ETriggerEvent::Started, this, &ASweepSnipeCharacter::OnMelee);
 }
@@ -306,9 +338,9 @@ void ASweepSnipeCharacter::OnLook(const FInputActionValue& Value)
 	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	float Sensitivity = GMouseSensitivityOverride > 0.f ? GMouseSensitivityOverride : Settings.MouseSensitivity;
-	if (Settings.bScaleSensitivityWithZoom && Rifle)
+	if (Settings.bScaleSensitivityWithZoom)
 	{
-		Sensitivity /= Rifle->GetMagnification();
+		Sensitivity /= GetHeldGun()->GetMagnification();
 	}
 	const FVector2D Axis = Value.Get<FVector2D>();
 	AddControllerYawInput(Axis.X * Sensitivity);
@@ -319,11 +351,17 @@ void ASweepSnipeCharacter::OnJumpStarted() { Jump(); }
 void ASweepSnipeCharacter::OnJumpCompleted() { StopJumping(); }
 void ASweepSnipeCharacter::OnCrouchStarted() { Crouch(); }
 void ASweepSnipeCharacter::OnCrouchCompleted() { UnCrouch(); }
-void ASweepSnipeCharacter::OnFire() { if (!Vitals->IsDead()) { Rifle->PressTrigger(); } }
-void ASweepSnipeCharacter::OnZoom() { if (!Vitals->IsDead()) { Rifle->CycleZoom(); } }
-void ASweepSnipeCharacter::OnReload() { if (!Vitals->IsDead()) { Rifle->RequestReload(); } }
+void ASweepSnipeCharacter::OnFire() { if (!Vitals->IsDead()) { GetHeldGun()->PressTrigger(); } }
+void ASweepSnipeCharacter::OnZoom() { if (!Vitals->IsDead()) { GetHeldGun()->CycleZoom(); } }
+void ASweepSnipeCharacter::OnReload() { if (!Vitals->IsDead()) { GetHeldGun()->RequestReload(); } }
 void ASweepSnipeCharacter::OnGrenade() { Grenades->PressThrow(); }
 void ASweepSnipeCharacter::OnMelee() { Melee->PressMelee(); }
+void ASweepSnipeCharacter::OnSwitchWeapon() { WeaponSlots->PressSwitch(); }
+
+UGunComponent* ASweepSnipeCharacter::GetHeldGun() const
+{
+	return WeaponSlots->GetHeld() == EHeldWeapon::Launcher ? static_cast<UGunComponent*>(Launcher) : Rifle;
+}
 
 void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 {
@@ -331,6 +369,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
 	UpdateDuck(DeltaSeconds);
+	UpdateShownGun();
 	if (SweepSnipe::IsLocalHuman(this))
 	{
 		UpdateCamera(DeltaSeconds);
@@ -414,10 +453,13 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 
 	// Dying drops you out of the scope.
 	const bool bDead = Vitals->IsDead();
-	const float TargetFov = bDead ? USweepSnipeSettings::Get().BaseFieldOfView : Rifle->GetFieldOfView();
+	const float TargetFov = bDead ? USweepSnipeSettings::Get().BaseFieldOfView : GetHeldGun()->GetFieldOfView();
 	const float Blend = ZoomBlendSeconds > 0.f ? FMath::Clamp(DeltaSeconds / ZoomBlendSeconds, 0.f, 1.f) : 1.f;
 	Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView, TargetFov, Blend));
-	ViewRifle->SetVisibility(!bDead && !Rifle->IsScoped(), true);
+	// The arms are on whichever is shown.
+	const bool bShown = !bDead && !GetHeldGun()->IsScoped();
+	ViewRifle->SetVisibility(bShown && !bLauncherShown, true);
+	ViewLauncher->SetVisibility(bShown && bLauncherShown, true);
 }
 
 void ASweepSnipeCharacter::UpdateBody(float DeltaSeconds)
@@ -445,7 +487,7 @@ void ASweepSnipeCharacter::StartReload()
 	ReloadStartTime = GetWorld()->GetTimeSeconds();
 	if (!SweepSnipe::IsLocalHuman(this)) // The owner hears theirs 2D.
 	{
-		ReloadAudio = ShotAudio::PlayAttached(USweepSnipeSettings::Get().ReloadSound, WorldRifle);
+		ReloadAudio = ShotAudio::PlayAttached(GetHeldGun()->GetStats().ReloadSound, bLauncherShown ? WorldLauncher : WorldRifle);
 	}
 }
 
@@ -464,13 +506,39 @@ void ASweepSnipeCharacter::CycleBolt()
 	EjectCasing();
 }
 
+void ASweepSnipeCharacter::ShowLauncherShot()
+{
+	BoltCycleStartTime = GetWorld()->GetTimeSeconds();
+}
+
+void ASweepSnipeCharacter::UpdateShownGun()
+{
+	const bool bShowLauncher = WeaponSlots->GetShown() == EHeldWeapon::Launcher;
+	if (bShowLauncher != bLauncherShown)
+	{
+		bLauncherShown = bShowLauncher;
+		BoltCycleStartTime = -1.0;
+		SplitWorldRifle(false);
+		// Both are held alike, so the arms only have to move from one to the other.
+		ViewArms->AttachToComponent(bLauncherShown ? ViewLauncher : ViewRifle, FAttachmentTransformRules::KeepRelativeTransform);
+		BodyMesh->SetHeldGun(bLauncherShown ? WorldLauncher : WorldRifle, bLauncherShown ? LauncherHoldOffset : FVector::ZeroVector);
+	}
+	const bool bDead = Vitals->IsDead();
+	WorldRifle->SetVisibility(!bDead && !bLauncherShown, true);
+	WorldLauncher->SetVisibility(!bDead && bLauncherShown, true);
+
+	// On the server too: the damage sections follow the arms.
+	const SweepSnipe::LauncherAnimation::FSwitchPose Switch = SweepSnipe::LauncherAnimation::EvaluateSwitch(WeaponSlots->GetSwitchFraction());
+	BodyMesh->SetSwitch(Switch.Offset, Switch.Turn);
+}
+
 void ASweepSnipeCharacter::UpdateRifle()
 {
 	using namespace SweepSnipe;
 	float Fraction = 0.f;
 	if (ReloadStartTime >= 0.0)
 	{
-		const float Seconds = USweepSnipeSettings::Get().ReloadSeconds;
+		const float Seconds = GetHeldGun()->GetStats().ReloadSeconds;
 		Fraction = Seconds > 0.f ? float(GetWorld()->GetTimeSeconds() - ReloadStartTime) / Seconds : 1.f;
 		if (Fraction >= 1.f || Vitals->IsDead())
 		{
@@ -478,7 +546,7 @@ void ASweepSnipeCharacter::UpdateRifle()
 			Fraction = 0.f;
 		}
 	}
-	ReloadAnimation::FPose Pose = ReloadAnimation::Evaluate(Fraction);
+	ReloadAnimation::FPose Pose = bLauncherShown ? LauncherAnimation::EvaluateReload(Fraction) : ReloadAnimation::Evaluate(Fraction);
 	const bool bReloading = ReloadStartTime >= 0.0;
 	if (bReloading)
 	{
@@ -493,18 +561,25 @@ void ASweepSnipeCharacter::UpdateRifle()
 	if (BoltCycleStartTime >= 0.0)
 	{
 		const float Seconds = float(GetWorld()->GetTimeSeconds() - BoltCycleStartTime);
-		if (Seconds < ReloadAnimation::ShotCycleSeconds && !Vitals->IsDead())
+		if (Seconds < (bLauncherShown ? LauncherAnimation::ShotSeconds : ReloadAnimation::ShotCycleSeconds) && !Vitals->IsDead())
 		{
-			Pose = ReloadAnimation::EvaluateShotCycle(Seconds);
+			Pose = bLauncherShown ? LauncherAnimation::EvaluateShot(Seconds) : ReloadAnimation::EvaluateShotCycle(Seconds);
 		}
 		else
 		{
 			BoltCycleStartTime = -1.0;
 		}
 	}
-	SplitWorldRifle(bReloading || BoltCycleStartTime >= 0.0);
-	WorldBolt->SetRelativeTransform(Pose.Bolt);
-	WorldMagazine->SetRelativeTransform(Pose.Magazine);
+	if (bLauncherShown)
+	{
+		WorldTubes->SetRelativeTransform(Pose.Magazine);
+	}
+	else
+	{
+		SplitWorldRifle(bReloading || BoltCycleStartTime >= 0.0);
+		WorldBolt->SetRelativeTransform(Pose.Bolt);
+		WorldMagazine->SetRelativeTransform(Pose.Magazine);
+	}
 	if (SweepSnipe::IsLocalHuman(this))
 	{
 		UpdateViewRifle(Pose);
@@ -557,11 +632,22 @@ void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FP
 
 	const MeleeAnimation::FPose Swing = MeleeAnimation::Evaluate(Vitals->IsDead() ? 0.f : Melee->GetSwingTime(), Settings.MeleeHitSeconds, Settings.MeleeSeconds);
 
-	const FTransform InView((Throw.RifleTurn.Quaternion() * Swing.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * ViewRifleRest.GetRotation()).GetNormalized(),
-		ViewRifleRest.GetLocation() + Throw.RifleOffset + Swing.RifleOffset + Pose.RifleOffset, ViewRifleRest.GetScale3D());
-	ViewRifle->SetRelativeTransform(InView);
-	ViewBolt->SetRelativeTransform(Pose.Bolt);
-	ViewMagazine->SetRelativeTransform(Pose.Magazine);
+	const LauncherAnimation::FSwitchPose Switch = LauncherAnimation::EvaluateSwitch(Vitals->IsDead() ? 1.f : WeaponSlots->GetSwitchFraction());
+
+	const FTransform& Rest = bLauncherShown ? ViewLauncherRest : ViewRifleRest;
+	const FTransform InView((Switch.Turn.Quaternion() * Throw.RifleTurn.Quaternion() * Swing.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * Rest.GetRotation()).GetNormalized(),
+		Rest.GetLocation() + Switch.Offset + Throw.RifleOffset + Swing.RifleOffset + Pose.RifleOffset, Rest.GetScale3D());
+	if (bLauncherShown)
+	{
+		ViewLauncher->SetRelativeTransform(InView);
+		ViewTubes->SetRelativeTransform(Pose.Magazine);
+	}
+	else
+	{
+		ViewRifle->SetRelativeTransform(InView);
+		ViewBolt->SetRelativeTransform(Pose.Bolt);
+		ViewMagazine->SetRelativeTransform(Pose.Magazine);
+	}
 
 	// There's no reloading during a throw, so the left hand does one or the other. The arms hang from the rifle.
 	ReloadAnimation::FHand LeftHand = Pose.LeftHand;
@@ -613,9 +699,14 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	{
 		SplitWorldRifle(false); // It drops whole.
 		StopReload();
+		if (HasAuthority() && Launcher->IsCarried())
+		{
+			ALauncherPickup::Drop(*GetWorld(), GetActorLocation(), GetActorRotation().Yaw, Launcher->GetRockets());
+			Launcher->Lose();
+		}
 		// The ragdoll takes over from the body, which hides until the respawn.
 		const FDeathBlow& Blow = Vitals->GetDeathBlow();
-		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);
+		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), bLauncherShown ? nullptr : WorldRifle, GetVelocity(), Blow); // A launcher drops as a pickup.
 		if (SweepSnipe::IsLocalHuman(this))
 		{
 			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.Killer != this ? Blow.Killer.Get() : nullptr);
@@ -623,7 +714,8 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	}
 	GetMesh()->SetVisibility(!bDead, true);
 	OwnerBody->SetVisibility(!bDead, true);
-	ViewRifle->SetVisibility(!bDead, true);
+	ViewRifle->SetVisibility(!bDead && !bLauncherShown, true);
+	ViewLauncher->SetVisibility(!bDead && bLauncherShown, true);
 	GetCharacterMovement()->SetMovementMode(bDead ? MOVE_None : MOVE_Walking);
 	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	CorpsePusher->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::PhysicsOnly);

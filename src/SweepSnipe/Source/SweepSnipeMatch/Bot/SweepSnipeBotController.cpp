@@ -2,6 +2,7 @@
 
 #include "Bot/SweepSnipeBotController.h"
 #include "Bot/BotNavigationSubsystem.h"
+#include "Combat/RocketMath.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -14,9 +15,13 @@
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/GrenadePickup.h"
+#include "Weapons/LauncherPickup.h"
 #include "Weapons/MeleeComponent.h"
+#include "Weapons/Rocket.h"
+#include "Weapons/RocketLauncherComponent.h"
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
+#include "Weapons/WeaponSlotsComponent.h"
 
 using namespace SweepSnipe;
 
@@ -48,6 +53,19 @@ namespace
 	constexpr double ThrowTurnSeconds = 0.35;
 	constexpr double ThrowInterval = 5.0;
 
+	/** Far enough not to be caught in its own rocket's explosion, and near enough that it can't be dodged for long. */
+	constexpr float MinRocketCm = 750.f;
+	constexpr float MaxRocketCm = 4500.f;
+	/** Once the launcher is out, it stays out for someone this much nearer or further than that. */
+	constexpr float RocketSlackCm = 150.f;
+	/** The view has to settle this near the aim to fire one. */
+	constexpr float RocketAimDegrees = 2.5f;
+	/** A rocket that will pass this near, and within this time, is worth dodging. */
+	constexpr double DodgeMissCm = 450.0;
+	constexpr double DodgeSeconds = 1.2;
+	/** It goes further out of its way for a launcher than for a grenade. */
+	constexpr float FetchLauncherDistanceCm = 7000.f;
+
 	/** The aim is near enough to press the melee key. */
 	constexpr float MeleeAimDegrees = 8.f;
 	/** This close it goes for a melee instead of backing off. */
@@ -77,6 +95,12 @@ namespace
 	constexpr float JumpAfterSeconds = 0.95f;
 	constexpr float GiveUpAfterSeconds = 2.2f;
 
+	/** With either gun. */
+	double LastShotOf(const ASweepSnipeCharacter& Player)
+	{
+		return FMath::Max(Player.GetRifle()->GetLastServerFireTime(), Player.GetLauncher()->GetLastServerFireTime());
+	}
+
 	/** Bell-shaped, mostly within Size either way and never past three times that. */
 	float BellRandom(FRandomStream& Random, float Size)
 	{
@@ -93,6 +117,7 @@ const TCHAR* ASweepSnipeBotController::ErrandName(EErrand Errand)
 	case EErrand::Investigate: return TEXT("investigate");
 	case EErrand::TakeCover: return TEXT("take cover");
 	case EErrand::FetchGrenade: return TEXT("fetch a grenade");
+	case EErrand::FetchLauncher: return TEXT("fetch the launcher");
 	default: return TEXT("nothing");
 	}
 }
@@ -186,7 +211,7 @@ void ASweepSnipeBotController::UpdateContacts()
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector Eye = Me->GetPawnViewLocation();
 	const FVector Looking = GetControlRotation().Vector();
-	const double MinDot = FMath::Cos(FMath::DegreesToRadians(0.5 * Me->GetRifle()->GetFieldOfView()));
+	const double MinDot = FMath::Cos(FMath::DegreesToRadians(0.5 * Me->GetHeldGun()->GetFieldOfView()));
 
 	Contacts.RemoveAll([](const FContact& Contact) { return !Contact.Who.IsValid() || Contact.Who->GetVitals()->IsDead(); });
 	for (TActorIterator<ASweepSnipeCharacter> It(GetWorld()); It; ++It)
@@ -201,7 +226,7 @@ void ASweepSnipeBotController::UpdateContacts()
 		{
 			Contact = &Contacts.AddDefaulted_GetRef();
 			Contact->Who = Other;
-			Contact->LastShotHeard = Other->GetRifle()->GetLastServerFireTime(); // Before it was listening.
+			Contact->LastShotHeard = LastShotOf(*Other); // Before it was listening.
 		}
 
 		const FVector Head = Other->GetHeadCenter();
@@ -241,7 +266,7 @@ void ASweepSnipeBotController::UpdateContacts()
 			Contact->Time = Now;
 		}
 
-		const double Shot = Other->GetRifle()->GetLastServerFireTime();
+		const double Shot = LastShotOf(*Other);
 		if (Shot > Contact->LastShotHeard)
 		{
 			Contact->LastShotHeard = Shot;
@@ -330,6 +355,18 @@ void ASweepSnipeBotController::UpdateControlRotation(float DeltaSeconds, bool bU
 			UE_LOG(LogSweepSnipeBot, Verbose, TEXT("%s swings at %s"), *GetNameSafe(PlayerState), *GetNameSafe(Target->Who.Get()));
 		}
 	}
+	else if (Target && Target->bSeen && Me->GetWeaponSlots()->GetHeld() == EHeldWeapon::Launcher)
+	{
+		// No sweep: a rocket goes where the reticle is, and only has to land near them.
+		NewGoal = Bots::OffsetAim((RocketAimPoint(*Target) - Eye).GetSafeNormal(), float(AimError.X), float(AimError.Y));
+		if (Now >= SteadyTime && Me->GetLauncher()->IsReadyToFire() && Bots::AngleBetween(From, NewGoal) < RocketAimDegrees
+			&& FVector::Dist(Eye, Target->Location) >= MinRocketCm - RocketSlackCm)
+		{
+			Me->GetLauncher()->PressTrigger();
+			UE_LOG(LogSweepSnipeBot, Verbose, TEXT("%s fires a rocket at %s, %.0f m"), *GetNameSafe(PlayerState), *GetNameSafe(Target->Who.Get()), FVector::Dist(Eye, Target->Location) / 100.0);
+			StartAiming(0.0);
+		}
+	}
 	else if (Target && Target->bSeen)
 	{
 		const float Magnification = Me->GetRifle()->GetMagnification();
@@ -406,7 +443,7 @@ void ASweepSnipeBotController::UpdateWeapon(const FContact* Target)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	ASweepSnipeCharacter* Me = GetLivingCharacter();
-	USniperRifleComponent* Rifle = Me->GetRifle();
+	UGunComponent* Gun = Me->GetHeldGun();
 	UGrenadeComponent* Grenades = Me->GetGrenades();
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bSeen = Target && Target->bSeen;
@@ -449,16 +486,29 @@ void ASweepSnipeBotController::UpdateWeapon(const FContact* Target)
 		return;
 	}
 	MeleeRangeSince = -1.0;
-	if (Sweep || Rifle->IsReloading() || Me->GetMelee()->IsAttacking())
+	if (Sweep || Me->GetMelee()->IsAttacking() || Me->GetWeaponSlots()->IsSwitching())
+	{
+		return;
+	}
+
+	// A reload is given up only for a fight the other gun is better in.
+	const bool bLauncherHeld = Me->GetWeaponSlots()->GetHeld() == EHeldWeapon::Launcher;
+	if (WantsLauncher(Target) != bLauncherHeld && (bSeen || !Gun->IsReloading()))
+	{
+		Me->GetWeaponSlots()->PressSwitch();
+		StartAiming(Settings.WeaponSwitchSeconds);
+		return;
+	}
+	if (Gun->IsReloading())
 	{
 		return;
 	}
 
 	// Reload when it has to, or gets the chance.
-	const int32 Rounds = Rifle->GetMagazineAmmo();
-	if (Rifle->GetReserveAmmo() > 0 && (Rounds == 0 || (Rounds <= Settings.MagazineSize / 2 && !bSeen)))
+	const int32 Rounds = Gun->GetMagazineAmmo();
+	if (Gun->GetReserveAmmo() > 0 && (Rounds == 0 || (Rounds <= Gun->GetStats().MagazineSize / 2 && !bSeen)))
 	{
-		Rifle->RequestReload();
+		Gun->RequestReload();
 		return;
 	}
 
@@ -472,18 +522,59 @@ void ASweepSnipeBotController::UpdateWeapon(const FContact* Target)
 	}
 
 	int32 Zoom = 0;
-	if (bSeen)
+	if (bSeen && !bLauncherHeld) // Whose range is too short to need it.
 	{
 		const FVector Eye = Me->GetPawnViewLocation();
 		const FRotator Toward = (Target->Location - Eye).Rotation();
-		const bool bFacing = Rifle->IsScoped() || Bots::AngleBetween(GetControlRotation(), Toward) < MaxScopedTurnDegrees;
+		const bool bFacing = Gun->IsScoped() || Bots::AngleBetween(GetControlRotation(), Toward) < MaxScopedTurnDegrees;
 		Zoom = bFacing ? Bots::ZoomFor(float(FVector::Dist(Eye, Target->Location)), Settings.ZoomLevels.Num()) : 0;
 	}
-	if (Zoom != Rifle->GetZoomIndex() && Now >= NextZoomTime)
+	if (Zoom != Gun->GetZoomIndex() && Now >= NextZoomTime)
 	{
 		NextZoomTime = Now + ZoomKeyInterval;
-		Rifle->CycleZoom();
+		Gun->CycleZoom();
 	}
+}
+
+bool ASweepSnipeBotController::WantsLauncher(const FContact* Target) const
+{
+	const ASweepSnipeCharacter* Me = GetLivingCharacter();
+	if (!Me->GetLauncher()->IsCarried() || Me->GetLauncher()->GetRockets() == 0)
+	{
+		return false;
+	}
+	const bool bHeld = Me->GetWeaponSlots()->GetHeld() == EHeldWeapon::Launcher;
+	if (!Target)
+	{
+		return bHeld;
+	}
+	// Someone just out of sight, too: they're likely to come round a corner.
+	const float Distance = float(FVector::Dist(Me->GetPawnViewLocation(), Target->Location));
+	const float Slack = bHeld ? RocketSlackCm : 0.f;
+	return Distance >= MinRocketCm - Slack && Distance <= MaxRocketCm + Slack;
+}
+
+FVector ASweepSnipeBotController::RocketAimPoint(const FContact& Target) const
+{
+	// Where they'll be once it gets there, going by how they seem to move.
+	const Rockets::FRocketParams Params = Rockets::FRocketParams::FromSettings(USweepSnipeSettings::Get());
+	const double Now = GetWorld()->GetTimeSeconds();
+	const FVector Eye = GetLivingCharacter()->GetPawnViewLocation();
+	const double Height = bTrackingHead ? Target.Who->GetHeadCenter().Z - Target.Who->GetActorLocation().Z : 0.0;
+	const FVector Middle = Track.Predict(Now, Skill.TrackingLagSeconds) - FVector(0.0, 0.0, Height);
+	const FVector Velocity = (Track.Predict(Now + 0.1, Skill.TrackingLagSeconds + 0.1f) - Track.Predict(Now, Skill.TrackingLagSeconds)) / 0.1;
+	FVector There = Middle;
+	double Seconds = 0.0;
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		Seconds = Rockets::FlightSeconds(float(FVector::Dist(Eye, There)), Params);
+		There = Middle + FVector(Velocity.X, Velocity.Y, 0.0) * Seconds;
+	}
+	There.Z += 0.5 * Params.Gravity * Seconds * Seconds;
+
+	// The ground by them catches a near miss, unless it's hidden.
+	const FVector Feet = There - FVector(0.0, 0.0, Target.Who->GetSimpleCollisionHalfHeight() - 15.0);
+	return HasClearView(Eye, Feet, Target.Who.Get()) ? Feet : There;
 }
 
 bool ASweepSnipeBotController::ThrowGrenadeAt(const FContact& Target)
@@ -518,7 +609,7 @@ void ASweepSnipeBotController::UpdateMovement(const FContact* Target, float Delt
 
 	FVector Direction;
 	bool bCrouch = false;
-	if (FleeGrenade(Direction))
+	if (DodgeRocket(Direction) || FleeGrenade(Direction))
 	{
 		Errand = EErrand::None;
 	}
@@ -586,6 +677,37 @@ bool ASweepSnipeBotController::FleeGrenade(FVector& OutDirection) const
 	return false;
 }
 
+bool ASweepSnipeBotController::DodgeRocket(FVector& OutDirection) const
+{
+	const ASweepSnipeCharacter* Me = GetLivingCharacter();
+	const FVector Middle = Me->GetActorLocation();
+	const FVector Eye = Me->GetPawnViewLocation();
+	const double MinDot = FMath::Cos(FMath::DegreesToRadians(0.5 * Me->GetHeldGun()->GetFieldOfView()));
+	for (TActorIterator<ARocket> It(GetWorld()); It; ++It)
+	{
+		const FVector Toward = Middle - It->GetSimPosition();
+		const FVector Flight = It->GetSimVelocity().GetSafeNormal();
+		const double Ahead = FVector::DotProduct(Toward, Flight);
+		const FVector Miss = Toward - Flight * Ahead;
+		if (It->HasExploded() || It->GetInstigator() == Me || Ahead <= 0.0 || Ahead > It->GetSimVelocity().Size() * DodgeSeconds || Miss.Size() > DodgeMissCm
+			|| FVector::DotProduct((It->GetSimPosition() - Eye).GetSafeNormal(), GetControlRotation().Vector()) < MinDot || !HasClearView(Eye, It->GetSimPosition(), nullptr))
+		{
+			continue;
+		}
+		// To whichever side of its path it's already on.
+		const FVector Side = Miss.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::CrossProduct(FVector::UpVector, Flight).GetSafeNormal2D());
+		for (const double Sign : { 1.0, -1.0 })
+		{
+			OutDirection = Side * Sign;
+			if (GetNavigation()->CanWalkStraight(GetFeet(), GetFeet() + OutDirection * 2.f * StepCm))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 FVector ASweepSnipeBotController::Strafe(const FContact& Target)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -603,7 +725,8 @@ FVector ASweepSnipeBotController::Strafe(const FContact& Target)
 		}
 	}
 	const float Distance = float(FVector::Dist2D(Target.Location, Here));
-	const FVector Along = Toward * (Distance > FarCm ? 0.7 : Distance < ChargeCm ? 1.5 : Distance < NearCm ? -0.7 : 0.0);
+	const bool bLauncherHeld = GetLivingCharacter()->GetWeaponSlots()->GetHeld() == EHeldWeapon::Launcher;
+	const FVector Along = Toward * (Distance > (bLauncherHeld ? 0.6f * MaxRocketCm : FarCm) ? 0.7 : Distance < ChargeCm ? 1.5 : Distance < NearCm ? -0.7 : 0.0);
 	for (int32 Try = 0; Try < 2; ++Try)
 	{
 		for (const FVector& Direction : { (Right * StrafeSide + Along).GetSafeNormal(), Right * StrafeSide })
@@ -656,28 +779,31 @@ void ASweepSnipeBotController::ChooseErrand(const FContact* Target)
 		}
 		return;
 	}
-	if (Errand == EErrand::Patrol || Errand == EErrand::FetchGrenade)
+	if (Errand == EErrand::Patrol || Errand == EErrand::FetchGrenade || Errand == EErrand::FetchLauncher)
 	{
 		return;
 	}
 
-	if (Me->GetGrenades()->HasRoom())
+	// A launcher first, if it has none, then a grenade.
+	const auto Fetch = [this, Me](UClass* Class, float Range, EErrand FetchErrand)
 	{
-		const AGrenadePickup* Nearest = nullptr;
-		double NearestSquared = FMath::Square(FetchDistanceCm);
-		for (TActorIterator<AGrenadePickup> It(GetWorld()); It; ++It)
+		const AItemPickup* Nearest = nullptr;
+		double NearestSquared = FMath::Square(Range);
+		for (TActorIterator<AItemPickup> It(GetWorld(), Class); It; ++It)
 		{
 			const double DistanceSquared = FVector::DistSquared(It->GetActorLocation(), Me->GetActorLocation());
-			if (It->IsAvailable() && DistanceSquared < NearestSquared)
+			if (It->IsAvailable() && It->CanTake(*Me) && DistanceSquared < NearestSquared)
 			{
 				Nearest = *It;
 				NearestSquared = DistanceSquared;
 			}
 		}
-		if (Nearest && StartErrand(EErrand::FetchGrenade, Nearest->GetActorLocation()))
-		{
-			return;
-		}
+		return Nearest && StartErrand(FetchErrand, Nearest->GetActorLocation());
+	};
+	if ((!Me->GetLauncher()->IsCarried() && Fetch(ALauncherPickup::StaticClass(), FetchLauncherDistanceCm, EErrand::FetchLauncher))
+		|| Fetch(AGrenadePickup::StaticClass(), FetchDistanceCm, EErrand::FetchGrenade))
+	{
+		return;
 	}
 
 	// Opponents come from where players start, so look around one of the starts that isn't here.

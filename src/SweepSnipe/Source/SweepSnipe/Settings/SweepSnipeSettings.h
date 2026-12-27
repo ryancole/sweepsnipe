@@ -166,6 +166,106 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Rifle|Handling", meta = (Units = "deg"))
 	float RecoilDegrees = 0.5f;
 
+	// ---- Changing weapons ----
+
+	/** Hands busy from pressing the key: the old gun goes down, then the new one comes up. */
+	UPROPERTY(Config, EditAnywhere, Category = "Weapons", meta = (ClampMin = "0.01", Units = "s"))
+	float WeaponSwitchSeconds = 0.6f;
+
+	// ---- Rocket launcher ----
+	// A power weapon picked up on the map. Fire interval, speeds, range, damage and zoom are the Halo 3 figures in the brief
+	// (second-hand, not checked); the rest are initial values, to tune by play.
+
+	/** Tubes in the launcher, replaced together. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "1"))
+	int32 LauncherMagazineSize = 2;
+
+	/** The most rockets carried besides those in the launcher. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0"))
+	int32 LauncherMaxReserve = 6;
+
+	/** In a launcher found on the map, those in its tubes included. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "1"))
+	int32 LauncherPickupRockets = 4;
+
+	/** 1.25 shots a second. The second tube turns into place in this time. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0", Units = "s"))
+	float LauncherFireIntervalSeconds = 0.8f;
+
+	/** No firing or zooming for this long. The animation stretches to fit; its sound is made for 3.5 s. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0", Units = "s"))
+	float LauncherReloadSeconds = 3.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling")
+	TArray<float> LauncherZoomLevels;
+
+	/** Pitch kick applied to the view after each shot. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (Units = "deg"))
+	float LauncherRecoilDegrees = 1.5f;
+
+	/** Before a launcher taken from the map comes back. It also does for a duel's next match. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0", Units = "s"))
+	float LauncherRespawnSeconds = 120.f;
+
+	/** How long one dropped by a dead player stays. 0 drops none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0", Units = "s"))
+	float LauncherDroppedSeconds = 30.f;
+
+	/** Speed as it leaves, in wu per second: 7 wu is 21 m. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0.1"))
+	float RocketStartSpeedWU = 7.f;
+
+	/** Speed it works up to: 16 wu is 49 m. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0.1"))
+	float RocketTopSpeedWU = 16.f;
+
+	/** Speed gained per second. The default gets there in 1 s, 35 m out. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0"))
+	float RocketAccelerationWU = 9.f;
+
+	/** It explodes after going this far. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "1"))
+	float RocketMaxRangeWU = 175.f;
+
+	/** Downward acceleration in flight (cm/s^2): a tenth of the world's, so it drops 3 m over the first 100. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0"))
+	float RocketGravity = 98.f;
+
+	/** Its size when it meets the world or a player. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0.5", Units = "cm"))
+	float RocketRadiusCm = 5.f;
+
+	/** Its size to a bullet, which sets it off. More generous, since it's a small, moving target. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0", Units = "cm"))
+	float RocketHitRadiusCm = 15.f;
+
+	/** Speed that another explosion right beside a rocket knocks it away with. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0", Units = "cm/s"))
+	float RocketKnockSpeed = 2500.f;
+
+	/** The explosion's edge: 1.7 wu is 5.2 m. With the damage below it kills a full player within 4 m. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Explosion", meta = (ClampMin = "0"))
+	float RocketBlastRadiusWU = 1.7f;
+
+	/** Damage in the middle, falling linearly... */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Explosion", meta = (ClampMin = "0"))
+	float RocketMaxDamage = 240.f;
+
+	/** ...to this at the edge. Beyond it there's none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Explosion", meta = (ClampMin = "0"))
+	float RocketEdgeDamage = 80.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Explosion")
+	FLinearColor RocketExplosionColor = FLinearColor(1.f, 0.3f, 0.05f);
+
+	/** How long the explosion's smoke takes to clear. Shorter than a grenade's: it isn't cover. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Explosion", meta = (ClampMin = "0.1", Units = "s"))
+	float RocketSmokeSeconds = 1.f;
+
+	/** How long the trail behind a rocket hangs in the air. */
+	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Rocket", meta = (ClampMin = "0.1", Units = "s"))
+	float RocketTrailSeconds = 1.6f;
+
 	// ---- Sticky grenades ----
 	// They stick to players and dummies and bounce off everything else. Fuse and radii follow Halo 3's plasma grenade;
 	// throwing and bouncing are initial values, to tune by feel.
@@ -601,7 +701,26 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath GrenadeMesh;
 
-	/** What the grenade's wisps and explosion are drawn with. */
+	/**
+	 * The rocket launcher, dropped or lying on the map: forward is +X, up is +Z, the origin is the grip and the scale is real
+	 * (cm). Modelled by scripts/blender/create_launcher.py and imported by scripts/editor/create_launcher.py.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath LauncherMesh;
+
+	/** The same launcher in someone's hands, in the pieces that move, both with the launcher's origin: everything else, */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath LauncherFrameMesh;
+
+	/** and the pair of tubes. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath LauncherTubesMesh;
+
+	/** A rocket in flight: forward is +X, the origin is its middle. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath RocketMesh;
+
+	/** What the smoke and explosions of grenades and rockets are drawn with. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	FSoftObjectPath GrenadeSmokeMaterial;
 
@@ -809,6 +928,29 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath GrenadePickupSound;
 
+	/** One gun put away and the other brought up. Others hear it close by. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath WeaponSwitchSound;
+
+	/** A rocket leaving, and the next tube turning into place. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LauncherFireSound;
+
+	/** Others hear it too, as they do the rifle's. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LauncherReloadSound;
+
+	/** Taking a launcher, or rockets for one (taker only). */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LauncherPickupSound;
+
+	/** The motor; loops, and follows the rocket. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath RocketFlightSound;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath RocketExplosionSound;
+
 	/** The rifle swung in a melee attack. The attacker hears theirs 2D. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath MeleeSwingSound;
@@ -870,5 +1012,6 @@ public:
 	float HitscanRangeCm() const { return WuToCm(HitscanRangeWU); }
 	float ProjectileSpeedCm() const { return WuToCm(ProjectileSpeedWU); }
 	float MaxRangeCm() const { return WuToCm(MaxRangeWU); }
-	int32 FireIntervalTicks() const { return FMath::Max(1, FMath::CeilToInt(FireIntervalSeconds * SimTickRateHz - KINDA_SMALL_NUMBER)); }
+	/** Whole simulation ticks that take at least this long. */
+	int32 ToTicks(float Seconds) const { return FMath::Max(1, FMath::CeilToInt(Seconds * SimTickRateHz - KINDA_SMALL_NUMBER)); }
 };

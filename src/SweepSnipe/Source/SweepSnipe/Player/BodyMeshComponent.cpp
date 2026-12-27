@@ -74,6 +74,12 @@ void UBodyMeshComponent::SetRifle(UStaticMeshComponent* InRifle, FName InRifleHa
 	}
 }
 
+void UBodyMeshComponent::SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset)
+{
+	Rifle = Gun;
+	HoldOffset = InHoldOffset;
+}
+
 void UBodyMeshComponent::SetReload(const SweepSnipe::ReloadAnimation::FPose& InReload)
 {
 	Reload = InReload;
@@ -199,6 +205,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 	const FTransform StanceRifle = RifleInHand * Stance[RifleHand];
 	const FQuat Aim = PitchTurn(AimPitch);
 	FTransform NewRifle(Aim * StanceRifle.GetRotation(), Shoulders(Pose) + Aim.RotateVector(StanceRifle.GetLocation() - Shoulders(Stance)));
+	NewRifle = FTransform(HoldOffset) * NewRifle;
 	if (bReloading)
 	{
 		NewRifle = FTransform(Reload.RifleTurn * RifleMovement, Reload.RifleOffset * RifleMovement) * NewRifle;
@@ -207,6 +214,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 	// At rest these change nothing. A throw is never during a reload.
 	NewRifle = FTransform(Throw.RifleTurn * RifleMovement, Throw.RifleOffset * RifleMovement) * NewRifle;
 	NewRifle = FTransform(Melee.RifleTurn, Melee.RifleOffset) * NewRifle;
+	NewRifle = FTransform(SwitchTurn * RifleMovement, SwitchOffset * RifleMovement) * NewRifle;
 	// Along the aim, X forward and Y right, from between the shoulders.
 	const FTransform AimSpace(Aim * FRotator(0.f, 90.f, 0.f).Quaternion(), Shoulders(Pose));
 

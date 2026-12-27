@@ -1,7 +1,7 @@
 """Import the Drydock art and build its map (/Game/Maps/Drydock) in the Unreal Editor.
 
 Run inside the editor (Python), after scripts/blender/create_drydock.py has written etc/art/drydock. Re-running rebuilds
-everything; run place_grenade_pickups.py and place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights and two
+everything; run place_pickups.py and place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights and two
 player starts tagged Slot0 and Slot1, and its World Settings select ASweepSnipeDuelGameMode.
 
 - /Game/SweepSnipe/Maps/Drydock/SM_Drydock_*: the modules (Nanite). Each collides with its plain *_Collision version, for

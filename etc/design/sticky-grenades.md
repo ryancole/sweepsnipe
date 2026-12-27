@@ -32,7 +32,9 @@ The fuse and radii come from the brief for this feature (second-hand Halo 3 figu
 - **No rewinding.** Unlike a bullet, the grenade itself comes from the server, so the thrower sees it and its target equally late: what they see meet, meets.
 - `UGrenadeComponent` holds the count and throws. **The throw hides the latency:** the thrower's screen starts it at once, and the server takes the round trip out of the 0.25 s before release, so the grenade appears on time up to that much ping. The server launches it from its own view of the thrower, so clients send no positions.
 
-`AGrenadePickup` is the pickup. `scripts/editor/place_grenade_pickups.py` places them on the maps: fair to both ends in the duel maps, some near cover on each side and some contested in the middle. Its positions are initial values, to tune by play.
+- **It knocks rockets off course,** as [another rocket](rocket-launcher.md) does.
+
+`AGrenadePickup` is the pickup. `scripts/editor/place_pickups.py` places them on the maps: fair to both ends in the duel maps, some near cover on each side and some contested in the middle. Its positions are initial values, to tune by play.
 
 ## Look and sound
 

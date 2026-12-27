@@ -99,10 +99,13 @@ def color(material, name, default, x, y):
 
 def rifle_material(mask, normal):
     material, path = fresh_material("M_Rifle")
-    masks = lib.create_material_expression(material, unreal.MaterialExpressionTextureSample, -1000, 0)
+    # Parameters, so the launcher (create_launcher.py) can have instances with textures of its own.
+    masks = lib.create_material_expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1000, 0)
+    masks.set_editor_property("parameter_name", "Mask")
     masks.set_editor_property("texture", mask)
     masks.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
-    grain_normal = lib.create_material_expression(material, unreal.MaterialExpressionTextureSample, -1000, 700)
+    grain_normal = lib.create_material_expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1000, 700)
+    grain_normal.set_editor_property("parameter_name", "Grain")
     grain_normal.set_editor_property("texture", normal)
     grain_normal.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     inputs = {

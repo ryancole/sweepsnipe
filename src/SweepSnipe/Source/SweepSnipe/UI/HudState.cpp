@@ -15,7 +15,9 @@
 #include "UI/HudStyle.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/MeleeComponent.h"
+#include "Weapons/RocketLauncherComponent.h"
 #include "Weapons/SniperRifleComponent.h"
+#include "Weapons/WeaponSlotsComponent.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeHud"
 
@@ -91,13 +93,19 @@ void FHudState::Update(const APlayerController& PC)
 	}
 	if (bHasCharacter)
 	{
-		// Dead too: a grenade can still hit after its thrower has died.
+		// Dead too: a grenade or a rocket can still hit after whoever sent it has died.
 		const USniperRifleComponent& Rifle = *Character->GetRifle();
 		const UGrenadeComponent& Grenades = *Character->GetGrenades();
 		const bool bGrenade = Grenades.GetLastHitConfirmTime() > Rifle.GetLastHitConfirmTime();
 		HitTime = bGrenade ? Grenades.GetLastHitConfirmTime() : Rifle.GetLastHitConfirmTime();
 		bHitKilled = bGrenade ? Grenades.WasLastHitKill() : Rifle.WasLastHitKill();
 		bHitHeadshot = !bGrenade && Rifle.WasLastHitHeadshot();
+		if (const URocketLauncherComponent& Launcher = *Character->GetLauncher(); Launcher.GetLastHitConfirmTime() > HitTime)
+		{
+			HitTime = Launcher.GetLastHitConfirmTime();
+			bHitKilled = Launcher.WasLastHitKill();
+			bHitHeadshot = false;
+		}
 		const UMeleeComponent& Melee = *Character->GetMelee();
 		if (Melee.GetLastHitConfirmTime() > HitTime)
 		{
@@ -127,14 +135,16 @@ void FHudState::UpdateCharacter(const APlayerController& PC, const ASweepSnipeCh
 	ShieldFraction = Character.GetVitals()->GetShieldFraction();
 	bShieldFlashing = ShieldFlash.Update(ShieldFraction, Settings.LowShieldWarningFraction);
 
-	const USniperRifleComponent& Rifle = *Character.GetRifle();
-	MagazineAmmo = Rifle.GetMagazineAmmo();
-	MagazineSize = Settings.MagazineSize;
-	ReserveAmmo = Rifle.GetReserveAmmo();
-	bReloading = Rifle.IsReloading();
-	bScoped = Rifle.IsScoped();
-	Magnification = Rifle.GetMagnification();
-	SpreadDegrees = Settings.SpreadUnscopedDegrees;
+	const UGunComponent& Gun = *Character.GetHeldGun();
+	bLauncherHeld = Character.GetWeaponSlots()->GetHeld() == EHeldWeapon::Launcher;
+	bLauncherCarried = Character.GetLauncher()->IsCarried();
+	MagazineAmmo = Gun.GetMagazineAmmo();
+	MagazineSize = Gun.GetStats().MagazineSize;
+	ReserveAmmo = Gun.GetReserveAmmo();
+	bReloading = Gun.IsReloading();
+	bScoped = Gun.IsScoped();
+	Magnification = Gun.GetMagnification();
+	SpreadDegrees = bLauncherHeld ? 0.f : Settings.SpreadUnscopedDegrees;
 	FieldOfView = Settings.BaseFieldOfView;
 	GrenadeCount = Character.GetGrenades()->GetCount();
 

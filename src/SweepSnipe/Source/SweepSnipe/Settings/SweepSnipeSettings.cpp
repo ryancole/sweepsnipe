@@ -40,6 +40,7 @@ const FPlayableMap* USweepSnipeSettings::FindMap(const FString& Path) const
 USweepSnipeSettings::USweepSnipeSettings()
 {
 	ZoomLevels = { 4.f, 9.f };
+	LauncherZoomLevels = { 2.f };
 
 	MainMenuMap = FSoftObjectPath(TEXT("/Game/Maps/MainMenu.MainMenu"));
 	Maps = {
@@ -63,6 +64,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	RifleMagazineMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rifle_Magazine.SM_Rifle_Magazine"));
 	CasingMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Casing.SM_Casing"));
 	GrenadeMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Grenade.SM_Grenade"));
+	LauncherMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher.SM_Launcher"));
+	LauncherFrameMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Frame.SM_Launcher_Frame"));
+	LauncherTubesMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Tubes.SM_Launcher_Tubes"));
+	RocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rocket.SM_Rocket"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));
 	BulletMarkMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark"));
 	BloodDropMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodDrop.M_BloodDrop"));
@@ -97,6 +102,12 @@ USweepSnipeSettings::USweepSnipeSettings()
 	GrenadeFuseSound = Sound(TEXT("S_GrenadeFuse"));
 	GrenadeExplosionSound = Sound(TEXT("S_GrenadeExplosion"));
 	GrenadePickupSound = Sound(TEXT("S_GrenadePickup"));
+	WeaponSwitchSound = Sound(TEXT("S_WeaponSwitch"));
+	LauncherFireSound = Sound(TEXT("S_LauncherFire"));
+	LauncherReloadSound = Sound(TEXT("S_LauncherReload"));
+	LauncherPickupSound = Sound(TEXT("S_LauncherPickup"));
+	RocketFlightSound = Sound(TEXT("S_RocketFlight"));
+	RocketExplosionSound = Sound(TEXT("S_RocketExplosion"));
 	MeleeSwingSound = Sound(TEXT("S_MeleeSwing"));
 	MeleeHitSound = Sound(TEXT("S_MeleeHit"));
 	LowShieldWarningSound = Sound(TEXT("S_LowShieldBeep"));

@@ -8,7 +8,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeMatchSettings.h"
-#include "Weapons/GrenadePickup.h"
+#include "Weapons/ItemPickup.h"
+#include "Weapons/Rocket.h"
 #include "Weapons/StickyGrenade.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeGame"
@@ -203,7 +204,7 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 void ASweepSnipeDuelGameMode::StartDuelists()
 {
 	ClearLevel();
-	AGrenadePickup::RestoreAll(*GetWorld());
+	AItemPickup::RestoreAll(*GetWorld());
 	StartOver();
 	for (AController* Controller : GetDuelists())
 	{
@@ -224,6 +225,7 @@ void ASweepSnipeDuelGameMode::EnterLobby()
 void ASweepSnipeDuelGameMode::ClearLevel()
 {
 	AStickyGrenade::RemoveAll(*GetWorld());
+	ARocket::RemoveAll(*GetWorld());
 	for (AController* Controller : GetDuelists())
 	{
 		if (APawn* Pawn = Controller->GetPawn())

@@ -2,7 +2,7 @@
 
 ## Premise
 
-- First-person shooter. The **only gun is a sniper rifle**; players also carry a few [sticky grenades](sticky-grenades.md) and can [melee](melee.md).
+- First-person shooter. **Everyone has a sniper rifle**, a few [sticky grenades](sticky-grenades.md) and a [melee](melee.md) attack. The only other gun is a [rocket launcher](rocket-launcher.md), one to a map.
 - Starts as a **1v1** sniper duel; other modes may come later.
 - The defining feature is **sweep sniping**: dragging the reticle quickly across an enemy's head while firing should land the headshot, as it did in Halo 2/3.
 - The game itself is original (its own name, characters, art, maps and audio). Only the *feel of the mechanic* is the reference.

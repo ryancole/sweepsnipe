@@ -52,6 +52,17 @@ namespace
 		return World->SpawnActor<AShotEffectActor>(AShotEffectActor::StaticClass(), Transform, Params);
 	}
 
+	void SpawnSmoke(UWorld* World, const FVector& Location, TConstArrayView<SweepSnipe::PlasmaSmoke::FPuff> Puffs)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		if (APlasmaSmokeActor* Cloud = World->SpawnActor<APlasmaSmokeActor>(APlasmaSmokeActor::StaticClass(), FTransform(Location), Params))
+		{
+			Cloud->Setup(Puffs);
+		}
+	}
+
 	/** Engine basic shapes are 100 cm across. */
 	constexpr float ShapeSize = 100.f;
 }
@@ -186,7 +197,7 @@ namespace ShotEffects
 		}
 	}
 
-	void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, const FLinearColor& Color)
+	void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, float Seconds, const FLinearColor& Color)
 	{
 		if (!ShouldSpawn(World))
 		{
@@ -197,13 +208,16 @@ namespace ShotEffects
 		{
 			Flash->Setup(nullptr, FMath::Lerp(Color, FLinearColor::White, 0.3f), 0.35f, false, 60000.f, Radius * 4.f);
 		}
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		Params.ObjectFlags |= RF_Transient;
-		if (APlasmaSmokeActor* Cloud = World->SpawnActor<APlasmaSmokeActor>(APlasmaSmokeActor::StaticClass(), FTransform(Location), Params))
+		FRandomStream Random(FMath::Rand32());
+		SpawnSmoke(World, Location, SweepSnipe::PlasmaSmoke::BuildExplosion(Radius, Seconds, Color, Random));
+	}
+
+	void SpawnBackblast(UWorld* World, const FVector& Location, const FVector& Direction)
+	{
+		if (ShouldSpawn(World))
 		{
 			FRandomStream Random(FMath::Rand32());
-			Cloud->Setup(SweepSnipe::PlasmaSmoke::BuildExplosion(Radius, USweepSnipeSettings::Get().GrenadeSmokeSeconds, Color, Random));
+			SpawnSmoke(World, Location, SweepSnipe::PlasmaSmoke::BuildBackblast(FVector3f(Direction), Random));
 		}
 	}
 }

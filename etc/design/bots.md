@@ -1,6 +1,6 @@
 # Bots
 
-A bot is a player whose decisions are made on the server. It has a player state, a slot and a score like anyone else, and it works the same character through the same calls a human's keys make: walk, turn the view, trigger, zoom, reload, grenade, melee. The rules, damage and hit detection don't know the difference, and neither do clients. All their code is in the server's module, `SweepSnipeMatch`; the game players get doesn't have it.
+A bot is a player whose decisions are made on the server. It has a player state, a slot and a score like anyone else, and it works the same character through the same calls a human's keys make: walk, turn the view, trigger, zoom, reload, change guns, grenade, melee. The rules, damage and hit detection don't know the difference, and neither do clients. All their code is in the server's module, `SweepSnipeMatch`; the game players get doesn't have it.
 
 ## Using them
 
@@ -23,9 +23,11 @@ They sweep. The aim settles beside the head, then drags across it at a steady ra
 
 Bot against bot in the Arena (a small walled map, since removed), a kill takes about 9 shots on easy, 3.5 on normal and 2 on hard. Normal has been played and feels right; easy and hard are initial values, to tune by play. Below 30 frames per second on the machine running the match, bots miss much more, because several simulation ticks then share a frame.
 
+With a [rocket launcher](rocket-launcher.md#bots) they don't sweep: they lead the target and aim at its feet.
+
 ## How they move
 
-They patrol toward other player starts, respawn points included, investigate the last sign of someone, strafe (sometimes crouching or jumping) in a fight, take cover while the shield is low, run from grenades and pick them up.
+They patrol toward other player starts, respawn points included, investigate the last sign of someone, strafe (sometimes crouching or jumping) in a fight, take cover while the shield is low, run from grenades, sidestep rockets, and pick up both grenades and launchers.
 
 Maps hold no navigation data. The first bot has it built from the level's collision (`UBotNavigationSubsystem`), in about a second, so new maps need nothing. It covers walking only: bots don't plan jumps or drops, but if stuck they take a run at the obstacle and jump. The rim of Farfield's dish still stops them now and then.
 

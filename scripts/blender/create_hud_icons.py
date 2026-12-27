@@ -1,9 +1,10 @@
-"""Trace the HUD's rifle icon from the rifle's own mesh. Runs headless:
+"""Trace the HUD's gun icons from the guns' own meshes. Runs headless:
 
     blender --background --factory-startup --python scripts/blender/create_hud_icons.py
 
-Reads etc/art/rifle/SM_Rifle.glb and writes src/SweepSnipe/Content/SweepSnipe/UI/Rifle.svg: the rifle's side view as one
-white shape, muzzle to the left. Run it again after changing the rifle. The other icons in that folder are drawn by hand.
+Reads etc/art/rifle/SM_Rifle.glb and etc/art/launcher/SM_Launcher.glb and writes Rifle.svg and Launcher.svg to
+src/SweepSnipe/Content/SweepSnipe/UI: each gun's side view as one white shape, muzzle to the left. Run it again after
+changing one. The other icons in that folder are drawn by hand.
 """
 
 import os
@@ -12,17 +13,16 @@ import bpy
 import numpy as np
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-SOURCE = os.path.join(ROOT, "etc", "art", "rifle", "SM_Rifle.glb")
-OUT = os.path.join(ROOT, "src", "SweepSnipe", "Content", "SweepSnipe", "UI", "Rifle.svg")
-WIDTH = 1024  # Pixels traced along the rifle, and the icon's own width.
+OUT = os.path.join(ROOT, "src", "SweepSnipe", "Content", "SweepSnipe", "UI")
+WIDTH = 1024  # Pixels traced along the gun, and the icon's own width.
 TOLERANCE = 0.8  # Pixels the outline may stray when simplified.
 MIN_AREA = 30.0  # Square pixels; smaller holes and specks are dropped.
 
 
-def side_view():
+def side_view(source):
     """The mesh's triangles seen from the side, scaled to WIDTH, muzzle left and up at the top."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=SOURCE)
+    bpy.ops.import_scene.gltf(filepath=source)
     triangles = []
     for obj in bpy.context.scene.objects:
         if obj.type != "MESH":
@@ -96,18 +96,23 @@ def simplify(points):
     return np.concatenate([simplify(points[:far + 1])[:-1], simplify(points[far:])])
 
 
-triangles, height = side_view()
-path = []
-for loop in outlines(rasterize(triangles, height)):
-    x, y = loop.T
-    if abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) * 0.5 < MIN_AREA:
-        continue
-    half = len(loop) // 2  # Closed, so simplify it as two runs.
-    corners = np.concatenate([simplify(loop[:half + 1])[:-1], simplify(np.concatenate([loop[half:], loop[:1]]))[:-1]]) - 1.0
-    path.append("M" + " ".join(f"{px:g},{py:g}" for px, py in corners) + "Z")
+def trace(source, name):
+    triangles, height = side_view(source)
+    path = []
+    for loop in outlines(rasterize(triangles, height)):
+        x, y = loop.T
+        if abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) * 0.5 < MIN_AREA:
+            continue
+        half = len(loop) // 2  # Closed, so simplify it as two runs.
+        corners = np.concatenate([simplify(loop[:half + 1])[:-1], simplify(np.concatenate([loop[half:], loop[:1]]))[:-1]]) - 1.0
+        path.append("M" + " ".join(f"{px:g},{py:g}" for px, py in corners) + "Z")
 
-os.makedirs(os.path.dirname(OUT), exist_ok=True)
-with open(OUT, "w", newline="\n") as file:
-    file.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}">\n')
-    file.write(f'<path fill="#fff" fill-rule="evenodd" d="{" ".join(path)}"/>\n</svg>\n')
-print(f"HUD ICONS: {OUT} is {WIDTH} x {height}, {len(path)} outlines")
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, name), "w", newline="\n") as file:
+        file.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}">\n')
+        file.write(f'<path fill="#fff" fill-rule="evenodd" d="{" ".join(path)}"/>\n</svg>\n')
+    print(f"HUD ICONS: {name} is {WIDTH} x {height}, {len(path)} outlines")
+
+
+trace(os.path.join(ROOT, "etc", "art", "rifle", "SM_Rifle.glb"), "Rifle.svg")
+trace(os.path.join(ROOT, "etc", "art", "launcher", "SM_Launcher.glb"), "Launcher.svg")

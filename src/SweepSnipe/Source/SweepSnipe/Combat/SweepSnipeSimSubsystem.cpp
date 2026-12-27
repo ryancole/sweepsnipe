@@ -13,6 +13,7 @@
 #include "GameFramework/PlayerState.h"
 #include "HAL/IConsoleManager.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Weapons/Rocket.h"
 #include "Weapons/SniperRifleComponent.h"
 
 using namespace SweepSnipe;
@@ -230,6 +231,7 @@ void USweepSnipeSimSubsystem::StepBullet(FActiveBullet& Active, const FSweepSnip
 
 	if (Active.bAuthoritative)
 	{
+		ARocket::ShootDownAlong(*GetWorld(), TConstArrayView<FVector>(Active.Record.Path).RightChop(FirstPathPoint), nullptr, Active.RewindSeconds);
 		if (USniperRifleComponent* Rifle = Active.Rifle.Get())
 		{
 			Rifle->HandleAuthoritativeShotProgress(Active.ShotId, Active.Record, Active.Bullet, FirstPathPoint, FirstEvent, Env.Capsules);
@@ -324,6 +326,7 @@ void USweepSnipeSimSubsystem::FireAuthoritativeShot(USniperRifleComponent* Rifle
 	Active.bAuthoritative = true;
 	Active.Bullet = FireHitscan(Surface, FBallisticsParams::FromSettings(USweepSnipeSettings::Get()), Env, Active.Record);
 
+	ARocket::ShootDownAlong(*GetWorld(), Active.Record.Path, &Surface, RewindSeconds);
 	Rifle->HandleAuthoritativeShotProgress(ShotId, Active.Record, Active.Bullet, 0, 0, Env.Capsules);
 	if (Active.Bullet.bAlive)
 	{

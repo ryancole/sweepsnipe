@@ -3,57 +3,23 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "Weapons/ItemPickup.h"
 #include "GrenadePickup.generated.h"
 
-class ASweepSnipeCharacter;
-class UPointLightComponent;
-class UStaticMeshComponent;
-
-/**
- * A sticky grenade lying on the map. A player with room for one takes it by walking over it; it comes back after a
- * while, and at the start of each duel. The server decides who takes it.
- */
+/** A sticky grenade lying on the map. */
 UCLASS()
-class SWEEPSNIPE_API AGrenadePickup : public AActor
+class SWEEPSNIPE_API AGrenadePickup : public AItemPickup
 {
 	GENERATED_BODY()
 
 public:
 	AGrenadePickup();
 
-	/** Server: put every taken pickup back, such as for a new match. */
-	static void RestoreAll(UWorld& World);
-
-	bool IsAvailable() const { return bAvailable; }
-
-	virtual void OnConstruction(const FTransform& Transform) override;
-	virtual void Tick(float DeltaSeconds) override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual bool CanTake(const ASweepSnipeCharacter& Player) const override;
 
 protected:
 	virtual void BeginPlay() override;
-
-private:
-	bool IsInReach(const ASweepSnipeCharacter& Player) const;
-	void SetAvailable(bool bInAvailable);
-
-	UFUNCTION()
-	void OnRep_Available();
-
-	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Mesh;
-
-	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UPointLightComponent> Glow;
-
-	/** Time before it comes back after being taken. Negative uses GrenadePickupRespawnSeconds from the game settings. */
-	UPROPERTY(EditAnywhere, Category = "Pickup", meta = (Units = "s"))
-	float RespawnSeconds = -1.f;
-
-	UPROPERTY(ReplicatedUsing = OnRep_Available)
-	bool bAvailable = true;
-
-	/** Server: world time when a taken one comes back. */
-	double RestoreTime = 0.0;
+	virtual void Take(ASweepSnipeCharacter& Player) override;
+	virtual FSoftObjectPath GetMeshAsset() const override;
+	virtual float GetDefaultRespawnSeconds() const override;
 };

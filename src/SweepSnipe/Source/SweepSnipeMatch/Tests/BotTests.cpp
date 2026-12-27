@@ -8,7 +8,9 @@
 #include "Player/SweepSnipeCharacter.h"
 #include "Tests/TestWorld.h"
 #include "Weapons/MeleeComponent.h"
+#include "Weapons/RocketLauncherComponent.h"
 #include "Weapons/SniperRifleComponent.h"
+#include "Weapons/WeaponSlotsComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -131,6 +133,40 @@ bool FSweepSnipeMeleeBotTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Kills them"), Victim->GetVitals()->IsDead());
 	TestTrue(TEXT("With a melee"), Character->GetMelee()->WasLastHitKill());
 	TestEqual(TEXT("Without a shot"), Character->GetRifle()->GetMagazineAmmo(), Rounds);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeRocketBotTest, "SweepSnipe.Rockets.Bots", TestFlags)
+bool FSweepSnipeRocketBotTest::RunTest(const FString& Parameters)
+{
+	// A bot with a launcher uses it on someone at middling range, without killing itself, and the rifle on someone far off.
+	for (const double Distance : { 2000.0, 9000.0 })
+	{
+		SweepSnipeTests::FTestWorld Test;
+		ASweepSnipeCharacter* Victim = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(Distance, 0, 91), FRotator(0.0, 180.0, 0.0));
+		Test.World->SpawnActor<AAIController>()->Possess(Victim);
+		Test.Box(FVector(Distance, 0, -50), FVector(20, 20, 1));
+		ASweepSnipeCharacter* Character = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+		ASweepSnipeBotController* Bot = Test.World->SpawnActor<ASweepSnipeBotController>();
+		Bot->SetDifficulty(EBotDifficulty::Normal);
+		Bot->Possess(Character);
+		Character->GetLauncher()->PickUp(8);
+		const int32 Rounds = Character->GetRifle()->GetMagazineAmmo();
+		const bool bRockets = Distance < 5000.0;
+		for (int32 Step = 0; Step < (bRockets ? 100 : 40) && !Victim->GetVitals()->IsDead(); ++Step)
+		{
+			Test.Run(0.1f);
+		}
+		if (bRockets)
+		{
+			TestTrue(TEXT("Kills with a rocket"), Victim->GetVitals()->IsDead() && Character->GetLauncher()->WasLastHitKill() && Character->GetRifle()->GetMagazineAmmo() == Rounds);
+			TestFalse(TEXT("And lives"), Character->GetVitals()->IsDead());
+		}
+		else
+		{
+			TestTrue(TEXT("Keeps to the rifle"), Character->GetWeaponSlots()->GetHeld() == EHeldWeapon::Rifle && Character->GetLauncher()->GetRockets() == 8);
+		}
+	}
 	return true;
 }
 

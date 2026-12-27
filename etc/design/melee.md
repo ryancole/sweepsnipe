@@ -1,6 +1,6 @@
 # Melee
 
-A blow with the rifle's stock, on **F**. It plays like Halo 3's; as with sweep sniping, only the feel is borrowed. Every number is config (`USweepSnipeSettings`, category *Melee*).
+A blow with whichever gun is in the hands, on **F**. It plays like Halo 3's; as with sweep sniping, only the feel is borrowed. Every number is config (`USweepSnipeSettings`, category *Melee*).
 
 ## Rules
 

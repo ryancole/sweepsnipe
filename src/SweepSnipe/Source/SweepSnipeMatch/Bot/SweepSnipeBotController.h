@@ -63,6 +63,7 @@ private:
 		/** Out of someone's sight, for the shield to recharge. */
 		TakeCover,
 		FetchGrenade,
+		FetchLauncher,
 	};
 
 	static const TCHAR* ErrandName(EErrand Errand);
@@ -76,6 +77,10 @@ private:
 	// ---- Hands ----
 	void UpdateWeapon(const FContact* Target);
 	bool ThrowGrenadeAt(const FContact& Target);
+	/** Whether the launcher is the gun for someone this far away. */
+	bool WantsLauncher(const FContact* Target) const;
+	/** With the launcher: where to aim to have a rocket meet them, at their feet if it can get there. */
+	FVector RocketAimPoint(const FContact& Target) const;
 	bool IsInMeleeRange(const FContact& Target) const;
 	void StartAiming(double Delay);
 	FVector AimPoint(const FContact& Target) const;
@@ -83,6 +88,8 @@ private:
 	// ---- Feet ----
 	void UpdateMovement(const FContact* Target, float DeltaSeconds);
 	bool FleeGrenade(FVector& OutDirection) const;
+	/** Steps out of the way of a rocket it can see coming. */
+	bool DodgeRocket(FVector& OutDirection) const;
 	FVector Strafe(const FContact& Target);
 	void ChooseErrand(const FContact* Target);
 	bool StartErrand(EErrand NewErrand, const FVector& Destination);

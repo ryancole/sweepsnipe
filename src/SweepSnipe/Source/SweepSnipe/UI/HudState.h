@@ -26,6 +26,10 @@ struct SWEEPSNIPE_API FHudState
 	int32 MagazineSize = 0;
 	int32 ReserveAmmo = 0;
 	bool bReloading = false;
+	/** The rocket launcher is in the hands, rather than the rifle: the ammo above is its. */
+	bool bLauncherHeld = false;
+	/** And one is carried at all. */
+	bool bLauncherCarried = false;
 	int32 GrenadeCount = 0;
 
 	bool bScoped = false;

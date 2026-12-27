@@ -27,8 +27,12 @@ void HudStyle::Initialize()
 
 #define RootToContentDir Style->RootToContentDir
 	Style->Set("Rifle", new IMAGE_BRUSH_SVG("Rifle", FVector2f(236.f, 50.f)));
+	Style->Set("Launcher", new IMAGE_BRUSH_SVG("Launcher", FVector2f(159.f, 70.f)));
+	Style->Set("RifleSmall", new IMAGE_BRUSH_SVG("Rifle", FVector2f(104.f, 22.f)));
+	Style->Set("LauncherSmall", new IMAGE_BRUSH_SVG("Launcher", FVector2f(68.f, 30.f)));
 	Style->Set("Grenade", new IMAGE_BRUSH_SVG("Grenade", FVector2f(36.f, 36.f)));
 	Style->Set("Cartridge", new IMAGE_BRUSH_SVG("Cartridge", FVector2f(12.f, 36.f)));
+	Style->Set("Rocket", new IMAGE_BRUSH_SVG("Rocket", FVector2f(18.f, 36.f)));
 	Style->Set("Speaker", new IMAGE_BRUSH_SVG("Speaker", FVector2f(20.f, 20.f)));
 	Style->Set("Arrow", new IMAGE_BRUSH_SVG("Arrow", FVector2f(16.f, 16.f)));
 #undef RootToContentDir

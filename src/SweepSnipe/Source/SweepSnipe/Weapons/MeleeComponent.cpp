@@ -14,7 +14,8 @@
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
-#include "Weapons/SniperRifleComponent.h"
+#include "Weapons/GunComponent.h"
+#include "Weapons/WeaponSlotsComponent.h"
 
 using namespace SweepSnipe;
 using namespace SweepSnipe::Ballistics;
@@ -87,7 +88,8 @@ bool UMeleeComponent::CanAttack() const
 bool UMeleeComponent::IsReady() const
 {
 	const UGrenadeComponent* Grenades = GetOwner()->FindComponentByClass<UGrenadeComponent>();
-	return !IsAttacking() && CanAttack() && (!Grenades || !Grenades->IsThrowing());
+	const UWeaponSlotsComponent* Slots = GetOwner()->FindComponentByClass<UWeaponSlotsComponent>();
+	return !IsAttacking() && CanAttack() && (!Grenades || !Grenades->IsThrowing()) && (!Slots || !Slots->IsSwitching());
 }
 
 FAimSample UMeleeComponent::GetView() const
@@ -161,13 +163,13 @@ void UMeleeComponent::PressMelee()
 void UMeleeComponent::StartSwing()
 {
 	SwingStartTime = GetWorld()->GetTimeSeconds();
-	if (USniperRifleComponent* Rifle = GetOwner()->FindComponentByClass<USniperRifleComponent>())
+	if (UGunComponent* Gun = UWeaponSlotsComponent::HeldGunOf(GetOwner()))
 	{
-		Rifle->InterruptReload();
+		Gun->InterruptReload();
 		const APawn* Pawn = Cast<APawn>(GetOwner());
 		if (Pawn && Pawn->IsLocallyControlled())
 		{
-			Rifle->LeaveScope();
+			Gun->LeaveScope();
 		}
 	}
 	const FSoftObjectPath& Sound = USweepSnipeSettings::Get().MeleeSwingSound;
@@ -228,7 +230,8 @@ void UMeleeComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 void UMeleeComponent::Server_Swing_Implementation()
 {
 	const UGrenadeComponent* Grenades = GetOwner()->FindComponentByClass<UGrenadeComponent>();
-	if (IsAttackingForServer() || !CanAttack() || (Grenades && Grenades->IsThrowingForServer()))
+	const UWeaponSlotsComponent* Slots = GetOwner()->FindComponentByClass<UWeaponSlotsComponent>();
+	if (IsAttackingForServer() || !CanAttack() || (Grenades && Grenades->IsThrowingForServer()) || (Slots && Slots->IsSwitchingForServer()))
 	{
 		return;
 	}

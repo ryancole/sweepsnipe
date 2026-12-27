@@ -361,7 +361,7 @@ bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
 	VitalsOf(Player)->ResetVitals();
 	Test.Run(0.3f);
 	TestTrue(TEXT("Taken with room again, without moving"), !Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 3);
-	AGrenadePickup::RestoreAll(*Test.World);
+	AItemPickup::RestoreAll(*Test.World);
 	TestTrue(TEXT("A new match puts it back"), Pickup->IsAvailable());
 	return true;
 }

@@ -33,6 +33,12 @@ public:
 	 */
 	void SetRifle(UStaticMeshComponent* InRifle, FName InRifleHandBone, UAnimationAsset* InStance);
 
+	/**
+	 * Hold this instead: something made to be held as the rifle is, attached as it was. HoldOffset moves it (and the hands on
+	 * it) from the rifle's place, along the aim: X forward, Y right, Z up.
+	 */
+	void SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset);
+
 	/** The body sinks at the knees, then leans forward, to stay under this (cm above its feet). 0 for no limit. */
 	void SetMaxHeight(float InMaxHeight) { MaxHeight = InMaxHeight; }
 
@@ -54,6 +60,9 @@ public:
 
 	/** From MeleeAnimation::EvaluateBody; its rest pose for no attack. Shown from the next time the pose updates. */
 	void SetMelee(const SweepSnipe::MeleeAnimation::FPose& InMelee) { Melee = InMelee; }
+
+	/** From LauncherAnimation::EvaluateSwitch; its rest pose for no change of weapons. */
+	void SetSwitch(const FVector& Offset, const FRotator& Turn) { SwitchOffset = Offset; SwitchTurn = Turn; }
 
 	/** How much of the first-person rifle's movement this one makes: that is exaggerated to show the pieces to the player. */
 	UPROPERTY(EditAnywhere, Category = "Reload", meta = (ClampMin = "0"))
@@ -79,6 +88,7 @@ private:
 
 	FName RifleHandBone;
 	FTransform RifleInHand = FTransform::Identity;
+	FVector HoldOffset = FVector::ZeroVector;
 
 	/** The standing stance, in component space. */
 	TArray<FTransform> Stance;
@@ -89,4 +99,6 @@ private:
 
 	SweepSnipe::ThrowAnimation::FPose Throw;
 	SweepSnipe::MeleeAnimation::FPose Melee;
+	FVector SwitchOffset = FVector::ZeroVector;
+	FRotator SwitchTurn = FRotator::ZeroRotator;
 };

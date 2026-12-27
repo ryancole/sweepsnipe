@@ -107,6 +107,44 @@ namespace SweepSnipe::PlasmaSmoke
 		return Puffs;
 	}
 
+	FPuff MakeTrailPuff(const FVector3f& Position, const FVector3f& Direction, float Seconds, float Thickness, float Time, FRandomStream& Random)
+	{
+		FPuff Puff;
+		const FVector3f Aside(Random.GetUnitVector());
+		Puff.Position = Position + Aside * 3.f;
+		Puff.Velocity = Aside * Random.FRandRange(15.f, 50.f) - Direction * Random.FRandRange(50.f, 200.f);
+		Puff.Drag = 3.f;
+		Puff.Rise = Random.FRandRange(4.f, 16.f);
+		Puff.BirthTime = Time;
+		Puff.Lifetime = Seconds * Random.FRandRange(0.6f, 1.f) * FMath::Lerp(0.5f, 1.f, Thickness);
+		Puff.StartRadius = Random.FRandRange(13.f, 18.f) * Thickness;
+		Puff.EndRadius = Random.FRandRange(42.f, 62.f) * Thickness;
+		Puff.Angle = Random.FRandRange(0.f, UE_TWO_PI);
+		Puff.Spin = Random.FRandRange(-0.6f, 0.6f);
+		const float Grey = Random.FRandRange(0.3f, 0.42f);
+		Puff.StartColor = FLinearColor(Grey * 1.5f, Grey * 1.2f, Grey);
+		Puff.EndColor = FLinearColor(Grey, Grey, Grey * 1.03f);
+		Puff.Opacity = Random.FRandRange(0.55f, 0.8f) * FMath::Lerp(0.5f, 1.f, Thickness);
+		Puff.Shape = Random.RandRange(0, Shapes - 1);
+		return Puff;
+	}
+
+	TArray<FPuff> BuildBackblast(const FVector3f& Direction, FRandomStream& Random)
+	{
+		constexpr int32 Count = 14;
+		TArray<FPuff> Puffs;
+		Puffs.Reserve(Count);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			// Out of the back of the tubes, over the shoulder: well behind the shooter's eye.
+			FPuff& Puff = Puffs.Add_GetRef(MakeTrailPuff(Direction * -170.f, Direction, 0.9f, 1.f, 0.f, Random));
+			Puff.Velocity = (-Direction + FVector3f(Random.GetUnitVector()) * 0.35f) * Random.FRandRange(200.f, 900.f);
+			Puff.Drag = 4.f;
+			Puff.EndRadius *= 1.4f;
+		}
+		return Puffs;
+	}
+
 	FPuff MakeWisp(const FVector3f& Position, float GrenadeRadius, const FLinearColor& Color, float Time, FRandomStream& Random)
 	{
 		FPuff Wisp;

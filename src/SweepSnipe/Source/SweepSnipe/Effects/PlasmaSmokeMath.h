@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 
 /**
- * The sticky grenade's smoke: puffs whose whole life is worked out from how they start, so nothing simulates them.
+ * The smoke of grenades and rockets: puffs whose whole life is worked out from how they start, so nothing simulates them.
  * No engine objects, so it can be tested alone. Distances are centimetres, times seconds.
  */
 namespace SweepSnipe::PlasmaSmoke
@@ -51,6 +51,12 @@ namespace SweepSnipe::PlasmaSmoke
 
 	/** The cloud of an explosion at the origin that fills about Radius: a flash, billows that thicken into smoke, and streaking sparks. */
 	SWEEPSNIPE_API TArray<FPuff> BuildExplosion(float Radius, float Seconds, const FLinearColor& Color, FRandomStream& Random);
+
+	/** One puff of the trail a rocket flying along Direction leaves at Position: pale grey smoke that swells and hangs for about Seconds. Thickness (0..1) makes it smaller, fainter and shorter-lived. */
+	SWEEPSNIPE_API FPuff MakeTrailPuff(const FVector3f& Position, const FVector3f& Direction, float Seconds, float Thickness, float Time, FRandomStream& Random);
+
+	/** The smoke thrown out behind a launcher as it fires, at the origin of a rocket leaving along Direction. */
+	SWEEPSNIPE_API TArray<FPuff> BuildBackblast(const FVector3f& Direction, FRandomStream& Random);
 
 	/** One wisp curling off a grenade of this size at Position. */
 	SWEEPSNIPE_API FPuff MakeWisp(const FVector3f& Position, float GrenadeRadius, const FLinearColor& Color, float Time, FRandomStream& Random);

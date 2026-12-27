@@ -14,8 +14,9 @@
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/MeleeComponent.h"
-#include "Weapons/SniperRifleComponent.h"
+#include "Weapons/GunComponent.h"
 #include "Weapons/StickyGrenade.h"
+#include "Weapons/WeaponSlotsComponent.h"
 
 namespace
 {
@@ -97,23 +98,24 @@ FVector UGrenadeComponent::GetHandLocation(const FVector& Eye, const FRotator& A
 bool UGrenadeComponent::CanThrow() const
 {
 	const UVitalsComponent* Vitals = GetOwner()->FindComponentByClass<UVitalsComponent>();
-	const USniperRifleComponent* Rifle = GetOwner()->FindComponentByClass<USniperRifleComponent>();
-	return Count > 0 && (!Vitals || !Vitals->IsDead()) && (!Rifle || !Rifle->IsReloading()) && ASweepSnipeGameState::IsCombatAllowed(GetWorld());
+	const UGunComponent* Gun = UWeaponSlotsComponent::HeldGunOf(GetOwner());
+	return Count > 0 && (!Vitals || !Vitals->IsDead()) && (!Gun || !Gun->IsReloading()) && ASweepSnipeGameState::IsCombatAllowed(GetWorld());
 }
 
 void UGrenadeComponent::PressThrow()
 {
 	const UMeleeComponent* Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
-	if (IsThrowing() || !CanThrow() || (Melee && Melee->IsAttacking()))
+	const UWeaponSlotsComponent* Slots = GetOwner()->FindComponentByClass<UWeaponSlotsComponent>();
+	if (IsThrowing() || !CanThrow() || (Melee && Melee->IsAttacking()) || (Slots && Slots->IsSwitching()))
 	{
 		return;
 	}
 	ThrowStartTime = GetWorld()->GetTimeSeconds();
 	ShownThrowStartTime = ThrowStartTime;
 	ShownReleaseSeconds = USweepSnipeSettings::Get().GrenadeReleaseSeconds;
-	if (USniperRifleComponent* Rifle = GetOwner()->FindComponentByClass<USniperRifleComponent>())
+	if (UGunComponent* Gun = UWeaponSlotsComponent::HeldGunOf(GetOwner()))
 	{
-		Rifle->LeaveScope();
+		Gun->LeaveScope();
 	}
 	if (SweepSnipe::IsLocalHuman(GetOwner()))
 	{
@@ -126,7 +128,8 @@ void UGrenadeComponent::Server_Throw_Implementation()
 {
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	const UMeleeComponent* Melee = GetOwner()->FindComponentByClass<UMeleeComponent>();
-	if (!Pawn || bReleasePending || IsThrowingForServer() || !CanThrow() || (Melee && Melee->IsAttackingForServer()))
+	const UWeaponSlotsComponent* Slots = GetOwner()->FindComponentByClass<UWeaponSlotsComponent>();
+	if (!Pawn || bReleasePending || IsThrowingForServer() || !CanThrow() || (Melee && Melee->IsAttackingForServer()) || (Slots && Slots->IsSwitchingForServer()))
 	{
 		return;
 	}

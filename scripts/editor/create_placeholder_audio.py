@@ -1,7 +1,7 @@
 """Creates placeholder combat sounds in /Game/SweepSnipe/Audio, synthesized here so no outside audio is used.
 
 Each cue is a short WAV (mono, except the stereo rifle reports) generated with plain Python (written under Saved/PlaceholderAudio), imported as a
-SoundWave, and given an attenuation asset: SA_Report (heard across the map, quieter and duller with distance) for the rifle report, SA_Casing (heard
+SoundWave, and given an attenuation asset: SA_Report (heard across the map, quieter and duller with distance) for shots and explosions, SA_Casing (heard
 only close by) for a spent casing landing, SA_Footstep for footsteps, SA_Impact for
 everything that happens at a point in the world. Owner-only cues (cycle, dry fire, zoom, shield warning, recharge)
 are played 2D by the game, so their attenuation is ignored. A reload is 2D for its owner and carries as far as footsteps
@@ -312,6 +312,74 @@ def footstep(variant):
     return [math.tanh(1.3 * v) * min(1.0, (count - i) / (0.04 * RATE)) for i, v in enumerate(out)]
 
 
+def launcher_fire():
+    """A rocket leaving its tube: a hollow thump, a rush of gas that falls away with it, then the next tube turning and
+    locking 0.5 s later."""
+    rng = random.Random(500)  # Its own random stream, as for the rest of the launcher's, so the other sounds stay as they were.
+    count = int(1.6 * RATE)
+    out, phase = [], 0.0
+    for i in range(count):
+        t = i / RATE
+        phase += 2.0 * math.pi * (46 + 95 * math.exp(-t / 0.05)) / RATE
+        out.append(1.3 * math.sin(phase) * min(1.0, t / 0.002) * math.exp(-t / 0.13))
+    for low_hz, high_hz, gain, attack, decay in ((120, 400, 0.5, 0.004, 0.30), (400, 1200, 0.45, 0.01, 0.24), (1200, 4500, 0.32, 0.015, 0.20), (4500, 11000, 0.14, 0.02, 0.12)):
+        for i, value in enumerate(band_noise(rng, count, low_hz, high_hz)):
+            t = i / RATE
+            out[i] += value * gain * min(1.0, t / attack) * math.exp(-t / decay)
+    out = [math.tanh(1.4 * v) for v in out]
+    ratchet = mix(*[offset([v * 0.10 for v in click(0.8)], 0.22 + 0.045 * i) for i in range(6)])
+    lock = offset([v * 0.35 for v in mix(click(1.0), tone(0.09, 240, 170, 0.03, 0.6))], 0.52)
+    return [v * min(1.0, (count - i) / (0.2 * RATE)) for i, v in enumerate(mix(out, ratchet, lock)[:count])]
+
+
+def launcher_reload():
+    """Timed to the keys of the reload (Player/LauncherAnimation.cpp): the catch, the spent tubes sliding out, the fresh
+    pair starting in, sliding home and locking."""
+    rng = random.Random(501)
+
+    def slide(seconds, gain):
+        track = band_noise(rng, int(seconds * RATE), 500, 2600)
+        return [v * gain * math.sin(math.pi * i / len(track)) for i, v in enumerate(track)]
+
+    def clunk(gain):
+        return mix([v * gain for v in click(1.0)], tone(0.16, 190, 95, 0.045, gain), tone(0.12, 640, 610, 0.02, 0.35 * gain))
+
+    return mix(*[offset(track, seconds) for track, seconds in (
+        (clunk(0.5), 0.45), (slide(0.42, 0.13), 0.6), (clunk(0.35), 2.05), (slide(0.38, 0.14), 2.1), (clunk(1.0), 2.58), (click(0.4), 2.75))])
+
+
+def rocket_flight():
+    """The motor: a rough roar that loops, its end faded into its start."""
+    rng = random.Random(502)
+    count, seam = int(2.0 * RATE), int(0.25 * RATE)
+    out = [0.0] * (count + seam)
+    for low_hz, high_hz, gain in ((70, 200, 0.55), (200, 700, 0.5), (700, 2400, 0.3), (2400, 7000, 0.12)):
+        for i, value in enumerate(band_noise(rng, count + seam, low_hz, high_hz)):
+            out[i] += value * gain
+    out = [math.tanh(v) for v in out]
+    return [out[i] * math.sqrt(i / seam) + out[count + i] * math.sqrt(1.0 - i / seam) if i < seam else out[i] for i in range(count)]
+
+
+def rocket_explosion():
+    """Bigger and drier than the grenade's: a hard crack over a long falling thump, with debris coming down after."""
+    rng = random.Random(503)
+    count = int(2.6 * RATE)
+    out, phase = [], 0.0
+    for i in range(count):
+        t = i / RATE
+        phase += 2.0 * math.pi * (30 + 100 * math.exp(-t / 0.09)) / RATE
+        out.append(1.6 * math.sin(phase) * min(1.0, t / 0.001) * math.exp(-t / 0.35))
+    for low_hz, high_hz, gain, decay in ((60, 200, 0.7, 0.55), (200, 800, 0.6, 0.35), (800, 3000, 0.5, 0.16), (3000, 10000, 0.45, 0.05)):
+        for i, value in enumerate(band_noise(rng, count, low_hz, high_hz)):
+            out[i] += value * gain * math.exp(-i / RATE / decay)
+    for _ in range(26):
+        at, size = rng.uniform(0.35, 1.7), rng.uniform(0.02, 0.09)
+        for i, value in enumerate(ring([rng.uniform(-1.0, 1.0) for _ in range(60)], [(rng.uniform(500, 2600), 0.008, 0.5)], tail=0.05)):
+            if int(at * RATE) + i < count:
+                out[int(at * RATE) + i] += value * size
+    return [math.tanh(1.7 * v) * min(1.0, (count - i) / (0.5 * RATE)) for i, v in enumerate(out)]
+
+
 def normalize(track, peak=0.9):
     top = max(abs(v) for v in track) or 1.0
     return [v * peak / top for v in track]
@@ -319,7 +387,7 @@ def normalize(track, peak=0.9):
 
 # Peak levels for sounds that shouldn't be as loud as the rest: a casing is small, footsteps never stop, and the scope is
 # used constantly and is right at the ear.
-PEAKS = {"S_CasingBounce": 0.5, "S_RifleDryFire": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4, "S_LobbyJoin": 0.45, "S_LobbyReady": 0.45,
+PEAKS = {"S_CasingBounce": 0.5, "S_WeaponSwitch": 0.4, "S_RocketFlight": 0.6, "S_RifleDryFire": 0.5, "S_ZoomIn": 0.4, "S_ZoomOut": 0.4, "S_LobbyJoin": 0.45, "S_LobbyReady": 0.45,
     **{f"S_Footstep{variant}": 0.45 for variant in range(1, FOOTSTEPS + 1)}}
 
 
@@ -398,7 +466,19 @@ def make_sounds():
     # Lobby: two notes rising as someone joins, three quicker ones, higher, for ready.
     sounds["S_LobbyJoin"] = mix(tone(0.35, 440, 440, 0.12, gain=0.7), offset(tone(0.5, 660, 660, 0.16, gain=0.7), 0.13))
     sounds["S_LobbyReady"] = mix(*[offset(tone(0.4, hz, hz, 0.11, gain=0.6), 0.08 * i) for i, hz in enumerate((660, 880, 1320))])
+    # The rocket launcher, and changing weapons: cloth and a sling, then the gun settling in the hands.
+    sounds["S_LauncherFire"] = launcher_fire()
+    sounds["S_LauncherReload"] = launcher_reload()
+    sounds["S_LauncherPickup"] = mix(click(0.9), tone(0.18, 170, 90, 0.05, 0.9), offset(click(0.7), 0.12), offset(tone(0.12, 260, 180, 0.03, 0.6), 0.12))
+    sounds["S_RocketFlight"] = rocket_flight()
+    sounds["S_RocketExplosion"] = rocket_explosion()
+    rustle = random.Random(504)
+    sounds["S_WeaponSwitch"] = mix([v * 0.16 * math.sin(math.pi * i / (0.4 * RATE)) for i, v in enumerate(band_noise(rustle, int(0.4 * RATE), 900, 4000))],
+        offset(click(0.5), 0.12), offset(click(0.8), 0.42), offset(tone(0.06, 260, 190, 0.02, 0.4), 0.42))
     return sounds
+
+
+LOOPS = ("S_RocketFlight",)
 
 
 def make_attenuation(name, inner_radius, falloff_distance, far_db=None, far_hz=None):
@@ -439,9 +519,9 @@ footstep_attenuation = make_attenuation("SA_Footstep", 2 * M, 25 * M)
 
 
 def attenuation_for(name):
-    if name.startswith("S_RifleReport") or name == "S_GrenadeExplosion":
+    if name.startswith("S_RifleReport") or name in ("S_GrenadeExplosion", "S_RocketExplosion", "S_LauncherFire"):
         return report_attenuation
-    if name.startswith("S_Footstep") or name == "S_RifleReload":
+    if name.startswith("S_Footstep") or name in ("S_RifleReload", "S_LauncherReload", "S_WeaponSwitch"):
         return footstep_attenuation
     return casing_attenuation if name == "S_CasingBounce" else impact_attenuation
 
@@ -471,6 +551,7 @@ for task in tasks:
         unreal.log_warning(f"Couldn't load {path} after import")
         continue
     sound.set_editor_property("attenuation_settings", attenuation_for(name))
+    sound.set_editor_property("looping", name in LOOPS)
     # Short effects: keep the whole sound in memory instead of streaming it in on first play, uncompressed so the
     # first play has nothing to decode. They're small enough for that to cost little memory.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
