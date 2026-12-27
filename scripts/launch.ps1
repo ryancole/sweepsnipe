@@ -18,7 +18,7 @@
 
 .EXAMPLE
     .\scripts\launch.ps1 -Duel
-    A 1v1 duel: the Drydock map and two clients.
+    A 1v1 duel: the Drydock map and two clients. It starts once both are ready in the lobby (Enter).
 
 .EXAMPLE
     .\scripts\launch.ps1 -Duel -Map /Game/Maps/Farfield

@@ -58,7 +58,7 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SOverlay)
+		SNew(SOverlay).Visibility_Lambda([S]() { return S->bInLobby ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
 		+ SOverlay::Slot()
 		[
 			SNew(SHudReticle).State(S)
@@ -136,10 +136,6 @@ TSharedRef<SWidget> SSweepSnipeHud::MakeMessages() const
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
 			[
 				Line(16, TAttribute<FText>::CreateLambda([S]() { return S->Detail; }), FSlateColor(HudStyle::Text))
-			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
-			[
-				Line(16, TAttribute<FText>::CreateLambda([S]() { return S->SecondDetail; }), FSlateColor(HudStyle::Text))
 			]
 		]
 		// Just below the crosshair and its hit marker.

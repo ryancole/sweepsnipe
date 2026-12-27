@@ -9,7 +9,8 @@ namespace SweepSnipe
 	/** Where a duel is. The server moves it along (FDuelRules, in SweepSnipeMatch); clients show it. */
 	enum class EDuelPhase : uint8
 	{
-		WaitingForPlayers,
+		/** Nobody is in the level: players gather and say when they're ready. */
+		Lobby,
 		Countdown,
 		Playing,
 		MatchOver,
@@ -18,7 +19,7 @@ namespace SweepSnipe
 	/** What everyone gets to know about a duel. */
 	struct FDuelStatus
 	{
-		EDuelPhase Phase = EDuelPhase::WaitingForPlayers;
+		EDuelPhase Phase = EDuelPhase::Lobby;
 		/** Seconds left in a timed phase. */
 		float PhaseTimeLeft = 0.f;
 		int32 KillsToWin = 0;

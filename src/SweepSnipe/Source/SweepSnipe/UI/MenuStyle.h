@@ -21,6 +21,8 @@ namespace SweepSnipe::MenuStyle
 	FSlateFontInfo Font(int32 Size, bool bBold = true);
 	/** Plain white, to tint. */
 	const FSlateBrush* White();
+	/** A small title with a line under it, above the rows that follow. */
+	TSharedRef<SWidget> Section(const FText& Title);
 }
 
 /** A menu row: text that lights up with a bar beside it when hovered or focused. Usable by mouse and keyboard. */

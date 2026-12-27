@@ -8,7 +8,7 @@
 #include "Engine/PendingNetGame.h"
 #include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
-#include "GameFramework/GameStateBase.h"
+#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/PackageName.h"
 #include "MoviePlayer.h"
@@ -30,23 +30,23 @@ namespace
 	constexpr int32 WarmUpFrames = 5;
 	/** A match that hasn't given the player a pawn by now is shown anyway, rather than loading forever. */
 	constexpr double SpawnTimeoutSeconds = 20.0;
+}
 
-	FText MapTitle(const FString& MapName)
+FText USweepSnipeTravelSubsystem::GetMapTitle(const FString& MapName)
+{
+	const FString Package = UWorld::RemovePIEPrefix(FPackageName::ObjectPathToPackageName(MapName));
+	if (Package == UWorld::RemovePIEPrefix(FPackageName::ObjectPathToPackageName(GetDefault<USweepSnipeSettings>()->MainMenuMap.ToString())))
 	{
-		const FString Package = UWorld::RemovePIEPrefix(FPackageName::ObjectPathToPackageName(MapName));
-		if (Package == UWorld::RemovePIEPrefix(FPackageName::ObjectPathToPackageName(GetDefault<USweepSnipeSettings>()->MainMenuMap.ToString())))
-		{
-			return LOCTEXT("MainMenu", "Main menu");
-		}
-		for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
-		{
-			if (Map.Map.GetLongPackageName() == Package)
-			{
-				return Map.DisplayName;
-			}
-		}
-		return FText::FromString(FPackageName::GetShortName(Package));
+		return LOCTEXT("MainMenu", "Main menu");
 	}
+	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
+	{
+		if (Map.Map.GetLongPackageName() == Package)
+		{
+			return Map.DisplayName;
+		}
+	}
+	return FText::FromString(FPackageName::GetShortName(Package));
 }
 
 bool USweepSnipeTravelSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -98,7 +98,7 @@ void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, const FBotOpti
 	JoinCode.Reset();
 	Steam->Leave();
 	bAwaitingMap = true;
-	BeginLoading(MapTitle(Map.ToString()), LOCTEXT("StartingServer", "Starting a server"));
+	BeginLoading(GetMapTitle(Map.ToString()), LOCTEXT("StartingServer", "Starting a server"));
 	MatchService.Create(Map, Bots, [this](const FText& Error, const FMatchInfo& Match) { HandleMatch(Error, Match, true); });
 }
 
@@ -275,7 +275,7 @@ void USweepSnipeTravelSubsystem::HandlePreLoadMap(const FWorldContext& Context, 
 		return;
 	}
 	bAwaitingMap = true;
-	BeginLoading(MapTitle(MapName), LOCTEXT("Loading", "Loading"));
+	BeginLoading(GetMapTitle(MapName), LOCTEXT("Loading", "Loading"));
 }
 
 void USweepSnipeTravelSubsystem::HandlePostLoadMap(UWorld* World)
@@ -459,8 +459,9 @@ bool USweepSnipeTravelSubsystem::IsWorldReady() const
 	{
 		return false;
 	}
-	// Matches need a pawn; the menu has none.
-	return !PC->IsA<ASweepSnipePlayerController>() || (PC->GetPawn() && PC->PlayerState);
+	// Matches need a pawn; the menu and the lobby have none.
+	const ASweepSnipeGameState* State = World->GetGameState<ASweepSnipeGameState>();
+	return !PC->IsA<ASweepSnipePlayerController>() || (PC->PlayerState && (PC->GetPawn() || (State && State->IsInLobby())));
 }
 
 bool USweepSnipeTravelSubsystem::Tick(float DeltaSeconds)

@@ -3,17 +3,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UObject/WeakObjectPtr.h"
-#include "Widgets/SCompoundWidget.h"
+#include "UI/SMatchMenu.h"
 
-class SMenuButton;
-class SVerticalBox;
-class USweepSnipeTravelSubsystem;
-
-/**
- * The in-match menu: resume, leave, quit and ways to get an opponent in. The match goes on behind it. Escape goes back.
- */
-class SPauseMenu : public SCompoundWidget
+/** The in-match menu: resume, leave, quit and ways to get an opponent in. The match goes on behind it. Escape goes back. */
+class SPauseMenu : public SMatchMenu
 {
 public:
 	SLATE_BEGIN_ARGS(SPauseMenu) {}
@@ -25,24 +18,11 @@ public:
 
 	void Construct(const FArguments& InArgs);
 
-	virtual bool SupportsKeyboardFocus() const override { return true; }
-	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
-private:
-	void ShowMain();
-	void ShowFriends();
-	void ClearPage();
-	void FocusFirst();
-	void AddButton(const FText& Label, const FText& Detail, FSimpleDelegate OnClicked);
+protected:
+	virtual void AddMainRows() override;
 
-	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
+private:
 	FSimpleDelegate OnResume;
-	FSimpleDelegate OnLeave;
-	FSimpleDelegate OnQuit;
-	TSharedPtr<SVerticalBox> Rows;
-	TWeakPtr<SWidget> FirstFocus;
-	/** What the last button did, when it doesn't show. */
-	FText Notice;
-	bool bOnFriendsPage = false;
 };

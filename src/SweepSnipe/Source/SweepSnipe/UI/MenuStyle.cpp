@@ -21,6 +21,22 @@ const FSlateBrush* MenuStyle::White()
 	return FCoreStyle::Get().GetBrush(TEXT("GenericWhiteBox"));
 }
 
+TSharedRef<SWidget> MenuStyle::Section(const FText& Title)
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(Title).Font(Font(11)).ColorAndOpacity(Dim)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(SBox).HeightOverride(2.f) // Thinner ones can vanish when the UI is scaled down.
+			[
+				SNew(SImage).Image(White()).ColorAndOpacity(Dim.CopyWithNewOpacity(0.5f))
+			]
+		];
+}
+
 namespace
 {
 	/** A button without Slate's focus outline: the row shows focus itself. */

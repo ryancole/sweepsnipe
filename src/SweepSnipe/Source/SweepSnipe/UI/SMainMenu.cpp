@@ -8,7 +8,6 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/MenuStyle.h"
-#include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSpacer.h"
@@ -102,7 +101,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddSetting(
 			LOCTEXT("WhileWaiting", "While waiting"),
 			LOCTEXT("WhileWaitingDetail", "Until your opponent joins"),
-			TAttribute<FText>::CreateLambda([this]() { return bBotWhileWaiting ? LOCTEXT("BotWhileWaiting", "Duel a bot") : LOCTEXT("AloneWhileWaiting", "Warm up alone"); }),
+			TAttribute<FText>::CreateLambda([this]() { return bBotWhileWaiting ? LOCTEXT("BotWhileWaiting", "Duel a bot") : LOCTEXT("LobbyWhileWaiting", "Wait in the lobby"); }),
 			[this]() { bBotWhileWaiting = !bBotWhileWaiting; });
 		AddSetting(
 			LOCTEXT("BotDifficulty", "Bot difficulty"),
@@ -199,18 +198,7 @@ void SMainMenu::AddSection(const FText& Title)
 	// Lines up with the rows' text; the first section follows the page heading closely.
 	Rows->AddSlot().AutoHeight().Padding(20.f, Rows->NumSlots() > 0 ? 26.f : 0.f, 0.f, 6.f)
 	[
-		SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(Title).Font(MenuStyle::Font(11)).ColorAndOpacity(MenuStyle::Dim)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
-		[
-			SNew(SBox).HeightOverride(2.f) // Thinner ones can vanish when the UI is scaled down.
-			[
-				SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(MenuStyle::Dim.CopyWithNewOpacity(0.5f))
-			]
-		]
+		MenuStyle::Section(Title)
 	];
 }
 

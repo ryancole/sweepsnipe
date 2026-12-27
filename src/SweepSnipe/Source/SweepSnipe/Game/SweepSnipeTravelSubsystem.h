@@ -20,7 +20,7 @@ struct FWorldContext;
  *
  * The screen goes up when a travel starts (from the menu, or any other way: a command line address, the console, a lost
  * connection) and comes down once the new level can be played: the world has begun play, the match state has replicated
- * and the local player has a pawn. While LoadMap blocks the game thread, the engine's movie player keeps the same screen
+ * and the local player has a pawn or is in the lobby. While LoadMap blocks the game thread, the engine's movie player keeps the same screen
  * animating from its own thread; in the editor, which has no movie player, the screen just holds still.
  *
  * Matches only ever run on dedicated servers. Hosting one means asking the match service (FMatchService) to start a server
@@ -65,6 +65,9 @@ public:
 	bool InviteSteamFriend(uint64 FriendId) const;
 
 	bool IsLoading() const { return bLoading; }
+
+	/** What players call a map, given its package or object path. */
+	static FText GetMapTitle(const FString& MapName);
 
 	/** "host" or "host:port" to "host:port". False if it can't be a server address. */
 	static bool NormalizeAddress(const FString& Input, FString& OutAddress);

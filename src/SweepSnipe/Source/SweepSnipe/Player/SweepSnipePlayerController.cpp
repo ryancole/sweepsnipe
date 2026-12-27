@@ -6,9 +6,11 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Player/SweepSnipeInput.h"
+#include "UI/SLobby.h"
 #include "UI/SPauseMenu.h"
 
 void ASweepSnipePlayerController::BeginPlay()
@@ -17,15 +19,16 @@ void ASweepSnipePlayerController::BeginPlay()
 
 	if (IsLocalController())
 	{
-		// Mouse look: hide the cursor and keep it captured and locked to the game window.
-		SetShowMouseCursor(false);
-		SetInputMode(FInputModeGameOnly());
+		FocusGame();
 	}
 }
 
 void ASweepSnipePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	RemoveMenuWidget();
+	RemoveWidget(Menu);
+	Menu.Reset();
+	RemoveWidget(Lobby);
+	Lobby.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -45,28 +48,18 @@ void ASweepSnipePlayerController::OpenMenu()
 {
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
 	USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance());
-	if (Menu.IsValid() || !Viewport || !Travel || Travel->IsLoading())
+	if (Menu.IsValid() || Lobby.IsValid() || !Viewport || !Travel || Travel->IsLoading())
 	{
 		return;
 	}
 	Menu = SNew(SPauseMenu)
 		.Travel(Travel)
 		.OnResume(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::CloseMenu))
-		.OnLeave(FSimpleDelegate::CreateWeakLambda(this, [this]()
-		{
-			CloseMenu();
-			UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance())->ReturnToMainMenu();
-		}))
-		.OnQuit(FSimpleDelegate::CreateWeakLambda(this, [this]()
-		{
-			UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-		}));
+		.OnLeave(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Leave))
+		.OnQuit(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Quit));
 	Viewport->AddViewportWidgetContent(Menu.ToSharedRef(), 20); // Over the HUD, under the loading screen.
 
-	HideScores();
-	FlushPressedKeys(); // Or held keys would keep the player walking.
-	SetShowMouseCursor(true);
-	SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Menu).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+	FocusMenu(Menu.ToSharedRef());
 	if (GetNetMode() == NM_Standalone)
 	{
 		SetPause(true);
@@ -79,24 +72,94 @@ void ASweepSnipePlayerController::CloseMenu()
 	{
 		return;
 	}
-	RemoveMenuWidget();
+	RemoveWidget(Menu);
+	Menu.Reset();
 	if (GetNetMode() == NM_Standalone)
 	{
 		SetPause(false);
 	}
+	FocusGame();
+}
+
+void ASweepSnipePlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	UpdateLobby();
+}
+
+void ASweepSnipePlayerController::UpdateLobby()
+{
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	const bool bInLobby = State && State->IsInLobby();
+	if (bInLobby == Lobby.IsValid())
+	{
+		return;
+	}
+	if (!bInLobby)
+	{
+		RemoveWidget(Lobby);
+		Lobby.Reset();
+		FocusGame();
+		return;
+	}
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance());
+	if (!Viewport || !Travel)
+	{
+		return;
+	}
+	CloseMenu();
+	Lobby = SNew(SLobby)
+		.PlayerController(this)
+		.Travel(Travel)
+		.OnLeave(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Leave))
+		.OnQuit(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Quit));
+	Viewport->AddViewportWidgetContent(Lobby.ToSharedRef(), 20); // Where the pause menu goes.
+	FocusMenu(Lobby.ToSharedRef());
+}
+
+void ASweepSnipePlayerController::Server_SetReady_Implementation(bool bReady)
+{
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	ASweepSnipePlayerState* Mine = GetPlayerState<ASweepSnipePlayerState>();
+	if (Mine && State && State->IsInLobby())
+	{
+		Mine->SetReady(bReady); // The game mode looks at everyone's.
+	}
+}
+
+void ASweepSnipePlayerController::Leave()
+{
+	CloseMenu();
+	UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance())->ReturnToMainMenu();
+}
+
+void ASweepSnipePlayerController::Quit()
+{
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+void ASweepSnipePlayerController::FocusMenu(const TSharedRef<SWidget>& Widget)
+{
+	HideScores();
+	FlushPressedKeys(); // Or held keys would keep the player walking.
+	SetShowMouseCursor(true);
+	SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Widget).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+}
+
+void ASweepSnipePlayerController::FocusGame()
+{
+	// Mouse look: hide the cursor and keep it captured and locked to the game window.
 	SetShowMouseCursor(false);
 	SetInputMode(FInputModeGameOnly());
 }
 
-void ASweepSnipePlayerController::RemoveMenuWidget()
+void ASweepSnipePlayerController::RemoveWidget(const TSharedPtr<SWidget>& Widget) const
 {
-	if (Menu.IsValid())
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (Widget.IsValid() && Viewport)
 	{
-		if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
-		{
-			Viewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
-		}
-		Menu.Reset();
+		Viewport->RemoveViewportWidgetContent(Widget.ToSharedRef());
 	}
 }
 

@@ -4,11 +4,9 @@
 #include "Combat/BallisticsMath.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
-#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
-#include "Game/SweepSnipeTravelSubsystem.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -72,7 +70,7 @@ void FHudState::Update(const APlayerController& PC)
 {
 	const UWorld* World = PC.GetWorld();
 	Time = World->GetTimeSeconds();
-	Message = Detail = SecondDetail = MeleeKill = FText::GetEmpty();
+	Message = Detail = MeleeKill = FText::GetEmpty();
 	MessageColor = HudStyle::Text;
 	Blips.Reset();
 
@@ -210,6 +208,7 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 {
 	const ASweepSnipeGameState* State = PC.GetWorld()->GetGameState<ASweepSnipeGameState>();
 	const ASweepSnipePlayerState* Mine = PC.GetPlayerState<ASweepSnipePlayerState>();
+	bInLobby = State && State->IsInLobby();
 	bDuel = State && State->IsDuel() && Mine;
 	if (!bDuel)
 	{
@@ -234,22 +233,12 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 	KillsToWin = FMath::Max(1, State->GetKillsToWin());
 	Mode = FText::Format(LOCTEXT("Mode", "Duel to {0}"), KillsToWin);
 
-	const bool bWarmUp = State->GetDuelPhase() == EDuelPhase::WaitingForPlayers;
-	Clock = bWarmUp ? LOCTEXT("WarmUp", "Warm-up") : FText::AsCultureInvariant(FormatClock(State->GetMatchSeconds()));
+	Clock = FText::AsCultureInvariant(FormatClock(State->GetMatchSeconds()));
 
 	const int32 MySlot = Mine->GetDuelSlot();
 	const int32 Seconds = FMath::Max(1, FMath::CeilToInt(State->GetPhaseTimeLeft()));
 	switch (State->GetDuelPhase())
 	{
-	case EDuelPhase::WaitingForPlayers:
-		Message = Them.bPresent ? LOCTEXT("Starting", "Starting") : LOCTEXT("Waiting", "Waiting for an opponent");
-		Detail = LOCTEXT("WarmUpDetail", "Warm-up: kills don't count");
-		if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(PC.GetGameInstance()); Travel && !Travel->GetJoinCode().IsEmpty())
-		{
-			SecondDetail = FText::Format(Travel->CanInvite() ? LOCTEXT("Invite", "Join code {0}  (Esc to invite a friend)") : LOCTEXT("JoinCode", "Join code {0}"),
-				FText::FromString(Travel->GetJoinCode()));
-		}
-		break;
 	case EDuelPhase::Countdown:
 		Message = FText::Format(LOCTEXT("Countdown", "Match starts in {0}"), Seconds);
 		break;
@@ -265,7 +254,7 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 		const bool bWon = State->GetWinnerSlot() == MySlot;
 		Message = bWon ? LOCTEXT("Win", "YOU WIN") : LOCTEXT("Lose", "YOU LOSE");
 		MessageColor = bWon ? HudStyle::Good : HudStyle::Foe;
-		Detail = FText::Format(LOCTEXT("NewMatch", "New match in {0}"), Seconds);
+		Detail = FText::Format(LOCTEXT("BackToLobby", "Back to the lobby in {0}"), Seconds);
 		break;
 	}
 	default:

@@ -29,6 +29,16 @@ namespace SweepSnipeDuelTests
 		P.MatchOverSeconds = 5.f;
 		return P;
 	}
+
+	/** Takes both players from the lobby into a match. */
+	void StartMatch(SweepSnipeTests::FTestWorld& Test, TConstArrayView<ASweepSnipePlayerController*> Players)
+	{
+		for (ASweepSnipePlayerController* Player : Players)
+		{
+			Player->Server_SetReady(true);
+		}
+		Test.Run(0.1f);
+	}
 }
 
 using namespace SweepSnipeDuelTests;
@@ -37,24 +47,29 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeDuelFlowTest, "SweepSnipe.Game.DuelF
 bool FSweepSnipeDuelFlowTest::RunTest(const FString& Parameters)
 {
 	FDuelRules Rules(Params());
-	TestTrue(TEXT("Starts waiting"), Rules.GetPhase() == EDuelPhase::WaitingForPlayers);
-	TestTrue(TEXT("Warm-up allows firing"), Rules.IsCombatAllowed());
-	TestFalse(TEXT("One player: nothing starts"), Rules.SetPlayerCount(1));
-	TestFalse(TEXT("Warm-up kills don't count"), Rules.OnKill(0, 1));
+	Rules.SetPlayerCount(1);
+	TestFalse(TEXT("One player can't start"), Rules.Start());
+	Rules.SetPlayerCount(2);
+	Rules.Tick(100.f);
+	TestTrue(TEXT("Two wait in the lobby until they start"), Rules.GetPhase() == EDuelPhase::Lobby);
+	TestFalse(TEXT("No firing in the lobby"), Rules.IsCombatAllowed());
+	TestFalse(TEXT("Lobby kills don't count"), Rules.OnKill(0, 1));
 
-	TestTrue(TEXT("Second player: respawn both"), Rules.SetPlayerCount(2));
+	TestTrue(TEXT("Two can start"), Rules.Start());
 	TestTrue(TEXT("Countdown"), Rules.GetPhase() == EDuelPhase::Countdown);
 	TestFalse(TEXT("No firing in the countdown"), Rules.IsCombatAllowed());
 	TestFalse(TEXT("Countdown kills don't count"), Rules.OnKill(0, 1));
-	TestFalse(TEXT("Still counting down"), Rules.Tick(2.f));
-	TestFalse(TEXT("Countdown ends without a respawn"), Rules.Tick(1.5f));
+	Rules.Tick(2.f);
+	TestTrue(TEXT("Still counting down"), Rules.GetPhase() == EDuelPhase::Countdown);
+	Rules.Tick(1.5f);
 	TestTrue(TEXT("Playing"), Rules.GetPhase() == EDuelPhase::Playing);
 	TestTrue(TEXT("Firing allowed"), Rules.IsCombatAllowed());
+	TestFalse(TEXT("Can't start again"), Rules.Start());
 
 	TestTrue(TEXT("Kill counts"), Rules.OnKill(1, 0));
 	TestEqual(TEXT("Slot 1 scored"), Rules.GetScore(1), 1);
+	Rules.Tick(100.f);
 	TestTrue(TEXT("Play goes on"), Rules.GetPhase() == EDuelPhase::Playing);
-	TestFalse(TEXT("With nobody moved"), Rules.Tick(100.f));
 
 	// A death nobody scores: the victim's own doing.
 	TestTrue(TEXT("Unscored death counts"), Rules.OnKill(INDEX_NONE, 1));
@@ -66,11 +81,13 @@ bool FSweepSnipeDuelFlowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Match over"), Rules.GetPhase() == EDuelPhase::MatchOver);
 	TestFalse(TEXT("Nothing counts after it"), Rules.OnKill(0, 1));
 	TestEqual(TEXT("Winner"), Rules.GetWinner(), 1);
-	TestFalse(TEXT("Result still showing"), Rules.Tick(4.f));
-	TestTrue(TEXT("New match respawns both"), Rules.Tick(1.5f));
-	TestTrue(TEXT("New match counts down"), Rules.GetPhase() == EDuelPhase::Countdown);
+	Rules.Tick(4.f);
+	TestTrue(TEXT("Result still showing"), Rules.GetPhase() == EDuelPhase::MatchOver);
+	Rules.Tick(1.5f);
+	TestTrue(TEXT("Back to the lobby"), Rules.GetPhase() == EDuelPhase::Lobby);
 	TestEqual(TEXT("Scores reset"), Rules.GetScore(0) + Rules.GetScore(1), 0);
 	TestEqual(TEXT("No winner"), Rules.GetWinner(), int32(INDEX_NONE));
+	TestTrue(TEXT("And another match"), Rules.Start() && Rules.GetPhase() == EDuelPhase::Countdown);
 	return true;
 }
 
@@ -82,6 +99,7 @@ bool FSweepSnipeDuelTradeTest::RunTest(const FString& Parameters)
 	Params.KillsToWin = 2;
 	FDuelRules Rules(Params);
 	Rules.SetPlayerCount(2);
+	Rules.Start();
 	auto Trade = [&Rules]() { return Rules.OnKill(0, 1) && Rules.OnKill(1, 0, true); };
 	Rules.Tick(10.f);
 	TestTrue(TEXT("Both count"), Trade() && Rules.GetScore(0) == 1 && Rules.GetScore(1) == 1);
@@ -96,16 +114,69 @@ bool FSweepSnipeDuelLeaveTest::RunTest(const FString& Parameters)
 {
 	FDuelRules Rules(Params());
 	Rules.SetPlayerCount(2);
+	Rules.Start();
 	Rules.Tick(3.5f);
 	Rules.OnKill(0, 1);
 	TestEqual(TEXT("Scored"), Rules.GetScore(0), 1);
 
+	Rules.SetPlayerCount(2);
+	TestTrue(TEXT("The same count changes nothing"), Rules.GetPhase() == EDuelPhase::Playing);
 	Rules.SetPlayerCount(1);
-	TestTrue(TEXT("Back to waiting"), Rules.GetPhase() == EDuelPhase::WaitingForPlayers);
+	TestTrue(TEXT("Back to the lobby"), Rules.GetPhase() == EDuelPhase::Lobby);
 	TestEqual(TEXT("Scores reset"), Rules.GetScore(0), 0);
-	TestFalse(TEXT("Waiting doesn't time out"), Rules.Tick(100.f));
-	TestTrue(TEXT("Rejoin starts a new match"), Rules.SetPlayerCount(2));
-	TestFalse(TEXT("A count change mid-match doesn't restart it"), Rules.SetPlayerCount(2));
+	Rules.SetPlayerCount(2);
+	TestTrue(TEXT("Rejoining doesn't start anything"), Rules.GetPhase() == EDuelPhase::Lobby);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeLobbyTest, "SweepSnipe.Game.Lobby", TestFlags)
+bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test(ASweepSnipeDuelGameMode::StaticClass());
+	ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+	const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		APlayerStart* Start = Test.World->SpawnActor<APlayerStart>(FVector(Index * 2000.0 - 1000.0, 0.0, 100.0), FRotator::ZeroRotator);
+		Start->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+	}
+	auto Join = [&Test, GameMode]()
+	{
+		ASweepSnipePlayerController* Player = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		Player->Player = NewObject<UPlayer>(Player);
+		GameMode->PostLogin(Player);
+		return Player;
+	};
+	auto IsReady = [](const ASweepSnipePlayerController* Player) { return Player->GetPlayerState<ASweepSnipePlayerState>()->IsReady(); };
+
+	ASweepSnipePlayerController* First = Join();
+	First->Server_SetReady(true);
+	Test.Run(1.f);
+	TestTrue(TEXT("Alone in the lobby, ready, without a pawn"), State->IsInLobby() && IsReady(First) && !First->GetPawn());
+	ASweepSnipePlayerController* Second = Join();
+	Test.Run(1.f);
+	TestTrue(TEXT("Joining doesn't start the match"), State->IsInLobby() && !Second->GetPawn() && IsReady(First) && !IsReady(Second));
+	GameMode->RestartPlayer(Second);
+	TestFalse(TEXT("Nobody spawns in the lobby"), Second->GetPawn() != nullptr);
+
+	First->Server_SetReady(false);
+	Second->Server_SetReady(true);
+	Test.Run(0.1f);
+	TestTrue(TEXT("Changing one's mind counts"), State->IsInLobby());
+	First->Server_SetReady(true);
+	Test.Run(0.1f);
+	TestTrue(TEXT("Both ready: the match starts"), State->GetDuelPhase() == EDuelPhase::Countdown && First->GetPawn() && Second->GetPawn());
+	First->Server_SetReady(false);
+	TestTrue(TEXT("Too late to change it"), IsReady(First));
+
+	Second->Destroy();
+	Test.Run(0.1f);
+	TestTrue(TEXT("Leaving takes the other back to the lobby"), State->IsInLobby() && !First->GetPawn() && !IsReady(First));
+
+	First->Server_SetReady(true);
+	Second = Join();
+	Second->Destroy();
+	TestFalse(TEXT("Leaving the lobby: the other has to be ready again"), IsReady(First));
 	return true;
 }
 
@@ -198,6 +269,7 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 		return State->GetDuelPhase() == Phase;
 	};
 
+	StartMatch(Test, Players);
 	TestTrue(TEXT("The match starts with both at their own ends"), IsAt(0, Starts[0]) && IsAt(1, Starts[1]));
 	if (!TestTrue(TEXT("Match starts"), RunUntil(EDuelPhase::Playing)))
 	{
@@ -239,10 +311,12 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Match over"), State->GetDuelPhase() == EDuelPhase::MatchOver);
 	TestFalse(TEXT("The last one killed stays dead"), IsAlive(0));
-	TestTrue(TEXT("New match"), RunUntil(EDuelPhase::Countdown));
+	TestTrue(TEXT("Lobby"), RunUntil(EDuelPhase::Lobby));
+	TestTrue(TEXT("Nobody is left in the level"), !Players[0]->GetPawn() && !Players[1]->GetPawn());
+	StartMatch(Test, Players);
 	TestTrue(TEXT("It starts with both at their own ends"), IsAt(0, Starts[0]) && IsAt(1, Starts[1]));
 
-	// Leaving while the result shows: whoever is left mustn't stay dead.
+	// Leaving while the result shows: whoever is left goes to the lobby at once, and isn't respawned.
 	RunUntil(EDuelPhase::Playing);
 	while (State->GetDuelPhase() == EDuelPhase::Playing && IsAlive(0))
 	{
@@ -251,7 +325,7 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 	}
 	Players[1]->Destroy();
 	Test.Run(RespawnSeconds + 0.5f);
-	TestTrue(TEXT("Alone, in warm-up and alive"), State->GetDuelPhase() == EDuelPhase::WaitingForPlayers && IsAlive(0));
+	TestTrue(TEXT("Alone in the lobby"), State->IsInLobby() && !Players[0]->GetPawn());
 	return true;
 }
 
@@ -357,6 +431,7 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 		return true;
 	};
 
+	StartMatch(Test, Players);
 	// Player 1 kills themselves, which is an assist for player 0. Then each scores, and player 1 goes on to win.
 	const int32 KillsToWin = State->GetKillsToWin();
 	if (!PlayKill(1, 1) || !PlayKill(1, 0))
@@ -385,7 +460,8 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Their kills"), Hud.Scores[1].Kills, Index == 0 ? KillsToWin : 1);
 	}
 
-	TestTrue(TEXT("New match"), RunUntil(EDuelPhase::Countdown));
+	TestTrue(TEXT("Lobby"), RunUntil(EDuelPhase::Lobby));
+	StartMatch(Test, Players);
 	TestEqual(TEXT("No winner yet"), State->GetWinnerSlot(), int32(INDEX_NONE));
 	TestEqual(TEXT("Loser starts from nothing"), Kda(0), FString(TEXT("0/0/0")));
 	TestEqual(TEXT("Winner starts from nothing"), Kda(1), FString(TEXT("0/0/0")));

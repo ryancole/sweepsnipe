@@ -124,7 +124,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelCountdownSeconds = 3.f;
 
-	/** How long the result shows before a new match starts. */
+	/** How long the result shows before everyone goes back to the lobby. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelMatchOverSeconds = 8.f;
 

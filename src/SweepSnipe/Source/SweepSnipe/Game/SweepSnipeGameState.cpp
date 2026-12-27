@@ -25,8 +25,7 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 
 bool ASweepSnipeGameState::IsCombatAllowed() const
 {
-	const EDuelPhase Phase = GetDuelPhase();
-	return Phase == EDuelPhase::Playing || Phase == EDuelPhase::WaitingForPlayers;
+	return GetDuelPhase() == EDuelPhase::Playing;
 }
 
 bool ASweepSnipeGameState::IsCombatAllowed(const UWorld* World)
@@ -43,7 +42,7 @@ float ASweepSnipeGameState::GetPhaseTimeLeft() const
 float ASweepSnipeGameState::GetMatchSeconds() const
 {
 	const EDuelPhase Phase = GetDuelPhase();
-	if (!bIsDuel || Phase == EDuelPhase::WaitingForPlayers)
+	if (!bIsDuel || Phase == EDuelPhase::Lobby)
 	{
 		return 0.f;
 	}
@@ -84,8 +83,15 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASweepSnipePlayerState, DuelSlot);
+	DOREPLIFETIME(ASweepSnipePlayerState, bReady);
 	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
 	DOREPLIFETIME(ASweepSnipePlayerState, Assists);
+}
+
+void ASweepSnipePlayerState::SetReady(bool bNewReady)
+{
+	bReady = bNewReady;
+	ForceNetUpdate(); // Player states only replicate about once a second unless told to.
 }
 
 void ASweepSnipePlayerState::ResetScores()
@@ -99,7 +105,6 @@ void ASweepSnipePlayerState::ResetScores()
 void ASweepSnipePlayerState::CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers)
 {
 	auto StateOf = [](const AController* Player) { return Player ? Player->GetPlayerState<ASweepSnipePlayerState>() : nullptr; };
-	// Player states only replicate about once a second unless told to.
 	if (ASweepSnipePlayerState* State = StateOf(Victim))
 	{
 		++State->Deaths;

@@ -25,11 +25,13 @@ class SWEEPSNIPE_API ASweepSnipeGameState : public AGameStateBase
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Whether players may fire right now. Always true without scoring; in a duel, in play and while waiting for an opponent. */
+	/** Whether players may fire right now. Always true without scoring; in a duel, only in play. */
 	bool IsCombatAllowed() const;
 	static bool IsCombatAllowed(const UWorld* World);
 
 	bool IsDuel() const { return bIsDuel; }
+	/** Players are gathering for a match: nobody has a pawn, and SLobby is on screen. */
+	bool IsInLobby() const { return bIsDuel && GetDuelPhase() == SweepSnipe::EDuelPhase::Lobby; }
 	SweepSnipe::EDuelPhase GetDuelPhase() const { return static_cast<SweepSnipe::EDuelPhase>(DuelPhase); }
 	/** Seconds left in a timed phase (countdown, match over). */
 	float GetPhaseTimeLeft() const;
@@ -77,7 +79,7 @@ private:
 	int8 WinnerSlot = INDEX_NONE;
 };
 
-/** A player's duel slot (0 or 1, which also picks the end they start at), and their kills, deaths and assists. APlayerState's score is the kills. */
+/** A player's duel slot (0 or 1, which also picks the end they start at), whether they're ready, and their kills, deaths and assists. APlayerState's score is the kills. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipePlayerState : public APlayerState
 {
@@ -91,6 +93,11 @@ public:
 
 	/** Players with the same team are on the same side. INDEX_NONE without teams. In a duel, each is a team of one. */
 	int32 GetTeam() const { return DuelSlot; }
+
+	/** In the lobby: wants the match to start. Bots always do. */
+	bool IsReady() const { return bReady || IsABot(); }
+	/** Server only. */
+	void SetReady(bool bNewReady);
 
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
@@ -108,6 +115,9 @@ public:
 private:
 	UPROPERTY(Replicated)
 	int8 DuelSlot = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	bool bReady = false;
 
 	UPROPERTY(Replicated)
 	int32 Deaths = 0;

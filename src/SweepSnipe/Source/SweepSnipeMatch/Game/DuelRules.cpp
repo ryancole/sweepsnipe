@@ -22,26 +22,25 @@ namespace SweepSnipe
 		Winner = INDEX_NONE;
 	}
 
-	bool FDuelRules::SetPlayerCount(int32 Count)
+	void FDuelRules::SetPlayerCount(int32 Count)
 	{
-		const int32 Previous = PlayerCount;
 		PlayerCount = Count;
-		if (Count < 2)
-		{
-			if (Phase != EDuelPhase::WaitingForPlayers)
-			{
-				ResetScores();
-				Enter(EDuelPhase::WaitingForPlayers);
-			}
-			return false;
-		}
-		if (Previous < 2 && Phase == EDuelPhase::WaitingForPlayers)
+		if (Count < 2 && Phase != EDuelPhase::Lobby)
 		{
 			ResetScores();
-			Enter(EDuelPhase::Countdown);
-			return true;
+			Enter(EDuelPhase::Lobby);
 		}
-		return false;
+	}
+
+	bool FDuelRules::Start()
+	{
+		if (Phase != EDuelPhase::Lobby || PlayerCount < 2)
+		{
+			return false;
+		}
+		ResetScores();
+		Enter(EDuelPhase::Countdown);
+		return true;
 	}
 
 	bool FDuelRules::OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer)
@@ -66,24 +65,23 @@ namespace SweepSnipe
 		return true;
 	}
 
-	bool FDuelRules::Tick(float DeltaSeconds)
+	void FDuelRules::Tick(float DeltaSeconds)
 	{
-		if (Phase == EDuelPhase::WaitingForPlayers || Phase == EDuelPhase::Playing)
+		if (Phase == EDuelPhase::Lobby || Phase == EDuelPhase::Playing)
 		{
-			return false;
+			return;
 		}
 		PhaseTimeLeft -= DeltaSeconds;
 		if (PhaseTimeLeft > 0.f)
 		{
-			return false;
+			return;
 		}
 		if (Phase == EDuelPhase::Countdown)
 		{
 			Enter(EDuelPhase::Playing);
-			return false;
+			return;
 		}
 		ResetScores();
-		Enter(EDuelPhase::Countdown);
-		return true;
+		Enter(EDuelPhase::Lobby);
 	}
 }

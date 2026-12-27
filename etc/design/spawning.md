@@ -51,5 +51,5 @@ From the writeup: many points (10 to 25 for the smallest games), spread evenly, 
 ## How it works
 
 - All of it is in the server's module, `SweepSnipeMatch`. `Game/SpawnWeights` is the pure part: where players have been and died, and what a point weighs for someone.
-- `ASweepSnipeGameMode` notes where everyone alive is four times a second and picks the point in `ChoosePlayerStart`, so every mode gets this. A mode says with `IsStartFor` which starting points are whose, calls `StartOver` for a new match, and must call `RecordDeath` if it overrides `OnPlayerKilled`.
+- `ASweepSnipeGameMode` notes where everyone alive is four times a second and picks the point in `ChoosePlayerStart`, so every mode gets this. A mode says with `IsStartFor` which starting points are whose, says with `MaySpawn` when nobody may appear (a duel's lobby and result), calls `StartOver` for a new match, and must call `RecordDeath` if it overrides `OnPlayerKilled`.
 - `LogSweepSnipeGame Verbose` logs each choice, `VeryVerbose` every point's weight.

@@ -20,7 +20,7 @@ namespace
 	{
 		switch (Phase)
 		{
-		case EDuelPhase::WaitingForPlayers: return TEXT("WaitingForPlayers");
+		case EDuelPhase::Lobby: return TEXT("Lobby");
 		case EDuelPhase::Countdown: return TEXT("Countdown");
 		case EDuelPhase::Playing: return TEXT("Playing");
 		case EDuelPhase::MatchOver: return TEXT("MatchOver");
@@ -84,11 +84,7 @@ void ASweepSnipeDuelGameMode::OnPlayerJoining(AController& Player)
 
 void ASweepSnipeDuelGameMode::OnPlayerJoined(AController& Player)
 {
-	if (Rules.SetPlayerCount(GetDuelists().Num()))
-	{
-		ResetScores();
-		StartDuelists();
-	}
+	Rules.SetPlayerCount(GetDuelists().Num());
 	PublishState();
 }
 
@@ -101,15 +97,7 @@ void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 	Super::Logout(Exiting);
 
 	Rules.SetPlayerCount(GetDuelists().Num());
-	ResetScores(); // That ended the match.
-	for (const AController* Duelist : GetDuelists())
-	{
-		ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Duelist->GetPawn());
-		if (Character && Character->GetVitals()->IsDead())
-		{
-			RespawnAfterDelay(*Character); // The result may have kept them dead.
-		}
-	}
+	EnterLobby(); // Even from the lobby: whoever is left was ready to play someone else.
 	PublishState();
 }
 
@@ -119,22 +107,32 @@ bool ASweepSnipeDuelGameMode::IsStartFor(const APlayerStart& Start, const AContr
 	return Slot == INDEX_NONE || Start.PlayerStartTag == FName(*FString::Printf(TEXT("Slot%d"), Slot));
 }
 
-bool ASweepSnipeDuelGameMode::MayRespawn() const
+bool ASweepSnipeDuelGameMode::MaySpawn() const
 {
-	return Rules.GetPhase() != EDuelPhase::MatchOver;
+	return Rules.GetPhase() == EDuelPhase::Countdown || Rules.GetPhase() == EDuelPhase::Playing;
+}
+
+bool ASweepSnipeDuelGameMode::IsEveryoneReady() const
+{
+	const TArray<AController*> Duelists = GetDuelists();
+	return Duelists.Num() == 2 && !Duelists.ContainsByPredicate([](const AController* Duelist) { return !Duelist->GetPlayerState<ASweepSnipePlayerState>()->IsReady(); });
 }
 
 void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const EDuelPhase Before = Rules.GetPhase();
-	if (Rules.Tick(DeltaSeconds))
+	Rules.Tick(DeltaSeconds);
+	if (Before == EDuelPhase::Lobby)
 	{
-		if (Before == EDuelPhase::MatchOver)
+		if (IsEveryoneReady() && Rules.Start())
 		{
-			ResetScores();
+			StartDuelists();
 		}
-		StartDuelists();
+	}
+	else if (Rules.GetPhase() == EDuelPhase::Lobby)
+	{
+		EnterLobby();
 	}
 	if (Rules.GetPhase() != Before)
 	{
@@ -161,16 +159,33 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("Slot %d killed slot %d: %d - %d"), KillerSlot, VictimSlot, Rules.GetScore(0), Rules.GetScore(1));
 		PublishState();
 	}
-	// Outside play (warm-up, or a bullet still flying after the match ended) nothing counts.
+	// Outside play (a bullet still flying after the match ended) nothing counts.
 }
 
 void ASweepSnipeDuelGameMode::StartDuelists()
 {
-	// Every match starts with the same grenades: none lying armed, every pickup in place.
-	AStickyGrenade::RemoveAll(*GetWorld());
+	ClearLevel();
 	AGrenadePickup::RestoreAll(*GetWorld());
+	StartOver();
+	for (AController* Controller : GetDuelists())
+	{
+		RestartPlayer(Controller);
+	}
+}
 
-	// Everyone goes before anyone comes back, so nobody stands on another's start.
+void ASweepSnipeDuelGameMode::EnterLobby()
+{
+	ClearLevel();
+	ResetScores();
+	for (const AController* Duelist : GetDuelists())
+	{
+		Duelist->GetPlayerState<ASweepSnipePlayerState>()->SetReady(false);
+	}
+}
+
+void ASweepSnipeDuelGameMode::ClearLevel()
+{
+	AStickyGrenade::RemoveAll(*GetWorld());
 	for (AController* Controller : GetDuelists())
 	{
 		if (APawn* Pawn = Controller->GetPawn())
@@ -178,11 +193,6 @@ void ASweepSnipeDuelGameMode::StartDuelists()
 			Controller->UnPossess();
 			Pawn->Destroy();
 		}
-	}
-	StartOver();
-	for (AController* Controller : GetDuelists())
-	{
-		RestartPlayer(Controller);
 	}
 }
 

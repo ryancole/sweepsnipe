@@ -37,6 +37,7 @@ public:
 	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
+	/** Does nothing while MaySpawn says no. */
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	/** Null when every point has someone or something on it. */
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
@@ -70,12 +71,12 @@ protected:
 
 	/** Whether a player may use this starting point when they first appear. */
 	virtual bool IsStartFor(const APlayerStart& Start, const AController& Player) const { return true; }
-	/** Whether the dead come back now. A mode that says no brings them back itself. */
-	virtual bool MayRespawn() const { return true; }
+	/** Whether anyone may appear in the level now, first or again. A mode that says no brings them in itself later. */
+	virtual bool MaySpawn() const { return true; }
 
-	/** A human or bot is about to spawn for the first time. */
+	/** A human or bot is about to come in, before they first spawn. */
 	virtual void OnPlayerJoining(AController& Player) {}
-	/** And has. */
+	/** And has. They have a pawn if MaySpawn allows. */
 	virtual void OnPlayerJoined(AController& Player) {}
 
 	/** Shows everyone a line of text. Joining and leaving are announced already. */

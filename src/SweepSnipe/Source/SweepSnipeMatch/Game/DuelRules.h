@@ -7,11 +7,11 @@
 
 /**
  * The 1v1 duel's match flow as plain logic, so it can be unit tested. The duel game mode feeds it players, kills and
- * time, and acts on what it says (both players back to their ends, scores). Kills don't interrupt play: the game mode
+ * time, and acts on the phase it's in (who is in the level, scores). Kills don't interrupt play: the game mode
  * respawns whoever died.
  *
- *   WaitingForPlayers --(2 players)--> Countdown --(time)--> Playing --(winning kill)--> MatchOver --(time)--> Countdown ...
- *   Any phase --(fewer than 2 players)--> WaitingForPlayers, scores reset.
+ *   Lobby --(2 players, both ready)--> Countdown --(time)--> Playing --(winning kill)--> MatchOver --(time)--> Lobby ...
+ *   Any phase --(fewer than 2 players)--> Lobby, scores reset.
  */
 namespace SweepSnipe
 {
@@ -27,8 +27,11 @@ namespace SweepSnipe
 	{
 		explicit FDuelRules(const FDuelParams& InParams = FDuelParams()) : Params(InParams) {}
 
-		/** Call whenever the number of players changes. Returns true when both players must (re)start at their ends. */
-		bool SetPlayerCount(int32 Count);
+		/** Call whenever the number of players changes. Too few for a match ends it. */
+		void SetPlayerCount(int32 Count);
+
+		/** Everyone is ready. Returns true if that starts a match: from the lobby, with two players. */
+		bool Start();
 
 		/**
 		 * A kill. Killer is the scoring slot, or INDEX_NONE when nobody gets the point (the victim's own doing). Only
@@ -38,16 +41,15 @@ namespace SweepSnipe
 		 */
 		bool OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer = false);
 
-		/** Advance time. Returns true when both players must (re)start at their ends for a new match. */
-		bool Tick(float DeltaSeconds);
+		/** Advance time. */
+		void Tick(float DeltaSeconds);
 
 		EDuelPhase GetPhase() const { return Phase; }
 		float GetPhaseTimeLeft() const { return PhaseTimeLeft; }
 		int32 GetScore(int32 Slot) const { return Scores[FMath::Clamp(Slot, 0, 1)]; }
 		/** The match winner while MatchOver, else INDEX_NONE. */
 		int32 GetWinner() const { return Winner; }
-		/** Firing is allowed in play, and while waiting for an opponent (warm-up, nothing scores). */
-		bool IsCombatAllowed() const { return Phase == EDuelPhase::Playing || Phase == EDuelPhase::WaitingForPlayers; }
+		bool IsCombatAllowed() const { return Phase == EDuelPhase::Playing; }
 		const FDuelParams& GetParams() const { return Params; }
 
 	private:
@@ -55,7 +57,7 @@ namespace SweepSnipe
 		void ResetScores();
 
 		FDuelParams Params;
-		EDuelPhase Phase = EDuelPhase::WaitingForPlayers;
+		EDuelPhase Phase = EDuelPhase::Lobby;
 		float PhaseTimeLeft = 0.f;
 		int32 Scores[2] = { 0, 0 };
 		int32 Winner = INDEX_NONE;

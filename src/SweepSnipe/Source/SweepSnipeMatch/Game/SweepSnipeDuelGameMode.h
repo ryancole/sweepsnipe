@@ -8,7 +8,8 @@
 #include "SweepSnipeDuelGameMode.generated.h"
 
 /**
- * The 1v1 duel: two players, humans or bots, first to DuelKillsToWin kills. Both start at their own ends
+ * The 1v1 duel: two players, humans or bots, first to DuelKillsToWin kills. They gather in a lobby, without pawns, and
+ * the match starts once both are ready; after it, or when one leaves, it's back to the lobby. Both start at their own ends
  * (PlayerStarts tagged Slot0 and Slot1) for a short countdown. Kills don't stop play: whoever died respawns where the
  * base mode's weights say. The flow itself is SweepSnipe::FDuelRules. Runs on the dedicated server; set as the duel map's game mode.
  */
@@ -30,15 +31,21 @@ protected:
 	virtual int32 GetMaxPlayers(int32 Humans) const override { return 2; }
 	/** Their own end's. */
 	virtual bool IsStartFor(const APlayerStart& Start, const AController& Player) const override;
-	/** The dead stay dead while the result shows. */
-	virtual bool MayRespawn() const override;
+	/** Nobody is in the level during the lobby, and the dead stay dead while the result shows. */
+	virtual bool MaySpawn() const override;
 
 private:
 	static int32 SlotOf(const AController* Controller);
 	/** Those with a slot. */
 	TArray<AController*> GetDuelists() const;
-	/** Both players back to their own ends with full shield and ammo, for a new match. */
+	/** In the lobby: two players and each has said they're ready. Bots always are. */
+	bool IsEveryoneReady() const;
+	/** Both players at their own ends with full shield and ammo, for a new match. */
 	void StartDuelists();
+	/** The match is over or can't go on: everyone out of the level, with nothing scored and nobody ready. */
+	void EnterLobby();
+	/** Everyone's pawn, and every grenade in the air or on the ground. */
+	void ClearLevel();
 	void PublishState();
 
 	SweepSnipe::FDuelRules Rules;

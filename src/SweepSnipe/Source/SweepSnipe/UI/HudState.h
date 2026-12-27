@@ -63,7 +63,6 @@ struct SWEEPSNIPE_API FHudState
 	// ---- Messages: the middle of the screen, alive or not ----
 	FText Message;
 	FText Detail;
-	FText SecondDetail;
 	FLinearColor MessageColor = FLinearColor::White;
 	/** From the server, such as who joined: oldest first, each until it has faded out. */
 	struct FNotice
@@ -79,6 +78,8 @@ struct SWEEPSNIPE_API FHudState
 
 	// ---- Duel ----
 	bool bDuel = false;
+	/** SLobby is up, which takes the HUD's place. */
+	bool bInLobby = false;
 	FText Clock;
 	FText Mode;
 	int32 KillsToWin = 1;

@@ -227,7 +227,7 @@ void ASweepSnipeGameMode::RespawnAfterDelay(ASweepSnipeCharacter& Victim)
 	{
 		// Without the body, a new match has already brought them back.
 		ASweepSnipeCharacter* Dead = WeakVictim.Get();
-		if (!Dead || !MayRespawn())
+		if (!Dead || !MaySpawn())
 		{
 			return;
 		}
@@ -447,7 +447,7 @@ void ASweepSnipeGameMode::RemoveBot(ASweepSnipeBotController& Bot)
 
 void ASweepSnipeGameMode::RestartPlayer(AController* NewPlayer)
 {
-	if (!NewPlayer || NewPlayer->IsActorBeingDestroyed())
+	if (!NewPlayer || NewPlayer->IsActorBeingDestroyed() || !MaySpawn())
 	{
 		return;
 	}
