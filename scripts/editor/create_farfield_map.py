@@ -310,7 +310,7 @@ def build_map(meshes):
         component = actor.static_mesh_component
         component.set_static_mesh(meshes[name])
         if name not in LAYOUT["collision"]:
-            component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            component.set_collision_profile_name("NoCollision")  # Just turning collision off is lost when the map loads.
         if name == "Grass":
             component.set_editor_property("cast_shadow", False)
 
