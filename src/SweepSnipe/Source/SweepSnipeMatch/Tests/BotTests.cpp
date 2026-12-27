@@ -1,9 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "AIController.h"
 #include "Bot/BotMath.h"
-#include "Game/SweepSnipeTravelSubsystem.h"
-#include "Kismet/GameplayStatics.h"
+#include "Bot/SweepSnipeBotController.h"
+#include "Combat/VitalsComponent.h"
 #include "Misc/AutomationTest.h"
+#include "Player/SweepSnipeCharacter.h"
+#include "Tests/TestWorld.h"
+#include "Weapons/MeleeComponent.h"
+#include "Weapons/SniperRifleComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,11 +41,6 @@ bool FSweepSnipeBotOptionsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Unknown"), ParseDifficulty(TEXT("brutal"), Difficulty));
 	TestFalse(TEXT("Empty"), ParseDifficulty(FString(), Difficulty));
 	TestTrue(TEXT("Left alone"), Difficulty == EBotDifficulty::Hard);
-
-	TestTrue(TEXT("No bots, no options"), FBotOptions().ToUrlOptions().IsEmpty());
-	const FString Options = TEXT("?listen?") + FBotOptions{ 3, EBotDifficulty::Easy }.ToUrlOptions();
-	TestEqual(TEXT("The game mode reads the count"), UGameplayStatics::GetIntOption(Options, TEXT("Bots"), 0), 3);
-	TestTrue(TEXT("And the difficulty"), ParseDifficulty(UGameplayStatics::ParseOption(Options, TEXT("BotDifficulty")), Difficulty) && Difficulty == EBotDifficulty::Easy);
 	return true;
 }
 
@@ -109,6 +109,28 @@ bool FSweepSnipeBotAimTest::RunTest(const FString& Parameters)
 	}
 	float Pitch = 0.f;
 	TestFalse(TEXT("Out of reach"), LaunchPitch(10000.f, 0.f, 2100.f, 980.f, Pitch));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMeleeBotTest, "SweepSnipe.Melee.Bots", TestFlags)
+bool FSweepSnipeMeleeBotTest::RunTest(const FString& Parameters)
+{
+	// Someone standing close in front of a bot gets hit with the rifle, not shot at.
+	SweepSnipeTests::FTestWorld Test;
+	ASweepSnipeCharacter* Victim = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(250, 0, 91), FRotator(0.0, 180.0, 0.0));
+	Test.World->SpawnActor<AAIController>()->Possess(Victim);
+	ASweepSnipeCharacter* Character = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	ASweepSnipeBotController* Bot = Test.World->SpawnActor<ASweepSnipeBotController>();
+	Bot->SetDifficulty(EBotDifficulty::Normal);
+	Bot->Possess(Character);
+	const int32 Rounds = Character->GetRifle()->GetMagazineAmmo();
+	for (int32 Step = 0; Step < 50 && !Victim->GetVitals()->IsDead(); ++Step)
+	{
+		Test.Run(0.1f);
+	}
+	TestTrue(TEXT("Kills them"), Victim->GetVitals()->IsDead());
+	TestTrue(TEXT("With a melee"), Character->GetMelee()->WasLastHitKill());
+	TestEqual(TEXT("Without a shot"), Character->GetRifle()->GetMagazineAmmo(), Rounds);
 	return true;
 }
 

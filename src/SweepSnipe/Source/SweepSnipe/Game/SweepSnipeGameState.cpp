@@ -10,6 +10,8 @@ using namespace SweepSnipe;
 void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// The game has no match game modes, only the server does, so clients couldn't find the class.
+	DISABLE_REPLICATED_PRIVATE_PROPERTY(AGameStateBase, GameModeClass);
 	DOREPLIFETIME(ASweepSnipeGameState, bIsDuel);
 	DOREPLIFETIME(ASweepSnipeGameState, DuelPhase);
 	DOREPLIFETIME(ASweepSnipeGameState, PhaseEndServerTime);
@@ -47,13 +49,13 @@ float ASweepSnipeGameState::GetMatchSeconds() const
 	return FMath::Max(0.f, float(Now - MatchStartServerTime));
 }
 
-void ASweepSnipeGameState::SetDuelState(const FDuelRules& Rules)
+void ASweepSnipeGameState::SetDuelState(const FDuelStatus& Status)
 {
 	const EDuelPhase OldPhase = GetDuelPhase();
-	const EDuelPhase NewPhase = Rules.GetPhase();
+	const EDuelPhase NewPhase = Status.Phase;
 	bIsDuel = true;
 	DuelPhase = uint8(NewPhase);
-	PhaseEndServerTime = GetServerWorldTimeSeconds() + Rules.GetPhaseTimeLeft();
+	PhaseEndServerTime = GetServerWorldTimeSeconds() + Status.PhaseTimeLeft;
 	if (NewPhase == EDuelPhase::Countdown && OldPhase != EDuelPhase::Countdown)
 	{
 		MatchStartServerTime = PhaseEndServerTime;
@@ -62,8 +64,8 @@ void ASweepSnipeGameState::SetDuelState(const FDuelRules& Rules)
 	{
 		MatchEndServerTime = GetServerWorldTimeSeconds();
 	}
-	KillsToWin = Rules.GetParams().KillsToWin;
-	WinnerSlot = int8(Rules.GetWinner());
+	KillsToWin = Status.KillsToWin;
+	WinnerSlot = int8(Status.Winner);
 }
 
 void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

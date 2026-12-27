@@ -11,11 +11,11 @@ public class SweepSnipe : ModuleRules
 
 		PublicIncludePaths.Add(ModuleDirectory);
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings", "NetCore", "PhysicsCore", "AIModule", "NavigationSystem" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings", "NetCore", "PhysicsCore", "AIModule" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "Sockets", "ApplicationCore", "RenderCore", "RHI", "AnimationCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "HTTP", "Json", "ApplicationCore", "RenderCore", "RHI", "AnimationCore" });
 
-		// The platforms the engine's Steam plugins support. Players reach a dedicated server by address, so it has no Steam.
+		// The platforms the engine's Steam plugins support. It's only for invites, which a dedicated server has nothing to do with.
 		bool bSteam = Target.Type != TargetType.Server
 			&& ((Target.Platform == UnrealTargetPlatform.Win64 && Target.Architecture != UnrealArch.Arm64)
 				|| Target.Platform == UnrealTargetPlatform.Linux || Target.Platform == UnrealTargetPlatform.Mac);

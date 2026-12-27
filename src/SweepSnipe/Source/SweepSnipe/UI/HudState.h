@@ -9,7 +9,7 @@ class APlayerController;
 class ASweepSnipeCharacter;
 
 /** Everything the HUD shows, read from the game once a frame. The HUD's widgets only ever look at this. */
-struct FHudState
+struct SWEEPSNIPE_API FHudState
 {
 	void Update(const APlayerController& PC);
 

@@ -8,9 +8,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeSteam, Log, All);
 
 #if WITH_SWEEPSNIPE_STEAM
 
+#include "Game/SweepSnipeTravelSubsystem.h"
 #include "Misc/CommandLine.h"
 #include "Misc/NetworkVersion.h"
 #include "Misc/Parse.h"
+#include "Online/JoinCode.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemNames.h"
 #include <atomic>
@@ -24,9 +26,8 @@ namespace
 	// Lobby data. GameKey tells our lobbies apart from others under a shared app id (480, Valve's test app).
 	const char* GameKey = "sweepsnipe";
 	const char* VersionKey = "version";
-	const char* HostKey = "host";
-	const char* PortKey = "port";
-	const char* MapKey = "map";
+	const char* CodeKey = "code";
+	const char* AddressKey = "address";
 
 	/** Above the two duelists, so someone turned away by the game doesn't keep an invited player out of the lobby. */
 	constexpr int32 MaxLobbyMembers = 4;
@@ -104,7 +105,7 @@ FSteamLobby::FSteamLobby()
 	}
 	else
 	{
-		UE_LOG(LogSweepSnipeSteam, Log, TEXT("Steam isn't available; hosting and joining by address only"));
+		UE_LOG(LogSweepSnipeSteam, Log, TEXT("Steam isn't available; no invites"));
 	}
 }
 
@@ -132,7 +133,7 @@ void FSteamLobby::Create(FOnCreated OnDone)
 	Call.Handle = SteamMatchmaking()->CreateLobby(k_ELobbyTypePublic, MaxLobbyMembers);
 }
 
-void FSteamLobby::Open(int32 Port, const FString& MapName)
+void FSteamLobby::Open(const FMatchInfo& Match)
 {
 	if (!CurrentLobby || !IsAvailable())
 	{
@@ -144,9 +145,8 @@ void FSteamLobby::Open(int32 Port, const FString& MapName)
 	{
 		return Matchmaking->SetLobbyData(Lobby, Key, TCHAR_TO_UTF8(*Value));
 	};
-	const FString Host = FString::Printf(TEXT("%llu"), SteamUser()->GetSteamID().ConvertToUint64());
-	const bool bOpened = SetData(GameKey, TEXT("1")) && SetData(VersionKey, LocalVersion()) && SetData(HostKey, Host)
-		&& SetData(PortKey, FString::FromInt(Port)) && SetData(MapKey, MapName) && Matchmaking->SetLobbyJoinable(Lobby, true);
+	const bool bOpened = SetData(GameKey, TEXT("1")) && SetData(VersionKey, LocalVersion()) && SetData(CodeKey, Match.Code)
+		&& SetData(AddressKey, Match.Address) && Matchmaking->SetLobbyJoinable(Lobby, true);
 	UE_CLOG(!bOpened, LogSweepSnipeSteam, Warning, TEXT("Couldn't open lobby %llu"), CurrentLobby);
 	UE_CLOG(bOpened, LogSweepSnipeSteam, Log, TEXT("Lobby %llu is open"), CurrentLobby);
 }
@@ -155,7 +155,7 @@ void FSteamLobby::Join(uint64 LobbyId, FOnJoined OnDone)
 {
 	if (!IsAvailable())
 	{
-		OnDone(LOCTEXT("NoSteam", "Steam isn't running or isn't signed in."), FString());
+		OnDone(LOCTEXT("NoSteam", "Steam isn't running or isn't signed in."), FMatchInfo());
 		return;
 	}
 	FImpl::FCall& Call = Impl->Calls.AddDefaulted_GetRef();
@@ -279,26 +279,24 @@ void FSteamLobby::Tick()
 		{
 			if (Call.OnJoined)
 			{
-				Call.OnJoined(JoinError(bAnswered ? Result.m_EChatRoomEnterResponse : uint32(k_EChatRoomEnterResponseError)), FString());
+				Call.OnJoined(JoinError(bAnswered ? Result.m_EChatRoomEnterResponse : uint32(k_EChatRoomEnterResponseError)), FMatchInfo());
 			}
 			continue;
 		}
 
 		const CSteamID Lobby(Result.m_ulSteamIDLobby);
-		const uint64 Host = FCString::Strtoui64(*GetData(Lobby, HostKey), nullptr, 10);
-		const int32 Port = FCString::Atoi(*GetData(Lobby, PortKey));
+		FMatchInfo Match;
+		// Anyone can write lobby data, so it's checked like something that was typed.
+		SweepSnipe::JoinCode::Normalize(GetData(Lobby, CodeKey), Match.Code);
+		const bool bOurs = !GetData(Lobby, GameKey).IsEmpty() && USweepSnipeTravelSubsystem::NormalizeAddress(GetData(Lobby, AddressKey), Match.Address);
 		FText Error;
-		if (GetData(Lobby, GameKey).IsEmpty() || Host == 0 || Port <= 0 || Port > 65535)
+		if (!bOurs)
 		{
 			Error = LOCTEXT("NotOurs", "That isn't a Sweep Snipe match, or it has ended.");
 		}
 		else if (GetData(Lobby, VersionKey) != LocalVersion())
 		{
-			Error = LOCTEXT("OtherVersion", "The host is running a different version of the game.");
-		}
-		else if (CSteamID(Host) == SteamUser()->GetSteamID())
-		{
-			Error = LOCTEXT("OwnMatch", "That's your own match.");
+			Error = LOCTEXT("OtherVersion", "That match is running a different version of the game.");
 		}
 		if (!Call.OnJoined || !Error.IsEmpty())
 		{
@@ -308,7 +306,7 @@ void FSteamLobby::Tick()
 			}
 			if (Call.OnJoined)
 			{
-				Call.OnJoined(Error, FString());
+				Call.OnJoined(Error, FMatchInfo());
 			}
 			continue;
 		}
@@ -317,7 +315,7 @@ void FSteamLobby::Tick()
 			LeaveCurrent();
 		}
 		CurrentLobby = Lobby.ConvertToUint64();
-		Call.OnJoined(FText::GetEmpty(), FString::Printf(TEXT("steam.%llu:%d"), Host, Port));
+		Call.OnJoined(FText::GetEmpty(), Match);
 	}
 }
 
@@ -329,8 +327,8 @@ FSteamLobby::FSteamLobby() = default;
 FSteamLobby::~FSteamLobby() = default;
 bool FSteamLobby::IsAvailable() const { return false; }
 void FSteamLobby::Create(FOnCreated OnDone) { OnDone(LOCTEXT("Unsupported", "Steam isn't supported here.")); }
-void FSteamLobby::Open(int32 Port, const FString& MapName) {}
-void FSteamLobby::Join(uint64 LobbyId, FOnJoined OnDone) { OnDone(LOCTEXT("Unsupported", "Steam isn't supported here."), FString()); }
+void FSteamLobby::Open(const FMatchInfo& Match) {}
+void FSteamLobby::Join(uint64 LobbyId, FOnJoined OnDone) { OnDone(LOCTEXT("Unsupported", "Steam isn't supported here."), FMatchInfo()); }
 void FSteamLobby::Leave() {}
 void FSteamLobby::LeaveCurrent() {}
 TArray<FSteamFriend> FSteamLobby::GetOnlineFriends() const { return {}; }

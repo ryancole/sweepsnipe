@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "Game/SpawnWeights.h"
 #include "GameFramework/GameModeBase.h"
-#include "Settings/SweepSnipeSettings.h"
+#include "Settings/SweepSnipeMatchSettings.h"
 #include "SweepSnipeGameMode.generated.h"
 
 class APlayerStart;
@@ -14,6 +14,7 @@ class ASweepSnipeCharacter;
 
 /**
  * The basic rules: spawn, die, respawn. Counts kills, deaths and assists, but nobody wins. Runs on the dedicated server.
+ * This module isn't in the game players get.
  *
  * Every mode builds on this, and gets bots from it. A bot is a player like any other: modes work with GetPlayers() and
  * OnPlayerJoining / OnPlayerJoined / Logout, which cover both, and say with GetMaxPlayers how many fit. A match asks for
@@ -24,7 +25,7 @@ class ASweepSnipeCharacter;
  * Respawn, chosen by weight: see SpawnWeights.h.
  */
 UCLASS()
-class SWEEPSNIPE_API ASweepSnipeGameMode : public AGameModeBase
+class SWEEPSNIPEMATCH_API ASweepSnipeGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
@@ -32,6 +33,8 @@ public:
 	ASweepSnipeGameMode();
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	/** Tells whoever started the server that it takes players now. */
+	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
@@ -52,6 +55,9 @@ public:
 	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
 
 protected:
+	/** Listens for the new pawn's death. */
+	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
+
 	/** For the score screen: the victim's death, the killer's kill and the assists of anyone else who had hurt them. */
 	static void CountKill(const ASweepSnipeCharacter& Victim, const AController* Killer);
 	/** Everyone back to no kills, deaths or assists. */
@@ -76,6 +82,9 @@ protected:
 	virtual int32 GetMaxPlayers(int32 Humans) const;
 
 private:
+	/** Ends the process once no human has been here for long enough, if the command line asks for that. */
+	void ExitWhenEmpty(float DeltaSeconds);
+
 	/** Bots leave at once to make room, but join one at a time and only once they can find their way around. */
 	void UpdateBots(bool bMayAdd);
 	void AddBot();
@@ -95,6 +104,10 @@ private:
 	double NextPresenceTime = 0.0;
 	/** Who has spawned since the match began. */
 	TSet<TWeakObjectPtr<const AController>> Entered;
+
+	/** From -EmptyExitSeconds; 0 to stay up. */
+	float EmptyExitSeconds = 0.f;
+	float EmptySeconds = 0.f;
 
 	int32 WantedBots = 0;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;

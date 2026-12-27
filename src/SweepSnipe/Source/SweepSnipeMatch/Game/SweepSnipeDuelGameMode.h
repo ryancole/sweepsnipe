@@ -13,7 +13,7 @@
  * base mode's weights say. The flow itself is SweepSnipe::FDuelRules. Runs on the dedicated server; set as the duel map's game mode.
  */
 UCLASS()
-class SWEEPSNIPE_API ASweepSnipeDuelGameMode : public ASweepSnipeGameMode
+class SWEEPSNIPEMATCH_API ASweepSnipeDuelGameMode : public ASweepSnipeGameMode
 {
 	GENERATED_BODY()
 

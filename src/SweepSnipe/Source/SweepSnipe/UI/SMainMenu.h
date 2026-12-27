@@ -13,7 +13,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: host a duel, join one, quit. Escape goes back a page, or stops joining. */
+/** The main menu: host a duel, join one, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -49,8 +49,6 @@ private:
 	/** Runs Action on a click, unless a travel is under way. */
 	FSimpleDelegate WhenIdle(TFunction<void()> Action);
 	void JoinTyped();
-	/** Host through Steam rather than by address: the player's choice, if Steam is there. */
-	bool IsHostingOnSteam() const;
 	void Quit();
 	FText GetMessage() const;
 
@@ -63,7 +61,6 @@ private:
 	FText Heading;
 	mutable FText Message;
 	EPage Page = EPage::Root;
-	bool bPreferSteam = true;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
 	bool bBotWhileWaiting = false;
 };

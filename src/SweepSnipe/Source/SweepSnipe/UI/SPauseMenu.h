@@ -11,8 +11,7 @@ class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
 /**
- * The in-match menu: resume, leave, quit and, when hosting on Steam, ways to get an opponent in. The match goes on
- * behind it, except when playing alone. Escape goes back.
+ * The in-match menu: resume, leave, quit and ways to get an opponent in. The match goes on behind it. Escape goes back.
  */
 class SPauseMenu : public SCompoundWidget
 {

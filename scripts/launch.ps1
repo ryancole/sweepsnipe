@@ -31,6 +31,7 @@
 .EXAMPLE
     .\scripts\launch.ps1 -Menu
     The game as a player starts it: one client at the main menu and no server. -Clients 2 opens two, to host and join.
+    Hosting needs the match service: scripts\server\run-service.ps1.
 #>
 [CmdletBinding()]
 param(
@@ -116,7 +117,7 @@ if (-not (Test-Path $GameModule)) {
 # already holds and log errors. These processes don't need it, so don't let it auto-start.
 $NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False'
 
-# Joining by address doesn't need Steam. From the menu it's left on, for invites and join codes.
+# Joining by address doesn't need Steam. From the menu it's left on, for invites.
 $SteamArgs = if ($Menu) { @() } else { @('-nosteam') }
 
 Write-Host "Engine:  $EngineDir"

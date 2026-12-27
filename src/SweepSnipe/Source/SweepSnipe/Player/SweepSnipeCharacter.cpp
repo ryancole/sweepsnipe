@@ -18,7 +18,6 @@
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
-#include "Game/SweepSnipeGameMode.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
@@ -245,10 +244,6 @@ void ASweepSnipeCharacter::BeginPlay()
 	Rifle->OnReloadInterrupted.AddUObject(this, &ASweepSnipeCharacter::StopReload);
 	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::CycleBolt);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
-	if (HasAuthority())
-	{
-		Vitals->OnDeath.AddUObject(this, &ASweepSnipeCharacter::HandleDeath);
-	}
 }
 
 void ASweepSnipeCharacter::PawnClientRestart()
@@ -632,12 +627,4 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	GetCharacterMovement()->SetMovementMode(bDead ? MOVE_None : MOVE_Walking);
 	GetCapsuleComponent()->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	CorpsePusher->SetCollisionEnabled(bDead ? ECollisionEnabled::NoCollision : ECollisionEnabled::PhysicsOnly);
-}
-
-void ASweepSnipeCharacter::HandleDeath(AController* Killer)
-{
-	if (ASweepSnipeGameMode* GameMode = GetWorld()->GetAuthGameMode<ASweepSnipeGameMode>())
-	{
-		GameMode->OnPlayerKilled(this, Killer);
-	}
 }

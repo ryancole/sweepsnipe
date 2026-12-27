@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the dedicated server as a Linux container image, sweepsnipe-server:<commit>.
+    Builds the dedicated server as a Linux container image, sweepsnipe-server:<commit>, also tagged latest.
 
 .DESCRIPTION
     Compiles, cooks and packages inside Epic's engine image, so it needs only Docker, not a source-built engine. That
@@ -40,7 +40,7 @@ if ($Configuration -ne 'Shipping') {
 }
 $Image = "sweepsnipe-server:$Tag"
 
-docker build --file (Join-Path $PSScriptRoot 'Dockerfile') --tag $Image `
+docker build --file (Join-Path $PSScriptRoot 'Dockerfile') --tag $Image --tag sweepsnipe-server:latest `
     --build-arg "ENGINE_IMAGE=$EngineImage" --build-arg "CONFIGURATION=$Configuration" $Root
 if ($LASTEXITCODE -ne 0) {
     throw "Building the server failed (exit code $LASTEXITCODE)."

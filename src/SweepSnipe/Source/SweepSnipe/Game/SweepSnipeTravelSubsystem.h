@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Engine/EngineBaseTypes.h"
-#include "Settings/SweepSnipeSettings.h"
+#include "Online/MatchService.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "SweepSnipeTravelSubsystem.generated.h"
 
@@ -15,16 +15,6 @@ class SLoadingScreen;
 class UNetDriver;
 struct FWorldContext;
 
-/** The bots a match starts with. */
-struct FBotOptions
-{
-	int32 Count = 0;
-	EBotDifficulty Difficulty = EBotDifficulty::Normal;
-
-	/** As travel options, without the leading question mark. Empty for none. */
-	FString ToUrlOptions() const;
-};
-
 /**
  * Moves this client between the main menu and matches, and covers every map change with the loading screen.
  *
@@ -33,8 +23,8 @@ struct FBotOptions
  * and the local player has a pawn. While LoadMap blocks the game thread, the engine's movie player keeps the same screen
  * animating from its own thread; in the editor, which has no movie player, the screen just holds still.
  *
- * Matches run over one of two transports, chosen per match: Steam (invites, join codes, works across the internet) or
- * plain IP (local network, dedicated servers). Steam matches have a lobby, FSteamLobby, for as long as they last.
+ * Matches only ever run on dedicated servers. Hosting one means asking the match service (FMatchService) to start a server
+ * for it, then joining that like anyone else. If Steam is there, the host also gets a lobby (FSteamLobby) to invite friends.
  *
  * Failures end up back in the main menu (the game's default map), which shows TakeFailureMessage().
  */
@@ -48,8 +38,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Play a level on this machine and let others join, through Steam or by address. Bots make way for them. */
-	void Host(const FSoftObjectPath& Map, bool bThroughSteam, const FBotOptions& Bots = FBotOptions());
+	/** Have a server started for a match and join it. Bots make way for players. */
+	void Host(const FSoftObjectPath& Map, const FBotOptions& Bots = FBotOptions());
 
 	/** Join by join code or server address. Returns false, saying why, if the input can't be either. */
 	bool Join(const FString& CodeOrAddress, FText& OutError);
@@ -57,28 +47,20 @@ public:
 	/** Join the match a Steam lobby belongs to. */
 	void JoinSteamLobby(uint64 LobbyId);
 
-	/** Steam is running and signed in. */
-	bool IsSteamAvailable() const;
-
-	/** Stop trying to join, or to create a Steam match. */
+	/** Stop trying to host or join. */
 	void CancelJoin();
 
-	/** Leave the match for the main menu. A host leaving ends the match for everyone. */
+	/** Leave the match for the main menu. It goes on for whoever is left. */
 	void ReturnToMainMenu();
 
 	/** Why the last match or connection ended, if it failed. Clears it. */
 	FText TakeFailureMessage();
 
-	/** Where others can reach the match this machine is hosting by address ("192.168.1.5:7777"), else empty. */
-	const FString& GetHostAddress() const { return HostAddress; }
-
-	/** The join code of the Steam match this machine is hosting, else empty. */
+	/** The join code of the match this player is in. Empty outside one, or if it was joined by address. */
 	const FString& GetJoinCode() const { return JoinCode; }
 
-	/** How others join the match this machine is hosting, for display. Empty when not hosting. */
-	FText GetHostInfo() const;
-
-	/** The Steam friends who are online, to invite to the match being hosted. */
+	/** Whether Steam friends can be invited to this match. */
+	bool CanInvite() const;
 	TArray<FSteamFriend> GetOnlineSteamFriends() const;
 	bool InviteSteamFriend(uint64 FriendId) const;
 
@@ -97,21 +79,19 @@ private:
 	bool Tick(float DeltaSeconds);
 	/** Whether the local player can start playing (or using the menu). */
 	bool IsWorldReady() const;
-	/** Connecting to a server, or waiting for Steam. */
+	/** Connecting to a server, or waiting to hear which. */
 	bool IsConnecting() const;
 	bool HasPendingNetGame() const;
 
-	void OpenListenServer(const FSoftObjectPath& Map, const FBotOptions& Bots);
-	void ConnectTo(const FString& Url);
-	/** A Steam step failed before any travel started: back to where we were. */
-	void AbortSteam(const FText& Error);
-	/** Which net driver the next connection or listen server uses. */
-	void UseSteamNetDriver(bool bSteam);
+	void ConnectTo(const FMatchInfo& Match);
+	/** The match service answered. */
+	void HandleMatch(const FText& Error, const FMatchInfo& Match, bool bHosting);
+	/** There's no server to travel to: back to where we were. */
+	void Abort(const FText& Error);
 
 	void BeginLoading(const FText& Title, const FText& Status);
 	void EndLoading();
 	void SetFailure(const FText& Message);
-	void UpdateHostInfo(const UWorld& World);
 
 	TSharedPtr<SLoadingScreen> Screen;
 	FTSTicker::FDelegateHandle TickHandle;
@@ -119,14 +99,12 @@ private:
 	FText LoadingTitle;
 	FText LoadingStatus;
 	FText FailureMessage;
-	FString HostAddress;
 	FString JoinCode;
 
 	TSharedPtr<FSteamLobby> Steam;
-	/** The net driver class from config, while the Steam one stands in for it. */
-	FName DefaultNetDriver;
-	/** Waiting for Steam to create or enter a lobby. */
+	/** Waiting for Steam to enter a lobby. */
 	bool bSteamPending = false;
+	FMatchService MatchService;
 
 	bool bLoading = false;
 	/** A travel was asked for and its LoadMap hasn't finished. */

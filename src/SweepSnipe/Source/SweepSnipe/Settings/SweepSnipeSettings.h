@@ -62,49 +62,6 @@ enum class EBotDifficulty : uint8
 	Hard,
 };
 
-/** What makes one bot better than another. Angles are as seen unscoped; zooming in makes them that many times smaller. */
-USTRUCT(BlueprintType)
-struct FBotSkill
-{
-	GENERATED_BODY()
-
-	/** To notice someone who comes into view nearby. Longer the further away they are. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
-	float ReactionSeconds = 0.35f;
-
-	/** Spent lining up each shot, give or take. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
-	float AimSeconds = 0.5f;
-
-	/** How far off its aim usually is. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "deg"))
-	float AimErrorDegrees = 1.2f;
-
-	/** How far it drags the reticle in the one simulation tick a shot sweeps over. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "deg"))
-	float SweepDegrees = 3.f;
-
-	/** How far off it is in pressing the trigger as the reticle crosses the target. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
-	float TimingErrorSeconds = 0.012f;
-
-	/** Its view turns no faster than this. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "1", Units = "deg/s"))
-	float TurnDegreesPerSecond = 400.f;
-
-	/** It aims by where a target was this long ago and how it was moving, so changing direction throws it off. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
-	float TrackingLagSeconds = 0.13f;
-
-	/** Of throwing a grenade when it thinks of it and someone is in range. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", ClampMax = "1"))
-	float GrenadeChance = 0.4f;
-
-	/** To think of a melee once someone is close enough for one. */
-	UPROPERTY(EditAnywhere, Category = "Bot", meta = (ClampMin = "0", Units = "s"))
-	float MeleeReactionSeconds = 0.35f;
-};
-
 /** A level the main menu offers. */
 USTRUCT(BlueprintType)
 struct FPlayableMap
@@ -383,53 +340,6 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
 	float RespawnSeconds = 5.f;
 
-	// ---- Spawning ----
-	// Which respawn point a player gets: the one with the most weight. Halo 3's figures as measured by players; see
-	// etc/design/spawning.md.
-
-	/** The distances below are in tiles of the grid they were measured on. How big one is, is an estimate. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0.01"))
-	float SpawnTileWU = 2.f;
-
-	/** Every respawn point's weight before anything else. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
-	float SpawnBaseWeight = 1000.f;
-
-	/** Added for each opponent near the point lately. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
-	float SpawnEnemyWeight = -500.f;
-
-	/** Added for each teammate near the point lately. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
-	float SpawnAllyWeight = 500.f;
-
-	/** Added for each recent death near the point, the player's own or a teammate's. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
-	float SpawnDeathWeight = -700.f;
-
-	/** How much of a death's weight is gone per second. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
-	float SpawnDeathRecoveryPerSecond = 100.f;
-
-	/** How long having been near a point counts. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0", Units = "s"))
-	float SpawnMemorySeconds = 7.f;
-
-	/** Within this many tiles a player's weight counts in full... */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
-	float SpawnPlayerFullTiles = 1.f;
-
-	/** ...and it falls evenly to nothing at this many. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
-	float SpawnPlayerZeroTiles = 6.f;
-
-	/** The same for a death. */
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
-	float SpawnDeathFullTiles = 2.5f;
-
-	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
-	float SpawnDeathZeroTiles = 6.f;
-
 	// ---- Corpses ----
 	// The ragdoll left by a dead player or dummy; cosmetic. Initial values, to tune by eye.
 
@@ -525,49 +435,6 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
 	float DeathCameraKillerDelaySeconds = 1.5f;
 
-	// ---- Duel ----
-	// Initial values, to tune by play; the design doc doesn't set match rules yet.
-
-	/** Kills to win a duel. */
-	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "1"))
-	int32 DuelKillsToWin = 5;
-
-	/** Before a match both players are at their own ends and can move, but not fire. */
-	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
-	float DuelCountdownSeconds = 3.f;
-
-	/** How long the result shows before a new match starts. */
-	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
-	float DuelMatchOverSeconds = 8.f;
-
-	// ---- Bots ----
-	// Initial values, to tune by play.
-
-	/** The most bots a mode without a player limit takes. */
-	UPROPERTY(Config, EditAnywhere, Category = "Bots", meta = (ClampMin = "0", ClampMax = "32"))
-	int32 MaxBots = 8;
-
-	UPROPERTY(Config, EditAnywhere, Category = "Bots")
-	FBotSkill EasyBot;
-
-	UPROPERTY(Config, EditAnywhere, Category = "Bots")
-	FBotSkill NormalBot;
-
-	UPROPERTY(Config, EditAnywhere, Category = "Bots")
-	FBotSkill HardBot;
-
-	/** What bots are called, in turn. */
-	UPROPERTY(Config, EditAnywhere, Category = "Bots")
-	TArray<FString> BotNames;
-
-	/** Where a level has fewer player starts than players, bots start on open ground at least this far from anyone. */
-	UPROPERTY(Config, EditAnywhere, Category = "Bots", meta = (ClampMin = "0", Units = "m"))
-	float BotSpawnMinMetres = 40.f;
-
-	/** And at most this far from a player start. */
-	UPROPERTY(Config, EditAnywhere, Category = "Bots", meta = (ClampMin = "0", Units = "m"))
-	float BotSpawnMaxMetres = 120.f;
-
 	// ---- Motion tracker ----
 	// The HUD's radar. Everyone has one, so moving fast near an opponent gives you away. Initial values, to tune by play.
 
@@ -592,6 +459,10 @@ public:
 	/** Levels the main menu offers, in order. Add new ones to MapsToCook in DefaultGame.ini too. */
 	UPROPERTY(Config, EditAnywhere, Category = "Menu")
 	TArray<FPlayableMap> Maps;
+
+	/** Where to ask for dedicated servers: src/MatchService. -MatchService=<url> on the command line overrides it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Menu")
+	FString MatchServiceUrl = TEXT("http://127.0.0.1:8080");
 
 	/** The loading screen stays at least this long, so quick loads don't flash it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (ClampMin = "0", Units = "s"))
@@ -959,11 +830,6 @@ public:
 	float DebugDrawSeconds = 6.f;
 
 	// ---- Derived values ----
-
-	const FBotSkill& GetBotSkill(EBotDifficulty Difficulty) const
-	{
-		return Difficulty == EBotDifficulty::Easy ? EasyBot : Difficulty == EBotDifficulty::Hard ? HardBot : NormalBot;
-	}
 
 	float WuToCm(float Wu) const { return Wu * CmPerWorldUnit; }
 	float CmToWu(float Cm) const { return Cm / CmPerWorldUnit; }

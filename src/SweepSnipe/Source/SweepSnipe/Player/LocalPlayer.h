@@ -9,7 +9,7 @@ namespace SweepSnipe
 {
 	/**
 	 * Whether this is the pawn of the person at this machine: for sounds only they hear, their camera and first-person view.
-	 * Not APawn::IsLocallyControlled, which is also true of every bot on the server: a host would hear and see for them.
+	 * Not APawn::IsLocallyControlled, which is also true of every bot on the server: the editor, when it runs the match, would hear and see for them.
 	 */
 	inline bool IsLocalHuman(const AActor* Actor)
 	{

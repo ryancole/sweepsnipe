@@ -1,11 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AIController.h"
-#include "Bot/SweepSnipeBotController.h"
 #include "Combat/MeleeMath.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Game/DuelRules.h"
 #include "Misc/AutomationTest.h"
 #include "Player/MeleeAnimation.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -200,18 +198,6 @@ bool FSweepSnipeMeleeTradeTest::RunTest(const FString& Parameters)
 		const auto [bFirst, bSecond] = Fight(Test, true, 0.1f);
 		TestTrue(TEXT("The one with a shield lives"), bFirst && !bSecond);
 	}
-
-	// Both score. A match can't be won on a tie.
-	FDuelParams Params;
-	Params.KillsToWin = 2;
-	FDuelRules Rules(Params);
-	Rules.SetPlayerCount(2);
-	auto Trade = [&Rules]() { return Rules.OnKill(0, 1) && Rules.OnKill(1, 0, true); };
-	Rules.Tick(10.f);
-	TestTrue(TEXT("Both count"), Trade() && Rules.GetScore(0) == 1 && Rules.GetScore(1) == 1);
-	TestTrue(TEXT("Both reach the target"), Trade() && Rules.GetScore(0) == 2 && Rules.GetScore(1) == 2);
-	TestTrue(TEXT("Nobody wins yet"), Rules.GetPhase() == EDuelPhase::Playing && Rules.GetWinner() == INDEX_NONE);
-	TestTrue(TEXT("The next kill decides it"), Rules.OnKill(1, 0) && Rules.GetPhase() == EDuelPhase::MatchOver && Rules.GetWinner() == 1);
 	return true;
 }
 
@@ -249,27 +235,6 @@ bool FSweepSnipeMeleeHandsTest::RunTest(const FString& Parameters)
 	Player->GetGrenades()->PressThrow();
 	Player->GetMelee()->PressMelee();
 	TestFalse(TEXT("Not with a grenade in hand"), Player->GetMelee()->IsAttacking());
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMeleeBotTest, "SweepSnipe.Melee.Bots", TestFlags)
-bool FSweepSnipeMeleeBotTest::RunTest(const FString& Parameters)
-{
-	// Someone standing close in front of a bot gets hit with the rifle, not shot at.
-	FTestWorld Test;
-	ASweepSnipeCharacter* Victim = Player(Test, FVector(250, 0, 0), 180.f);
-	ASweepSnipeCharacter* Character = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
-	ASweepSnipeBotController* Bot = Test.World->SpawnActor<ASweepSnipeBotController>();
-	Bot->SetDifficulty(EBotDifficulty::Normal);
-	Bot->Possess(Character);
-	const int32 Rounds = Character->GetRifle()->GetMagazineAmmo();
-	for (int32 Step = 0; Step < 50 && !VitalsOf(Victim)->IsDead(); ++Step)
-	{
-		Test.Run(0.1f);
-	}
-	TestTrue(TEXT("Kills them"), VitalsOf(Victim)->IsDead());
-	TestTrue(TEXT("With a melee"), Character->GetMelee()->WasLastHitKill());
-	TestEqual(TEXT("Without a shot"), Character->GetRifle()->GetMagazineAmmo(), Rounds);
 	return true;
 }
 

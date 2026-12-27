@@ -19,7 +19,7 @@ class UBotNavigationSubsystem;
  * and its motion tracker. How well it plays is an FBotSkill.
  */
 UCLASS(NotPlaceable)
-class SWEEPSNIPE_API ASweepSnipeBotController : public AAIController
+class SWEEPSNIPEMATCH_API ASweepSnipeBotController : public AAIController
 {
 	GENERATED_BODY()
 

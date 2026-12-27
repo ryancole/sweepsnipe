@@ -67,7 +67,7 @@ FText SMainMenu::GetMessage() const
 {
 	if (Travel.IsValid() && !Travel->IsLoading())
 	{
-		// Why a match ended or a join failed. Steam ones can fail without leaving the menu.
+		// Why a match ended or a join failed. Some fail without leaving the menu.
 		const FText Failure = Travel->TakeFailureMessage();
 		if (!Failure.IsEmpty())
 		{
@@ -75,11 +75,6 @@ FText SMainMenu::GetMessage() const
 		}
 	}
 	return Message;
-}
-
-bool SMainMenu::IsHostingOnSteam() const
-{
-	return bPreferSteam && Travel.IsValid() && Travel->IsSteamAvailable();
 }
 
 void SMainMenu::ShowPage(EPage NewPage)
@@ -94,7 +89,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	{
 	case EPage::Root:
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
-		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and wait for an opponent"), [this]() { ShowPage(EPage::Host); });
+		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code or an address"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
@@ -102,18 +97,8 @@ void SMainMenu::ShowPage(EPage NewPage)
 	case EPage::Host:
 		Heading = LOCTEXT("HostHeading", "Host a duel");
 		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
-		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map, IsHostingOnSteam(), { bBotWhileWaiting ? 1 : 0, BotDifficulty }); });
+		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map, { bBotWhileWaiting ? 1 : 0, BotDifficulty }); });
 		AddSection(LOCTEXT("SettingsSection", "MATCH SETTINGS"));
-		AddSetting(
-			LOCTEXT("OpenTo", "Open to"),
-			TAttribute<FText>::CreateLambda([this]()
-			{
-				return IsHostingOnSteam() ? LOCTEXT("OnSteamDetail", "Invite friends or share a join code")
-					: Travel.IsValid() && Travel->IsSteamAvailable() ? LOCTEXT("OnNetworkDetail", "Opponents connect to your address")
-					: LOCTEXT("NoSteamDetail", "Start Steam to invite friends");
-			}),
-			TAttribute<FText>::CreateLambda([this]() { return IsHostingOnSteam() ? LOCTEXT("OnSteam", "Steam") : LOCTEXT("OnNetwork", "Local network"); }),
-			[this]() { bPreferSteam = !IsHostingOnSteam(); });
 		AddSetting(
 			LOCTEXT("WhileWaiting", "While waiting"),
 			LOCTEXT("WhileWaitingDetail", "Until your opponent joins"),
@@ -270,7 +255,7 @@ FReply SMainMenu::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 {
 	if (Travel.IsValid() && Travel->IsLoading())
 	{
-		// The loading screen covers the menu; the only thing to do is give up on a join.
+		// The loading screen covers the menu; the only thing to do is give up on hosting or joining.
 		if (InKeyEvent.GetKey() == EKeys::Escape)
 		{
 			Travel->CancelJoin();

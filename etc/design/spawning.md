@@ -1,6 +1,6 @@
 # Spawning
 
-Where players come back after dying. It works like Halo 3's, as measured in play by Michael "FyreWulff" Kidder: [Halo 3 spawn system](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) (2010). Every number is config (`USweepSnipeSettings`, category *Spawning*).
+Where players come back after dying. It works like Halo 3's, as measured in play by Michael "FyreWulff" Kidder: [Halo 3 spawn system](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) (2010). Every number is config (`USweepSnipeMatchSettings`, category *Spawning*; the respawn delay is `USweepSnipeSettings::RespawnSeconds`).
 
 ## Rules
 
@@ -50,6 +50,6 @@ From the writeup: many points (10 to 25 for the smallest games), spread evenly, 
 
 ## How it works
 
-- `Game/SpawnWeights` is the pure part: where players have been and died, and what a point weighs for someone.
+- All of it is in the server's module, `SweepSnipeMatch`. `Game/SpawnWeights` is the pure part: where players have been and died, and what a point weighs for someone.
 - `ASweepSnipeGameMode` notes where everyone alive is four times a second and picks the point in `ChoosePlayerStart`, so every mode gets this. A mode says with `IsStartFor` which starting points are whose, calls `StartOver` for a new match, and must call `RecordDeath` if it overrides `OnPlayerKilled`.
 - `LogSweepSnipeGame Verbose` logs each choice, `VeryVerbose` every point's weight.

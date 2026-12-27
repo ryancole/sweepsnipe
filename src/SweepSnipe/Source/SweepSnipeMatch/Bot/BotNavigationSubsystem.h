@@ -29,7 +29,7 @@ public:
  * server, so every map works for bots as it is and matches without bots don't pay for it.
  */
 UCLASS()
-class SWEEPSNIPE_API UBotNavigationSubsystem : public UWorldSubsystem
+class SWEEPSNIPEMATCH_API UBotNavigationSubsystem : public UWorldSubsystem
 {
 	GENERATED_BODY()
 

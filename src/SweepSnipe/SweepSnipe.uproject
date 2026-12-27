@@ -8,6 +8,15 @@
 			"Name": "SweepSnipe",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "SweepSnipeMatch",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetAllowList": [
+				"Server",
+				"Editor"
+			]
 		}
 	],
 	"Plugins": [
@@ -25,13 +34,6 @@
 		},
 		{
 			"Name": "OnlineSubsystemSteam",
-			"Enabled": true,
-			"TargetDenyList": [
-				"Server"
-			]
-		},
-		{
-			"Name": "SteamSockets",
 			"Enabled": true,
 			"TargetDenyList": [
 				"Server"

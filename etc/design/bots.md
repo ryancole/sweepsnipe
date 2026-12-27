@@ -1,6 +1,6 @@
 # Bots
 
-A bot is a player whose decisions are made on the server. It has a player state, a slot and a score like anyone else, and it works the same character through the same calls a human's keys make: walk, turn the view, trigger, zoom, reload, grenade, melee. The rules, damage and hit detection don't know the difference, and neither do clients.
+A bot is a player whose decisions are made on the server. It has a player state, a slot and a score like anyone else, and it works the same character through the same calls a human's keys make: walk, turn the view, trigger, zoom, reload, grenade, melee. The rules, damage and hit detection don't know the difference, and neither do clients. All their code is in the server's module, `SweepSnipeMatch`; the game players get doesn't have it.
 
 ## Using them
 
@@ -17,7 +17,7 @@ A bot is a player whose decisions are made on the server. It has a player state,
 
 ## How they shoot
 
-They sweep. The aim settles beside the head, then drags across it at a steady rate with the trigger pressed on the way, so the shot's tick covers the target; [the simulation](sweep-sniping.md) does the rest. If only the body shows, they sweep that. `FBotSkill` holds what separates the difficulties, as config (`USweepSnipeSettings`, category *Bots*): reaction time, time to line up, aim error, sweep speed, trigger timing, turning speed, tracking lag, use of grenades and how soon they [melee](melee.md) someone close. Angles shrink with zoom, as mouse movement does.
+They sweep. The aim settles beside the head, then drags across it at a steady rate with the trigger pressed on the way, so the shot's tick covers the target; [the simulation](sweep-sniping.md) does the rest. If only the body shows, they sweep that. `FBotSkill` holds what separates the difficulties, as config (`USweepSnipeMatchSettings`, category *Bots*): reaction time, time to line up, aim error, sweep speed, trigger timing, turning speed, tracking lag, use of grenades and how soon they [melee](melee.md) someone close. Angles shrink with zoom, as mouse movement does.
 
 **Tracking lag** is what makes dodging work: a bot leads a target by where it was a moment ago and how it was moving, so changing direction throws it off.
 

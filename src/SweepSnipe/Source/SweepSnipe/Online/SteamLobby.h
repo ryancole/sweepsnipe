@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Online/MatchService.h"
 
 struct FSteamFriend
 {
@@ -13,11 +14,10 @@ struct FSteamFriend
 };
 
 /**
- * This player's Steam lobby. A hosted match has one; invites, "Join Game" in the friends list and join codes all lead to
- * it, and its data says where to connect. The game traffic itself goes through the SteamSockets net driver.
+ * This player's Steam lobby, for invites and "Join Game" in the friends list. Whoever hosts a match makes one, and its data
+ * says which dedicated server the match is on. Nothing else goes through Steam.
  *
- * Talks to Steamworks directly: the engine's session interface can't join a lobby by id, which join codes need. The
- * engine's Steam online subsystem still starts Steam, shuts it down and pumps its callbacks (on its own thread).
+ * Talks to Steamworks directly; the engine's Steam online subsystem still starts Steam, shuts it down and pumps its callbacks (on its own thread).
  *
  * Without Steam (not running, not signed in, -nosteam, the editor, unsupported platforms) IsAvailable is false and
  * nothing else does anything. Game thread only.
@@ -27,8 +27,7 @@ class FSteamLobby
 public:
 	/** An empty Error means success. */
 	using FOnCreated = TFunction<void(const FText& Error)>;
-	/** On success, Url is what to travel to ("steam.7656...:7777"). */
-	using FOnJoined = TFunction<void(const FText& Error, const FString& Url)>;
+	using FOnJoined = TFunction<void(const FText& Error, const FMatchInfo& Match)>;
 
 	FSteamLobby();
 	~FSteamLobby();
@@ -38,8 +37,8 @@ public:
 
 	/** Create a lobby. Nobody can enter it until Open. */
 	void Create(FOnCreated OnDone);
-	/** The match is up: let people in. */
-	void Open(int32 Port, const FString& MapName);
+	/** Say which match it's for and let people in. */
+	void Open(const FMatchInfo& Match);
 	/** Enter someone else's lobby, leaving any current one if that works. */
 	void Join(uint64 LobbyId, FOnJoined OnDone);
 	/** Leave the lobby and forget any create or join still going on. */

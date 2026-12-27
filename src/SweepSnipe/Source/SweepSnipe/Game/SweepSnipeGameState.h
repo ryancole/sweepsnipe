@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
-#include "Game/DuelRules.h"
+#include "Game/DuelPhase.h"
 #include "SweepSnipeGameState.generated.h"
 
 /** Match state everyone sees. Without scoring it stays in play; the duel game mode drives it through a match. */
@@ -32,7 +32,7 @@ public:
 	int32 GetWinnerSlot() const { return WinnerSlot; }
 
 	/** Server: publish the duel's state. */
-	void SetDuelState(const SweepSnipe::FDuelRules& Rules);
+	void SetDuelState(const SweepSnipe::FDuelStatus& Status);
 
 private:
 	UPROPERTY(Replicated)

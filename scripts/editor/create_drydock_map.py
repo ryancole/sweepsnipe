@@ -322,7 +322,7 @@ def build_map(meshes, materials):
     volume.set_editor_property("settings", settings)
 
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    world.get_world_settings().set_editor_property("default_game_mode", unreal.load_class(None, "/Script/SweepSnipe.SweepSnipeDuelGameMode"))
+    world.get_world_settings().set_editor_property("default_game_mode", unreal.load_class(None, "/Script/SweepSnipeMatch.SweepSnipeDuelGameMode"))
     if not level_editor.save_current_level():
         raise RuntimeError(f"Couldn't save {MAP_PATH}")
 

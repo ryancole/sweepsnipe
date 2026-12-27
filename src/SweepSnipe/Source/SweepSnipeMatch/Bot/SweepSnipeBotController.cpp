@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/BodyMeshComponent.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/GrenadePickup.h"
 #include "Weapons/MeleeComponent.h"
@@ -100,13 +101,13 @@ ASweepSnipeBotController::ASweepSnipeBotController()
 {
 	bWantsPlayerState = true;
 	Random.GenerateNewSeed();
-	Skill = USweepSnipeSettings::Get().GetBotSkill(Difficulty);
+	Skill = USweepSnipeMatchSettings::Get().GetBotSkill(Difficulty);
 }
 
 void ASweepSnipeBotController::SetDifficulty(EBotDifficulty InDifficulty)
 {
 	Difficulty = InDifficulty;
-	Skill = USweepSnipeSettings::Get().GetBotSkill(Difficulty);
+	Skill = USweepSnipeMatchSettings::Get().GetBotSkill(Difficulty);
 }
 
 ASweepSnipeCharacter* ASweepSnipeBotController::GetLivingCharacter() const

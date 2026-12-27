@@ -44,7 +44,7 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 20.f)
 				[
 					SNew(STextBlock).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Accent)
-					.Text(Travel.IsValid() ? Travel->GetHostInfo() : FText::GetEmpty())
+					.Text(Travel.IsValid() && !Travel->GetJoinCode().IsEmpty() ? FText::Format(LOCTEXT("Code", "Join code {0}"), FText::FromString(Travel->GetJoinCode())) : FText::GetEmpty())
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -105,9 +105,12 @@ void SPauseMenu::ShowMain()
 	bOnFriendsPage = false;
 	ClearPage();
 	AddButton(LOCTEXT("Resume", "Resume"), FText::GetEmpty(), OnResume);
-	if (Travel.IsValid() && !Travel->GetJoinCode().IsEmpty())
+	if (Travel.IsValid() && Travel->CanInvite())
 	{
 		AddButton(LOCTEXT("InviteFriend", "Invite a Steam friend"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SPauseMenu::ShowFriends));
+	}
+	if (Travel.IsValid() && !Travel->GetJoinCode().IsEmpty())
+	{
 		AddButton(LOCTEXT("CopyCode", "Copy join code"), FText::GetEmpty(), FSimpleDelegate::CreateSPLambda(this, [this]()
 		{
 			if (Travel.IsValid())

@@ -6,7 +6,7 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/SweepSnipeCharacter.h"
-#include "Settings/SweepSnipeSettings.h"
+#include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/GrenadePickup.h"
 #include "Weapons/StickyGrenade.h"
 
@@ -30,7 +30,7 @@ namespace
 
 	FDuelParams ParamsFromSettings()
 	{
-		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+		const USweepSnipeMatchSettings& Settings = USweepSnipeMatchSettings::Get();
 		FDuelParams Params;
 		Params.KillsToWin = Settings.DuelKillsToWin;
 		Params.CountdownSeconds = Settings.DuelCountdownSeconds;
@@ -195,6 +195,6 @@ void ASweepSnipeDuelGameMode::PublishState()
 	}
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
-		State->SetDuelState(Rules);
+		State->SetDuelState({ Rules.GetPhase(), Rules.GetPhaseTimeLeft(), Rules.GetParams().KillsToWin, Rules.GetWinner() });
 	}
 }

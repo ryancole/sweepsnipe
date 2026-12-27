@@ -6,6 +6,8 @@
 #include "Bot/SweepSnipeBotController.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -15,6 +17,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Settings/SweepSnipeMatchSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
 #include "UI/SweepSnipeHUD.h"
@@ -73,11 +78,23 @@ void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Option
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	SpawnRandom.GenerateNewSeed();
+	FParse::Value(FCommandLine::Get(), TEXT("EmptyExitSeconds="), EmptyExitSeconds);
 	WantedBots = UGameplayStatics::GetIntOption(Options, TEXT("Bots"), 0);
 	const FString Difficulty = UGameplayStatics::ParseOption(Options, TEXT("BotDifficulty"));
 	if (!Difficulty.IsEmpty() && !SweepSnipe::Bots::ParseDifficulty(Difficulty, BotDifficulty))
 	{
 		UE_LOG(LogSweepSnipeGame, Warning, TEXT("Unknown BotDifficulty '%s'"), *Difficulty);
+	}
+}
+
+void ASweepSnipeGameMode::StartPlay()
+{
+	Super::StartPlay();
+	if (IsRunningDedicatedServer())
+	{
+		// The match service waits for this line. Straight to the output, as Shipping builds don't log.
+		printf("SWEEPSNIPE READY\n");
+		fflush(stdout);
 	}
 }
 
@@ -99,10 +116,27 @@ void ASweepSnipeGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateBots(true);
+	ExitWhenEmpty(DeltaSeconds);
 	if (GetWorld()->GetTimeSeconds() >= NextPresenceTime)
 	{
 		NextPresenceTime = GetWorld()->GetTimeSeconds() + PresenceInterval;
 		RecordPresence();
+	}
+}
+
+void ASweepSnipeGameMode::ExitWhenEmpty(float DeltaSeconds)
+{
+	if (EmptyExitSeconds <= 0.f || !IsRunningDedicatedServer())
+	{
+		return;
+	}
+	// Counts connections too, so someone still loading the level keeps the server up.
+	const UNetDriver* Driver = GetWorld()->GetNetDriver();
+	EmptySeconds = GetNumPlayers() > 0 || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
+	if (EmptySeconds >= EmptyExitSeconds && !IsEngineExitRequested())
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("Empty for %.0f s: exiting"), EmptySeconds);
+		RequestEngineExit(TEXT("Match empty"));
 	}
 }
 
@@ -118,6 +152,20 @@ TArray<AController*> ASweepSnipeGameMode::GetPlayers() const
 		}
 	}
 	return Players;
+}
+
+void ASweepSnipeGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation)
+{
+	Super::FinishRestartPlayer(NewPlayer, StartRotation);
+	ASweepSnipeCharacter* Character = NewPlayer ? Cast<ASweepSnipeCharacter>(NewPlayer->GetPawn()) : nullptr;
+	if (Character)
+	{
+		Character->GetVitals()->OnDeath.RemoveAll(this); // It may be a pawn they already had.
+		Character->GetVitals()->OnDeath.AddWeakLambda(this, [this, Victim = TWeakObjectPtr<ASweepSnipeCharacter>(Character)](AController* Killer)
+		{
+			OnPlayerKilled(Victim.Get(), Killer);
+		});
+	}
 }
 
 void ASweepSnipeGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer)
@@ -183,7 +231,7 @@ void ASweepSnipeGameMode::Logout(AController* Exiting)
 void ASweepSnipeGameMode::RecordPresence()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	SpawnHistory.Prune(Now, SweepSnipe::FSpawnParams::FromSettings(USweepSnipeSettings::Get()));
+	SpawnHistory.Prune(Now, SweepSnipe::FSpawnParams::FromSettings(USweepSnipeMatchSettings::Get()));
 	for (const AController* Player : GetPlayers())
 	{
 		const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Player->GetPawn());
@@ -228,7 +276,7 @@ bool ASweepSnipeGameMode::IsStartFree(const APlayerStart& Start) const
 
 APlayerStart* ASweepSnipeGameMode::PickStart(const AController& Player, TConstArrayView<APlayerStart*> Starts)
 {
-	const SweepSnipe::FSpawnParams Params = SweepSnipe::FSpawnParams::FromSettings(USweepSnipeSettings::Get());
+	const SweepSnipe::FSpawnParams Params = SweepSnipe::FSpawnParams::FromSettings(USweepSnipeMatchSettings::Get());
 	const SweepSnipe::FSpawnPlayer SpawnPlayer = SpawnPlayerOf(Player);
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<APlayerStart*> Free;
@@ -290,7 +338,7 @@ AActor* ASweepSnipeGameMode::ChoosePlayerStart_Implementation(AController* Playe
 
 int32 ASweepSnipeGameMode::GetMaxPlayers(int32 Humans) const
 {
-	return Humans + USweepSnipeSettings::Get().MaxBots;
+	return Humans + USweepSnipeMatchSettings::Get().MaxBots;
 }
 
 void ASweepSnipeGameMode::SetBots(int32 Count, EBotDifficulty Difficulty)
@@ -348,7 +396,7 @@ void ASweepSnipeGameMode::AddBot()
 		return;
 	}
 	Bot->SetDifficulty(BotDifficulty);
-	const TArray<FString>& Names = USweepSnipeSettings::Get().BotNames;
+	const TArray<FString>& Names = USweepSnipeMatchSettings::Get().BotNames;
 	ChangeName(Bot, Names.IsEmpty() ? FString(TEXT("Bot")) : Names[NextBotName++ % Names.Num()], false);
 	UE_LOG(LogSweepSnipeGame, Log, TEXT("Bot %s joins (%s)"), *Bot->PlayerState->GetPlayerName(), *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(BotDifficulty)));
 
@@ -412,7 +460,7 @@ void ASweepSnipeGameMode::RestartPlayer(AController* NewPlayer)
 
 bool ASweepSnipeGameMode::FindBotSpawn(FTransform& OutTransform) const
 {
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const USweepSnipeMatchSettings& Settings = USweepSnipeMatchSettings::Get();
 	const UBotNavigationSubsystem* Navigation = GetWorld()->GetSubsystem<UBotNavigationSubsystem>();
 	TArray<FVector> Starts;
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)

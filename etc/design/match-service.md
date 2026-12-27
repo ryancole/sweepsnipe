@@ -1,0 +1,25 @@
+# Hosting and the match service
+
+Every match runs on a dedicated server of its own. The game can't run one: *Host a duel* asks the match service to start a server, then joins it like anyone else. So nobody has a host's advantage, a match survives its host leaving, and players need no router setup.
+
+## What happens
+
+1. The menu sends the map and bots to the service (`FMatchService`): `POST /matches`.
+2. The service (`src/MatchService`) starts a server container for it and waits until the server says it takes players.
+3. It answers with a **join code** and an **address**. The game connects to the address and shows the code.
+4. Others type the code, which the game looks up with `GET /matches/<code>`, or the address itself. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam.
+5. A server that has had nobody connected for two minutes ends, and its container goes with it. Bots don't count.
+
+## The pieces
+
+- **The service keeps no state.** Join codes are labels on the containers, so it can restart without losing matches.
+- **`IServerHost` is where servers run.** `DockerServerHost` runs them on the service's own machine. Azure needs another one, for example starting an Azure Container Instance per match.
+- **Which service the game asks** is `USweepSnipeSettings::MatchServiceUrl`, by default `http://127.0.0.1:8080`. `-MatchService=<url>` overrides it.
+- **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `BOTS`, `BOT_DIFFICULTY`, `PORT`, `EMPTY_EXIT_SECONDS`.
+- **Ready** is the line `SWEEPSNIPE READY` on the server's output, printed even by Shipping builds.
+- **Clients and servers must be built from the same commit.** The service runs one image, `sweepsnipe-server:latest`.
+
+## Before it goes on the internet
+
+- **Anyone who reaches the service can start servers,** up to a fixed number (`MaxServers`, 4). It needs a way to tell players from others, limits per player, and HTTPS.
+- **It has full control of the machine's Docker** through its socket. That's fine on a developer's machine only.

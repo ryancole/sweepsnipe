@@ -221,10 +221,10 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 	case EDuelPhase::WaitingForPlayers:
 		Message = Them.bPresent ? LOCTEXT("Starting", "Starting") : LOCTEXT("Waiting", "Waiting for an opponent");
 		Detail = LOCTEXT("WarmUpDetail", "Warm-up: kills don't count");
-		if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(PC.GetGameInstance()); Travel && !Travel->GetHostInfo().IsEmpty())
+		if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(PC.GetGameInstance()); Travel && !Travel->GetJoinCode().IsEmpty())
 		{
-			SecondDetail = Travel->GetJoinCode().IsEmpty() ? Travel->GetHostInfo()
-				: FText::Format(LOCTEXT("Invite", "{0}  (Esc to invite a friend)"), Travel->GetHostInfo());
+			SecondDetail = FText::Format(Travel->CanInvite() ? LOCTEXT("Invite", "Join code {0}  (Esc to invite a friend)") : LOCTEXT("JoinCode", "Join code {0}"),
+				FText::FromString(Travel->GetJoinCode()));
 		}
 		break;
 	case EDuelPhase::Countdown:

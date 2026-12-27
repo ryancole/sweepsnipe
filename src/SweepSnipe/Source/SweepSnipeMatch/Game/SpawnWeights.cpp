@@ -1,7 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Game/SpawnWeights.h"
-#include "Settings/SweepSnipeSettings.h"
+#include "Settings/SweepSnipeMatchSettings.h"
 
 namespace SweepSnipe
 {
@@ -14,9 +14,9 @@ namespace SweepSnipe
 		return DistanceCm < ZeroCm ? Weight * float((ZeroCm - DistanceCm) / (ZeroCm - FullCm)) : 0.f;
 	}
 
-	FSpawnParams FSpawnParams::FromSettings(const USweepSnipeSettings& Settings)
+	FSpawnParams FSpawnParams::FromSettings(const USweepSnipeMatchSettings& Settings)
 	{
-		const float TileCm = Settings.WuToCm(Settings.SpawnTileWU);
+		const float TileCm = USweepSnipeSettings::Get().WuToCm(Settings.SpawnTileWU);
 		const float PlayerFull = Settings.SpawnPlayerFullTiles * TileCm;
 		const float PlayerZero = Settings.SpawnPlayerZeroTiles * TileCm;
 		FSpawnParams Params;

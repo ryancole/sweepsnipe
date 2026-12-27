@@ -80,7 +80,6 @@ private:
 	void OnMelee();
 
 	void HandleDeadChanged();
-	void HandleDeath(AController* Killer);
 	void EjectCasing();
 	void UpdateCamera(float DeltaSeconds);
 	void StartReload();

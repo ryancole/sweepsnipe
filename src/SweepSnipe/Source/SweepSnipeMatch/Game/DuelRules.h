@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/DuelPhase.h"
 
 /**
  * The 1v1 duel's match flow as plain logic, so it can be unit tested. The duel game mode feeds it players, kills and
@@ -14,14 +15,6 @@
  */
 namespace SweepSnipe
 {
-	enum class EDuelPhase : uint8
-	{
-		WaitingForPlayers,
-		Countdown,
-		Playing,
-		MatchOver,
-	};
-
 	struct FDuelParams
 	{
 		int32 KillsToWin = 5;
@@ -30,7 +23,7 @@ namespace SweepSnipe
 	};
 
 	/** The two duelists are slots 0 and 1. */
-	struct SWEEPSNIPE_API FDuelRules
+	struct SWEEPSNIPEMATCH_API FDuelRules
 	{
 		explicit FDuelRules(const FDuelParams& InParams = FDuelParams()) : Params(InParams) {}
 

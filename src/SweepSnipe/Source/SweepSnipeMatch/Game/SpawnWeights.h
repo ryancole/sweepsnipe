@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 
-class USweepSnipeSettings;
+class USweepSnipeMatchSettings;
 
 /**
  * Where to respawn, as in Halo 3, as plain logic so it can be unit tested. Every respawn point starts from the same weight.
@@ -20,7 +20,7 @@ namespace SweepSnipe
 		float FullCm = 0.f;
 		float ZeroCm = 0.f;
 
-		SWEEPSNIPE_API float At(double DistanceCm) const;
+		SWEEPSNIPEMATCH_API float At(double DistanceCm) const;
 	};
 
 	struct FSpawnParams
@@ -34,7 +34,7 @@ namespace SweepSnipe
 		/** How long having been near a point counts. */
 		float MemorySeconds = 7.f;
 
-		SWEEPSNIPE_API static FSpawnParams FromSettings(const USweepSnipeSettings& Settings);
+		SWEEPSNIPEMATCH_API static FSpawnParams FromSettings(const USweepSnipeMatchSettings& Settings);
 	};
 
 	/** A player, as spawning sees them. Without a team (INDEX_NONE) everyone else is an enemy. */
@@ -48,7 +48,7 @@ namespace SweepSnipe
 	};
 
 	/** Where players have been and died lately. */
-	class SWEEPSNIPE_API FSpawnHistory
+	class SWEEPSNIPEMATCH_API FSpawnHistory
 	{
 	public:
 		/** A living player is here now. */
@@ -76,5 +76,5 @@ namespace SweepSnipe
 	};
 
 	/** The index of the greatest weight, any of them at random when several are equal. INDEX_NONE for none. */
-	SWEEPSNIPE_API int32 PickHeaviest(TConstArrayView<float> Weights, FRandomStream& Random);
+	SWEEPSNIPEMATCH_API int32 PickHeaviest(TConstArrayView<float> Weights, FRandomStream& Random);
 }
