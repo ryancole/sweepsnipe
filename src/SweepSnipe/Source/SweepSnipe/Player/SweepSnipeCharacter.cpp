@@ -380,7 +380,14 @@ FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 void ASweepSnipeCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
-	if (Vitals->IsDead() && SweepSnipe::IsLocalHuman(this) && DeathCamera.Update(*GetWorld(), DeltaTime, OutResult.Location, OutResult.Rotation))
+	if (!Vitals->IsDead() || !SweepSnipe::IsLocalHuman(this))
+	{
+		return;
+	}
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	const bool bMatchOver = State && State->IsDuel() && State->GetDuelPhase() == SweepSnipe::EDuelPhase::MatchOver;
+	const bool bMayShowKiller = bMatchOver && USweepSnipeSettings::Get().bDeathCameraShowsKillerAtMatchEnd;
+	if (DeathCamera.Update(*GetWorld(), DeltaTime, bMayShowKiller, OutResult.Location, OutResult.Rotation))
 	{
 		const APlayerController* PC = Cast<APlayerController>(GetController());
 		if (PC && PC->PlayerCameraManager)
@@ -616,9 +623,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), WorldRifle, GetVelocity(), Blow);
 		if (SweepSnipe::IsLocalHuman(this))
 		{
-			const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
-			const bool bShowKiller = State && State->IsDuel() && USweepSnipeSettings::Get().bDeathCameraShowsKillerInDuel && Blow.Killer != this;
-			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, bShowKiller ? Blow.Killer.Get() : nullptr);
+			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.Killer != this ? Blow.Killer.Get() : nullptr);
 		}
 	}
 	GetMesh()->SetVisibility(!bDead, true);

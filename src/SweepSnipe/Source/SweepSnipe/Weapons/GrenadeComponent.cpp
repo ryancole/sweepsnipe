@@ -166,7 +166,7 @@ void UGrenadeComponent::Release()
 	APawn* Pawn = Cast<APawn>(GetOwner());
 	if (!Pawn || !Pawn->GetController() || !CanThrow())
 	{
-		return; // Died, or the round ended, before letting go. The grenade isn't spent.
+		return; // Died, or the match ended, before letting go. The grenade isn't spent.
 	}
 	--Count;
 

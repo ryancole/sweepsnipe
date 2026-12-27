@@ -12,7 +12,7 @@ class UStaticMeshComponent;
 
 /**
  * A sticky grenade lying on the map. A player with room for one takes it by walking over it; it comes back after a
- * while, and at the start of each round of a duel. The server decides who takes it.
+ * while, and at the start of each duel. The server decides who takes it.
  */
 UCLASS()
 class SWEEPSNIPE_API AGrenadePickup : public AActor
@@ -22,7 +22,7 @@ class SWEEPSNIPE_API AGrenadePickup : public AActor
 public:
 	AGrenadePickup();
 
-	/** Server: put every taken pickup back, such as for a new round. */
+	/** Server: put every taken pickup back, such as for a new match. */
 	static void RestoreAll(UWorld& World);
 
 	bool IsAvailable() const { return bAvailable; }

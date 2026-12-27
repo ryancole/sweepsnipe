@@ -66,6 +66,8 @@ struct FHudState
 	FText SecondDetail;
 	FLinearColor MessageColor = FLinearColor::White;
 	bool bDead = false;
+	/** When they died, while bDead. */
+	double DeathTime = 0.0;
 
 	// ---- Duel ----
 	bool bDuel = false;

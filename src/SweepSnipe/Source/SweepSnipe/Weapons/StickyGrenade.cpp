@@ -458,7 +458,7 @@ void AStickyGrenade::DamageTargets()
 		Victim.Location = Sections->GetOwner()->GetActorLocation();
 		Victim.bThrower = Sections->GetOwner() == ThrowerPawn;
 	}
-	// The first death ends a duel's round, so a thrower who takes their opponent with them still scores.
+	// A match can end on the first death, so a thrower who takes their opponent with them still scores.
 	Victims.StableSort([](const FVictim& A, const FVictim& B) { return !A.bThrower && B.bThrower; });
 
 	bool bHitOther = false;

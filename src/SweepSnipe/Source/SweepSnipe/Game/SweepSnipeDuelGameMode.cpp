@@ -2,7 +2,6 @@
 
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "Combat/VitalsComponent.h"
-#include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerStart.h"
@@ -24,7 +23,6 @@ namespace
 		case EDuelPhase::WaitingForPlayers: return TEXT("WaitingForPlayers");
 		case EDuelPhase::Countdown: return TEXT("Countdown");
 		case EDuelPhase::Playing: return TEXT("Playing");
-		case EDuelPhase::RoundOver: return TEXT("RoundOver");
 		case EDuelPhase::MatchOver: return TEXT("MatchOver");
 		default: return TEXT("?");
 		}
@@ -36,7 +34,6 @@ namespace
 		FDuelParams Params;
 		Params.KillsToWin = Settings.DuelKillsToWin;
 		Params.CountdownSeconds = Settings.DuelCountdownSeconds;
-		Params.RoundOverSeconds = Settings.DuelRoundOverSeconds;
 		Params.MatchOverSeconds = Settings.DuelMatchOverSeconds;
 		return Params;
 	}
@@ -75,7 +72,7 @@ void ASweepSnipeDuelGameMode::PreLogin(const FString& Options, const FString& Ad
 
 void ASweepSnipeDuelGameMode::OnPlayerJoining(AController& Player)
 {
-	// The slot picks the spawn, so it's set before the pawn spawns.
+	// The slot picks the end they start at, so it's set before the pawn spawns.
 	if (ASweepSnipePlayerState* State = Player.GetPlayerState<ASweepSnipePlayerState>())
 	{
 		const bool bFirstTaken = GetDuelists().ContainsByPredicate([](const AController* Duelist) { return SlotOf(Duelist) == 0; });
@@ -90,7 +87,7 @@ void ASweepSnipeDuelGameMode::OnPlayerJoined(AController& Player)
 	if (Rules.SetPlayerCount(GetDuelists().Num()))
 	{
 		ResetScores();
-		RespawnDuelists();
+		StartDuelists();
 	}
 	PublishState();
 }
@@ -105,25 +102,26 @@ void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 
 	Rules.SetPlayerCount(GetDuelists().Num());
 	ResetScores(); // That ended the match.
-	LastScorerSlot = INDEX_NONE;
+	for (const AController* Duelist : GetDuelists())
+	{
+		ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Duelist->GetPawn());
+		if (Character && Character->GetVitals()->IsDead())
+		{
+			RespawnAfterDelay(*Character); // The result may have kept them dead.
+		}
+	}
 	PublishState();
 }
 
-AActor* ASweepSnipeDuelGameMode::ChoosePlayerStart_Implementation(AController* Player)
+bool ASweepSnipeDuelGameMode::IsStartFor(const APlayerStart& Start, const AController& Player) const
 {
-	const int32 Slot = SlotOf(Player);
-	if (Slot != INDEX_NONE)
-	{
-		const FName Tag(*FString::Printf(TEXT("Slot%d"), Slot));
-		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
-		{
-			if (It->PlayerStartTag == Tag)
-			{
-				return *It;
-			}
-		}
-	}
-	return Super::ChoosePlayerStart_Implementation(Player);
+	const int32 Slot = SlotOf(&Player);
+	return Slot == INDEX_NONE || Start.PlayerStartTag == FName(*FString::Printf(TEXT("Slot%d"), Slot));
+}
+
+bool ASweepSnipeDuelGameMode::MayRespawn() const
+{
+	return Rules.GetPhase() != EDuelPhase::MatchOver;
 }
 
 void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
@@ -136,7 +134,7 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 		{
 			ResetScores();
 		}
-		RespawnDuelists();
+		StartDuelists();
 	}
 	if (Rules.GetPhase() != Before)
 	{
@@ -146,35 +144,33 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 
 void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer)
 {
-	if (Rules.GetPhase() == EDuelPhase::WaitingForPlayers)
+	if (!Victim)
 	{
-		if (Victim)
-		{
-			RespawnAfterDelay(*Victim); // Warm-up: nothing counts.
-		}
 		return;
 	}
+	RecordDeath(*Victim);
+	RespawnAfterDelay(*Victim);
 
-	const AController* VictimController = Victim ? Victim->GetController() : nullptr;
+	const AController* VictimController = Victim->GetController();
 	const int32 VictimSlot = SlotOf(VictimController);
 	const int32 KillerSlot = Killer && Killer != VictimController ? SlotOf(Killer) : INDEX_NONE;
-	const bool bAnswer = Victim && Victim->GetVitals()->GetDeathBlow().bAnswer;
+	const bool bAnswer = Victim->GetVitals()->GetDeathBlow().bAnswer;
 	if (Rules.OnKill(KillerSlot, VictimSlot, bAnswer))
 	{
-		LastScorerSlot = bAnswer ? BothSlots : KillerSlot;
 		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("Slot %d killed slot %d: %d - %d"), KillerSlot, VictimSlot, Rules.GetScore(0), Rules.GetScore(1));
 		PublishState();
 	}
-	// Outside play (a bullet still flying after the round ended) a death changes nothing; the next round respawns them.
+	// Outside play (warm-up, or a bullet still flying after the match ended) nothing counts.
 }
 
-void ASweepSnipeDuelGameMode::RespawnDuelists()
+void ASweepSnipeDuelGameMode::StartDuelists()
 {
-	// Every round starts with the same grenades: none lying armed, every pickup in place.
+	// Every match starts with the same grenades: none lying armed, every pickup in place.
 	AStickyGrenade::RemoveAll(*GetWorld());
 	AGrenadePickup::RestoreAll(*GetWorld());
 
+	// Everyone goes before anyone comes back, so nobody stands on another's start.
 	for (AController* Controller : GetDuelists())
 	{
 		if (APawn* Pawn = Controller->GetPawn())
@@ -182,6 +178,10 @@ void ASweepSnipeDuelGameMode::RespawnDuelists()
 			Controller->UnPossess();
 			Pawn->Destroy();
 		}
+	}
+	StartOver();
+	for (AController* Controller : GetDuelists())
+	{
 		RestartPlayer(Controller);
 	}
 }
@@ -195,6 +195,6 @@ void ASweepSnipeDuelGameMode::PublishState()
 	}
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
-		State->SetDuelState(Rules, LastScorerSlot);
+		State->SetDuelState(Rules);
 	}
 }

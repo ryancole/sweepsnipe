@@ -25,7 +25,7 @@ Bot against bot in the Arena (a small walled map, since removed), a kill takes a
 
 ## How they move
 
-They patrol toward the other player starts, investigate the last sign of someone, strafe (sometimes crouching or jumping) in a fight, take cover while the shield is low, run from grenades and pick them up.
+They patrol toward other player starts, respawn points included, investigate the last sign of someone, strafe (sometimes crouching or jumping) in a fight, take cover while the shield is low, run from grenades and pick them up.
 
 Maps hold no navigation data. The first bot has it built from the level's collision (`UBotNavigationSubsystem`), in about a second, so new maps need nothing. It covers walking only: bots don't plan jumps or drops, but if stuck they take a run at the obstacle and jump. The rim of Farfield's dish still stops them now and then.
 

@@ -23,18 +23,16 @@ public:
 
 	bool IsDuel() const { return bIsDuel; }
 	SweepSnipe::EDuelPhase GetDuelPhase() const { return static_cast<SweepSnipe::EDuelPhase>(DuelPhase); }
-	/** Seconds left in a timed phase (countdown, round over, match over). */
+	/** Seconds left in a timed phase (countdown, match over). */
 	float GetPhaseTimeLeft() const;
-	/** Seconds since the match's first round began. Stops when the match is won; 0 before it starts. */
+	/** Seconds since play began in the match. Stops when the match is won; 0 before it starts. */
 	float GetMatchSeconds() const;
 	int32 GetKillsToWin() const { return KillsToWin; }
 	/** The match winner's slot during MatchOver, else INDEX_NONE. */
 	int32 GetWinnerSlot() const { return WinnerSlot; }
-	/** Who scored the last round's kill; BothSlots if they killed each other at once, INDEX_NONE for nobody. */
-	int32 GetLastScorerSlot() const { return LastScorerSlot; }
 
 	/** Server: publish the duel's state. */
-	void SetDuelState(const SweepSnipe::FDuelRules& Rules, int32 InLastScorerSlot);
+	void SetDuelState(const SweepSnipe::FDuelRules& Rules);
 
 private:
 	UPROPERTY(Replicated)
@@ -47,7 +45,7 @@ private:
 	UPROPERTY(Replicated)
 	double PhaseEndServerTime = 0.0;
 
-	/** Server world times when the match's first round begins and when the match was won. */
+	/** Server world times when play begins in the match and when the match was won. */
 	UPROPERTY(Replicated)
 	double MatchStartServerTime = 0.0;
 
@@ -59,12 +57,9 @@ private:
 
 	UPROPERTY(Replicated)
 	int8 WinnerSlot = INDEX_NONE;
-
-	UPROPERTY(Replicated)
-	int8 LastScorerSlot = INDEX_NONE;
 };
 
-/** A player's duel slot (0 or 1, which also picks the spawn), and their kills, deaths and assists. APlayerState's score is the kills. */
+/** A player's duel slot (0 or 1, which also picks the end they start at), and their kills, deaths and assists. APlayerState's score is the kills. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipePlayerState : public APlayerState
 {

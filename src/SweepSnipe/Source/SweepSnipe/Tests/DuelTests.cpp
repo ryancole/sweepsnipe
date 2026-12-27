@@ -11,6 +11,7 @@
 #include "Online/JoinCode.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Settings/SweepSnipeSettings.h"
 #include "Tests/TestWorld.h"
 #include "UI/HudState.h"
 
@@ -27,7 +28,6 @@ namespace SweepSnipeDuelTests
 		FDuelParams P;
 		P.KillsToWin = 2;
 		P.CountdownSeconds = 3.f;
-		P.RoundOverSeconds = 2.f;
 		P.MatchOverSeconds = 5.f;
 		return P;
 	}
@@ -107,22 +107,18 @@ bool FSweepSnipeDuelFlowTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("Kill counts"), Rules.OnKill(1, 0));
 	TestEqual(TEXT("Slot 1 scored"), Rules.GetScore(1), 1);
-	TestTrue(TEXT("Round over"), Rules.GetPhase() == EDuelPhase::RoundOver);
-	TestFalse(TEXT("A second kill in the same round doesn't count"), Rules.OnKill(0, 1));
-	TestEqual(TEXT("Slot 0 still 0"), Rules.GetScore(0), 0);
-	TestTrue(TEXT("Round over ends with a respawn"), Rules.Tick(2.5f));
-	TestTrue(TEXT("Next countdown"), Rules.GetPhase() == EDuelPhase::Countdown);
-	Rules.Tick(3.5f);
+	TestTrue(TEXT("Play goes on"), Rules.GetPhase() == EDuelPhase::Playing);
+	TestFalse(TEXT("With nobody moved"), Rules.Tick(100.f));
 
-	// A death nobody scores (the victim's own doing) ends the round without a point.
-	TestTrue(TEXT("Unscored death ends the round"), Rules.OnKill(INDEX_NONE, 1));
+	// A death nobody scores: the victim's own doing.
+	TestTrue(TEXT("Unscored death counts"), Rules.OnKill(INDEX_NONE, 1));
 	TestEqual(TEXT("No point for slot 0"), Rules.GetScore(0), 0);
 	TestEqual(TEXT("No point for slot 1"), Rules.GetScore(1), 1);
-	Rules.Tick(2.5f);
-	Rules.Tick(3.5f);
+	TestTrue(TEXT("Still playing"), Rules.GetPhase() == EDuelPhase::Playing);
 
 	TestTrue(TEXT("Winning kill"), Rules.OnKill(1, 0));
 	TestTrue(TEXT("Match over"), Rules.GetPhase() == EDuelPhase::MatchOver);
+	TestFalse(TEXT("Nothing counts after it"), Rules.OnKill(0, 1));
 	TestEqual(TEXT("Winner"), Rules.GetWinner(), 1);
 	TestFalse(TEXT("Result still showing"), Rules.Tick(4.f));
 	TestTrue(TEXT("New match respawns both"), Rules.Tick(1.5f));
@@ -210,13 +206,25 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 		Players[Index]->StartSpot = Starts[1 - Index]; // Logging in picks one at random; here, always the wrong one.
 		GameMode->PostLogin(Players[Index]);
 	}
-	auto TestSides = [&](const TCHAR* When)
+	APlayerStart* Respawns[3];
+	for (int32 Index = 0; Index < 3; ++Index)
 	{
-		for (int32 Index = 0; Index < 2; ++Index)
-		{
-			const APawn* Pawn = Players[Index]->GetPawn();
-			TestTrue(FString::Printf(TEXT("%s, player %d is at their own end"), When, Index), Pawn && FVector::Dist2D(Pawn->GetActorLocation(), Starts[Index]->GetActorLocation()) < 100.0);
-		}
+		Respawns[Index] = Test.World->SpawnActor<APlayerStart>(FVector(Index * 4500.0 - 4500.0, 3000.0, 100.0), FRotator::ZeroRotator);
+		Respawns[Index]->PlayerStartTag = TEXT("Respawn");
+	}
+	auto IsAt = [&Players](int32 Player, const APlayerStart* Start)
+	{
+		const APawn* Pawn = Players[Player]->GetPawn();
+		return Pawn && FVector::Dist2D(Pawn->GetActorLocation(), Start->GetActorLocation()) < 100.0;
+	};
+	auto IsAlive = [&Players](int32 Player)
+	{
+		const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Players[Player]->GetPawn());
+		return Character && !Character->GetVitals()->IsDead();
+	};
+	auto Kill = [&Players](int32 Victim)
+	{
+		CastChecked<ASweepSnipeCharacter>(Players[Victim]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1 - Victim], FVector::ZeroVector, FVector::ForwardVector);
 	};
 	auto RunUntil = [&Test, State](EDuelPhase Phase)
 	{
@@ -227,14 +235,60 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 		return State->GetDuelPhase() == Phase;
 	};
 
-	TestSides(TEXT("First round"));
-	if (!TestTrue(TEXT("Round starts"), RunUntil(EDuelPhase::Playing)))
+	TestTrue(TEXT("The match starts with both at their own ends"), IsAt(0, Starts[0]) && IsAt(1, Starts[1]));
+	if (!TestTrue(TEXT("Match starts"), RunUntil(EDuelPhase::Playing)))
 	{
 		return false;
 	}
-	CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1], FVector::ZeroVector, FVector::ForwardVector);
-	TestTrue(TEXT("Next round"), RunUntil(EDuelPhase::Countdown));
-	TestSides(TEXT("Next round"));
+
+	// The killer stands at one respawn point and the victim dies at another.
+	const float RespawnSeconds = USweepSnipeSettings::Get().RespawnSeconds;
+	Players[1]->GetPawn()->SetActorLocation(Respawns[0]->GetActorLocation());
+	Players[0]->GetPawn()->SetActorLocation(Respawns[2]->GetActorLocation());
+	const APawn* Killer = Players[1]->GetPawn();
+	FHudState Hud;
+	Kill(0);
+	TestTrue(TEXT("Play goes on"), State->GetDuelPhase() == EDuelPhase::Playing);
+	Hud.Update(*Players[0]);
+	Test.Run(RespawnSeconds - 0.5f);
+	Hud.Update(*Players[0]);
+	TestEqual(TEXT("The dead see how long is left"), Hud.Message.ToString(), FString(TEXT("Respawning in 1")));
+	TestFalse(TEXT("Dead for a while"), IsAlive(0));
+	Test.Run(1.f);
+	TestTrue(TEXT("Back, away from the killer and the death"), IsAlive(0) && IsAt(0, Respawns[1]));
+	TestTrue(TEXT("The killer isn't moved"), Players[1]->GetPawn() == Killer && IsAt(1, Respawns[0]));
+
+	// Someone on every respawn point: the starting points are the reserve.
+	Players[0]->GetPawn()->SetActorLocation(FVector(0.0, -3000.0, 100.0));
+	for (const APlayerStart* Respawn : Respawns)
+	{
+		Test.Dummy(Respawn->GetActorLocation() - FVector(0.0, 0.0, 91.0));
+	}
+	Kill(0);
+	Test.Run(RespawnSeconds + 0.5f);
+	TestTrue(TEXT("Every respawn point is taken"), IsAlive(0) && (IsAt(0, Starts[0]) || IsAt(0, Starts[1])));
+
+	// The next match starts at the ends again.
+	while (State->GetDuelPhase() == EDuelPhase::Playing && IsAlive(0))
+	{
+		Kill(0);
+		Test.Run(RespawnSeconds + 0.5f);
+	}
+	TestTrue(TEXT("Match over"), State->GetDuelPhase() == EDuelPhase::MatchOver);
+	TestFalse(TEXT("The last one killed stays dead"), IsAlive(0));
+	TestTrue(TEXT("New match"), RunUntil(EDuelPhase::Countdown));
+	TestTrue(TEXT("It starts with both at their own ends"), IsAt(0, Starts[0]) && IsAt(1, Starts[1]));
+
+	// Leaving while the result shows: whoever is left mustn't stay dead.
+	RunUntil(EDuelPhase::Playing);
+	while (State->GetDuelPhase() == EDuelPhase::Playing && IsAlive(0))
+	{
+		Kill(0);
+		Test.Run(RespawnSeconds + 0.5f);
+	}
+	Players[1]->Destroy();
+	Test.Run(RespawnSeconds + 0.5f);
+	TestTrue(TEXT("Alone, in warm-up and alive"), State->GetDuelPhase() == EDuelPhase::WaitingForPlayers && IsAlive(0));
 	return true;
 }
 
@@ -277,10 +331,18 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 		const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Players[Index]->GetPawn());
 		return Character ? Character->GetVitals() : nullptr;
 	};
-	// The next round, up to Killer hurting Victim and one of them then finishing Victim off.
-	auto PlayRound = [&](int32 Victim, int32 Killer)
+	// Killer hurts Victim and one of them then finishes Victim off, once Victim is alive and the match is on.
+	auto PlayKill = [&](int32 Victim, int32 Killer)
 	{
-		if (!TestTrue(TEXT("Round starts"), RunUntil(EDuelPhase::Playing)) || !TestNotNull(TEXT("Victim is alive"), VitalsOf(Victim)))
+		if (!TestTrue(TEXT("Match is on"), RunUntil(EDuelPhase::Playing)))
+		{
+			return false;
+		}
+		for (float Time = 0.f; Time < 10.f && (!VitalsOf(Victim) || VitalsOf(Victim)->IsDead()); Time += 0.1f)
+		{
+			Test.Run(0.1f);
+		}
+		if (!TestTrue(TEXT("Victim is alive"), VitalsOf(Victim) && !VitalsOf(Victim)->IsDead()))
 		{
 			return false;
 		}
@@ -291,14 +353,14 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 
 	// Player 1 kills themselves, which is an assist for player 0. Then each scores, and player 1 goes on to win.
 	const int32 KillsToWin = State->GetKillsToWin();
-	if (!PlayRound(1, 1) || !PlayRound(1, 0))
+	if (!PlayKill(1, 1) || !PlayKill(1, 0))
 	{
 		return false;
 	}
 	for (int32 Kill = 0; Kill < KillsToWin; ++Kill)
 	{
 		TestTrue(TEXT("Match isn't over early"), State->GetDuelPhase() != EDuelPhase::MatchOver);
-		if (!PlayRound(0, 1))
+		if (!PlayKill(0, 1))
 		{
 			return false;
 		}
@@ -322,11 +384,11 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Loser starts from nothing"), Kda(0), FString(TEXT("0/0/0")));
 	TestEqual(TEXT("Winner starts from nothing"), Kda(1), FString(TEXT("0/0/0")));
 
-	if (!PlayRound(1, 0))
+	if (!PlayKill(1, 0))
 	{
 		return false;
 	}
-	TestTrue(TEXT("One kill doesn't win the new match"), State->GetDuelPhase() == EDuelPhase::RoundOver);
+	TestTrue(TEXT("One kill doesn't win the new match"), State->GetDuelPhase() == EDuelPhase::Playing);
 	TestEqual(TEXT("Counts from nothing"), Kda(0) + TEXT(" ") + Kda(1), FString(TEXT("1/0/0 0/1/0")));
 	return true;
 }

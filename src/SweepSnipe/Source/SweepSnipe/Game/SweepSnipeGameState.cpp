@@ -17,7 +17,6 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(ASweepSnipeGameState, MatchEndServerTime);
 	DOREPLIFETIME(ASweepSnipeGameState, KillsToWin);
 	DOREPLIFETIME(ASweepSnipeGameState, WinnerSlot);
-	DOREPLIFETIME(ASweepSnipeGameState, LastScorerSlot);
 }
 
 bool ASweepSnipeGameState::IsCombatAllowed() const
@@ -48,14 +47,14 @@ float ASweepSnipeGameState::GetMatchSeconds() const
 	return FMath::Max(0.f, float(Now - MatchStartServerTime));
 }
 
-void ASweepSnipeGameState::SetDuelState(const FDuelRules& Rules, int32 InLastScorerSlot)
+void ASweepSnipeGameState::SetDuelState(const FDuelRules& Rules)
 {
 	const EDuelPhase OldPhase = GetDuelPhase();
 	const EDuelPhase NewPhase = Rules.GetPhase();
 	bIsDuel = true;
 	DuelPhase = uint8(NewPhase);
 	PhaseEndServerTime = GetServerWorldTimeSeconds() + Rules.GetPhaseTimeLeft();
-	if (NewPhase == EDuelPhase::Countdown && (OldPhase == EDuelPhase::WaitingForPlayers || OldPhase == EDuelPhase::MatchOver))
+	if (NewPhase == EDuelPhase::Countdown && OldPhase != EDuelPhase::Countdown)
 	{
 		MatchStartServerTime = PhaseEndServerTime;
 	}
@@ -65,7 +64,6 @@ void ASweepSnipeGameState::SetDuelState(const FDuelRules& Rules, int32 InLastSco
 	}
 	KillsToWin = Rules.GetParams().KillsToWin;
 	WinnerSlot = int8(Rules.GetWinner());
-	LastScorerSlot = int8(InLastScorerSlot);
 }
 
 void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

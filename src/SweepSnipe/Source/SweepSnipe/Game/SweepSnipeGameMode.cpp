@@ -5,6 +5,8 @@
 #include "Bot/BotNavigationSubsystem.h"
 #include "Bot/SweepSnipeBotController.h"
 #include "Combat/VitalsComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
@@ -21,6 +23,21 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeGame, Log, All);
 
 namespace
 {
+	/** PlayerStarts with this tag are respawn points; the others are starting points. */
+	const FName RespawnTag(TEXT("Respawn"));
+
+	/** How often to note where players are. At a run that's 1.5 m. */
+	constexpr double PresenceInterval = 0.25;
+
+	/** Before looking again for somewhere to spawn, when everything is taken. */
+	constexpr float NoRoomRetrySeconds = 0.25f;
+
+	SweepSnipe::FSpawnPlayer SpawnPlayerOf(const AController& Controller)
+	{
+		const ASweepSnipePlayerState* State = Controller.GetPlayerState<ASweepSnipePlayerState>();
+		return { Controller.GetUniqueID(), State ? State->GetTeam() : INDEX_NONE };
+	}
+
 	FAutoConsoleCommandWithWorldAndArgs BotsCommand(
 		TEXT("ss.Bots"),
 		TEXT("ss.Bots <count> [Easy|Normal|Hard]: how many bots to keep in the match. Only where the match runs."),
@@ -55,6 +72,7 @@ ASweepSnipeGameMode::ASweepSnipeGameMode()
 void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+	SpawnRandom.GenerateNewSeed();
 	WantedBots = UGameplayStatics::GetIntOption(Options, TEXT("Bots"), 0);
 	const FString Difficulty = UGameplayStatics::ParseOption(Options, TEXT("BotDifficulty"));
 	if (!Difficulty.IsEmpty() && !SweepSnipe::Bots::ParseDifficulty(Difficulty, BotDifficulty))
@@ -81,6 +99,11 @@ void ASweepSnipeGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateBots(true);
+	if (GetWorld()->GetTimeSeconds() >= NextPresenceTime)
+	{
+		NextPresenceTime = GetWorld()->GetTimeSeconds() + PresenceInterval;
+		RecordPresence();
+	}
 }
 
 TArray<AController*> ASweepSnipeGameMode::GetPlayers() const
@@ -102,6 +125,7 @@ void ASweepSnipeGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, AControll
 	if (Victim)
 	{
 		CountKill(*Victim, Killer);
+		RecordDeath(*Victim);
 		RespawnAfterDelay(*Victim);
 	}
 }
@@ -129,15 +153,136 @@ void ASweepSnipeGameMode::RespawnAfterDelay(ASweepSnipeCharacter& Victim)
 	FTimerHandle Handle;
 	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, WeakVictim, WeakController]()
 	{
-		if (ASweepSnipeCharacter* Dead = WeakVictim.Get())
+		// Without the body, a new match has already brought them back.
+		ASweepSnipeCharacter* Dead = WeakVictim.Get();
+		if (!Dead || !MayRespawn())
 		{
-			Dead->Destroy();
+			return;
 		}
+		Dead->Destroy();
 		if (AController* Controller = WeakController.Get())
 		{
 			RestartPlayer(Controller);
 		}
 	}), USweepSnipeSettings::Get().RespawnSeconds, false);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Where to spawn
+
+void ASweepSnipeGameMode::Logout(AController* Exiting)
+{
+	if (Exiting)
+	{
+		SpawnHistory.Forget(Exiting->GetUniqueID());
+		Entered.Remove(Exiting);
+	}
+	Super::Logout(Exiting);
+}
+
+void ASweepSnipeGameMode::RecordPresence()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	SpawnHistory.Prune(Now, SweepSnipe::FSpawnParams::FromSettings(USweepSnipeSettings::Get()));
+	for (const AController* Player : GetPlayers())
+	{
+		const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Player->GetPawn());
+		if (Character && !Character->GetVitals()->IsDead())
+		{
+			SpawnHistory.AddPresence(SpawnPlayerOf(*Player), Character->GetActorLocation(), Now);
+		}
+	}
+}
+
+void ASweepSnipeGameMode::RecordDeath(const ASweepSnipeCharacter& Victim)
+{
+	if (const AController* Controller = Victim.GetController())
+	{
+		SpawnHistory.AddDeath(SpawnPlayerOf(*Controller), Victim.GetActorLocation(), GetWorld()->GetTimeSeconds());
+	}
+}
+
+void ASweepSnipeGameMode::StartOver()
+{
+	SpawnHistory.Reset();
+	Entered.Reset();
+}
+
+bool ASweepSnipeGameMode::IsStartFree(const APlayerStart& Start) const
+{
+	// A little smaller than a player, so touching the ground or a wall beside it is fine.
+	const UCapsuleComponent* Capsule = GetDefault<ASweepSnipeCharacter>()->GetCapsuleComponent();
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Capsule->GetUnscaledCapsuleRadius() * 0.9f, Capsule->GetUnscaledCapsuleHalfHeight() * 0.8f);
+	FCollisionObjectQueryParams Objects(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objects.AddObjectTypesToQuery(ECC_Pawn);
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Start.GetActorLocation(), FQuat::Identity, Objects, Shape, FCollisionQueryParams(SCENE_QUERY_STAT(SweepSnipeSpawn), false, &Start));
+	return !Overlaps.ContainsByPredicate([](const FOverlapResult& Overlap)
+	{
+		// Pickups, grenades and the like can be walked through.
+		const UPrimitiveComponent* Component = Overlap.GetComponent();
+		return Component && Component->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block;
+	});
+}
+
+APlayerStart* ASweepSnipeGameMode::PickStart(const AController& Player, TConstArrayView<APlayerStart*> Starts)
+{
+	const SweepSnipe::FSpawnParams Params = SweepSnipe::FSpawnParams::FromSettings(USweepSnipeSettings::Get());
+	const SweepSnipe::FSpawnPlayer SpawnPlayer = SpawnPlayerOf(Player);
+	const double Now = GetWorld()->GetTimeSeconds();
+	TArray<APlayerStart*> Free;
+	TArray<float> Weights;
+	for (APlayerStart* Start : Starts)
+	{
+		if (IsStartFree(*Start))
+		{
+			Free.Add(Start);
+			Weights.Add(SpawnHistory.Weigh(SpawnPlayer, Start->GetActorLocation(), Now, Params));
+			UE_LOG(LogSweepSnipeGame, VeryVerbose, TEXT("  %s: %.0f"), *Start->GetName(), Weights.Last());
+		}
+	}
+	const int32 Best = SweepSnipe::PickHeaviest(Weights, SpawnRandom);
+	if (Best == INDEX_NONE)
+	{
+		return nullptr;
+	}
+	UE_LOG(LogSweepSnipeGame, Verbose, TEXT("%s gets %s at %s, weight %.0f, of %d free"), Player.PlayerState ? *Player.PlayerState->GetPlayerName() : TEXT("Someone"), *Free[Best]->GetName(),
+		*Free[Best]->GetActorLocation().ToCompactString(), Weights[Best], Free.Num());
+	return Free[Best];
+}
+
+AActor* ASweepSnipeGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	if (!Player)
+	{
+		return Super::ChoosePlayerStart_Implementation(Player);
+	}
+	TArray<APlayerStart*> Starting;
+	TArray<APlayerStart*> Own;
+	TArray<APlayerStart*> Respawns;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag == RespawnTag)
+		{
+			Respawns.Add(*It);
+			continue;
+		}
+		Starting.Add(*It);
+		if (IsStartFor(**It, *Player))
+		{
+			Own.Add(*It);
+		}
+	}
+	RecordPresence(); // Up to date, for whoever has just spawned or moved.
+
+	APlayerStart* Start = Entered.Contains(Player) ? nullptr : PickStart(*Player, Own);
+	if (!Start)
+	{
+		Start = PickStart(*Player, Respawns);
+	}
+	// A level without respawn points, or with something on every one of them.
+	return Start ? Start : PickStart(*Player, Starting);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -225,21 +370,44 @@ void ASweepSnipeGameMode::RemoveBot(ASweepSnipeBotController& Bot)
 
 void ASweepSnipeGameMode::RestartPlayer(AController* NewPlayer)
 {
-	if (NewPlayer && !NewPlayer->GetPawn() && NewPlayer->IsA<ASweepSnipeBotController>())
+	if (!NewPlayer || NewPlayer->IsActorBeingDestroyed())
 	{
-		int32 Starts = 0;
-		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
-		{
-			++Starts;
-		}
-		FTransform Spawn;
-		if (Starts < GetPlayers().Num() && FindBotSpawn(Spawn))
-		{
-			RestartPlayerAtTransform(NewPlayer, Spawn);
-			return;
-		}
+		return;
 	}
-	Super::RestartPlayer(NewPlayer);
+	int32 Starts = 0;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		++Starts;
+	}
+	if (Starts == 0)
+	{
+		Super::RestartPlayer(NewPlayer);
+		return;
+	}
+	FTransform Spawn;
+	if (!NewPlayer->GetPawn() && NewPlayer->IsA<ASweepSnipeBotController>() && Starts < GetPlayers().Num() && FindBotSpawn(Spawn))
+	{
+		RestartPlayerAtTransform(NewPlayer, Spawn);
+	}
+	else if (AActor* Start = ChoosePlayerStart(NewPlayer))
+	{
+		RestartPlayerAtPlayerStart(NewPlayer, Start);
+	}
+	if (NewPlayer->GetPawn())
+	{
+		Entered.Add(NewPlayer);
+		return;
+	}
+
+	// Nowhere is free, so they wait.
+	FTimerHandle Handle;
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Waiting = TWeakObjectPtr<AController>(NewPlayer)]()
+	{
+		if (Waiting.IsValid() && !Waiting->GetPawn())
+		{
+			RestartPlayer(Waiting.Get());
+		}
+	}), NoRoomRetrySeconds, false);
 }
 
 bool ASweepSnipeGameMode::FindBotSpawn(FTransform& OutTransform) const

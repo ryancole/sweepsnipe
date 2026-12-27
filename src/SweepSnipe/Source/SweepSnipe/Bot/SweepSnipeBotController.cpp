@@ -129,7 +129,7 @@ UBotNavigationSubsystem* ASweepSnipeBotController::GetNavigation() const
 void ASweepSnipeBotController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
-	ForgetEverything(); // A new life, and maybe a new round.
+	ForgetEverything(); // A new life, and maybe a new match.
 }
 
 void ASweepSnipeBotController::ForgetEverything()

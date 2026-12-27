@@ -208,7 +208,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0"))
 	int32 MaxGrenades = 2;
 
-	/** Before a pickup that was taken comes back. A pickup can have its own time, and all come back for a duel's next round. */
+	/** Before a pickup that was taken comes back. A pickup can have its own time, and all come back for a duel's next match. */
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades", meta = (ClampMin = "0", Units = "s"))
 	float GrenadePickupRespawnSeconds = 30.f;
 
@@ -379,9 +379,56 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0"))
 	float HealthRegenRate = 9.f;
 
-	/** Time before a dead player or dummy comes back. */
+	/** Time before a dead player or dummy comes back. Halo 3's, which the spawn weights are made for. */
 	UPROPERTY(Config, EditAnywhere, Category = "Vitals", meta = (ClampMin = "0", Units = "s"))
-	float RespawnSeconds = 3.f;
+	float RespawnSeconds = 5.f;
+
+	// ---- Spawning ----
+	// Which respawn point a player gets: the one with the most weight. Halo 3's figures as measured by players; see
+	// etc/design/spawning.md.
+
+	/** The distances below are in tiles of the grid they were measured on. How big one is, is an estimate. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0.01"))
+	float SpawnTileWU = 2.f;
+
+	/** Every respawn point's weight before anything else. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
+	float SpawnBaseWeight = 1000.f;
+
+	/** Added for each opponent near the point lately. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
+	float SpawnEnemyWeight = -500.f;
+
+	/** Added for each teammate near the point lately. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
+	float SpawnAllyWeight = 500.f;
+
+	/** Added for each recent death near the point, the player's own or a teammate's. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
+	float SpawnDeathWeight = -700.f;
+
+	/** How much of a death's weight is gone per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
+	float SpawnDeathRecoveryPerSecond = 100.f;
+
+	/** How long having been near a point counts. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0", Units = "s"))
+	float SpawnMemorySeconds = 7.f;
+
+	/** Within this many tiles a player's weight counts in full... */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
+	float SpawnPlayerFullTiles = 1.f;
+
+	/** ...and it falls evenly to nothing at this many. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
+	float SpawnPlayerZeroTiles = 6.f;
+
+	/** The same for a death. */
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
+	float SpawnDeathFullTiles = 2.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning", meta = (ClampMin = "0"))
+	float SpawnDeathZeroTiles = 6.f;
 
 	// ---- Corpses ----
 	// The ragdoll left by a dead player or dummy; cosmetic. Initial values, to tune by eye.
@@ -455,9 +502,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
 	float DeathCameraPullBackSeconds = 0.6f;
 
-	/** In a duel, cut from the corpse to the killer while waiting for the next round. */
+	/** After a duel's last kill, cut from the corpse to the killer. During play that would give their position away. */
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera")
-	bool bDeathCameraShowsKillerInDuel = true;
+	bool bDeathCameraShowsKillerAtMatchEnd = true;
 
 	/** Time on the corpse before cutting to the killer. */
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
@@ -470,13 +517,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "1"))
 	int32 DuelKillsToWin = 5;
 
-	/** Before each round both players are at their spawns and can move, but not fire. */
+	/** Before a match both players are at their own ends and can move, but not fire. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelCountdownSeconds = 3.f;
-
-	/** After a kill, before both players respawn for the next round. */
-	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
-	float DuelRoundOverSeconds = 3.f;
 
 	/** How long the result shows before a new match starts. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))

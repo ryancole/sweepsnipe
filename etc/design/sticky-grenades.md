@@ -5,7 +5,7 @@ A thrown grenade that sticks to players and bounces off everything else. It play
 ## Rules
 
 - **Two per spawn, two at most.**
-- **Pickups on the map** give one each to a player with room, by walking over them. Each comes back 30 s after it's taken, and every one is back for each new round of a duel. If two players reach one together, the closer gets it. They glow steadily; a thrown grenade pulses.
+- **Pickups on the map** give one each to a player with room, by walking over them. Each comes back 30 s after it's taken, and every one is back for each new match of a duel. If two players reach one together, the closer gets it. They glow steadily; a thrown grenade pulses.
 - **E throws.** It drops you out of the scope and keeps your hands off the rifle for 0.8 s; the grenade leaves the hand 0.25 s in. Not while reloading, in a melee, dead, or in a phase of the match where firing isn't allowed.
 - **Sticks to anything with damage sections** (players and dummies), at the point it touched, and moves with that body part. Never to the world, and in flight never to the thrower.
 - **Still sticky on the ground.** Whoever steps on one that has landed gets it stuck to them, usually on a shin, the thrower included. The fuse doesn't restart.
@@ -13,9 +13,9 @@ A thrown grenade that sticks to players and bounces off everything else. It play
 - **Fuse: 3 s, from sticking or coming to rest.** It's lit once: if the player it's stuck to dies, the grenade falls off and the same fuse keeps burning. One that never settles lights after 8 s of flight.
 - **Explosion:** kills through any shield within **3.96 m** (1.3 wu). Beyond that, 115 damage (a full shield plus full health) falling linearly to nothing at **12.9 m** (4.23 wu). Whoever it's stuck to always dies.
 - **Cover protects.** A body part counts only if nothing in the world blocks the line to the explosion.
-- **It hurts the thrower too.** Killing only yourself ends a duel round with no point; taking your opponent with you scores.
+- **It hurts the thrower too.** Killing only yourself scores nobody a point; taking your opponent with you scores.
 - **Slight magnetism:** in flight, passing within 0.5 wu (1.5 m) of a player it bends toward them by up to 90°/s, if they're within 45° of the way it's going. Speed doesn't change.
-- **Rounds don't share grenades:** any left in the world are removed when a duel's players respawn.
+- **Matches don't share grenades:** any left in the world are removed when a duel starts over. They stay when a player respawns.
 
 The fuse and radii come from the brief for this feature (second-hand Halo 3 figures, not checked). Throw speed, bounce, friction and magnetism are initial values, to tune by play.
 

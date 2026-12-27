@@ -163,7 +163,7 @@ Consequence worth watching: the sweep only covers the **hitscan segment**. Targe
 | Rifle stats | **Halo 3's**, all configurable: 4-round magazine, 20 reserve, 0.7 s between shots, 4x/9x zoom. Reload time is 1.3 s, the length of the reload animation. |
 | Unscoped accuracy | **As in Halo 3:** 0.5° spread unscoped, 0° scoped. |
 | Bullet speed | **Halo 3's figure**, configurable: default **1200 wu/s** at **304.8 cm per wu** (about 3,660 m/s). |
-| Duel match | **First to N kills; every kill ends the round** and both players respawn at their own ends for a countdown (move, no firing), then fight again. Two players who kill each other with crossed [melee](melee.md) blows both score. Initial values, configurable and to tune by play: first to 5, 3 s countdown, 3 s round over, 8 s result. |
+| Duel match | **First to N kills, without rounds.** Both players start at their own ends for a countdown (move, no firing). After that kills don't stop play: whoever died [respawns](spawning.md) 5 s later, away from their opponent and where they died. Two players who kill each other with crossed [melee](melee.md) blows both score. Initial values, configurable and to tune by play: first to 5, 3 s countdown, 8 s result. |
 
 ## Open questions
 

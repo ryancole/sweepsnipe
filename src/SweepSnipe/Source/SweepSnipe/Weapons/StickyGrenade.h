@@ -73,7 +73,7 @@ public:
 	/** Server: launch a grenade thrown by Thrower. */
 	static AStickyGrenade* Throw(UWorld& World, APawn* Thrower, const FVector& Position, const FVector& Velocity);
 
-	/** Server: remove every grenade without exploding it, such as between rounds. */
+	/** Server: remove every grenade without exploding it, such as between matches. */
 	static void RemoveAll(UWorld& World);
 
 	/** Server: whether an explosion's smoke hides one point from another, for bots, who can't see it. */

@@ -10,7 +10,6 @@ namespace SweepSnipe
 		switch (NewPhase)
 		{
 		case EDuelPhase::Countdown: PhaseTimeLeft = Params.CountdownSeconds; break;
-		case EDuelPhase::RoundOver: PhaseTimeLeft = Params.RoundOverSeconds; break;
 		case EDuelPhase::MatchOver: PhaseTimeLeft = Params.MatchOverSeconds; break;
 		default: PhaseTimeLeft = 0.f; break;
 		}
@@ -47,7 +46,7 @@ namespace SweepSnipe
 
 	bool FDuelRules::OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer)
 	{
-		const bool bCounts = Phase == EDuelPhase::Playing || (bAnswer && (Phase == EDuelPhase::RoundOver || Phase == EDuelPhase::MatchOver));
+		const bool bCounts = Phase == EDuelPhase::Playing || (bAnswer && Phase == EDuelPhase::MatchOver);
 		if (!bCounts || VictimSlot < 0 || VictimSlot > 1)
 		{
 			return false;
@@ -59,7 +58,11 @@ namespace SweepSnipe
 		const int32 Leader = Scores[0] > Scores[1] ? 0 : 1;
 		const bool bWon = Scores[0] != Scores[1] && Scores[Leader] >= Params.KillsToWin;
 		Winner = bWon ? Leader : INDEX_NONE;
-		Enter(bWon ? EDuelPhase::MatchOver : EDuelPhase::RoundOver);
+		const EDuelPhase Next = bWon ? EDuelPhase::MatchOver : EDuelPhase::Playing;
+		if (Next != Phase)
+		{
+			Enter(Next);
+		}
 		return true;
 	}
 
@@ -74,19 +77,13 @@ namespace SweepSnipe
 		{
 			return false;
 		}
-		switch (Phase)
+		if (Phase == EDuelPhase::Countdown)
 		{
-		case EDuelPhase::Countdown:
 			Enter(EDuelPhase::Playing);
 			return false;
-		case EDuelPhase::MatchOver:
-			ResetScores();
-			Enter(EDuelPhase::Countdown);
-			return true;
-		case EDuelPhase::RoundOver:
-		default:
-			Enter(EDuelPhase::Countdown);
-			return true;
 		}
+		ResetScores();
+		Enter(EDuelPhase::Countdown);
+		return true;
 	}
 }

@@ -206,21 +206,11 @@ bool FSweepSnipeMeleeTradeTest::RunTest(const FString& Parameters)
 	Params.KillsToWin = 2;
 	FDuelRules Rules(Params);
 	Rules.SetPlayerCount(2);
-	auto NextRound = [&Rules]()
-	{
-		for (int32 Step = 0; Step < 5 && Rules.GetPhase() != EDuelPhase::Playing; ++Step)
-		{
-			Rules.Tick(10.f);
-		}
-	};
 	auto Trade = [&Rules]() { return Rules.OnKill(0, 1) && Rules.OnKill(1, 0, true); };
-	NextRound();
+	Rules.Tick(10.f);
 	TestTrue(TEXT("Both count"), Trade() && Rules.GetScore(0) == 1 && Rules.GetScore(1) == 1);
-	TestTrue(TEXT("Round over"), Rules.GetPhase() == EDuelPhase::RoundOver);
-	NextRound();
 	TestTrue(TEXT("Both reach the target"), Trade() && Rules.GetScore(0) == 2 && Rules.GetScore(1) == 2);
-	TestTrue(TEXT("Nobody wins yet"), Rules.GetPhase() == EDuelPhase::RoundOver && Rules.GetWinner() == INDEX_NONE);
-	NextRound();
+	TestTrue(TEXT("Nobody wins yet"), Rules.GetPhase() == EDuelPhase::Playing && Rules.GetWinner() == INDEX_NONE);
 	TestTrue(TEXT("The next kill decides it"), Rules.OnKill(1, 0) && Rules.GetPhase() == EDuelPhase::MatchOver && Rules.GetWinner() == 1);
 	return true;
 }

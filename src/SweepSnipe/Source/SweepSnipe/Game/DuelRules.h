@@ -6,10 +6,10 @@
 
 /**
  * The 1v1 duel's match flow as plain logic, so it can be unit tested. The duel game mode feeds it players, kills and
- * time, and acts on what it says (respawn both players, scores).
+ * time, and acts on what it says (both players back to their ends, scores). Kills don't interrupt play: the game mode
+ * respawns whoever died.
  *
- *   WaitingForPlayers --(2 players)--> Countdown --(time)--> Playing --(kill)--> RoundOver --(time)--> Countdown ...
- *                                                                    \--(winning kill)--> MatchOver --(time)--> Countdown
+ *   WaitingForPlayers --(2 players)--> Countdown --(time)--> Playing --(winning kill)--> MatchOver --(time)--> Countdown ...
  *   Any phase --(fewer than 2 players)--> WaitingForPlayers, scores reset.
  */
 namespace SweepSnipe
@@ -19,18 +19,13 @@ namespace SweepSnipe
 		WaitingForPlayers,
 		Countdown,
 		Playing,
-		RoundOver,
 		MatchOver,
 	};
-
-	/** In place of the slot that scored a round: both did, killing each other at once. */
-	constexpr int32 BothSlots = 2;
 
 	struct FDuelParams
 	{
 		int32 KillsToWin = 5;
 		float CountdownSeconds = 3.f;
-		float RoundOverSeconds = 3.f;
 		float MatchOverSeconds = 8.f;
 	};
 
@@ -39,18 +34,18 @@ namespace SweepSnipe
 	{
 		explicit FDuelRules(const FDuelParams& InParams = FDuelParams()) : Params(InParams) {}
 
-		/** Call whenever the number of players changes. Returns true when both players must be (re)spawned. */
+		/** Call whenever the number of players changes. Returns true when both players must (re)start at their ends. */
 		bool SetPlayerCount(int32 Count);
 
 		/**
 		 * A kill. Killer is the scoring slot, or INDEX_NONE when nobody gets the point (the victim's own doing). Only
 		 * counts while Playing. Returns true if it counted.
-		 * bAnswer: the killer was killed by the victim in the same instant, which has already ended the round. This counts
-		 * all the same. If it levels a match just won, the match goes on until someone is ahead.
+		 * bAnswer: the killer was killed by the victim in the same instant, which may already have won the match. This
+		 * counts all the same. If it levels the score, play goes on until someone is ahead.
 		 */
 		bool OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer = false);
 
-		/** Advance time. Returns true when both players must be (re)spawned for a new round. */
+		/** Advance time. Returns true when both players must (re)start at their ends for a new match. */
 		bool Tick(float DeltaSeconds);
 
 		EDuelPhase GetPhase() const { return Phase; }

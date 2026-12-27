@@ -74,7 +74,12 @@ void FHudState::Update(const APlayerController& PC)
 
 	const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(PC.GetPawn());
 	const bool bHasCharacter = Character && Character->GetRifle() && Character->GetGrenades() && Character->GetMelee() && Character->GetVitals();
+	const bool bWasDead = bDead;
 	bDead = bHasCharacter && Character->GetVitals()->IsDead();
+	if (bDead && !bWasDead)
+	{
+		DeathTime = Time;
+	}
 	bAlive = bHasCharacter && !bDead;
 	if (LastCharacter != Character)
 	{
@@ -223,27 +228,15 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 		}
 		break;
 	case EDuelPhase::Countdown:
-		Message = FText::Format(LOCTEXT("Countdown", "Round starts in {0}"), Seconds);
+		Message = FText::Format(LOCTEXT("Countdown", "Match starts in {0}"), Seconds);
 		break;
-	case EDuelPhase::RoundOver:
-	{
-		const int32 Scorer = State->GetLastScorerSlot();
-		if (Scorer == INDEX_NONE)
+	case EDuelPhase::Playing:
+		if (bDead)
 		{
-			Message = LOCTEXT("RoundOver", "Round over");
-		}
-		else if (Scorer == BothSlots)
-		{
-			Message = LOCTEXT("BothScored", "You both scored");
-		}
-		else
-		{
-			const bool bMine = Scorer == MySlot;
-			Message = bMine ? LOCTEXT("YouScored", "You scored") : LOCTEXT("TheyScored", "Opponent scored");
-			MessageColor = bMine ? HudStyle::Good : HudStyle::Foe;
+			const double Left = USweepSnipeSettings::Get().RespawnSeconds - (Time - DeathTime);
+			Message = FText::Format(LOCTEXT("Respawn", "Respawning in {0}"), FMath::Max(1, FMath::CeilToInt(Left)));
 		}
 		break;
-	}
 	case EDuelPhase::MatchOver:
 	{
 		const bool bWon = State->GetWinnerSlot() == MySlot;

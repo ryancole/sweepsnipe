@@ -81,14 +81,14 @@ void FDeathCamera::Start(const UWorld& World, const FVector& InEyeLocation, cons
 	bOnKiller = false;
 }
 
-bool FDeathCamera::Update(const UWorld& World, float DeltaSeconds, FVector& OutLocation, FRotator& OutRotation)
+bool FDeathCamera::Update(const UWorld& World, float DeltaSeconds, bool bMayShowKiller, FVector& OutLocation, FRotator& OutRotation)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	Elapsed += DeltaSeconds;
 
 	bool bCut = false;
 	const APawn* KillerPawn = Killer.Get();
-	if (!bOnKiller && KillerPawn && Elapsed >= Settings.DeathCameraKillerDelaySeconds && IsAlive(*KillerPawn))
+	if (bMayShowKiller && !bOnKiller && KillerPawn && Elapsed >= Settings.DeathCameraKillerDelaySeconds && IsAlive(*KillerPawn))
 	{
 		bOnKiller = true;
 		bCut = true;

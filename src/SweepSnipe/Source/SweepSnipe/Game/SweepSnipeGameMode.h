@@ -3,10 +3,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/SpawnWeights.h"
 #include "GameFramework/GameModeBase.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeGameMode.generated.h"
 
+class APlayerStart;
 class ASweepSnipeBotController;
 class ASweepSnipeCharacter;
 
@@ -17,6 +19,9 @@ class ASweepSnipeCharacter;
  * OnPlayerJoining / OnPlayerJoined / Logout, which cover both, and say with GetMaxPlayers how many fit. A match asks for
  * bots with ?Bots=N?BotDifficulty=Easy|Normal|Hard in its URL, or later with ss.Bots. That many are kept in it, as far as
  * there's room: humans take their places, and they come back when humans leave.
+ *
+ * Players first appear at a starting point, a PlayerStart. After that they respawn at one of the PlayerStarts tagged
+ * Respawn, chosen by weight: see SpawnWeights.h.
  */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipeGameMode : public AGameModeBase
@@ -28,7 +33,12 @@ public:
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
+	/** Null when every point has someone or something on it. */
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	/** Never where they last started. */
+	virtual bool ShouldSpawnAtStartSpot(AController* Player) override { return false; }
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** A player died. Counts it and respawns them after RespawnSeconds. */
@@ -47,6 +57,15 @@ protected:
 	/** Everyone back to no kills, deaths or assists. */
 	void ResetScores();
 	void RespawnAfterDelay(ASweepSnipeCharacter& Victim);
+	/** Every death must be recorded, to respawn people away from it. */
+	void RecordDeath(const ASweepSnipeCharacter& Victim);
+	/** A new match: the next spawns are at starting points, and nothing that happened before matters to them. */
+	void StartOver();
+
+	/** Whether a player may use this starting point when they first appear. */
+	virtual bool IsStartFor(const APlayerStart& Start, const AController& Player) const { return true; }
+	/** Whether the dead come back now. A mode that says no brings them back itself. */
+	virtual bool MayRespawn() const { return true; }
 
 	/** A human or bot is about to spawn for the first time. */
 	virtual void OnPlayerJoining(AController& Player) {}
@@ -63,6 +82,19 @@ private:
 	void RemoveBot(ASweepSnipeBotController& Bot);
 	/** Open ground away from everyone, for a bot in a level with too few player starts. */
 	bool FindBotSpawn(FTransform& OutTransform) const;
+
+	/** Note where everyone alive is. */
+	void RecordPresence();
+	/** Nobody stands on it and nothing solid is in it. */
+	bool IsStartFree(const APlayerStart& Start) const;
+	/** The free one with the most weight for the player, or null. */
+	APlayerStart* PickStart(const AController& Player, TConstArrayView<APlayerStart*> Starts);
+
+	SweepSnipe::FSpawnHistory SpawnHistory;
+	FRandomStream SpawnRandom;
+	double NextPresenceTime = 0.0;
+	/** Who has spawned since the match began. */
+	TSet<TWeakObjectPtr<const AController>> Entered;
 
 	int32 WantedBots = 0;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;

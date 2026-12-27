@@ -10,7 +10,7 @@ A blow with the rifle's stock, on **F**. It plays like Halo 3's; as with sweep s
 - **It lands 0.2 s after the key**, and the hands are busy for 0.9 s: no firing, zooming, reloading or throwing. It drops you out of the scope and **interrupts a reload**, whose rounds stay in reserve. Not while throwing a grenade, dead, or in a phase of the match where firing isn't allowed.
 - **Cover protects.** Nothing gets hit through a wall. Which part of the body is reached makes no difference, the head included.
 - **Blows that cross both land.** If a blow kills someone whose own swing has begun and would reach the attacker, theirs lands in the same instant. Neither with a shield: both die and both score. If the attacker has one, they live.
-- **A duel can't be won on a tie.** When both reach the winning score at once, rounds go on until someone is ahead.
+- **A duel can't be won on a tie.** When both reach the winning score at once, play goes on until someone is ahead.
 - A melee kill is named under the crosshair: *Knockdown*, or *Backstab* from behind.
 
 The damage is Halo 3's (Halopedia's "strike", 70), and so are two blows to kill and both players dying and scoring. Halopedia gives no figures for reach, lunge, timing or the angle that counts as behind: those are initial values, to tune by play.
