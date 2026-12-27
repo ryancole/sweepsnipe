@@ -13,7 +13,7 @@ public class SteamOptions
 	public int AppId { get; set; } = TestAppId;
 	/// <summary>Takes a publisher's key. For an ordinary one: https://api.steampowered.com.</summary>
 	public string ApiUrl { get; set; } = "https://partner.steam-api.com";
-	/// <summary>Steam IDs that may start servers, separated by commas. Empty: everyone who has the game.</summary>
+	/// <summary>Steam IDs that may start servers, separated by commas. Empty: anyone with a valid ticket, which with the test app is anyone on Steam.</summary>
 	public string AllowedHosts { get; set; } = "";
 
 	public bool IsAllowed(string player)
@@ -28,10 +28,6 @@ public class SteamOptions
 		if (string.IsNullOrWhiteSpace(ApiKey))
 		{
 			throw new InvalidOperationException("Steam:ApiKey isn't set, so anyone could start servers.");
-		}
-		if (AppId == TestAppId && string.IsNullOrWhiteSpace(AllowedHosts))
-		{
-			throw new InvalidOperationException("Steam:AllowedHosts is empty with Valve's test app, so anyone on Steam could start servers.");
 		}
 	}
 }

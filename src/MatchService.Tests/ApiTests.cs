@@ -106,11 +106,18 @@ public class ApiTests
 	[InlineData("00", HttpStatusCode.Unauthorized)]
 	[InlineData("33", HttpStatusCode.Forbidden)]
 	[InlineData("ee", HttpStatusCode.BadGateway)]
-	public async Task OnlyListedPlayersHost(string? ticket, HttpStatusCode status)
+	public async Task WithAListOnlyThosePlayersHost(string? ticket, HttpStatusCode status)
 	{
 		Assert.Equal(status, await Post(Create(true), ticket));
 		Assert.Empty(host.Players);
 	}
+
+	[Theory]
+	[InlineData(null, HttpStatusCode.Unauthorized)]
+	[InlineData("00", HttpStatusCode.Unauthorized)]
+	[InlineData("33", HttpStatusCode.Accepted)]
+	public async Task WithoutAListAnyoneWithAValidTicketHosts(string? ticket, HttpStatusCode status) =>
+		Assert.Equal(status, await Post(Create(true, ("Steam:AllowedHosts", "")), ticket));
 
 	[Theory]
 	[InlineData("Drydock?Bots=9", 0)]
@@ -157,7 +164,6 @@ public class ApiTests
 
 	[Theory]
 	[InlineData("Steam:ApiKey", "")]
-	[InlineData("Steam:AllowedHosts", "")]
 	[InlineData("Azure:Image", "")]
 	[InlineData("ServerHost", "azure?")]
 	public void DoesntStartWithoutItsProtection(string setting, string value) =>

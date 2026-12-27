@@ -50,12 +50,10 @@ public class SteamAuthTests
 	}
 
 	[Fact]
-	public void APublicServiceNeedsAKeyAndAListWithTheTestApp()
+	public void APublicServiceNeedsAKeyButNoList()
 	{
 		Assert.Throws<InvalidOperationException>(() => new SteamOptions { AllowedHosts = "1" }.Validate());
-		Assert.Throws<InvalidOperationException>(() => new SteamOptions { ApiKey = "k" }.Validate());
-		new SteamOptions { ApiKey = "k", AllowedHosts = "1" }.Validate();
-		new SteamOptions { ApiKey = "k", AppId = 12345 }.Validate();
+		new SteamOptions { ApiKey = "k" }.Validate();
 	}
 
 	[Fact]

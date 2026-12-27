@@ -15,10 +15,10 @@
     taken for 7 days, unless you also run: az keyvault purge --name <vault>
 
 .EXAMPLE
-    .\scripts\server\deploy.ps1 -Tag 856b71d -Location westus2 -AllowedHosts 76561198000000001,76561198000000002
+    .\scripts\server\deploy.ps1 -Tag 856b71d -Location westus2
 
 .EXAMPLE
-    .\scripts\server\deploy.ps1 -Tag 856b71d -Location westus2 -AllowedHosts 76561198000000001 -WhatIf
+    .\scripts\server\deploy.ps1 -Tag 856b71d -Location westus2 -WhatIf
     Shows what would change on Azure, and changes nothing.
 #>
 [CmdletBinding()]
@@ -31,11 +31,11 @@ param(
     [Parameter(Mandatory)]
     [string] $Location,
 
-    # Steam IDs (17 digits) of who may start matches. Anyone can join them.
+    # Only these Steam IDs (17 digits) may start matches. Without it, anyone on Steam may. Anyone can join either way.
     [ValidatePattern('^\d{17}$')]
     [string[]] $AllowedHosts = @(),
 
-    # The game's own app id, once it has one. Then everyone who has the game may start matches, without -AllowedHosts.
+    # The game's own app id, once it has one. Then only people who have the game can start matches.
     [int] $SteamAppId = 480,
 
     # Servers that may run at once. This is what limits the cost.
@@ -55,9 +55,6 @@ $ErrorActionPreference = 'Stop'
 
 if ($Tag -like '*-development') {
     throw "Development servers run console commands that clients send. Build a Shipping one."
-}
-if ($SteamAppId -eq 480 -and -not $AllowedHosts) {
-    throw "Anyone on Steam can get a ticket for Valve's test app. Say who may start matches with -AllowedHosts."
 }
 
 function Invoke-Checked([string] $What, [scriptblock] $Command) {

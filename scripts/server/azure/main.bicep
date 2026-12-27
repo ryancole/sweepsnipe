@@ -20,7 +20,7 @@ param serverImage string = ''
 @description('The game\'s Steam app id. 480 is Valve\'s test app, which anyone can get tickets for.')
 param steamAppId int = 480
 
-@description('Steam IDs that may start matches, separated by commas. Empty: everyone who has the game, which app 480 doesn\'t allow.')
+@description('Steam IDs that may start matches, separated by commas. Empty: anyone with a Steam ticket for the app, which for 480 is anyone on Steam.')
 param allowedHosts string = ''
 
 @description('Servers that may run at once. This is what limits the cost.')
