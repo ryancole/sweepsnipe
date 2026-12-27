@@ -113,6 +113,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	Body->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->bReceivesDecals = false; // Bullet marks on the ground don't paint the feet standing on them.
 	// Glows on rifle thermal screens.
 	Body->SetRenderCustomDepth(true);
 	Body->SetCustomDepthStencilValue(UScopeDisplayComponent::ThermalStencilValue);
@@ -131,6 +132,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	OwnerBody->SetupAttachment(Body);
 	OwnerBody->SetOnlyOwnerSee(true);
 	OwnerBody->SetCastShadow(false);
+	OwnerBody->bReceivesDecals = false;
 	OwnerBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	OwnerBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 
@@ -149,6 +151,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		Piece->SetOnlyOwnerSee(true);
 		Piece->SetCastShadow(false);
+		Piece->bReceivesDecals = false;
 		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		// Until the first UpdateCamera: the opening frames are drawn from before the camera reaches the eye.
 		Piece->SetVisibility(false);
@@ -174,6 +177,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get(), WorldGrenade.Get() })
 	{
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
+		Piece->bReceivesDecals = false;
 		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 

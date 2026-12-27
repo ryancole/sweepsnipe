@@ -64,6 +64,7 @@ AShellCasing::AShellCasing()
 	Mesh->SetupAttachment(Capsule);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetGenerateOverlapEvents(false);
+	Mesh->bReceivesDecals = false;
 
 	Material = CreateDefaultSubobject<UPhysicalMaterial>(TEXT("Material"));
 	Material->Friction = CasingFriction;

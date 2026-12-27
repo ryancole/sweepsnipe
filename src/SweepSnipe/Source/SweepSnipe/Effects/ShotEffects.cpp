@@ -3,6 +3,7 @@
 #include "Effects/ShotEffects.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/BulletMark.h"
 #include "Effects/PlasmaSmoke.h"
 #include "Effects/ShotTrail.h"
 #include "Engine/StaticMesh.h"
@@ -170,6 +171,7 @@ namespace ShotEffects
 		{
 			Effect->Setup(LoadCached<UStaticMesh>(SpherePath), FLinearColor(0.8f, 0.8f, 0.7f), 0.4f, false, 0.f);
 		}
+		ABulletMark::Place(World, Location, Normal);
 	}
 
 	void SpawnBlood(UWorld* World, const FVector& Location, const FVector& Normal)

@@ -502,6 +502,16 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 		{
 			Cosmetic.Path.Add(Point);
 		}
+		for (const FShotEvent& Event : Record.Events)
+		{
+			if (Event.Type == EShotEventType::Ricochet || Event.Type == EShotEventType::WorldImpact)
+			{
+				FShotImpact& Impact = Cosmetic.Impacts.AddDefaulted_GetRef();
+				Impact.Location = Event.Location;
+				Impact.Normal = Event.Normal;
+				Impact.bRicochet = Event.Type == EShotEventType::Ricochet;
+			}
+		}
 		Cosmetic.bContinues = Bullet.bAlive;
 		Cosmetic.ContinueDirection = Bullet.Direction;
 		Cosmetic.ContinueSpeed = Bullet.Speed;
@@ -616,6 +626,11 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 	StartActionCycle();
 	ShotAudio::PlayNearMiss(World, Path, GetOwner());
 	ACorpse::PushAlongPath(World, Path);
+	for (const FShotImpact& Impact : Cosmetic.Impacts)
+	{
+		ShotEffects::SpawnWorldImpact(World, Impact.Location, Impact.Normal);
+		ShotAudio::PlayImpact(World, Impact.Location, Impact.bRicochet);
+	}
 
 	if (Cosmetic.bContinues)
 	{

@@ -37,6 +37,7 @@ AGrenadePickup::AGrenadePickup()
 	Mesh->SetRelativeScale3D(FVector(DrawnScale));
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetGenerateOverlapEvents(false);
+	Mesh->bReceivesDecals = false;
 	SetRootComponent(Mesh);
 
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));

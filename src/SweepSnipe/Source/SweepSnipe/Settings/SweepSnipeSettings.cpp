@@ -73,6 +73,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	CasingMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Casing.SM_Casing"));
 	GrenadeMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Grenade.SM_Grenade"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));
+	BulletMarkMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark"));
 	ScopeScreenMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_RifleScreen.M_RifleScreen"));
 	ScopeThermalMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_ThermalFeed.M_ThermalFeed"));
 

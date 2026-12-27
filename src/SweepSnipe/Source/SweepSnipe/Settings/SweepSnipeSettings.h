@@ -429,6 +429,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Casings", meta = (ClampMin = "0", ClampMax = "1"))
 	float CasingVariation = 0.2f;
 
+	// ---- Bullet marks ----
+	// Left where a bullet hits or bounces off a wall or the ground; cosmetic. Initial values, to tune by eye.
+
+	/** How many marks there can be before a new one replaces the oldest. 0 leaves none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bullet Marks", meta = (ClampMin = "0"))
+	int32 MaxBulletMarks = 200;
+
+	/** Width of a whole mark, chipped edge included. The hole itself is about a quarter of it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bullet Marks", meta = (ClampMin = "0.1", Units = "cm"))
+	float BulletMarkSizeCm = 20.f;
+
 	// ---- Death camera ----
 	// What a dead player sees until they respawn: a fixed angle on their corpse. Initial values, to tune by eye.
 
@@ -651,6 +662,10 @@ public:
 	/** What the grenade's wisps and explosion are drawn with. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	FSoftObjectPath GrenadeSmokeMaterial;
+
+	/** The decal a bullet leaves on what it hits. Made by scripts/editor/create_bullet_mark_material.py. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath BulletMarkMaterial;
 
 	// ---- Scope screen ----
 	// The rifle's thermal screen, seen by the player holding it: a small capture along the aim, shown on the rifle.

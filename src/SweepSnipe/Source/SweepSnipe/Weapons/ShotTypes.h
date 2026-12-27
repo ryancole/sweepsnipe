@@ -96,6 +96,22 @@ struct FShotResult
 	bool bFinished = false;
 };
 
+/** Where a bullet hit or bounced off the world. */
+USTRUCT()
+struct FShotImpact
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FVector_NetQuantize10 Location;
+
+	UPROPERTY()
+	FVector_NetQuantizeNormal Normal;
+
+	UPROPERTY()
+	bool bRicochet = false;
+};
+
 /** Sent to other clients so they can draw the shot: the hitscan path and where the projectile carries on from. */
 USTRUCT()
 struct FShotCosmetic
@@ -104,6 +120,10 @@ struct FShotCosmetic
 
 	UPROPERTY()
 	TArray<FVector_NetQuantize> Path;
+
+	/** What the hitscan path hit of the world. The projectile's own impacts come from flying it. */
+	UPROPERTY()
+	TArray<FShotImpact> Impacts;
 
 	UPROPERTY()
 	FVector_NetQuantizeNormal ContinueDirection;

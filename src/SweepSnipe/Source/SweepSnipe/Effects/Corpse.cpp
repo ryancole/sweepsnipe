@@ -71,6 +71,7 @@ ACorpse::ACorpse()
 	// through their pushers (ConfigurePusher).
 	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
 	Mesh->SetCollisionProfileName(RagdollProfile);
+	Mesh->bReceivesDecals = false; // Bullet marks belong to the ground it lies on.
 	Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Mesh->OnComponentHit.AddDynamic(this, &ACorpse::OnHit);
@@ -83,6 +84,7 @@ ACorpse::ACorpse()
 	RifleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RifleMesh"));
 	RifleMesh->SetupAttachment(RifleBox);
 	RifleMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RifleMesh->bReceivesDecals = false;
 
 	Material = CreateDefaultSubobject<UPhysicalMaterial>(TEXT("Material"));
 	Material->Friction = GroundFriction;

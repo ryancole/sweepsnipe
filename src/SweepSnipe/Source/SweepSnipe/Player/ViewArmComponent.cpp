@@ -11,6 +11,7 @@ UViewArmComponent::UViewArmComponent(const FObjectInitializer& ObjectInitializer
 	SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 	SetOnlyOwnerSee(true);
 	SetCastShadow(false);
+	bReceivesDecals = false;
 	SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	// The mesh's own bounds would be around the whole body.
 	bUseAttachParentBound = true;

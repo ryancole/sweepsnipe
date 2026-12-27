@@ -69,6 +69,7 @@ AStickyGrenade::AStickyGrenade()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetGenerateOverlapEvents(false);
+	Mesh->bReceivesDecals = false;
 	SetRootComponent(Mesh);
 
 	Smoke = CreateDefaultSubobject<UPlasmaSmokeComponent>(TEXT("Smoke"));
