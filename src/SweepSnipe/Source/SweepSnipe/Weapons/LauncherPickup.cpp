@@ -15,10 +15,8 @@ namespace
 	constexpr float GlowIntensity = 2500.f;
 	constexpr float GlowRadiusCm = 300.f;
 
-	/** From the mesh's origin, its grip, to the side it lies on. */
-	constexpr double LyingHeightCm = 16.0;
-	/** Dropped over a pit deeper than this, it's lost. */
-	constexpr double DropDepthCm = 5000.0;
+	/** How fast it turns as it falls from someone's hands. */
+	const FVector DropSpinDegrees(0.0, 0.0, 60.0);
 }
 
 ALauncherPickup::ALauncherPickup()
@@ -26,26 +24,25 @@ ALauncherPickup::ALauncherPickup()
 	Glow->SetIntensity(GlowIntensity);
 	Glow->SetAttenuationRadius(GlowRadiusCm);
 	Glow->SetLightColor(GlowColor);
-	Glow->SetRelativeLocation(FVector(0.0, 40.0, 0.0)); // Lying on its left side, its right is up.
+	GlowLiftCm = 40.f;
 }
 
-ALauncherPickup* ALauncherPickup::Drop(UWorld& World, const FVector& Location, float Yaw, int32 InRockets)
+ALauncherPickup* ALauncherPickup::Drop(UWorld& World, const FVector& Location, float Yaw, const FVector& Velocity, int32 InRockets)
 {
 	const float Seconds = USweepSnipeSettings::Get().LauncherDroppedSeconds;
-	FHitResult Ground;
-	const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeLauncherDrop), /*bTraceComplex*/ true);
-	if (InRockets <= 0 || Seconds <= 0.f
-		|| !World.LineTraceSingleByObjectType(Ground, Location, Location - FVector(0.0, 0.0, DropDepthCm), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	if (InRockets <= 0 || Seconds <= 0.f)
 	{
 		return nullptr;
 	}
-	const FTransform Transform(FRotator(0.f, Yaw, -90.f), Ground.ImpactPoint + FVector(0.0, 0.0, LyingHeightCm));
+	const FTransform Transform(FRotator(0.f, Yaw, -90.f), Location);
 	ALauncherPickup* Pickup = World.SpawnActorDeferred<ALauncherPickup>(StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (Pickup)
 	{
 		Pickup->DroppedRockets = InRockets;
 		Pickup->FinishSpawning(Transform);
 		Pickup->SetLifeSpan(Seconds);
+		Pickup->Mesh->SetPhysicsLinearVelocity(Velocity);
+		Pickup->Mesh->SetPhysicsAngularVelocityInDegrees(DropSpinDegrees);
 	}
 	return Pickup;
 }
@@ -58,6 +55,11 @@ FSoftObjectPath ALauncherPickup::GetMeshAsset() const
 float ALauncherPickup::GetDefaultRespawnSeconds() const
 {
 	return USweepSnipeSettings::Get().LauncherRespawnSeconds;
+}
+
+float ALauncherPickup::GetMassKg() const
+{
+	return USweepSnipeSettings::Get().LauncherMassKg;
 }
 
 bool ALauncherPickup::CanTake(const ASweepSnipeCharacter& Player) const

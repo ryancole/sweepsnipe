@@ -3,6 +3,7 @@
 #include "Weapons/StickyGrenade.h"
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/Explosion.h"
+#include "Combat/Knock.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/AudioComponent.h"
@@ -392,6 +393,25 @@ void AStickyGrenade::DamageTargets()
 		Grenades->ConfirmHit(Result.bKilledOther);
 	}
 	ARocket::KnockAll(*GetWorld(), Body.Position, Params.DamageRadius);
+	Knock::PushFromBlast(*GetWorld(), Body.Position, Params.DamageRadius, USweepSnipeSettings::Get().GrenadeBlastImpulse);
+}
+
+bool AStickyGrenade::IsOnLine(const FVector& From, const FVector& To, FVector& OutAt) const
+{
+	OutAt = FMath::ClosestPointOnSegment(Body.Position, From, To);
+	return FVector::DistSquared(OutAt, Body.Position) <= FMath::Square(USweepSnipeSettings::Get().GrenadeRadiusCm);
+}
+
+void AStickyGrenade::Push(const FVector& Impulse, const FVector& At)
+{
+	if (State.Phase != EGrenadePhase::Flying && State.Phase != EGrenadePhase::Resting)
+	{
+		return;
+	}
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	Body.Velocity += Knock::VelocityFrom(Impulse, Settings.GrenadeMassKg, Settings.KnockMaxSpeed, State.Phase == EGrenadePhase::Resting);
+	UE_LOG(LogStickyGrenade, Verbose, TEXT("%s knocked away at %.0f cm/s"), *GetName(), Body.Velocity.Size());
+	Publish(EGrenadePhase::Flying);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

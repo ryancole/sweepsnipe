@@ -2,9 +2,11 @@
 
 #include "Weapons/MeleeComponent.h"
 #include "Combat/DamageSectionsComponent.h"
+#include "Combat/Knock.h"
 #include "Combat/MeleeMath.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
+#include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Engine/World.h"
 #include "Game/SweepSnipeGameState.h"
@@ -316,6 +318,9 @@ void UMeleeComponent::Server_Strike_Implementation(FVector_NetQuantize100 Origin
 	const FStrike Strike = FindStrike(View, Now - Sim->GetRewindSeconds(*Pawn, ClientServerTime));
 	if (!Strike.Victim)
 	{
+		// Whatever is lying there gets it instead.
+		Knock::PushFromMelee(*GetWorld(), View);
+		Multicast_HitNobody(View.Origin, View.Direction);
 		return;
 	}
 
@@ -361,6 +366,14 @@ void UMeleeComponent::Multicast_Swing_Implementation()
 void UMeleeComponent::Multicast_Landed_Implementation(FVector_NetQuantize Location)
 {
 	ShotAudio::PlayAt(GetWorld(), USweepSnipeSettings::Get().MeleeHitSound, Location);
+}
+
+void UMeleeComponent::Multicast_HitNobody_Implementation(FVector_NetQuantize10 Origin, FVector_NetQuantizeNormal Direction)
+{
+	FAimSample View;
+	View.Origin = Origin;
+	View.Direction = Direction;
+	ACorpse::PushRiflesFromMelee(GetWorld(), View);
 }
 
 void UMeleeComponent::Client_HitConfirmed_Implementation(bool bKilled, bool bFromBehind)

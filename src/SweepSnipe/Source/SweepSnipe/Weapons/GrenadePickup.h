@@ -22,4 +22,5 @@ protected:
 	virtual void Take(ASweepSnipeCharacter& Player) override;
 	virtual FSoftObjectPath GetMeshAsset() const override;
 	virtual float GetDefaultRespawnSeconds() const override;
+	virtual float GetMassKg() const override;
 };

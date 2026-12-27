@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/BallisticsMath.h"
 #include "GameFramework/Actor.h"
 #include "Corpse.generated.h"
 
@@ -46,6 +47,9 @@ public:
 
 	/** Throw corpses and dropped rifles within Radius away from an explosion. */
 	static void PushFromBlast(UWorld* World, const FVector& Center, float Radius);
+
+	/** Knock away the dropped rifles a melee blow that hit nobody reaches. */
+	static void PushRiflesFromMelee(UWorld* World, const SweepSnipe::Ballistics::FAimSample& View);
 
 private:
 	/** Thud. */

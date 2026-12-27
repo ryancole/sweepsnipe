@@ -23,6 +23,9 @@ namespace SweepSnipe::Melee
 	SWEEPSNIPE_API TOptional<FReached> FindTarget(const Ballistics::FAimSample& View, float Reach, float HalfAngleDegrees,
 		TConstArrayView<Ballistics::FSectionCapsule> Capsules, Ballistics::FOcclusionFn IsOccluded);
 
+	/** Whether a point is within Reach of the eye and HalfAngleDegrees of the aim: for things, not people. */
+	SWEEPSNIPE_API bool IsInReach(const Ballistics::FAimSample& View, const FVector& Point, float Reach, float HalfAngleDegrees);
+
 	/** Whether an attack going along Direction lands on the back of someone facing along Facing. Heights don't matter. */
 	SWEEPSNIPE_API bool IsFromBehind(const FVector& Direction, const FVector& Facing, float HalfAngleDegrees);
 }

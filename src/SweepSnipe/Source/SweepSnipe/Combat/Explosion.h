@@ -14,6 +14,9 @@ namespace SweepSnipe::Explosions
 	/** First world geometry a ball meets on From -> To: the same that stops bullets. */
 	SWEEPSNIPE_API bool SweepBall(const UWorld& World, const FVector& From, const FVector& To, float Radius, Ballistics::FWorldHit& OutHit);
 
+	/** Nothing in the world between an explosion, or a blow, and a point. */
+	SWEEPSNIPE_API bool IsExposed(const UWorld& World, const FVector& From, const FVector& Point);
+
 	struct FResult
 	{
 		/** Anyone but whoever caused it. */

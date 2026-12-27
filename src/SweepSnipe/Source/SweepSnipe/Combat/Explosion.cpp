@@ -36,6 +36,15 @@ namespace SweepSnipe::Explosions
 		return true;
 	}
 
+	bool IsExposed(const UWorld& World, const FVector& From, const FVector& Point)
+	{
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeBlast), /*bTraceComplex*/ true);
+		FCollisionObjectQueryParams Objects;
+		Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+		return !World.LineTraceTestByObjectType(From, Point, Objects, Params);
+	}
+
 	FResult Damage(UWorld& World, const FVector& Center, float Radius, TFunctionRef<Grenades::FBlast(float Distance)> BlastAt,
 		AController* Cause, const UDamageSectionsComponent* StuckTo)
 	{
@@ -50,24 +59,15 @@ namespace SweepSnipe::Explosions
 		const USweepSnipeSimSubsystem* Sim = World.GetSubsystem<USweepSnipeSimSubsystem>();
 		const APawn* CausePawn = Cause ? Cause->GetPawn() : nullptr;
 
-		// Cover protects: a target only counts through the sections the explosion can see.
-		auto IsExposed = [&World, &Center](const FVector& Point)
-		{
-			const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SweepSnipeBlast), /*bTraceComplex*/ true);
-			FCollisionObjectQueryParams Objects;
-			Objects.AddObjectTypesToQuery(ECC_WorldStatic);
-			Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
-			return !World.LineTraceTestByObjectType(Center, Point, Objects, QueryParams);
-		};
-
 		TArray<FSectionCapsule> Capsules;
 		Sim->GatherCapsules(-1.0, nullptr, Capsules);
+		// Cover protects: a target only counts through the sections the explosion can see.
 		TMap<int32, float> NearestByTarget;
 		for (const FSectionCapsule& Capsule : Capsules)
 		{
 			const float Distance = Grenades::DistanceToCapsule(Center, Capsule);
 			const float* Nearest = NearestByTarget.Find(Capsule.TargetIndex);
-			if (Distance < Radius && (!Nearest || Distance < *Nearest) && IsExposed(0.5 * (Capsule.A + Capsule.B)))
+			if (Distance < Radius && (!Nearest || Distance < *Nearest) && IsExposed(World, Center, 0.5 * (Capsule.A + Capsule.B)))
 			{
 				NearestByTarget.Add(Capsule.TargetIndex, Distance);
 			}

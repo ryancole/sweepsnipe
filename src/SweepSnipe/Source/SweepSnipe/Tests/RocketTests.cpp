@@ -314,7 +314,7 @@ bool FSweepSnipeLauncherPickupTest::RunTest(const FString& Parameters)
 	Taker->GetLauncher()->PressTrigger();
 	Test.Run(0.2f);
 	Taker->GetVitals()->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector);
-	Test.Run(0.2f);
+	Test.Run(1.f);
 	ALauncherPickup* Dropped = nullptr;
 	for (TActorIterator<ALauncherPickup> It(Test.World); It; ++It)
 	{
@@ -325,7 +325,7 @@ bool FSweepSnipeLauncherPickupTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestFalse(TEXT("The dead have none"), Taker->GetLauncher()->IsCarried());
-	TestTrue(TEXT("On the ground"), Dropped->GetActorLocation().Z < 20.0);
+	TestTrue(TEXT("On the ground"), Dropped->GetActorLocation().Z < 25.0);
 	const TWeakObjectPtr<ALauncherPickup> WeakDropped(Dropped);
 	ASweepSnipeCharacter* Next = Player(Test, FVector(2000, 100, 0), FRotator::ZeroRotator);
 	Next->SetActorLocation(FVector(2000, 30, 91));

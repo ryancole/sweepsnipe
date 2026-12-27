@@ -91,6 +91,10 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_Landed(FVector_NetQuantize Location);
 
+	/** For what each client simulates for itself: dropped rifles. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_HitNobody(FVector_NetQuantize10 Origin, FVector_NetQuantizeNormal Direction);
+
 	UFUNCTION(Client, Unreliable)
 	void Client_HitConfirmed(bool bKilled, bool bFromBehind);
 

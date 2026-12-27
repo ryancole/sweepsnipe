@@ -11,7 +11,8 @@ A power weapon found on the map: slow rockets you can see coming, and explosions
 - **One rocket per trigger pull, 0.8 s apart.** The pair of tubes turns to bring up the second. No spread: it goes exactly where the reticle is. **2x zoom.**
 - **Both tubes are replaced at once, in 3.5 s.** Pulling the trigger on empty tubes does it, as does the reload key.
 - **The last rocket gone, it's thrown away** and the rifle comes back out.
-- **Whoever dies with one drops it,** in their hands or not, with the rockets left. It lies there 30 s for anyone to take.
+- **Whoever dies with one drops it,** in their hands or not, with the rockets left. It falls where they died and lies there 30 s for anyone to take.
+- **It can be knocked about** by shots, explosions and melee: see [knocking.md](knocking.md).
 
 ## Where it lies
 

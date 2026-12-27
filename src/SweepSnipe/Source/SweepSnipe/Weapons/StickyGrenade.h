@@ -91,6 +91,12 @@ public:
 	/** Where the simulation has it, as opposed to where it's drawn. */
 	const FVector& GetSimPosition() const { return Body.Position; }
 
+	/** Whether a line passes through it, and where. */
+	bool IsOnLine(const FVector& From, const FVector& To, FVector& OutAt) const;
+	const FVector& GetMiddle() const { return Body.Position; }
+	/** Server: knocked by a shot, an explosion or a blow (kg cm/s), unless it's stuck to someone. A burning fuse burns on. */
+	void Push(const FVector& Impulse, const FVector& At);
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

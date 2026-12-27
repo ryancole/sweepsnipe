@@ -2,6 +2,7 @@
 
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/DamageSectionsComponent.h"
+#include "Combat/Knock.h"
 #include "Combat/VitalsComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Effects/Corpse.h"
@@ -231,7 +232,9 @@ void USweepSnipeSimSubsystem::StepBullet(FActiveBullet& Active, const FSweepSnip
 
 	if (Active.bAuthoritative)
 	{
-		ARocket::ShootDownAlong(*GetWorld(), TConstArrayView<FVector>(Active.Record.Path).RightChop(FirstPathPoint), nullptr, Active.RewindSeconds);
+		const TConstArrayView<FVector> Flown = TConstArrayView<FVector>(Active.Record.Path).RightChop(FirstPathPoint);
+		ARocket::ShootDownAlong(*GetWorld(), Flown, nullptr, Active.RewindSeconds);
+		Knock::PushAlongPath(*GetWorld(), Flown);
 		if (USniperRifleComponent* Rifle = Active.Rifle.Get())
 		{
 			Rifle->HandleAuthoritativeShotProgress(Active.ShotId, Active.Record, Active.Bullet, FirstPathPoint, FirstEvent, Env.Capsules);
@@ -327,6 +330,7 @@ void USweepSnipeSimSubsystem::FireAuthoritativeShot(USniperRifleComponent* Rifle
 	Active.Bullet = FireHitscan(Surface, FBallisticsParams::FromSettings(USweepSnipeSettings::Get()), Env, Active.Record);
 
 	ARocket::ShootDownAlong(*GetWorld(), Active.Record.Path, &Surface, RewindSeconds);
+	Knock::PushAlongPath(*GetWorld(), Active.Record.Path);
 	Rifle->HandleAuthoritativeShotProgress(ShotId, Active.Record, Active.Bullet, 0, 0, Env.Capsules);
 	if (Active.Bullet.bAlive)
 	{

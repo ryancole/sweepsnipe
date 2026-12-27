@@ -51,6 +51,11 @@ float AGrenadePickup::GetDefaultRespawnSeconds() const
 	return USweepSnipeSettings::Get().GrenadePickupRespawnSeconds;
 }
 
+float AGrenadePickup::GetMassKg() const
+{
+	return USweepSnipeSettings::Get().GrenadeMassKg;
+}
+
 bool AGrenadePickup::CanTake(const ASweepSnipeCharacter& Player) const
 {
 	return Player.GetGrenades()->HasRoom();

@@ -47,6 +47,13 @@ namespace SweepSnipe::Melee
 		return {};
 	}
 
+	bool IsInReach(const Ballistics::FAimSample& View, const FVector& Point, float Reach, float HalfAngleDegrees)
+	{
+		const FVector Toward = Point - View.Origin;
+		const double Distance = Toward.Size();
+		return Distance <= Reach && FVector::DotProduct(Toward, View.Direction) >= Distance * FMath::Cos(FMath::DegreesToRadians(double(HalfAngleDegrees)));
+	}
+
 	bool IsFromBehind(const FVector& Direction, const FVector& Facing, float HalfAngleDegrees)
 	{
 		const FVector Attack = Direction.GetSafeNormal2D();

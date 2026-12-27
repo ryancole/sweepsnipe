@@ -2,6 +2,9 @@
 
 #include "Effects/Corpse.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Combat/Explosion.h"
+#include "Combat/Knock.h"
+#include "Combat/MeleeMath.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -320,6 +323,26 @@ void ACorpse::PushFromBlast(UWorld* World, const FVector& Center, float Radius)
 		if (It->RifleBox->IsSimulatingPhysics())
 		{
 			It->RifleBox->AddRadialImpulse(Center, Radius, Speed, RIF_Linear, true);
+		}
+	}
+}
+
+void ACorpse::PushRiflesFromMelee(UWorld* World, const SweepSnipe::Ballistics::FAimSample& View)
+{
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	for (TActorIterator<ACorpse> It(World); It; ++It)
+	{
+		UBoxComponent* Rifle = It->RifleBox;
+		const FVector Middle = Rifle->GetComponentLocation();
+		if (Rifle->IsSimulatingPhysics() && SweepSnipe::Melee::IsInReach(View, Middle, Settings.MeleeItemReachCm, Settings.MeleeAngleDegrees)
+			&& SweepSnipe::Explosions::IsExposed(*World, View.Origin, Middle))
+		{
+			const FVector Impulse = (Middle - View.Origin).GetSafeNormal() * Settings.MeleeImpulse;
+			Rifle->AddImpulse(SweepSnipe::Knock::VelocityFrom(Impulse, RifleMassKg, Settings.KnockMaxSpeed, true), NAME_None, true);
 		}
 	}
 }

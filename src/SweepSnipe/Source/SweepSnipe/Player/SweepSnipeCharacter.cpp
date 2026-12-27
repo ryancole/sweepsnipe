@@ -701,7 +701,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 		StopReload();
 		if (HasAuthority() && Launcher->IsCarried())
 		{
-			ALauncherPickup::Drop(*GetWorld(), GetActorLocation(), GetActorRotation().Yaw, Launcher->GetRockets());
+			ALauncherPickup::Drop(*GetWorld(), GetActorLocation(), GetActorRotation().Yaw, GetVelocity(), Launcher->GetRockets());
 			Launcher->Lose();
 		}
 		// The ragdoll takes over from the body, which hides until the respawn.

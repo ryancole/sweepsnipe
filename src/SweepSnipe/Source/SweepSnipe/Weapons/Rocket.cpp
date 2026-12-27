@@ -2,6 +2,7 @@
 
 #include "Weapons/Rocket.h"
 #include "Combat/Explosion.h"
+#include "Combat/Knock.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
@@ -213,6 +214,7 @@ void ARocket::Explode()
 		Launcher->ConfirmHit(Result.bKilledOther);
 	}
 	KnockAll(World, Body.Position, Params.BlastRadius);
+	Knock::PushFromBlast(World, Body.Position, Params.BlastRadius, USweepSnipeSettings::Get().RocketBlastImpulse);
 	SetLifeSpan(USweepSnipeSettings::Get().RocketTrailSeconds + 0.5f); // Its trail hangs in the air a while.
 }
 
@@ -221,7 +223,7 @@ void ARocket::KnockAll(UWorld& World, const FVector& Center, float Radius)
 	const FRocketParams Params = FRocketParams::FromSettings(USweepSnipeSettings::Get());
 	for (TActorIterator<ARocket> It(&World); It; ++It)
 	{
-		if (!It->State.bExploded && Knock(It->Body, Center, Radius, Params))
+		if (!It->State.bExploded && Rockets::Knock(It->Body, Center, Radius, Params))
 		{
 			UE_LOG(LogRocket, Log, TEXT("%s knocked off course"), *It->GetName());
 			It->Publish();

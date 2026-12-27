@@ -392,6 +392,44 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Melee", meta = (ClampMin = "0", ClampMax = "180", Units = "deg"))
 	float MeleeBehindAngleDegrees = 60.f;
 
+	// ---- Knocking things about ----
+	// Pickups on the ground and thrown grenades are pushed by shots, explosions and melee, by how heavy they are. Initial
+	// values, to tune by feel. Impulses are kg cm/s: divided by the mass, they're the speed given.
+
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0.1", Units = "kg"))
+	float GrenadeMassKg = 1.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0.1", Units = "kg"))
+	float LauncherMassKg = 14.f;
+
+	/** A bullet passing through. Moves a launcher at 2.5 m/s. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0"))
+	float ShotImpulse = 3500.f;
+
+	/** A melee blow that hits nobody. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0"))
+	float MeleeImpulse = 4500.f;
+
+	/** In the middle of a grenade's explosion, falling evenly to nothing at its damage radius. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0"))
+	float GrenadeBlastImpulse = 12000.f;
+
+	/** The same for a rocket's, whose radius is smaller. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0"))
+	float RocketBlastImpulse = 16000.f;
+
+	/** The most speed one knock gives, or light things would leave the map. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0", Units = "cm/s"))
+	float KnockMaxSpeed = 1000.f;
+
+	/** How far from the eye a melee reaches something on the ground. Further than it reaches people, or it wouldn't get down there. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0", Units = "cm"))
+	float MeleeItemReachCm = 240.f;
+
+	/** A pickup that was knocked from its place, and that nobody took or knocked again, goes back after this long. */
+	UPROPERTY(Config, EditAnywhere, Category = "Knocking", meta = (ClampMin = "0", Units = "s"))
+	float PickupReturnSeconds = 30.f;
+
 	// ---- Input ----
 
 	/** Degrees of view rotation per mouse count. No cap: one tick bounds how far a sweep reaches. */

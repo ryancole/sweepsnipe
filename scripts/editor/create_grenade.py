@@ -230,7 +230,11 @@ for triangles, screen_size in ((1.0, 1.0), (0.3, 0.15), (0.08, 0.05), (0.02, 0.0
     level.set_editor_property("screen_size", screen_size)
     levels.append(level)
 reduction.set_editor_property("reduction_settings", levels)
-unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lods(mesh, reduction)
+mesh_editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+mesh_editor.set_lods(mesh, reduction)
+# For pickups, which are physics bodies. It has flat sides, so it rolls to a stop.
+mesh_editor.remove_collisions(mesh)
+mesh_editor.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.NDOP26)
 eal.save_asset(mesh_path)
 
 bounds = mesh.get_bounding_box()

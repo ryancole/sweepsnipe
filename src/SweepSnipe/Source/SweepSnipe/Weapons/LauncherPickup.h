@@ -15,8 +15,8 @@ class SWEEPSNIPE_API ALauncherPickup : public AItemPickup
 public:
 	ALauncherPickup();
 
-	/** Server: leave one with this many rockets on the ground under Location. */
-	static ALauncherPickup* Drop(UWorld& World, const FVector& Location, float Yaw, int32 InRockets);
+	/** Server: let one with this many rockets fall from Location, on its side. */
+	static ALauncherPickup* Drop(UWorld& World, const FVector& Location, float Yaw, const FVector& Velocity, int32 InRockets);
 
 	virtual bool CanTake(const ASweepSnipeCharacter& Player) const override;
 
@@ -24,6 +24,7 @@ protected:
 	virtual void Take(ASweepSnipeCharacter& Player) override;
 	virtual FSoftObjectPath GetMeshAsset() const override;
 	virtual float GetDefaultRespawnSeconds() const override;
+	virtual float GetMassKg() const override;
 	virtual bool IsDropped() const override { return DroppedRockets > 0; }
 
 private:

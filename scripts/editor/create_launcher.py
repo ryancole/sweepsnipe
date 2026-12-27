@@ -126,7 +126,11 @@ def import_mesh(name, materials):
         level.set_editor_property("screen_size", screen_size)
         levels.append(level)
     reduction.set_editor_property("reduction_settings", levels)
-    unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lods(mesh, reduction)
+    mesh_editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    mesh_editor.set_lods(mesh, reduction)
+    if name == "SM_Launcher":  # The pickup, which is a physics body.
+        mesh_editor.remove_collisions(mesh)
+        mesh_editor.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.BOX)
     eal.save_asset(path)
     return mesh
 

@@ -9,6 +9,7 @@ A thrown grenade that sticks to players and bounces off everything else. It play
 - **E throws.** It drops you out of the scope and keeps your hands off the rifle for 0.8 s; the grenade leaves the hand 0.25 s in. Not while reloading, in a melee, dead, or in a phase of the match where firing isn't allowed.
 - **Sticks to anything with damage sections** (players and dummies), at the point it touched, and moves with that body part. Never to the world, and in flight never to the thrower.
 - **Still sticky on the ground.** Whoever steps on one that has landed gets it stuck to them, usually on a shin, the thrower included. The fuse doesn't restart.
+- **Can be knocked away** by a shot, another explosion or melee, as pickups can, unless it's stuck to someone: see [knocking.md](knocking.md).
 - **Bounces** off world geometry, then slides to a stop.
 - **Fuse: 3 s, from sticking or coming to rest.** It's lit once: if the player it's stuck to dies, the grenade falls off and the same fuse keeps burning. One that never settles lights after 8 s of flight.
 - **Explosion:** kills through any shield within **3.96 m** (1.3 wu). Beyond that, 115 damage (a full shield plus full health) falling linearly to nothing at **12.9 m** (4.23 wu). Whoever it's stuck to always dies.
@@ -32,7 +33,7 @@ The fuse and radii come from the brief for this feature (second-hand Halo 3 figu
 - **No rewinding.** Unlike a bullet, the grenade itself comes from the server, so the thrower sees it and its target equally late: what they see meet, meets.
 - `UGrenadeComponent` holds the count and throws. **The throw hides the latency:** the thrower's screen starts it at once, and the server takes the round trip out of the 0.25 s before release, so the grenade appears on time up to that much ping. The server launches it from its own view of the thrower, so clients send no positions.
 
-- **It knocks rockets off course,** as [another rocket](rocket-launcher.md) does.
+- **It knocks rockets off course,** as [another rocket](rocket-launcher.md) does, and [things on the ground](knocking.md) about.
 
 `AGrenadePickup` is the pickup. `scripts/editor/place_pickups.py` places them on the maps: fair to both ends in the duel maps, some near cover on each side and some contested in the middle. Its positions are initial values, to tune by play.
 
