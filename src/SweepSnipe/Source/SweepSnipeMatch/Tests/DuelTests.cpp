@@ -7,6 +7,7 @@
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
 #include "Misc/AutomationTest.h"
+#include "Net/OnlineEngineInterface.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -522,6 +523,50 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("One kill doesn't win the new match"), State->GetDuelPhase() == EDuelPhase::Playing);
 	TestEqual(TEXT("Counts from nothing"), Kda(0) + TEXT(" ") + Kda(1), FString(TEXT("1/0/0 0/1/0")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeVoiceWhileDeadTest, "SweepSnipe.Voice.WhileDead", TestFlags)
+bool FSweepSnipeVoiceWhileDeadTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test(ASweepSnipeDuelGameMode::StaticClass());
+	ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+	const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+	const float Range = USweepSnipeSettings::Get().VoiceRangeMetres * 100.f;
+	ASweepSnipePlayerController* Players[2];
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		APlayerStart* Start = Test.World->SpawnActor<APlayerStart>(FVector(Index * Range * 0.5, 0.0, 100.0), FRotator::ZeroRotator);
+		Start->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+		Players[Index] = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		Players[Index]->Player = NewObject<UPlayer>(Players[Index]);
+		Players[Index]->PlayerState->SetUniqueId(FUniqueNetIdRepl(UOnlineEngineInterface::Get()->CreateUniquePlayerIdWrapper(FString::Printf(TEXT("Player%d"), Index))));
+		GameMode->PostLogin(Players[Index]);
+		Players[Index]->Server_SetHearsVoice_Implementation(true);
+	}
+	// What the server asks for each packet.
+	auto Hears = [&Players](int32 Listener) { return !Players[Listener]->IsPlayerMuted(*Players[1 - Listener]->PlayerState->GetUniqueId()); };
+
+	StartMatch(Test, Players);
+	for (float Time = 0.f; Time < 30.f && State->GetDuelPhase() != EDuelPhase::Playing; Time += 0.1f)
+	{
+		Test.Run(0.1f);
+	}
+	if (!TestTrue(TEXT("Match starts"), State->GetDuelPhase() == EDuelPhase::Playing && Players[0]->GetPawn() && Players[1]->GetPawn()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Alive and close, both hear"), Hears(0) && Hears(1));
+
+	const UVitalsComponent* Vitals = CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals();
+	CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1], FVector::ZeroVector, FVector::ForwardVector);
+	const float RespawnSeconds = USweepSnipeSettings::Get().RespawnSeconds;
+	TestTrue(TEXT("Dead"), Vitals->IsDead());
+	TestTrue(TEXT("The dead hear, and are heard"), Hears(0) && Hears(1));
+	Test.Run(RespawnSeconds - 0.5f);
+	TestTrue(TEXT("Until they respawn"), Vitals->IsDead() && Hears(0) && Hears(1));
+	Players[1]->GetPawn()->SetActorLocation(FVector(Range * 2.0, 0.0, 100.0));
+	TestFalse(TEXT("But no further than the living"), Hears(0) || Hears(1));
 	return true;
 }
 
