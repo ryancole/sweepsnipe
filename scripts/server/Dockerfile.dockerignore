@@ -1,0 +1,8 @@
+# Only what the build needs, so nothing local reaches the image and unrelated edits don't rebuild it.
+*
+!src/SweepSnipe
+!scripts/server/entrypoint.sh
+**/Binaries
+**/Intermediate
+**/Saved
+**/DerivedDataCache

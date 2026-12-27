@@ -1,0 +1,52 @@
+<#
+.SYNOPSIS
+    Builds the dedicated server as a Linux container image, sweepsnipe-server:<commit>.
+
+.DESCRIPTION
+    Compiles, cooks and packages inside Epic's engine image, so it needs only Docker, not a source-built engine. That
+    image is private: link your GitHub account to your Epic one, then sign in once with "docker login ghcr.io", using a
+    GitHub token (classic) with the read:packages scope as the password.
+
+.EXAMPLE
+    .\scripts\server\build.ps1
+    A Shipping server.
+
+.EXAMPLE
+    .\scripts\server\build.ps1 -Configuration Development -Run
+    One with logs, started on this machine at 127.0.0.1:7777. Never host it publicly: in Development builds the engine
+    runs console commands that clients send.
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Shipping', 'Development')]
+    [string] $Configuration = 'Shipping',
+
+    # The engine image to build in. Its version must match the game clients'.
+    [string] $EngineImage = 'ghcr.io/epicgames/unreal-engine:dev-slim-5.9.0',
+
+    # Run the server here once it's built. Ctrl+C stops it.
+    [switch] $Run
+)
+
+$ErrorActionPreference = 'Stop'
+
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$Tag = git -C $Root rev-parse --short HEAD
+if (git -C $Root status --porcelain) {
+    $Tag += '-modified'
+}
+if ($Configuration -ne 'Shipping') {
+    $Tag += "-$($Configuration.ToLower())"
+}
+$Image = "sweepsnipe-server:$Tag"
+
+docker build --file (Join-Path $PSScriptRoot 'Dockerfile') --tag $Image `
+    --build-arg "ENGINE_IMAGE=$EngineImage" --build-arg "CONFIGURATION=$Configuration" $Root
+if ($LASTEXITCODE -ne 0) {
+    throw "Building the server failed (exit code $LASTEXITCODE)."
+}
+Write-Host "Built $Image"
+
+if ($Run) {
+    docker run --rm --init --interactive --tty --publish 7777:7777/udp $Image
+}

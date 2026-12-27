@@ -15,9 +15,10 @@ public class SweepSnipe : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "Sockets", "ApplicationCore", "RenderCore", "RHI", "AnimationCore" });
 
-		// The platforms the engine's Steam plugins support.
-		bool bSteam = (Target.Platform == UnrealTargetPlatform.Win64 && Target.Architecture != UnrealArch.Arm64)
-			|| Target.Platform == UnrealTargetPlatform.Linux || Target.Platform == UnrealTargetPlatform.Mac;
+		// The platforms the engine's Steam plugins support. Players reach a dedicated server by address, so it has no Steam.
+		bool bSteam = Target.Type != TargetType.Server
+			&& ((Target.Platform == UnrealTargetPlatform.Win64 && Target.Architecture != UnrealArch.Arm64)
+				|| Target.Platform == UnrealTargetPlatform.Linux || Target.Platform == UnrealTargetPlatform.Mac);
 		PrivateDefinitions.Add("WITH_SWEEPSNIPE_STEAM=" + (bSteam ? "1" : "0"));
 		if (bSteam)
 		{
