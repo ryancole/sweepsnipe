@@ -23,6 +23,8 @@ namespace
 	}
 }
 
+const FKey USweepSnipeInput::TalkKey = EKeys::V;
+
 void USweepSnipeInput::Build()
 {
 	Move = MakeAction(this, TEXT("IA_Move"), EInputActionValueType::Axis2D);
@@ -36,6 +38,7 @@ void USweepSnipeInput::Build()
 	Melee = MakeAction(this, TEXT("IA_Melee"), EInputActionValueType::Boolean);
 	Menu = MakeAction(this, TEXT("IA_Menu"), EInputActionValueType::Boolean);
 	Scores = MakeAction(this, TEXT("IA_Scores"), EInputActionValueType::Boolean);
+	Talk = MakeAction(this, TEXT("IA_Talk"), EInputActionValueType::Boolean);
 
 	UInputMappingContext* Context = NewObject<UInputMappingContext>(this, TEXT("IMC_MouseAndKeyboard"));
 	MouseAndKeyboard = Context;
@@ -64,4 +67,5 @@ void USweepSnipeInput::Build()
 	Context->MapKey(Menu, EKeys::Escape);
 	Context->MapKey(Menu, EKeys::F10); // Escape ends Play In Editor.
 	Context->MapKey(Scores, EKeys::Tab);
+	Context->MapKey(Talk, TalkKey);
 }

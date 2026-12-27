@@ -18,6 +18,8 @@ public:
 	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
 	/** Escape goes back to the main page. */
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply OnKeyUp(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual void OnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent) override;
 
 protected:
 	/** Call from Construct, with a Layout that has MakeRows() in it. */
@@ -43,6 +45,8 @@ protected:
 
 private:
 	void ShowFriends();
+	/** Push to talk: the game doesn't get keys while a menu is up. */
+	void SetTalkKey(bool bDown) const;
 	void ClearPage();
 	void FocusFirst();
 

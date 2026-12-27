@@ -3,8 +3,13 @@
 #include "UI/SMatchMenu.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "Layout/WidgetPath.h"
 #include "Online/SteamLobby.h"
+#include "Online/VoiceChat.h"
+#include "Player/SweepSnipeInput.h"
+#include "Player/SweepSnipePlayerController.h"
 #include "UI/MenuStyle.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -97,6 +102,12 @@ void SMatchMenu::ShowMain()
 			}
 		}));
 	}
+	AddButton(TAttribute<FText>::CreateLambda([]() { return FText::Format(LOCTEXT("VoiceChat", "Voice chat: {0}"), UVoiceChatSettings::GetModeText()); }), FText::GetEmpty(),
+		FSimpleDelegate::CreateLambda([]()
+		{
+			const EVoiceMode Mode = UVoiceChatSettings::GetMode();
+			UVoiceChatSettings::SetMode(Mode == EVoiceMode::OpenMic ? EVoiceMode::PushToTalk : Mode == EVoiceMode::PushToTalk ? EVoiceMode::Off : EVoiceMode::OpenMic);
+		}));
 	AddButton(LOCTEXT("Leave", "Leave to main menu"), FText::GetEmpty(), OnLeave);
 	AddButton(LOCTEXT("QuitGame", "Quit game"), FText::GetEmpty(), OnQuit);
 	FocusFirst();
@@ -147,7 +158,40 @@ FReply SMatchMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKey
 		ShowMain();
 		return FReply::Handled();
 	}
+	if (InKeyEvent.GetKey() == USweepSnipeInput::TalkKey)
+	{
+		SetTalkKey(true);
+		return FReply::Handled();
+	}
 	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+}
+
+FReply SMatchMenu::OnKeyUp(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == USweepSnipeInput::TalkKey)
+	{
+		SetTalkKey(false);
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnKeyUp(MyGeometry, InKeyEvent);
+}
+
+void SMatchMenu::OnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent)
+{
+	SCompoundWidget::OnFocusChanging(PreviousFocusPath, NewWidgetPath, InFocusEvent);
+	if (!NewWidgetPath.ContainsWidget(this))
+	{
+		SetTalkKey(false); // The key may go up while another window has the focus.
+	}
+}
+
+void SMatchMenu::SetTalkKey(bool bDown) const
+{
+	const UGameInstance* Game = Travel.IsValid() ? Travel->GetGameInstance() : nullptr;
+	if (ASweepSnipePlayerController* Player = Game ? Cast<ASweepSnipePlayerController>(Game->GetFirstLocalPlayerController()) : nullptr)
+	{
+		Player->SetTalkKey(bDown);
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

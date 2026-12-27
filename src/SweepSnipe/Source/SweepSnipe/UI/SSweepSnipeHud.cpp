@@ -7,6 +7,7 @@
 #include "UI/HudStyle.h"
 #include "UI/HudWidgets.h"
 #include "UI/MenuStyle.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/Layout/SSafeZone.h"
@@ -165,6 +166,22 @@ TSharedRef<SWidget> SSweepSnipeHud::MakeNotices() const
 			.ColorAndOpacity_Lambda([S, Index]() { return FLinearColor(1.f, 1.f, 1.f, S->Notices.IsValidIndex(Index) ? S->Notices[Index].Opacity : 0.f); })
 			[
 				Line(16, TAttribute<FText>::CreateLambda([S, Index]() { return S->Notices.IsValidIndex(Index) ? S->Notices[Index].Text : FText::GetEmpty(); }), FSlateColor(HudStyle::Text))
+			]
+		];
+	}
+	for (int32 Index = 0; Index < FHudState::MaxVoices; ++Index)
+	{
+		Lines->AddSlot().AutoHeight().Padding(0.f, 2.f)
+		[
+			SNew(SHorizontalBox)
+			.Visibility_Lambda([S, Index]() { return S->Voices.IsValidIndex(Index) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				SNew(SImage).Image(HudStyle::Brush("Speaker")).ColorAndOpacity(HudStyle::Text)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				Line(16, TAttribute<FText>::CreateLambda([S, Index]() { return S->Voices.IsValidIndex(Index) ? S->Voices[Index] : FText::GetEmpty(); }), FSlateColor(HudStyle::Text))
 			]
 		];
 	}

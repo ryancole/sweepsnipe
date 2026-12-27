@@ -12,6 +12,7 @@
 #include "GenericPlatform/GenericWindow.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
+#include "Player/PlayerVoiceComponent.h"
 #include "Player/SweepSnipeCameraManager.h"
 #include "Player/SweepSnipeInput.h"
 #include "UI/SLobby.h"
@@ -35,6 +36,7 @@ void ASweepSnipePlayerController::BeginPlay()
 
 void ASweepSnipePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	VoiceChat.Stop(*this);
 	RemoveWidget(Menu);
 	Menu.Reset();
 	RemoveWidget(Lobby);
@@ -56,6 +58,9 @@ void ASweepSnipePlayerController::SetupInputComponent()
 		Input->BindAction(GetInputConfig()->Scores, ETriggerEvent::Started, this, &ASweepSnipePlayerController::ShowScores);
 		Input->BindAction(GetInputConfig()->Scores, ETriggerEvent::Completed, this, &ASweepSnipePlayerController::HideScores);
 		Input->BindAction(GetInputConfig()->Scores, ETriggerEvent::Canceled, this, &ASweepSnipePlayerController::HideScores);
+		Input->BindAction(GetInputConfig()->Talk, ETriggerEvent::Started, this, &ASweepSnipePlayerController::StartTalkKey);
+		Input->BindAction(GetInputConfig()->Talk, ETriggerEvent::Completed, this, &ASweepSnipePlayerController::StopTalkKey);
+		Input->BindAction(GetInputConfig()->Talk, ETriggerEvent::Canceled, this, &ASweepSnipePlayerController::StopTalkKey);
 	}
 }
 
@@ -101,6 +106,7 @@ void ASweepSnipePlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	AlertInLobby();
 	UpdateLobby();
+	VoiceChat.Update(*this);
 }
 
 void ASweepSnipePlayerController::UpdateLobby()
@@ -168,6 +174,31 @@ void ASweepSnipePlayerController::Server_SetBot_Implementation(bool bBot, EBotDi
 	{
 		State->OnBotsRequested.ExecuteIfBound(bBot ? 1 : 0, Difficulty);
 	}
+}
+
+void ASweepSnipePlayerController::Server_SetHearsVoice_Implementation(bool bHears)
+{
+	bHearsVoice = bHears;
+}
+
+bool ASweepSnipePlayerController::IsPlayerMuted(const FUniqueNetId& PlayerId)
+{
+	if (Super::IsPlayerMuted(PlayerId))
+	{
+		return true;
+	}
+	if (!HasAuthority())
+	{
+		return false;
+	}
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	const APlayerState* Speaker = State ? State->GetPlayerStateFromUniqueNetId(FUniqueNetIdWrapper(PlayerId.AsShared())) : nullptr;
+	return !bHearsVoice || !Speaker || !SweepSnipe::Voice::CanHear(State->IsVoiceForEveryone(), GetPawn(), Speaker->GetPawn());
+}
+
+bool ASweepSnipePlayerController::IsTalking(const ASweepSnipePlayerState& Who) const
+{
+	return &Who == PlayerState ? VoiceChat.IsSending() : Who.GetVoice()->IsTalking();
 }
 
 void ASweepSnipePlayerController::ClientWasKicked_Implementation(const FText& KickReason)
@@ -253,6 +284,7 @@ void ASweepSnipePlayerController::Quit()
 
 void ASweepSnipePlayerController::FocusMenu(const TSharedRef<SWidget>& Widget)
 {
+	SetTalkKey(false); // Whoever has the focus next won't see it go up.
 	HideScores();
 	FlushPressedKeys(); // Or held keys would keep the player walking.
 	SetShowMouseCursor(true);
@@ -261,6 +293,7 @@ void ASweepSnipePlayerController::FocusMenu(const TSharedRef<SWidget>& Widget)
 
 void ASweepSnipePlayerController::FocusGame()
 {
+	SetTalkKey(false);
 	// Mouse look: hide the cursor and keep it captured and locked to the game window.
 	SetShowMouseCursor(false);
 	SetInputMode(FInputModeGameOnly());

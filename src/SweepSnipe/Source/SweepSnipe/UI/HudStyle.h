@@ -38,7 +38,7 @@ namespace SweepSnipe::HudStyle
 	void Initialize();
 	void Shutdown();
 
-	/** Rifle, Grenade, Cartridge, Arrow or Disc, white to tint; or SelectedBox, a panel outlined in Main. */
+	/** Rifle, Grenade, Cartridge, Speaker, Arrow or Disc, white to tint; or SelectedBox, a panel outlined in Main. */
 	const FSlateBrush* Brush(FName Name);
 
 	/** Swings between A and B, for warnings. */

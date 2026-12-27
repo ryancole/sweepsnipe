@@ -844,6 +844,18 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath LobbyReadySound;
 
+	// ---- Voice ----
+	// Voice chat carries as far as a voice would, so opponents nearby hear it too. In the lobby and once a match is over,
+	// everyone hears everyone.
+
+	/** Players this close are heard at full volume. */
+	UPROPERTY(Config, EditAnywhere, Category = "Voice", meta = (ClampMin = "0", Units = "m"))
+	float VoiceFullVolumeMetres = 5.f;
+
+	/** Beyond this they aren't heard, and the server doesn't pass on what they say. */
+	UPROPERTY(Config, EditAnywhere, Category = "Voice", meta = (ClampMin = "1", Units = "m"))
+	float VoiceRangeMetres = 40.f;
+
 	// ---- Debug ----
 
 	/** How long the shot debug view (ss.Debug.Shots) keeps each shot on screen. */

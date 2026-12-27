@@ -116,6 +116,7 @@ void FHudState::Update(const APlayerController& PC)
 		UpdateTracker(PC, *Character);
 	}
 	UpdateNotices(PC);
+	UpdateVoices(PC);
 	UpdateDuel(PC);
 	UpdateScoreLines(PC);
 }
@@ -200,6 +201,25 @@ void FHudState::UpdateNotices(const APlayerController& PC)
 		if (Left > 0.0)
 		{
 			Notices.Add({ Sent.Text, float(FMath::Min(1.0, Left / NoticeFadeSeconds)) });
+		}
+	}
+}
+
+void FHudState::UpdateVoices(const APlayerController& PC)
+{
+	Voices.Reset();
+	const ASweepSnipePlayerController* Controller = Cast<ASweepSnipePlayerController>(&PC);
+	const AGameStateBase* State = PC.GetWorld()->GetGameState();
+	if (!Controller || !State)
+	{
+		return;
+	}
+	for (const APlayerState* Other : State->PlayerArray)
+	{
+		const ASweepSnipePlayerState* Player = Cast<ASweepSnipePlayerState>(Other);
+		if (Player && Voices.Num() < MaxVoices && Controller->IsTalking(*Player))
+		{
+			Voices.Add(FText::FromString(Player->GetPlayerName()));
 		}
 	}
 }

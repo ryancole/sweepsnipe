@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "UObject/Object.h"
 #include "SweepSnipeInput.generated.h"
 
@@ -35,6 +36,10 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> Menu;
 	/** Shows the score screen while held. Also bound by the player controller. */
 	UPROPERTY() TObjectPtr<UInputAction> Scores;
+
+	/** Talks while held, with push to talk. Also bound by the player controller; the menus look for the key themselves. */
+	UPROPERTY() TObjectPtr<UInputAction> Talk;
+	static const FKey TalkKey;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> MouseAndKeyboard;
 };

@@ -4,10 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Online/VoiceChat.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipePlayerController.generated.h"
 
 class ASweepSnipeGameState;
+class ASweepSnipePlayerState;
 class SLobby;
 class SPauseMenu;
 class USweepSnipeInput;
@@ -43,6 +45,20 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_SetBot(bool bBot, EBotDifficulty Difficulty);
 
+	/** From this player's voice chat, once it can play what others say. */
+	UFUNCTION(Server, Reliable)
+	void Server_SetHearsVoice(bool bHears);
+
+	/** The talk key, from the game or a menu. Only matters with push to talk. */
+	void SetTalkKey(bool bDown) { VoiceChat.SetTalkKey(bDown); }
+	/** Whether this player hears them talk, or is talking themselves. */
+	bool IsTalking(const ASweepSnipePlayerState& Who) const;
+
+	/** On the server, also for those too far away to be heard: it doesn't pass on what they say. */
+	virtual bool IsPlayerMuted(const FUniqueNetId& PlayerId) override;
+	/** Whether the microphone is open is the player's choice, not the server's. */
+	virtual void ClientEnableNetworkVoice_Implementation(bool bEnable) override {}
+
 	/** The main menu says why. */
 	virtual void ClientWasKicked_Implementation(const FText& KickReason) override;
 
@@ -69,6 +85,13 @@ private:
 	void FocusMenu(const TSharedRef<SWidget>& Widget);
 	void FocusGame();
 	void RemoveWidget(const TSharedPtr<SWidget>& Widget) const;
+
+	void StartTalkKey() { SetTalkKey(true); }
+	void StopTalkKey() { SetTalkKey(false); }
+
+	FVoiceChat VoiceChat;
+	/** Server: see Server_SetHearsVoice. */
+	bool bHearsVoice = false;
 
 	TSharedPtr<SPauseMenu> Menu;
 	TSharedPtr<SLobby> Lobby;

@@ -72,6 +72,10 @@ struct SWEEPSNIPE_API FHudState
 	};
 	TArray<FNotice> Notices;
 
+	/** Who is talking within earshot, you included, by name. */
+	static constexpr int32 MaxVoices = 4;
+	TArray<FText> Voices;
+
 	bool bDead = false;
 	/** When they died, while bDead. */
 	double DeathTime = 0.0;
@@ -103,6 +107,7 @@ private:
 	void UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character);
 	void UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character);
 	void UpdateNotices(const APlayerController& PC);
+	void UpdateVoices(const APlayerController& PC);
 	void UpdateDuel(const APlayerController& PC);
 	void UpdateScoreLines(const APlayerController& PC);
 

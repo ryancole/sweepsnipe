@@ -291,6 +291,15 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 						})
 						.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetPlayer(Slot) ? FLinearColor::White : Info); })
 					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
+					[
+						SNew(SImage).Image(HudStyle::Brush("Speaker"))
+						.Visibility_Lambda([this, Slot]()
+						{
+							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							return Player && PlayerController->IsTalking(*Player) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+						})
+					]
 					// Of its own, so a long name can't push it out.
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
 					[

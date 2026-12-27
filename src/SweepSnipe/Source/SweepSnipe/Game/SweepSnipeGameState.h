@@ -9,6 +9,8 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeGameState.generated.h"
 
+class UPlayerVoiceComponent;
+
 /** Something the server told everyone, such as who joined. */
 struct FServerMessage
 {
@@ -57,6 +59,8 @@ public:
 	SweepSnipe::EDuelPhase GetDuelPhase() const { return static_cast<SweepSnipe::EDuelPhase>(DuelPhase); }
 	/** Seconds left in a timed phase (countdown, match over), or for whoever keeps the other waiting in the lobby; 0 if nobody does. */
 	float GetPhaseTimeLeft() const;
+	/** Everyone hears everyone: before and after a match. During one, a voice only carries so far. */
+	bool IsVoiceForEveryone() const { return IsInLobby() || (bIsDuel && GetDuelPhase() == SweepSnipe::EDuelPhase::MatchOver); }
 	/** Seconds since play began in the match. Stops when the match is won; 0 before it starts. */
 	float GetMatchSeconds() const;
 	int32 GetKillsToWin() const { return KillsToWin; }
@@ -132,7 +136,12 @@ class SWEEPSNIPE_API ASweepSnipePlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	ASweepSnipePlayerState();
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** What others hear them say. */
+	UPlayerVoiceComponent* GetVoice() const { return Voice; }
 
 	int32 GetDuelSlot() const { return DuelSlot; }
 	void SetDuelSlot(int32 Slot) { DuelSlot = int8(Slot); }
@@ -164,6 +173,9 @@ public:
 	static void CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers);
 
 private:
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPlayerVoiceComponent> Voice;
+
 	UPROPERTY(Replicated)
 	int8 DuelSlot = INDEX_NONE;
 

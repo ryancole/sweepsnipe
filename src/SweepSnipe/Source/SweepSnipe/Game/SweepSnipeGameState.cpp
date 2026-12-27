@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/PlayerVoiceComponent.h"
 
 using namespace SweepSnipe;
 
@@ -80,6 +81,12 @@ void ASweepSnipeGameState::Multicast_ServerMessage_Implementation(const FText& T
 		ServerMessages.RemoveAt(0);
 	}
 	ServerMessages.Add({ Text, GetWorld()->GetTimeSeconds() });
+}
+
+ASweepSnipePlayerState::ASweepSnipePlayerState()
+{
+	Voice = CreateDefaultSubobject<UPlayerVoiceComponent>(TEXT("Voice"));
+	Voice->SetMouth(CreateDefaultSubobject<USceneComponent>(TEXT("Mouth")));
 }
 
 void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

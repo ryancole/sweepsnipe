@@ -13,7 +13,7 @@ public class SweepSnipe : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings", "NetCore", "PhysicsCore", "AIModule" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "HTTP", "Json", "ApplicationCore", "RenderCore", "RHI", "AnimationCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "UMG", "MoviePlayer", "HTTP", "Json", "ApplicationCore", "RenderCore", "RHI", "AnimationCore", "OnlineSubsystem", "OnlineSubsystemUtils" });
 
 		// The platforms the engine's Steam plugins support. It's only for invites, which a dedicated server has nothing to do with.
 		bool bSteam = Target.Type != TargetType.Server
@@ -22,7 +22,6 @@ public class SweepSnipe : ModuleRules
 		PrivateDefinitions.Add("WITH_SWEEPSNIPE_STEAM=" + (bSteam ? "1" : "0"));
 		if (bSteam)
 		{
-			PrivateDependencyModuleNames.Add("OnlineSubsystem");
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
 		}
 	}

@@ -29,6 +29,7 @@ void HudStyle::Initialize()
 	Style->Set("Rifle", new IMAGE_BRUSH_SVG("Rifle", FVector2f(236.f, 50.f)));
 	Style->Set("Grenade", new IMAGE_BRUSH_SVG("Grenade", FVector2f(36.f, 36.f)));
 	Style->Set("Cartridge", new IMAGE_BRUSH_SVG("Cartridge", FVector2f(12.f, 36.f)));
+	Style->Set("Speaker", new IMAGE_BRUSH_SVG("Speaker", FVector2f(20.f, 20.f)));
 	Style->Set("Arrow", new IMAGE_BRUSH_SVG("Arrow", FVector2f(16.f, 16.f)));
 #undef RootToContentDir
 

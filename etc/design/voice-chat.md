@@ -1,0 +1,31 @@
+# Voice chat
+
+Players hear each other by proximity, as in Halo 3: during a match a voice comes from the speaker's head and carries only so far, so an opponent nearby hears you too. The range and volume are config (`USweepSnipeSettings`, category *Voice*).
+
+## Rules
+
+- **During a match,** a voice is at full volume within 5 m and fades to nothing at 40 m. It has a direction, so talking gives you away. Walls don't muffle it.
+- **In the lobby, and once a match is over,** everyone hears everyone, at the same volume wherever they are.
+- **The dead still talk,** from their body, until they respawn.
+- **The microphone is open by default,** and sends when it hears speech. *Voice chat* in the lobby and the pause menu changes that to push to talk (hold **V**, in menus too) or *Off*, which closes the microphone and hears nobody. It's kept in the player's `GameUserSettings.ini`. The microphone is never open outside a match or its lobby.
+- **A speaker icon** shows who is talking: by name above the motion tracker, and on their row in the lobby. It shows you too, while your voice goes out.
+- **Bots** neither talk nor listen.
+
+The numbers are initial values, to tune by play. There are no teams yet; when there are, Halo 3 also let teammates talk at any distance, over a team channel.
+
+## How it works
+
+It uses the engine's own voice chat: the voice interface of the *Null* online subsystem records and compresses (Opus), and voice packets travel over the game's connection. It needs no account or outside service, and works for players who joined by address. EOS Voice Chat, the engine's other option, needs Epic's servers and a login.
+
+- `FVoiceChat` (`Online/VoiceChat`) is the local player's end: it opens and closes the microphone. The engine only processes voice during an online session, so it makes one that exists only on that machine. Without a microphone you can still hear others.
+- **The server decides who hears whom.** It passes a packet on only to those in range (`ASweepSnipePlayerController::IsPlayerMuted`), so a modified client can't listen in from across the map. It never decodes the audio.
+- `UPlayerVoiceComponent`, on each player state, is the engine's `UVOIPTalker`: it places the voice at the head and sets how it fades.
+- Speech is held back 0.15 s against late packets (`voice.JitterBufferDelay` in `DefaultEngine.ini`). How loud counts as speech is `voice.SilenceDetectionThreshold`, still the engine's default.
+
+`-LogCmds="LogSweepSnipePlayerVoice Verbose"` logs who is heard, and from where.
+
+## Before it goes on the internet
+
+- **A modified client can speak as someone else.** The engine takes the speaker's id from the packet. The server should check it against the connection, in a net driver of our own (`UNetDriver::ReplicateVoicePacket`).
+- **Voices aren't encrypted,** like the rest of the game's traffic.
+- **One player can't be muted.** *Off* does that in a duel, but not with more players.
