@@ -18,6 +18,7 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 - **When it ends,** the result shows for 8 s (`DuelMatchOverSeconds`) and everyone goes back to the lobby, to get ready for another.
 - **When someone leaves,** in the lobby or a match, whoever is left is back in the lobby and no longer ready.
 - **Someone joining while the host plays a bot** takes the bot's place, which ends that match: both are in the lobby. A duel between two people takes nobody else.
+- **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The panel covers the left, so frame what matters right of the middle.
 - **Readiness** is on the player state (`ASweepSnipePlayerState::IsReady`), set through `ASweepSnipePlayerController::Server_SetReady`. `ASweepSnipeDuelGameMode` starts the match.
 
 ## The pieces

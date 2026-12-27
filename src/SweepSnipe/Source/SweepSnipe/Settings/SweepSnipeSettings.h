@@ -76,6 +76,16 @@ struct FPlayableMap
 
 	UPROPERTY(EditAnywhere, Category = "Map", meta = (AllowedClasses = "/Script/Engine.World"))
 	FSoftObjectPath Map;
+
+	/** The view behind the lobby. Its panel covers the left, so what's worth seeing goes right of the middle. */
+	UPROPERTY(EditAnywhere, Category = "Map")
+	FVector LobbyViewLocation = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, Category = "Map")
+	FRotator LobbyViewRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditAnywhere, Category = "Map", meta = (ClampMin = "10", ClampMax = "150", Units = "deg"))
+	float LobbyViewFOV = 75.f;
 };
 
 /**
@@ -91,6 +101,9 @@ public:
 	USweepSnipeSettings();
 
 	static const USweepSnipeSettings& Get() { return *GetDefault<USweepSnipeSettings>(); }
+
+	/** The one with this package or object path, or null. */
+	const FPlayableMap* FindMap(const FString& Path) const;
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 

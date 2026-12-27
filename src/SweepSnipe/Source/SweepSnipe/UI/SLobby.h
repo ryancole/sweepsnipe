@@ -9,7 +9,10 @@ class ASweepSnipeGameState;
 class ASweepSnipePlayerController;
 class ASweepSnipePlayerState;
 
-/** Before and after a match: who is here and who is ready, over the level. The match starts once both are. */
+/**
+ * Before and after a match: the match and what to do in a panel down the left, who is here and ready at the top right, over
+ * the level. The match starts once both are ready.
+ */
 class SLobby : public SMatchMenu
 {
 public:
@@ -24,14 +27,16 @@ public:
 
 protected:
 	virtual void AddMainRows() override;
+	virtual TSharedRef<SMenuButton> MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const override;
 
 private:
+	TSharedRef<SWidget> MakePanel();
+	TSharedRef<SWidget> MakePlayers() const;
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
 	const ASweepSnipeGameState* GetState() const;
 	/** Null while that place is free. */
 	const ASweepSnipePlayerState* GetPlayer(int32 Slot) const;
 	const ASweepSnipePlayerState* GetMine() const;
-	FText GetMatchText() const;
 	/** What the match is waiting for. */
 	FText GetStatus() const;
 

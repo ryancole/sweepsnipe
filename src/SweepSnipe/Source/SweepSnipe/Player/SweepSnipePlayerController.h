@@ -16,6 +16,8 @@ class SWEEPSNIPE_API ASweepSnipePlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	ASweepSnipePlayerController();
+
 	/** Input actions and mapping, built on first use. */
 	USweepSnipeInput* GetInputConfig() const;
 

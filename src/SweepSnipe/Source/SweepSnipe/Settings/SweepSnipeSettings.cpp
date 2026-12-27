@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Settings/SweepSnipeSettings.h"
+#include "Engine/World.h"
+#include "Misc/PackageName.h"
 
 namespace
 {
@@ -17,14 +19,22 @@ namespace
 		return Def;
 	}
 
-	FPlayableMap MakeMap(const TCHAR* Path, const FText& DisplayName, const FText& Description)
+	FPlayableMap MakeMap(const TCHAR* Path, const FText& DisplayName, const FText& Description, const FVector& ViewLocation, const FRotator& ViewRotation)
 	{
 		FPlayableMap Map;
 		Map.Map = FSoftObjectPath(Path);
 		Map.DisplayName = DisplayName;
 		Map.Description = Description;
+		Map.LobbyViewLocation = ViewLocation;
+		Map.LobbyViewRotation = ViewRotation;
 		return Map;
 	}
+}
+
+const FPlayableMap* USweepSnipeSettings::FindMap(const FString& Path) const
+{
+	const FString Package = UWorld::RemovePIEPrefix(FPackageName::ObjectPathToPackageName(Path));
+	return Maps.FindByPredicate([&Package](const FPlayableMap& Map) { return Map.Map.GetLongPackageName() == Package; });
 }
 
 USweepSnipeSettings::USweepSnipeSettings()
@@ -33,8 +43,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 
 	MainMenuMap = FSoftObjectPath(TEXT("/Game/Maps/MainMenu.MainMenu"));
 	Maps = {
-		MakeMap(TEXT("/Game/Maps/Drydock.Drydock"), NSLOCTEXT("SweepSnipeMaps", "Drydock", "Drydock"), NSLOCTEXT("SweepSnipeMaps", "DrydockDetail", "A ship-repair hall, over and under the hull")),
-		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish")),
+		MakeMap(TEXT("/Game/Maps/Drydock.Drydock"), NSLOCTEXT("SweepSnipeMaps", "Drydock", "Drydock"), NSLOCTEXT("SweepSnipeMaps", "DrydockDetail", "A ship-repair hall, over and under the hull"),
+			FVector(-3400.0, -2900.0, 1000.0), FRotator(-8.0, 24.0, 0.0)),
+		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish"),
+			FVector(-3800.0, -4000.0, 1600.0), FRotator(-12.0, 31.0, 0.0)),
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));

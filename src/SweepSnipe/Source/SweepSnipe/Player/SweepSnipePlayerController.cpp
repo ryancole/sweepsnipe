@@ -9,9 +9,15 @@
 #include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Player/SweepSnipeCameraManager.h"
 #include "Player/SweepSnipeInput.h"
 #include "UI/SLobby.h"
 #include "UI/SPauseMenu.h"
+
+ASweepSnipePlayerController::ASweepSnipePlayerController()
+{
+	PlayerCameraManagerClass = ASweepSnipeCameraManager::StaticClass();
+}
 
 void ASweepSnipePlayerController::BeginPlay()
 {

@@ -6,73 +6,37 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "Online/SteamLobby.h"
 #include "UI/MenuStyle.h"
-#include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
-#include "Widgets/SOverlay.h"
-#include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeMenu"
 
-using namespace SweepSnipe;
-
-void SMatchMenu::Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, const FText& InTitle, float BackgroundOpacity, const TSharedRef<SWidget>& Header, FSimpleDelegate InOnLeave, FSimpleDelegate InOnQuit)
+void SMatchMenu::Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, FSimpleDelegate InOnQuit, const TSharedRef<SWidget>& Layout)
 {
 	Travel = InTravel;
-	Title = InTitle;
 	OnLeave = InOnLeave;
 	OnQuit = InOnQuit;
-
-	ChildSlot
-	[
-		SNew(SOverlay)
-		+ SOverlay::Slot()
-		[
-			SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(MenuStyle::Background.CopyWithNewOpacity(BackgroundOpacity))
-		]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(80.f, 0.f)
-		[
-			SNew(SBox).WidthOverride(460.f)
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Font(MenuStyle::Font(40)).ColorAndOpacity(MenuStyle::Text)
-					.Text_Lambda([this]() { return bOnFriendsPage ? LOCTEXT("InviteTitle", "Invite a friend") : Title; })
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 20.f)
-				[
-					SNew(STextBlock).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Accent)
-					.Text(Travel.IsValid() && !Travel->GetJoinCode().IsEmpty() ? FText::Format(LOCTEXT("Code", "Join code {0}"), FText::FromString(Travel->GetJoinCode())) : FText::GetEmpty())
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SBox).Visibility_Lambda([this]() { return bOnFriendsPage ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
-					[
-						Header
-					]
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SBox).MaxDesiredHeight(520.f)
-					[
-						// Long friend lists scroll; moving the focus with the keyboard scrolls along.
-						SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
-						+ SScrollBox::Slot()
-						[
-							SAssignNew(Rows, SVerticalBox)
-						]
-					]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
-				[
-					SNew(STextBlock).Text_Lambda([this]() { return Notice; }).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Dim).AutoWrapText(true)
-				]
-			]
-		]
-	];
+	ChildSlot[ Layout ];
 	ShowMain();
+}
+
+TSharedRef<SWidget> SMatchMenu::MakeRows()
+{
+	return SNew(SBox).MaxDesiredHeight(520.f)
+		[
+			// Long friend lists scroll; moving the focus with the keyboard scrolls along.
+			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+			+ SScrollBox::Slot()
+			[
+				SAssignNew(Rows, SVerticalBox)
+			]
+		];
+}
+
+FText SMatchMenu::GetTitle(const FText& MainTitle) const
+{
+	return bOnFriendsPage ? LOCTEXT("InviteTitle", "Invite a friend") : MainTitle;
 }
 
 void SMatchMenu::ClearPage()
@@ -91,15 +55,20 @@ void SMatchMenu::FocusFirst()
 	}
 }
 
+TSharedRef<SMenuButton> SMatchMenu::MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const
+{
+	return SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(OnClicked);
+}
+
 void SMatchMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked)
 {
-	const TSharedRef<SMenuButton> Button = SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked_Lambda([this, OnClicked]()
+	const TSharedRef<SMenuButton> Button = MakeButton(Label, Detail, FSimpleDelegate::CreateLambda([this, OnClicked]()
 	{
 		// The action can remove this button, or the whole menu.
 		const TSharedRef<SWidget> KeepAlive = AsShared();
 		const FSimpleDelegate Action = OnClicked;
 		Action.ExecuteIfBound();
-	});
+	}));
 	Rows->AddSlot().AutoHeight()[ Button ];
 	if (!FirstFocus.IsValid())
 	{

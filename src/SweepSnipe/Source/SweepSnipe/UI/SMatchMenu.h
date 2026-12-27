@@ -10,7 +10,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** What the menus shown while in a match have in common: a column of rows over the dimmed level, and ways to get an opponent in or leave. */
+/** What the menus shown while in a match have in common: rows, and ways to get an opponent in or leave. */
 class SMatchMenu : public SCompoundWidget
 {
 public:
@@ -20,12 +20,19 @@ public:
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
 protected:
-	/** Call from Construct. Header goes between the title and the rows, on the main page only. */
-	void Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, const FText& InTitle, float BackgroundOpacity, const TSharedRef<SWidget>& Header, FSimpleDelegate InOnLeave, FSimpleDelegate InOnQuit);
+	/** Call from Construct, with a Layout that has MakeRows() in it. */
+	void Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, FSimpleDelegate InOnQuit, const TSharedRef<SWidget>& Layout);
+	TSharedRef<SWidget> MakeRows();
+
+	/** Heading for the page on screen. */
+	FText GetTitle(const FText& MainTitle) const;
+	/** What the last button did, when it doesn't show. */
+	FText GetNotice() const { return Notice; }
 
 	/** Rows of the main page above the shared ones. */
 	virtual void AddMainRows() = 0;
 
+	virtual TSharedRef<SMenuButton> MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const;
 	void AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked);
 	bool IsOnFriendsPage() const { return bOnFriendsPage; }
 
@@ -37,12 +44,10 @@ private:
 	void ClearPage();
 	void FocusFirst();
 
-	FText Title;
 	FSimpleDelegate OnLeave;
 	FSimpleDelegate OnQuit;
 	TSharedPtr<SVerticalBox> Rows;
 	TWeakPtr<SWidget> FirstFocus;
-	/** What the last button did, when it doesn't show. */
 	FText Notice;
 	bool bOnFriendsPage = false;
 };

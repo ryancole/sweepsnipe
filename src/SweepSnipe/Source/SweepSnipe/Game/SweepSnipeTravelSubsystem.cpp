@@ -39,14 +39,8 @@ FText USweepSnipeTravelSubsystem::GetMapTitle(const FString& MapName)
 	{
 		return LOCTEXT("MainMenu", "Main menu");
 	}
-	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
-	{
-		if (Map.Map.GetLongPackageName() == Package)
-		{
-			return Map.DisplayName;
-		}
-	}
-	return FText::FromString(FPackageName::GetShortName(Package));
+	const FPlayableMap* Map = USweepSnipeSettings::Get().FindMap(MapName);
+	return Map ? Map->DisplayName : FText::FromString(FPackageName::GetShortName(Package));
 }
 
 bool USweepSnipeTravelSubsystem::ShouldCreateSubsystem(UObject* Outer) const
