@@ -67,7 +67,8 @@ public sealed class DockerServerHost(DockerOptions options, ILogger<DockerServer
 		}
 	}
 
-	public async Task<Match> StartAsync(string code, MatchRequest request, CancellationToken cancel)
+	/// <summary>Returns once the server takes players. It's only for a developer's machine, so there's no limit per player.</summary>
+	public async Task<Match> StartAsync(string code, MatchRequest request, string? player, CancellationToken cancel)
 	{
 		string id;
 		await starting.WaitAsync(cancel);
@@ -109,7 +110,7 @@ public sealed class DockerServerHost(DockerOptions options, ILogger<DockerServer
 			var port = container!["Ports"]!.AsArray().Select(p => (int?)p!["PublicPort"]).FirstOrDefault(p => p is > 0);
 			if ((string?)container["State"] == "running" && port is not null)
 			{
-				return new Match(code, $"{options.PublicHost}:{port}");
+				return new Match(code, MatchStatus.Ready, $"{options.PublicHost}:{port}");
 			}
 		}
 		return null;

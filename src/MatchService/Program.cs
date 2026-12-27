@@ -1,27 +1,93 @@
 // Starts a dedicated server for each match and tells players where it is. The game's side is Online/MatchService.
 //
-//   POST /matches {"map": "Drydock", "bots": 1, "botDifficulty": "Hard"}  ->  201 {"code": "7K3M-Q2XP", "address": "host:port"}
-//   GET  /matches/7K3M-Q2XP                                              ->  200, the same, or 404
+//   POST /matches {"map": "Drydock", "bots": 1, "botDifficulty": "Hard"}
+//     ->  201 {"code": "7K3M-Q2XP", "status": "ready", "address": "host:port"}
+//     or  202 {"code": "7K3M-Q2XP", "status": "starting"}: ask for the match until its status is "ready" or "failed"
+//   GET /matches/7K3M-Q2XP  ->  200, the same, or 404
 //
-// Nothing here says who may start servers. Before it's reachable from the internet it needs that, and rate limits.
+// "ServerHost" says where servers run: "Docker", this machine, for developers, or "Azure". On Azure the service faces the
+// internet, so starting a match needs "Authorization: Steam <ticket in hexadecimal>", and there are limits:
+//   401 no valid ticket, 403 not allowed to host, 409 already hosting, 429 too many requests, 502 Steam isn't answering
 
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Threading.RateLimiting;
+using Azure.Identity;
 using MatchService;
+using Microsoft.AspNetCore.HttpOverrides;
 
 const int MaxBots = 8;
+const string TicketScheme = "Steam ";
+const string HostingLimit = "hosting";
+const string LookupLimit = "lookup";
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 4096);
 builder.Services.ConfigureHttpJsonOptions(json =>
-	json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
-builder.Services.AddSingleton(builder.Configuration.GetSection("Docker").Get<DockerOptions>() ?? new DockerOptions());
-builder.Services.AddSingleton<IServerHost, DockerServerHost>();
+{
+	json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+	json.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+});
+builder.Services.AddSingleton(TimeProvider.System);
+
+var steam = builder.Configuration.GetSection("Steam").Get<SteamOptions>() ?? new SteamOptions();
+var limits = builder.Configuration.GetSection("Limits").Get<LimitOptions>() ?? new LimitOptions();
+var hostName = builder.Configuration["ServerHost"] ?? "Docker";
+var isPublic = hostName == "Azure";
+switch (hostName)
+{
+	case "Docker":
+		builder.Services.AddSingleton(builder.Configuration.GetSection("Docker").Get<DockerOptions>() ?? new DockerOptions());
+		builder.Services.AddSingleton<IServerHost, DockerServerHost>();
+		break;
+	case "Azure":
+		var azure = builder.Configuration.GetSection("Azure").Get<AzureOptions>() ?? new AzureOptions();
+		azure.Validate();
+		steam.Validate();
+		builder.Services.AddSingleton(services => new AzureServerHost(azure,
+			azure.ServiceIdentityClientId is { Length: > 0 } id ? new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(id)) : new AzureCliCredential(),
+			new HttpClient(), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<AzureServerHost>>()));
+		builder.Services.AddSingleton<IServerHost>(services => services.GetRequiredService<AzureServerHost>());
+		builder.Services.AddHostedService<AzureSweeper>();
+		break;
+	default:
+		throw new InvalidOperationException($"ServerHost is \"{hostName}\"; it can be Docker or Azure.");
+}
+builder.Services.AddSingleton(steam);
+builder.Services.AddSingleton(new SteamAuth(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
+builder.Services.AddSingleton(services => new StartLimiter(limits.StartsPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
+builder.Services.AddRateLimiter(limiter =>
+{
+	limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+	limiter.AddPolicy(HostingLimit, context => PerAddress(context, limits.HostingPerAddressPerMinute));
+	limiter.AddPolicy(LookupLimit, context => PerAddress(context, limits.LookupsPerAddressPerMinute));
+});
+if (isPublic)
+{
+	// The caller's address is the last one in the header: Azure's proxy adds it. The caller can make up the others.
+	builder.Services.Configure<ForwardedHeadersOptions>(forwarded =>
+	{
+		forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+		forwarded.ForwardLimit = 1;
+		forwarded.KnownProxies.Clear();
+		forwarded.KnownIPNetworks.Clear();
+	});
+}
+
 var app = builder.Build();
+if (isPublic)
+{
+	app.UseForwardedHeaders();
+}
+app.UseRateLimiter();
 
 app.MapGet("/health", () => "ok");
 
-app.MapPost("/matches", async (MatchRequest request, IServerHost host, ILogger<Program> log, CancellationToken cancel) =>
+app.MapPost("/matches", async (MatchRequest request, HttpRequest http, IServerHost host, SteamAuth auth, StartLimiter starts, ILogger<Program> log,
+	CancellationToken cancel) =>
 {
 	// The name ends up in the server's map URL, so nothing that could add options to it.
 	if (request.Map is null || !Regex.IsMatch(request.Map, @"\A[A-Za-z0-9_]{1,64}\z"))
@@ -32,23 +98,81 @@ app.MapPost("/matches", async (MatchRequest request, IServerHost host, ILogger<P
 	{
 		return Results.Problem($"From 0 to {MaxBots} bots.", statusCode: 400);
 	}
+
+	string? player = null;
+	if (steam.ApiKey.Length > 0)
+	{
+		var authorization = http.Headers.Authorization.ToString();
+		try
+		{
+			player = authorization.StartsWith(TicketScheme, StringComparison.OrdinalIgnoreCase)
+				? await auth.VerifyAsync(authorization[TicketScheme.Length..], cancel) : null;
+		}
+		catch (Exception error) when (!cancel.IsCancellationRequested)
+		{
+			log.LogError(error, "Couldn't check a Steam ticket");
+			return Results.Problem("Steam isn't answering.", statusCode: 502);
+		}
+		if (player is null)
+		{
+			return Results.Problem("Starting a match needs a valid Steam ticket.", statusCode: 401);
+		}
+		if (!steam.IsAllowed(player))
+		{
+			log.LogInformation("{Player} isn't on the list of hosts", player);
+			return Results.Problem("You can't start matches yet.", statusCode: 403);
+		}
+		if (!starts.TryTake(player))
+		{
+			return Results.Problem("You've started too many matches. Try again later.", statusCode: 429);
+		}
+	}
+
 	try
 	{
-		var match = await host.StartAsync(JoinCode.Create(), request, cancel);
-		return Results.Created($"/matches/{match.Code}", match);
+		var match = await host.StartAsync(JoinCode.Create(), request, player, cancel);
+		var url = $"/matches/{match.Code}";
+		return match.Status == MatchStatus.Ready ? Results.Created(url, match) : Results.Accepted(url, match);
 	}
-	catch (NoRoomException)
+	catch (Exception refusal) when (refusal is NoRoomException or AlreadyHostingException)
 	{
-		return Results.Problem("Every server is taken.", statusCode: 503);
+		if (player is not null)
+		{
+			starts.GiveBack(player);
+		}
+		return refusal is NoRoomException
+			? Results.Problem("Every server is taken.", statusCode: 503)
+			: Results.Problem("Your last match is still running.", statusCode: 409);
 	}
 	catch (Exception error) when (!cancel.IsCancellationRequested)
 	{
 		log.LogError(error, "Couldn't start a server");
 		return Results.Problem("Couldn't start a server.", statusCode: 500);
 	}
-});
+}).RequireRateLimiting(HostingLimit);
 
 app.MapGet("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
-	JoinCode.IsValid(code) && await host.FindAsync(code, cancel) is { } match ? Results.Ok(match) : Results.NotFound());
+	JoinCode.IsValid(code) && await host.FindAsync(code, cancel) is { } match ? Results.Ok(match) : Results.NotFound())
+	.RequireRateLimiting(LookupLimit);
 
 app.Run();
+
+static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute)
+{
+	var address = context.Connection.RemoteIpAddress ?? IPAddress.None;
+	if (address.IsIPv4MappedToIPv6)
+	{
+		address = address.MapToIPv4();
+	}
+	// One household has a whole /64 of IPv6 addresses to choose from.
+	var key = address.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(address.GetAddressBytes(), 0, 8) : address.ToString();
+	return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1) });
+}
+
+public class LimitOptions
+{
+	public int StartsPerPlayerPerHour { get; set; } = 10;
+	public int HostingPerAddressPerMinute { get; set; } = 10;
+	/// <summary>The game asks 30 times a minute while a server starts, and several players can share an address.</summary>
+	public int LookupsPerAddressPerMinute { get; set; } = 120;
+}

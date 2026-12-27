@@ -27,13 +27,16 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 ## The pieces
 
 - **The service keeps no state.** Join codes are labels on the containers, so it can restart without losing matches.
-- **`IServerHost` is where servers run.** `DockerServerHost` runs them on the service's own machine. Azure needs another one, for example starting an Azure Container Instance per match.
+- **`IServerHost` is where servers run.** `DockerServerHost`, the default, runs them on the service's own machine. `AzureServerHost` starts an Azure container instance per match: see [azure-matches.md](azure-matches.md), which isn't finished.
 - **Which service the game asks** is `USweepSnipeSettings::MatchServiceUrl`, by default `http://127.0.0.1:8080`. `-MatchService=<url>` overrides it.
-- **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `BOTS`, `BOT_DIFFICULTY`, `PORT`, `EMPTY_EXIT_SECONDS`.
+- **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `BOTS`, `BOT_DIFFICULTY`, `PORT`, `EMPTY_EXIT_SECONDS`, `MAX_LIFE_SECONDS`.
 - **Ready** is the line `SWEEPSNIPE READY` on the server's output, printed even by Shipping builds.
+- **Tests:** `dotnet test src/MatchService.Tests`. They need neither Docker nor Azure.
 - **Clients and servers must be built from the same commit.** The service runs one image, `sweepsnipe-server:latest`.
 
 ## Before it goes on the internet
 
-- **Anyone who reaches the service can start servers,** up to a fixed number (`MaxServers`, 4). It needs a way to tell players from others, limits per player, and HTTPS.
+This is about the Docker host. The Azure one has [its own protection](azure-matches.md).
+
+- **Anyone who reaches the service can start servers,** up to a fixed number (`MaxServers`, 4).
 - **It has full control of the machine's Docker** through its socket. That's fine on a developer's machine only.

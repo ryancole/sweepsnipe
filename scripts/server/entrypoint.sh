@@ -11,13 +11,19 @@ if [[ "${EMPTY_EXIT_SECONDS:-0}" != 0 ]]; then
 	set -- "-EmptyExitSeconds=${EMPTY_EXIT_SECONDS}" "$@"
 fi
 
+# Ends the server after this long, whoever is playing. Unset or 0: never.
+limit=()
+if [[ "${MAX_LIFE_SECONDS:-0}" != 0 ]]; then
+	limit=(timeout --kill-after=30 "${MAX_LIFE_SECONDS}")
+fi
+
 # Named for its configuration: SweepSnipeServer (Development) or SweepSnipeServer-Linux-Shipping.
 binaries=(/opt/server/SweepSnipe/Binaries/Linux/SweepSnipeServer*)
 for binary in "${binaries[@]}"; do
 	if [[ -f "$binary" && -x "$binary" && "$binary" != *.* ]]; then
 		echo "Starting $(basename "$binary") $url on UDP port ${PORT:-7777}"
 		# exec, so the server itself gets the signal to stop.
-		exec "$binary" SweepSnipe "$url" "-port=${PORT:-7777}" -log -unattended "$@"
+		exec "${limit[@]}" "$binary" SweepSnipe "$url" "-port=${PORT:-7777}" -log -unattended "$@"
 	fi
 done
 echo "No server binary in /opt/server" >&2

@@ -11,4 +11,8 @@
     <LocalRegistry>Docker</LocalRegistry>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+  </ItemGroup>
+
 </Project>

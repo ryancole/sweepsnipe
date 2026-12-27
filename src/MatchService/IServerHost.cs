@@ -5,12 +5,18 @@ public enum BotDifficulty { Easy, Normal, Hard }
 /// <param name="Map">A level's name, such as "Drydock".</param>
 public record MatchRequest(string Map, int Bots = 0, BotDifficulty BotDifficulty = BotDifficulty.Normal);
 
+public enum MatchStatus { Starting, Ready, Failed }
+
 /// <param name="Code">What others type to join it.</param>
-/// <param name="Address">"host:port" to connect the game to.</param>
-public record Match(string Code, string Address);
+/// <param name="Status">Whether its server takes players yet, or never will.</param>
+/// <param name="Address">"host:port" to connect the game to, once it's ready.</param>
+public record Match(string Code, MatchStatus Status, string? Address = null);
 
 /// <summary>Every server allowed is already running.</summary>
 public class NoRoomException : Exception;
+
+/// <summary>This player's earlier match is still running.</summary>
+public class AlreadyHostingException : Exception;
 
 /// <summary>
 /// Where dedicated servers run. Each match has its own, which ends itself once it has been empty for a while. The host
@@ -18,8 +24,9 @@ public class NoRoomException : Exception;
 /// </summary>
 public interface IServerHost
 {
-	/// <summary>Start a server. Returns once it takes players.</summary>
-	Task<Match> StartAsync(string code, MatchRequest request, CancellationToken cancel);
+	/// <summary>Start a server. If the match returned is still starting, FindAsync tells when it's ready.</summary>
+	/// <param name="player">The Steam ID of who asked, or null if that isn't checked.</param>
+	Task<Match> StartAsync(string code, MatchRequest request, string? player, CancellationToken cancel);
 
 	/// <summary>Null if there's no such match, or it has ended.</summary>
 	Task<Match?> FindAsync(string code, CancellationToken cancel);
