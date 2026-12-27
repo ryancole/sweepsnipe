@@ -28,6 +28,10 @@ namespace
 	/** How long a melee kill is named for. */
 	constexpr double MeleeKillSeconds = 2.0;
 
+	/** How long a server message shows, and how much of that it spends fading out. */
+	constexpr double NoticeSeconds = 6.0;
+	constexpr double NoticeFadeSeconds = 1.0;
+
 	/**
 	 * Follows a shot straight down the aim to the first thing it would reach within Range. Returns the distance, or -1 for
 	 * nothing; bOutPlayer says whether it's someone alive. Without bWantWorld, only someone in plain sight counts.
@@ -113,6 +117,7 @@ void FHudState::Update(const APlayerController& PC)
 		UpdateCharacter(PC, *Character);
 		UpdateTracker(PC, *Character);
 	}
+	UpdateNotices(PC);
 	UpdateDuel(PC);
 	UpdateScoreLines(PC);
 }
@@ -179,6 +184,24 @@ void FHudState::UpdateTracker(const APlayerController& PC, const ASweepSnipeChar
 		{
 			Blip.Opacity = 1.f - float(Time - Track.Time) / FadeSeconds;
 			Blips.Add(Blip);
+		}
+	}
+}
+
+void FHudState::UpdateNotices(const APlayerController& PC)
+{
+	Notices.Reset();
+	const ASweepSnipeGameState* State = PC.GetWorld()->GetGameState<ASweepSnipeGameState>();
+	if (!State)
+	{
+		return;
+	}
+	for (const FServerMessage& Sent : State->GetServerMessages())
+	{
+		const double Left = Sent.Time + NoticeSeconds - Time;
+		if (Left > 0.0)
+		{
+			Notices.Add({ Sent.Text, float(FMath::Min(1.0, Left / NoticeFadeSeconds)) });
 		}
 	}
 }

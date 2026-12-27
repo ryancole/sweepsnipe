@@ -78,6 +78,9 @@ protected:
 	/** And has. */
 	virtual void OnPlayerJoined(AController& Player) {}
 
+	/** Shows everyone a line of text. Joining and leaving are announced already. */
+	void Announce(const FText& Message);
+
 	/** The most players the mode takes, given how many of them are human. */
 	virtual int32 GetMaxPlayers(int32 Humans) const;
 

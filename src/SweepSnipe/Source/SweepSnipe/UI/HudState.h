@@ -65,6 +65,14 @@ struct SWEEPSNIPE_API FHudState
 	FText Detail;
 	FText SecondDetail;
 	FLinearColor MessageColor = FLinearColor::White;
+	/** From the server, such as who joined: oldest first, each until it has faded out. */
+	struct FNotice
+	{
+		FText Text;
+		float Opacity = 1.f;
+	};
+	TArray<FNotice> Notices;
+
 	bool bDead = false;
 	/** When they died, while bDead. */
 	double DeathTime = 0.0;
@@ -93,6 +101,7 @@ struct SWEEPSNIPE_API FHudState
 private:
 	void UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character);
 	void UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character);
+	void UpdateNotices(const APlayerController& PC);
 	void UpdateDuel(const APlayerController& PC);
 	void UpdateScoreLines(const APlayerController& PC);
 

@@ -8,6 +8,14 @@
 #include "Game/DuelPhase.h"
 #include "SweepSnipeGameState.generated.h"
 
+/** Something the server told everyone, such as who joined. */
+struct FServerMessage
+{
+	FText Text;
+	/** World time here when it arrived. */
+	double Time = 0.0;
+};
+
 /** Match state everyone sees. Without scoring it stays in play; the duel game mode drives it through a match. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipeGameState : public AGameStateBase
@@ -34,7 +42,17 @@ public:
 	/** Server: publish the duel's state. */
 	void SetDuelState(const SweepSnipe::FDuelStatus& Status);
 
+	/** Server: a line of text for everyone's HUD. Made with LOCTEXT and FText::Format, it's shown in each player's own language. */
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_ServerMessage(const FText& Text);
+
+	/** The last few, oldest first. Players don't get any from before they're in, so not that they joined themselves. */
+	static constexpr int32 MaxServerMessages = 5;
+	const TArray<FServerMessage>& GetServerMessages() const { return ServerMessages; }
+
 private:
+	TArray<FServerMessage> ServerMessages;
+
 	UPROPERTY(Replicated)
 	bool bIsDuel = false;
 

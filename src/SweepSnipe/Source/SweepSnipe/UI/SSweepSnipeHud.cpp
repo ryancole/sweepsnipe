@@ -1,10 +1,13 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/SSweepSnipeHud.h"
+#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
+#include "Styling/StyleDefaults.h"
 #include "UI/HudStyle.h"
 #include "UI/HudWidgets.h"
 #include "UI/MenuStyle.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/SBoxPanel.h"
@@ -23,6 +26,16 @@ namespace
 	TOptional<FSlateRenderTransform> Leaning(float Slope)
 	{
 		return FSlateRenderTransform(FShear2f(0.f, Slope));
+	}
+
+	TSharedRef<STextBlock> Line(int32 Size, TAttribute<FText> Text, TAttribute<FSlateColor> Color)
+	{
+		return SNew(STextBlock)
+			.Text(MoveTemp(Text))
+			.Font(MenuStyle::Font(Size))
+			.ColorAndOpacity(MoveTemp(Color))
+			.ShadowOffset(FVector2D(1.0, 1.0))
+			.ShadowColorAndOpacity(HudStyle::Shadow);
 	}
 }
 
@@ -84,6 +97,11 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 						.ShadowColorAndOpacity(HudStyle::Shadow)
 					]
 				]
+				// Above the motion tracker, which is 170 high.
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(Edge, 0.f, 0.f, Edge + 170.f + 20.f)
+				[
+					MakeNotices()
+				]
 				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.f, 0.f, Edge, Edge)
 				[
 					SNew(SHudScoreboard).State(S).Visibility(InDuel).RenderTransform(Leaning(Lean)).RenderTransformPivot(FVector2D(0.5, 0.5))
@@ -104,15 +122,6 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 TSharedRef<SWidget> SSweepSnipeHud::MakeMessages() const
 {
 	const FHudState* S = &State;
-	auto Line = [](int32 Size, TAttribute<FText> Text, TAttribute<FSlateColor> Color)
-	{
-		return SNew(STextBlock)
-			.Text(MoveTemp(Text))
-			.Font(MenuStyle::Font(Size))
-			.ColorAndOpacity(MoveTemp(Color))
-			.ShadowOffset(FVector2D(1.0, 1.0))
-			.ShadowColorAndOpacity(HudStyle::Shadow);
-	};
 	return SNew(SConstraintCanvas)
 		.Visibility_Lambda([S]() { return S->bScoresShown ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
 		// Above the crosshair, or above the scope's window.
@@ -143,6 +152,27 @@ TSharedRef<SWidget> SSweepSnipeHud::MakeMessages() const
 		[
 			Line(28, TAttribute<FText>::CreateLambda([S]() { return S->bDead ? LOCTEXT("Dead", "DEAD") : FText::GetEmpty(); }), FSlateColor(HudStyle::Foe))
 		];
+}
+
+TSharedRef<SWidget> SSweepSnipeHud::MakeNotices() const
+{
+	const FHudState* S = &State;
+	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox);
+	for (int32 Index = 0; Index < ASweepSnipeGameState::MaxServerMessages; ++Index)
+	{
+		Lines->AddSlot().AutoHeight().Padding(0.f, 2.f)
+		[
+			SNew(SBorder)
+			.BorderImage(FStyleDefaults::GetNoBrush())
+			.Padding(0.f)
+			.Visibility_Lambda([S, Index]() { return S->Notices.IsValidIndex(Index) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			.ColorAndOpacity_Lambda([S, Index]() { return FLinearColor(1.f, 1.f, 1.f, S->Notices.IsValidIndex(Index) ? S->Notices[Index].Opacity : 0.f); })
+			[
+				Line(16, TAttribute<FText>::CreateLambda([S, Index]() { return S->Notices.IsValidIndex(Index) ? S->Notices[Index].Text : FText::GetEmpty(); }), FSlateColor(HudStyle::Text))
+			]
+		];
+	}
+	return Lines;
 }
 
 void SSweepSnipeHud::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)

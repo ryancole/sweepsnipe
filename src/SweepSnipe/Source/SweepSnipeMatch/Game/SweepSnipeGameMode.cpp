@@ -24,6 +24,8 @@
 #include "TimerManager.h"
 #include "UI/SweepSnipeHUD.h"
 
+#define LOCTEXT_NAMESPACE "SweepSnipeGame"
+
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeGame, Log, All);
 
 namespace
@@ -41,6 +43,16 @@ namespace
 	{
 		const ASweepSnipePlayerState* State = Controller.GetPlayerState<ASweepSnipePlayerState>();
 		return { Controller.GetUniqueID(), State ? State->GetTeam() : INDEX_NONE };
+	}
+
+	FText JoinedMessage(const AController& Player)
+	{
+		return FText::Format(LOCTEXT("Joined", "{0} has joined the match"), FText::FromString(Player.PlayerState->GetPlayerName()));
+	}
+
+	FText LeftMessage(const AController& Player)
+	{
+		return FText::Format(LOCTEXT("Left", "{0} has left the match"), FText::FromString(Player.PlayerState->GetPlayerName()));
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs BotsCommand(
@@ -109,6 +121,18 @@ void ASweepSnipeGameMode::PostLogin(APlayerController* NewPlayer)
 	if (NewPlayer)
 	{
 		OnPlayerJoined(*NewPlayer);
+		if (NewPlayer->PlayerState)
+		{
+			Announce(JoinedMessage(*NewPlayer));
+		}
+	}
+}
+
+void ASweepSnipeGameMode::Announce(const FText& Message)
+{
+	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
+	{
+		State->Multicast_ServerMessage(Message);
 	}
 }
 
@@ -224,6 +248,10 @@ void ASweepSnipeGameMode::Logout(AController* Exiting)
 	{
 		SpawnHistory.Forget(Exiting->GetUniqueID());
 		Entered.Remove(Exiting);
+		if (Exiting->PlayerState)
+		{
+			Announce(LeftMessage(*Exiting));
+		}
 	}
 	Super::Logout(Exiting);
 }
@@ -403,6 +431,7 @@ void ASweepSnipeGameMode::AddBot()
 	OnPlayerJoining(*Bot);
 	RestartPlayer(Bot);
 	OnPlayerJoined(*Bot);
+	Announce(JoinedMessage(*Bot));
 }
 
 void ASweepSnipeGameMode::RemoveBot(ASweepSnipeBotController& Bot)
@@ -493,3 +522,5 @@ bool ASweepSnipeGameMode::FindBotSpawn(FTransform& OutTransform) const
 	}
 	return false;
 }
+
+#undef LOCTEXT_NAMESPACE

@@ -255,6 +255,49 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeServerMessageTest, "SweepSnipe.Game.ServerMessages", TestFlags)
+bool FSweepSnipeServerMessageTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test(ASweepSnipeDuelGameMode::StaticClass());
+	ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+	ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+	ASweepSnipePlayerController* Players[2];
+	const TCHAR* Names[2] = { TEXT("Ann"), TEXT("{0} Bob") }; // A name isn't a format.
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		APlayerStart* Start = Test.World->SpawnActor<APlayerStart>(FVector(Index * 2000.0 - 1000.0, 0.0, 100.0), FRotator::ZeroRotator);
+		Start->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+		Players[Index] = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		Players[Index]->Player = NewObject<UPlayer>(Players[Index]);
+		GameMode->ChangeName(Players[Index], Names[Index], false);
+		GameMode->PostLogin(Players[Index]);
+	}
+	FHudState Hud;
+	auto Shown = [&Hud, &Players]()
+	{
+		Hud.Update(*Players[0]);
+		return FString::JoinBy(Hud.Notices, TEXT("|"), [](const FHudState::FNotice& Notice) { return Notice.Text.ToString(); });
+	};
+	TestEqual(TEXT("Joining"), Shown(), FString(TEXT("Ann has joined the match|{0} Bob has joined the match")));
+	Test.Run(3.f);
+	Players[1]->Destroy();
+	TestEqual(TEXT("Leaving, below the others"), Shown(), FString(TEXT("Ann has joined the match|{0} Bob has joined the match|{0} Bob has left the match")));
+	Test.Run(2.5f);
+	Shown();
+	TestTrue(TEXT("The old fade first"), Hud.Notices.Num() == 3 && Hud.Notices[0].Opacity < 1.f && Hud.Notices[2].Opacity == 1.f);
+	Test.Run(1.f);
+	TestEqual(TEXT("And go"), Shown(), FString(TEXT("{0} Bob has left the match")));
+	Test.Run(3.f);
+	TestEqual(TEXT("None left"), Shown(), FString());
+
+	for (int32 Index = 0; Index < 7; ++Index)
+	{
+		State->Multicast_ServerMessage(FText::AsNumber(Index));
+	}
+	TestEqual(TEXT("Only the latest"), Shown(), FString(TEXT("2|3|4|5|6")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeFullMatchTest, "SweepSnipe.Game.FullMatch", TestFlags)
 bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 {

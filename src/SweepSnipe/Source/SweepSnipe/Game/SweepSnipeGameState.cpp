@@ -7,6 +7,8 @@
 
 using namespace SweepSnipe;
 
+DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeMessages, Log, All);
+
 void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -66,6 +68,16 @@ void ASweepSnipeGameState::SetDuelState(const FDuelStatus& Status)
 	}
 	KillsToWin = Status.KillsToWin;
 	WinnerSlot = int8(Status.Winner);
+}
+
+void ASweepSnipeGameState::Multicast_ServerMessage_Implementation(const FText& Text)
+{
+	UE_LOG(LogSweepSnipeMessages, Log, TEXT("%s"), *Text.ToString());
+	if (ServerMessages.Num() >= MaxServerMessages)
+	{
+		ServerMessages.RemoveAt(0);
+	}
+	ServerMessages.Add({ Text, GetWorld()->GetTimeSeconds() });
 }
 
 void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
