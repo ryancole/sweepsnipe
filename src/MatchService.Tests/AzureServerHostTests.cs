@@ -163,7 +163,7 @@ public class AzureServerHostTests
 		azure.Groups["sweepsnipe-ci"] = new JsonObject { ["name"] = "sweepsnipe-ci", ["properties"] = new JsonObject { ["provisioningState"] = "Failed" } };
 		azure.Groups["other"] = new JsonObject
 		{
-			["name"] = "other", ["tags"] = new JsonObject { ["sweepsnipe-code"] = A, ["sweepsnipe-created"] = "2020-01-01" },
+			["name"] = "other", ["tags"] = new JsonObject { ["sweepsnipe-code"] = A, ["sweepsnipe-created"] = "1577836800" },
 		};
 		clock.Advance(1e6);
 		await host.DeleteEndedAsync(default);

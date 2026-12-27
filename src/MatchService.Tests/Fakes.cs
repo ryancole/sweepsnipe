@@ -24,6 +24,8 @@ class Handler(Func<HttpRequestMessage, string, HttpResponseMessage> answer) : Ht
 
 	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
 	{
+		// Without a length it's sent in chunks, which Azure refuses for some requests, saying something else is wrong.
+		Assert.False(request.Content is { Headers.ContentLength: null }, "The body has no length.");
 		var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancel);
 		lock (Requests)
 		{

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json.Nodes;
 using Azure.Core;
 
@@ -61,6 +62,7 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 	const string ApiVersion = "api-version=2025-09-01";
 	const string CodeTag = "sweepsnipe-code";
 	const string PlayerTag = "sweepsnipe-player";
+	/// <summary>In Unix seconds: Azure rewrites dates.</summary>
 	const string CreatedTag = "sweepsnipe-created";
 	const string ReadyTag = "sweepsnipe-ready";
 	const int GamePort = 7777;
@@ -303,8 +305,8 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		var tags = group["tags"];
 		return (string?)tags?[CodeTag] is { } code && JoinCode.IsValid(code)
 			&& string.Equals((string?)group["name"], NameOf(code), StringComparison.OrdinalIgnoreCase)
-			&& DateTimeOffset.TryParse((string?)tags[CreatedTag], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var created)
-			? new Server(code, (string?)tags[PlayerTag], created, (string?)tags[ReadyTag] == "true", group)
+			&& long.TryParse((string?)tags[CreatedTag], NumberStyles.None, CultureInfo.InvariantCulture, out var created)
+			? new Server(code, (string?)tags[PlayerTag], DateTimeOffset.FromUnixTimeSeconds(created), (string?)tags[ReadyTag] == "true", group)
 			: null;
 	}
 
@@ -314,7 +316,7 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 			new() { ["name"] = name, ["value"] = Convert.ToString(value, CultureInfo.InvariantCulture) };
 		static JsonArray Port() => [new JsonObject { ["port"] = GamePort, ["protocol"] = "UDP" }];
 
-		var tags = new JsonObject { [CodeTag] = code, [CreatedTag] = time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) };
+		var tags = new JsonObject { [CodeTag] = code, [CreatedTag] = time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) };
 		if (player is not null)
 		{
 			tags[PlayerTag] = player;
@@ -361,7 +363,8 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 	{
 		using var request = new HttpRequestMessage(method, url);
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", (await credential.GetTokenAsync(Scope, cancel)).Token);
-		request.Content = body is null ? null : JsonContent.Create(body);
+		// Not JsonContent, which goes out in chunks: Azure refuses those when changing tags.
+		request.Content = body is null ? null : new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 		return await http.SendAsync(request, cancel);
 	}
 

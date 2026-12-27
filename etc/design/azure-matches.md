@@ -1,6 +1,6 @@
 # Matches on Azure
 
-**The service's side is built and tested against stand-ins for Azure and Steam, not the real ones. The game's side and the Bicep aren't built, and nothing is deployed.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
+**The service's side is built. It has started servers on the real Azure, but its Steam check has only been tested against a stand-in. The game's side and the Bicep for the service aren't built.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
 
 ## What happens
 
@@ -10,7 +10,7 @@
 4. Everyone connects straight to the server's own public address on UDP 7777. The service carries no game traffic.
 5. The server ends itself after two minutes without players, as it does now. The service then deletes the container.
 
-The service answers at once because a server's image has to be pulled for each match, which may take longer than the 90 s the game waits today, or the 240 s Azure lets a request take. With the Docker host it still answers once the server is ready, so the game must take both answers.
+The service answers at once because a server's image has to be pulled for each match, which takes [about 40 s](#to-check-first) but could take longer than the 90 s the game waits today, or the 240 s Azure lets a request take. With the Docker host it still answers once the server is ready, so the game must take both answers.
 
 ## Azure resources
 
@@ -85,13 +85,13 @@ The budget only sends email; it doesn't stop anything.
 
 These could change the design, so they come before the rest:
 
-1. **How long a server takes to start on Azure.** It depends on the image's size, and Azure pulls it for every match. If it's over about a minute, keep one server warm, or run servers on a virtual machine that keeps the image.
+1. ~~How long a server takes to start on Azure.~~ **37 to 41 s** from asking to ready, in five starts in South Central US (December 2026): about 6 s until Azure begins, 13 to 17 s to pull the image (246 MB compressed), 9 to 10 s to start the container, and the rest for the server to load and the service to notice. Short enough to need no warm servers. A much bigger image would change that.
 2. **Whether Steam checks tickets for app 480 with an ordinary Web API key.** Valve's documentation doesn't say, and describes a publisher key, which needs an app of our own. If it doesn't work, use personal invite keys for hosting until then.
 3. **That an ended container stops billing** before it's deleted. Azure's documentation suggests so.
 
 ## Building it
 
-1. The two checks that need Azure and Steam, by hand.
+1. The checks above that are still open.
 2. ~~The service: status and polling, limits, `AzureServerHost`, Steam check, with tests.~~ Done.
 3. The game: ticket, polling, messages.
 4. Bicep and `deploy.ps1`.
