@@ -120,6 +120,68 @@ public class AzureServerHostTests
 		Assert.Equal([FakeAzure.Name(B)], azure.Groups.Keys);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task CancellingMakesRoomAtOnce(bool deletesSlowly)
+	{
+		azure.DeletesSlowly = deletesSlowly;
+		await Start(A, "1");
+		Assert.True(await host.CancelAsync(A, default));
+		Assert.Equal(deletesSlowly, azure.Groups.ContainsKey(FakeAzure.Name(A)));
+		await Start(B, "1");
+		Assert.Null(await Find(A));
+		Assert.Equal(MatchStatus.Starting, (await Find(B))!.Status);
+	}
+
+	[Theory]
+	[InlineData("EMPTY", true)]
+	[InlineData("EMPTY OCCUPIED EMPTY", true)]
+	[InlineData("EMPTY OCCUPIED", false)]
+	[InlineData("OCCUPIED", false)]
+	[InlineData("", false)] // It hasn't said, so it may not be.
+	public async Task AHostCanReplaceAMatchThatsEmpty(string said, bool replaces)
+	{
+		options.MaxServers = 1;
+		await Start(A, "1");
+		azure.BecomeReady(A);
+		await Find(A);
+		azure.Logs[FakeAzure.Name(A)] += string.Concat(said.Split(' ').Select(word => $"SWEEPSNIPE {word}\n"));
+		await Assert.ThrowsAsync<NoRoomException>(() => Start(C, "2")); // Not someone else's.
+		if (replaces)
+		{
+			await Start(B, "1");
+			Assert.Equal([FakeAzure.Name(B)], azure.Groups.Keys);
+		}
+		else
+		{
+			await Assert.ThrowsAsync<AlreadyHostingException>(() => Start(B, "1"));
+			Assert.Single(azure.Groups);
+		}
+	}
+
+	[Fact]
+	public async Task OnlyCancelsWhatsStarting()
+	{
+		await Start(A, "1");
+		azure.BecomeReady(A);
+		Assert.Equal(MatchStatus.Ready, (await Find(A))!.Status);
+		Assert.False(await host.CancelAsync(A, default));
+		Assert.False(await host.CancelAsync(B, default));
+		Assert.Single(azure.Groups);
+	}
+
+	[Fact]
+	public async Task GivingUpWhileAskingDeletesTheServer()
+	{
+		using var cancel = new CancellationTokenSource();
+		azure.Created = cancel.Cancel;
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(A, new MatchRequest("Drydock"), "1", cancel.Token));
+		Assert.Empty(azure.Groups);
+		azure.Created = null;
+		await Start(B, "1");
+	}
+
 	[Fact]
 	public async Task ARefusedCreateDoesntCount()
 	{

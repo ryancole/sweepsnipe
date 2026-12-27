@@ -9,6 +9,7 @@
 3. The game asks `GET /matches/<code>` every 2 s until it says `ready`, with the address, or `failed`.
 4. Everyone connects straight to the server's own public address on UDP 7777. The service carries no game traffic.
 5. The server ends itself after two minutes without players, as it does now. The service then deletes the container.
+6. **Cancelling** while the server starts deletes it at once (`DELETE /matches/<code>`), so the player can host again. That needs no ticket: only the host knows the code until the server is ready, and then it's refused. If the game hasn't been told the code yet, the service notices that it stopped listening.
 
 The service answers at once because a server's image has to be pulled for each match, which takes [about 40 s](#to-check-first) but could take longer than the 90 s the game waits today, or the 240 s Azure lets a request take. With the Docker host it still answers once the server is ready, so the game takes both answers.
 
@@ -59,6 +60,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 - **`AzureServerHost`** is a second `IServerHost`. Tags on the container hold the join code and the host's Steam ID, so Azure stays the only record of what's running.
 - **Ready** is still the line `SWEEPSNIPE READY`, read from the container's log. The service then tags the container as ready, because Azure drops old output.
 - **`ServerHost`** chooses `Docker` (the default) or `Azure`. The settings are in `AzureOptions`, `SteamOptions` and `LimitOptions`.
+- **Empty servers:** a server prints `SWEEPSNIPE EMPTY` once nobody has been in it for 3 s, and `SWEEPSNIPE OCCUPIED` when someone is again. The service reads that only when a player at their limit wants another match. The 3 s are for map changes, when everyone reconnects.
 - **Lookups are cached** for 2 s, so many players asking don't become many calls to Azure.
 - **A sweep every minute** deletes containers that have ended, never got ready in 5 minutes, or are past four hours. Azure can restart a container that crashed even when told never to, so a crash counts as ended.
 - **The service's rights** are Azure Container Instances Contributor on the resource group, and Managed Identity Operator on `sweepsnipe-server-id` only. It can't touch the rest of the subscription.
@@ -69,7 +71,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 - It sends a ticket whenever Steam is running, and none otherwise. The service says if it needed one, and *Host a duel* then says Steam is needed.
 - It has a message for each refusal: no valid ticket (401), not allowed to host (403), already hosting (409), too many matches (429), Steam isn't answering (502).
 - While a server starts, it puts up with a few lost answers in a row.
-- After a player leaves a match they hosted, its server runs for two more minutes, and they can't host another until it ends.
+- A player who leaves a match they hosted can host another at once if it's empty: the service deletes the old one. If someone else is still in it, they have to wait until it's empty.
 - Still to do: `MatchServiceUrl` in released builds becomes the container app's address.
 
 ## Cost

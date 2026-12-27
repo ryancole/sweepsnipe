@@ -26,8 +26,12 @@ public interface IServerHost
 {
 	/// <summary>Start a server. If the match returned is still starting, FindAsync tells when it's ready.</summary>
 	/// <param name="player">The Steam ID of who asked, or null if that isn't checked.</param>
+	/// <param name="cancel">If the player gives up meanwhile, the server goes too.</param>
 	Task<Match> StartAsync(string code, MatchRequest request, string? player, CancellationToken cancel);
 
 	/// <summary>Null if there's no such match, or it has ended.</summary>
 	Task<Match?> FindAsync(string code, CancellationToken cancel);
+
+	/// <summary>Delete a server that's still starting. False if there's no such server, or it takes players already.</summary>
+	Task<bool> CancelAsync(string code, CancellationToken cancel);
 }

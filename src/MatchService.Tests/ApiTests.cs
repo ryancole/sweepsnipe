@@ -22,6 +22,8 @@ public class ApiTests
 			return Error is null ? Task.FromResult(Answer) : Task.FromException<Match>(Error);
 		}
 
+		public Task<bool> CancelAsync(string code, CancellationToken cancel) => Task.FromResult(code == Answer.Code && Answer.Status == MatchStatus.Starting);
+
 		public Task<Match?> FindAsync(string code, CancellationToken cancel) => Task.FromResult(code == Answer.Code ? Answer : null);
 	}
 
@@ -88,6 +90,15 @@ public class ApiTests
 		Assert.Equal(HttpStatusCode.Accepted, await Post(client, "11"));
 		Assert.Equal("11", Assert.Single(host.Players));
 		Assert.Equal("""{"code":"AAAA-2222","status":"starting"}""", await client.GetStringAsync("/matches/AAAA-2222"));
+	}
+
+	[Fact]
+	public async Task CancelsAMatchThatsStarting()
+	{
+		var client = Create(true);
+		Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/matches/AAAA-2222")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync("/matches/BBBB-2222")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync("/matches/nonsense")).StatusCode);
 	}
 
 	[Theory]

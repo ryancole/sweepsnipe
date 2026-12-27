@@ -116,6 +116,9 @@ public sealed class DockerServerHost(DockerOptions options, ILogger<DockerServer
 		return null;
 	}
 
+	/// <summary>Nobody knows a match's code until its server is ready.</summary>
+	public Task<bool> CancelAsync(string code, CancellationToken cancel) => Task.FromResult(false);
+
 	/// <summary>Containers with a label, those still being started included.</summary>
 	async Task<JsonArray> ListAsync(string label, CancellationToken cancel)
 	{

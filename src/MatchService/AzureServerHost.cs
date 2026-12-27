@@ -68,11 +68,14 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 	const int GamePort = 7777;
 	/// <summary>What a server prints once it takes players (ASweepSnipeGameMode::StartPlay).</summary>
 	const string ReadyLine = "SWEEPSNIPE READY";
+	/// <summary>What it prints once nobody has been in it for a few seconds, and when someone is again (ExitWhenEmpty).</summary>
+	const string EmptyLine = "SWEEPSNIPE EMPTY";
+	const string OccupiedLine = "SWEEPSNIPE OCCUPIED";
 
 	static readonly TokenRequestContext Scope = new(["https://management.azure.com/.default"]);
 	/// <summary>How long answers from Azure are used again, so that many players asking don't become many calls.</summary>
 	static readonly TimeSpan CacheTime = TimeSpan.FromSeconds(2);
-	/// <summary>How long Azure may take to list a server that was just created.</summary>
+	/// <summary>How long Azure may take to list a server that was just created, or stop listing one that was deleted.</summary>
 	static readonly TimeSpan ListDelay = TimeSpan.FromMinutes(1);
 	/// <summary>What the server gets to end itself before the sweep does it.</summary>
 	static readonly TimeSpan LifeGrace = TimeSpan.FromMinutes(2);
@@ -85,6 +88,8 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 	readonly SemaphoreSlim starting = new(1);
 	/// <summary>Servers started a moment ago, which Azure may not list yet.</summary>
 	readonly ConcurrentDictionary<string, (string? Player, DateTimeOffset At)> recent = new();
+	/// <summary>Servers deleted a moment ago, which Azure may still list.</summary>
+	readonly ConcurrentDictionary<string, DateTimeOffset> deleted = new();
 	/// <summary>Only for servers Azure lists, so there are never many.</summary>
 	readonly ConcurrentDictionary<string, Cached<Match?>> found = new();
 	Cached<List<Server>>? listed;
@@ -101,13 +106,20 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		{
 			if (Refusal(await ListAsync(cancel), player) is not null
 				// Servers that have ended count until they're deleted.
-				&& Refusal(await SweepAsync(cancel), player) is { } refusal)
+				&& Refusal(await SweepAsync(cancel), player) is not null
+				// So does one its host has left, until it ends itself.
+				&& Refusal(await DeleteEmptyAsync(player, cancel), player) is { } refusal)
 			{
 				throw refusal;
 			}
 			// Not cancelled halfway: it would leave a server nobody knows the code of.
 			await CreateAsync(code, request, player);
 			recent[code] = (player, time.GetUtcNow());
+			if (cancel.IsCancellationRequested)
+			{
+				await DeleteAsync(code, "the player gave up", CancellationToken.None);
+				cancel.ThrowIfCancellationRequested();
+			}
 		}
 		finally
 		{
@@ -115,6 +127,26 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		}
 		log.LogInformation("Match {Code} on {Map} is starting for {Player}", code, request.Map, player);
 		return new Match(code, MatchStatus.Starting);
+	}
+
+	public async Task<bool> CancelAsync(string code, CancellationToken cancel)
+	{
+		// Before any start that comes after it, so the player can have another server at once.
+		await starting.WaitAsync(cancel);
+		try
+		{
+			// Whether it's tagged as ready, not whether it is: until then nobody has been told its address.
+			if (await GetAsync(code, cancel) is not { Ready: false })
+			{
+				return false;
+			}
+			await DeleteAsync(code, "the player gave up", CancellationToken.None);
+			return true;
+		}
+		finally
+		{
+			starting.Release();
+		}
 	}
 
 	/// <summary>Why another server can't start next to these, if so.</summary>
@@ -201,6 +233,22 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		return left;
 	}
 
+	/// <summary>Deletes this player's servers that nobody is in, and returns all others.</summary>
+	async Task<List<Server>> DeleteEmptyAsync(string? player, CancellationToken cancel)
+	{
+		var left = await ListAsync(cancel);
+		foreach (var server in left.Where(server => player is not null && server.Player == player && server.Ready).ToList())
+		{
+			var output = await ReadOutputAsync(server.Code, cancel) ?? "";
+			if (output.LastIndexOf(EmptyLine, StringComparison.Ordinal) > output.LastIndexOf(OccupiedLine, StringComparison.Ordinal))
+			{
+				await DeleteAsync(server.Code, "its host is starting another, and it's empty", cancel);
+				left.Remove(server);
+			}
+		}
+		return left;
+	}
+
 	async Task<bool> DeleteIfEndedAsync(Server server, CancellationToken cancel)
 	{
 		string why;
@@ -221,16 +269,22 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		{
 			return false;
 		}
-		using var response = await SendAsync(HttpMethod.Delete, UrlOf(server.Code), null, cancel);
+		await DeleteAsync(server.Code, why, cancel);
+		return true;
+	}
+
+	async Task DeleteAsync(string code, string why, CancellationToken cancel)
+	{
+		using var response = await SendAsync(HttpMethod.Delete, UrlOf(code), null, cancel);
 		if (response.StatusCode != HttpStatusCode.NotFound)
 		{
 			await CheckAsync(response, "delete a server");
 		}
-		recent.TryRemove(server.Code, out _);
-		found.TryRemove(server.Code, out _);
+		deleted[code] = time.GetUtcNow();
+		recent.TryRemove(code, out _);
+		found.TryRemove(code, out _);
 		listed = null;
-		log.LogInformation("Deleted match {Code}: {Why}", server.Code, why);
-		return true;
+		log.LogInformation("Deleted match {Code}: {Why}", code, why);
 	}
 
 	bool IsStartOverdue(Server server) => time.GetUtcNow() - server.Created >= TimeSpan.FromSeconds(options.StartTimeoutSeconds);
@@ -249,14 +303,9 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 	/// <summary>Looks for the ready line in the server's output, and tags the server if it's there: Azure drops old output.</summary>
 	async Task<bool> CheckReadyAsync(Server server, CancellationToken cancel)
 	{
-		using (var response = await SendAsync(HttpMethod.Get, UrlOf(server.Code, "/containers/server/logs"), null, cancel))
+		if (await ReadOutputAsync(server.Code, cancel) is not { } output || !output.Contains(ReadyLine, StringComparison.Ordinal))
 		{
-			// There's no output to get until the container runs.
-			if (!response.IsSuccessStatusCode
-				|| (string?)(await ReadAsync(response, cancel))["content"] is not { } output || !output.Contains(ReadyLine, StringComparison.Ordinal))
-			{
-				return false;
-			}
+			return false;
 		}
 		try
 		{
@@ -273,6 +322,13 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		return true;
 	}
 
+	/// <summary>What a server has printed. Null if there's none to get, as before its container runs.</summary>
+	async Task<string?> ReadOutputAsync(string code, CancellationToken cancel)
+	{
+		using var response = await SendAsync(HttpMethod.Get, UrlOf(code, "/containers/server/logs"), null, cancel);
+		return response.IsSuccessStatusCode ? (string?)(await ReadAsync(response, cancel))["content"] : null;
+	}
+
 	/// <summary>The container groups that are matches.</summary>
 	async Task<List<Server>> ListAsync(CancellationToken cancel)
 	{
@@ -285,6 +341,14 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 			servers.AddRange(page["value"]!.AsArray().Select(group => Parse(group!.AsObject())).OfType<Server>());
 			url = (string?)page["nextLink"];
 		}
+		foreach (var (code, at) in deleted)
+		{
+			if (time.GetUtcNow() - at >= ListDelay)
+			{
+				deleted.TryRemove(code, out _);
+			}
+		}
+		servers.RemoveAll(server => deleted.ContainsKey(server.Code));
 		return servers;
 	}
 

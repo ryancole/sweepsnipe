@@ -30,6 +30,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeGame, Log, All);
 
 namespace
 {
+	/** How long a server is empty before it says so. */
+	constexpr float SayEmptySeconds = 3.f;
 	/** PlayerStarts with this tag are respawn points; the others are starting points. */
 	const FName RespawnTag(TEXT("Respawn"));
 
@@ -160,14 +162,19 @@ void ASweepSnipeGameMode::WelcomeHost(ASweepSnipePlayerState& Newcomer)
 	}
 }
 
+/** Straight to the output, as Shipping builds don't log. */
+static void TellMatchService(const char* What)
+{
+	printf("SWEEPSNIPE %s\n", What);
+	fflush(stdout);
+}
+
 void ASweepSnipeGameMode::StartPlay()
 {
 	Super::StartPlay();
 	if (IsRunningDedicatedServer())
 	{
-		// The match service waits for this line. Straight to the output, as Shipping builds don't log.
-		printf("SWEEPSNIPE READY\n");
-		fflush(stdout);
+		TellMatchService("READY"); // It waits for this.
 	}
 }
 
@@ -215,14 +222,21 @@ void ASweepSnipeGameMode::Tick(float DeltaSeconds)
 
 void ASweepSnipeGameMode::ExitWhenEmpty(float DeltaSeconds)
 {
-	if (EmptyExitSeconds <= 0.f || !IsRunningDedicatedServer())
+	if (!IsRunningDedicatedServer())
 	{
 		return;
 	}
 	// Counts connections too, so someone still loading the level keeps the server up.
 	const UNetDriver* Driver = GetWorld()->GetNetDriver();
 	EmptySeconds = GetNumPlayers() > 0 || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
-	if (EmptySeconds >= EmptyExitSeconds && !IsEngineExitRequested())
+	// While it's empty, the service may end it to start another for the same host. Not at once: everyone reconnects after a map change.
+	const bool bEmpty = EmptySeconds >= SayEmptySeconds;
+	if ((bEmpty || EmptySeconds == 0.f) && SaidEmpty != bEmpty)
+	{
+		SaidEmpty = bEmpty;
+		TellMatchService(bEmpty ? "EMPTY" : "OCCUPIED");
+	}
+	if (EmptyExitSeconds > 0.f && EmptySeconds >= EmptyExitSeconds && !IsEngineExitRequested())
 	{
 		UE_LOG(LogSweepSnipeGame, Log, TEXT("Empty for %.0f s: exiting"), EmptySeconds);
 		RequestEngineExit(TEXT("Match empty"));

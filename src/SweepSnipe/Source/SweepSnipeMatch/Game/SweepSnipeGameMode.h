@@ -121,6 +121,8 @@ private:
 	/** From -EmptyExitSeconds; 0 to stay up. */
 	float EmptyExitSeconds = 0.f;
 	float EmptySeconds = 0.f;
+	/** What the match service was last told. */
+	TOptional<bool> SaidEmpty;
 
 	int32 WantedBots = 0;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;

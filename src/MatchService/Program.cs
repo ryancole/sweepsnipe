@@ -4,6 +4,7 @@
 //     ->  201 {"code": "7K3M-Q2XP", "status": "ready", "address": "host:port"}
 //     or  202 {"code": "7K3M-Q2XP", "status": "starting"}: ask for the match until its status is "ready" or "failed"
 //   GET /matches/7K3M-Q2XP  ->  200, the same, or 404
+//   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
 //
 // "ServerHost" says where servers run: "Docker", this machine, for developers, or "Azure". On Azure the service faces the
 // internet, so starting a match needs "Authorization: Steam <ticket in hexadecimal>", and there are limits:
@@ -153,6 +154,10 @@ app.MapPost("/matches", async (MatchRequest request, HttpRequest http, IServerHo
 
 app.MapGet("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
 	JoinCode.IsValid(code) && await host.FindAsync(code, cancel) is { } match ? Results.Ok(match) : Results.NotFound())
+	.RequireRateLimiting(LookupLimit);
+
+app.MapDelete("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
+	JoinCode.IsValid(code) && await host.CancelAsync(code, cancel) ? Results.NoContent() : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
 
 app.Run();

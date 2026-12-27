@@ -24,11 +24,12 @@ namespace SweepSnipeMatchServiceTests
 		const TCHAR* Json;
 	};
 
-	/** Hosts a match with a stand-in for the match service, which gives these answers in turn. */
+	/** Hosts a match, or joins one, with a stand-in for the match service, which gives these answers in turn. */
 	struct FRun
 	{
 		TArray<FAnswer> Answers;
 		int32 Asked = 0;
+		int32 Deleted = 0;
 		TSharedPtr<IHttpRouter> Router;
 		TArray<FHttpRouteHandle> Routes;
 		FString OldUrl;
@@ -38,7 +39,7 @@ namespace SweepSnipeMatchServiceTests
 		FMatchInfo Match;
 		double Deadline = 0.0;
 
-		explicit FRun(TArray<FAnswer> InAnswers) : Answers(MoveTemp(InAnswers))
+		explicit FRun(TArray<FAnswer> InAnswers, bool bJoin = false) : Answers(MoveTemp(InAnswers))
 		{
 			Router = FHttpServerModule::Get().GetHttpRouter(Port, true);
 			auto Handler = FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
@@ -53,17 +54,32 @@ namespace SweepSnipeMatchServiceTests
 			{
 				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches")), EHttpServerRequestVerbs::VERB_POST, Handler));
 				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches/7K3M-Q2XP")), EHttpServerRequestVerbs::VERB_GET, Handler));
+				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches/7K3M-Q2XP")), EHttpServerRequestVerbs::VERB_DELETE,
+					FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
+				{
+					++Deleted;
+					OnComplete(FHttpServerResponse::Create(FString(), TEXT("application/json")));
+					return true;
+				})));
 				FHttpServerModule::Get().StartAllListeners();
 			}
 			OldUrl = USweepSnipeSettings::Get().MatchServiceUrl;
 			GetMutableDefault<USweepSnipeSettings>()->MatchServiceUrl = FString::Printf(TEXT("http://127.0.0.1:%u"), Port);
 			Deadline = FPlatformTime::Seconds() + TimeoutSeconds;
-			Service.Create(FSoftObjectPath(TEXT("/Game/Maps/Drydock.Drydock")), FBotOptions(), [this](const FText& InError, const FMatchInfo& InMatch)
+			auto OnDone = [this](const FText& InError, const FMatchInfo& InMatch)
 			{
 				bDone = true;
 				Error = InError;
 				Match = InMatch;
-			});
+			};
+			if (bJoin)
+			{
+				Service.Find(TEXT("7K3M-Q2XP"), OnDone);
+			}
+			else
+			{
+				Service.Create(FSoftObjectPath(TEXT("/Game/Maps/Drydock.Drydock")), FBotOptions(), OnDone);
+			}
 		}
 
 		~FRun()
@@ -115,25 +131,39 @@ SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceFailedTest, "ServerFails", TEXT(""), 
 SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceGoneTest, "ServerGoes", TEXT(""), 2, { 202, Starting }, { 404, TEXT("{}") })
 SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceRefusedTest, "Refused", TEXT(""), 1, { 401, TEXT("{}") })
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceCancelTest, "SweepSnipe.Game.MatchService.Cancel", TestFlags)
-bool FMatchServiceCancelTest::RunTest(const FString& Parameters)
+/** Cancels once the server is starting. Only whoever hosts may end the match with that. */
+static void CancelWhileStarting(FAutomationTestBase* Test, bool bJoin)
 {
-	const TSharedPtr<FRun> Run = MakeShared<FRun>(TArray<FAnswer>{ { 202, Starting }, { 200, Ready } });
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	const TSharedPtr<FRun> Run = MakeShared<FRun>(TArray<FAnswer>{ { 202, Starting } }, bJoin);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Run]()
 	{
-		if (Run->Asked == 0 && FPlatformTime::Seconds() < Run->Deadline)
+		if (Run->Asked < 2 && FPlatformTime::Seconds() < Run->Deadline)
 		{
 			return false;
 		}
 		Run->Service.Cancel();
-		TestFalse(TEXT("Isn't busy"), Run->Service.IsBusy());
+		Test->TestFalse(TEXT("Isn't busy"), Run->Service.IsBusy());
 		return true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this, Run]()
+	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([Test, Run, bJoin]()
 	{
-		TestFalse(TEXT("Never answers"), Run->bDone);
-		TestEqual(TEXT("Doesn't ask again"), Run->Asked, 1);
+		Test->TestFalse(TEXT("Never answers"), Run->bDone);
+		Test->TestEqual(TEXT("Doesn't ask again"), Run->Asked, 2);
+		Test->TestEqual(TEXT("Deletes the match"), Run->Deleted, bJoin ? 0 : 1);
 	}, 3.f));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceCancelHostTest, "SweepSnipe.Game.MatchService.CancelHosting", TestFlags)
+bool FMatchServiceCancelHostTest::RunTest(const FString& Parameters)
+{
+	CancelWhileStarting(this, false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceCancelJoinTest, "SweepSnipe.Game.MatchService.CancelJoining", TestFlags)
+bool FMatchServiceCancelJoinTest::RunTest(const FString& Parameters)
+{
+	CancelWhileStarting(this, true);
 	return true;
 }
 

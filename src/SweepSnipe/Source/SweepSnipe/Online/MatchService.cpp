@@ -50,7 +50,7 @@ namespace
 			: LOCTEXT("NeedsSteam", "Starting a match needs Steam. Sign in to Steam, then restart the game.");
 		case 403: return LOCTEXT("NotAllowed", "Your Steam account can't start matches yet. You can still join them.");
 		case 404: return LOCTEXT("NoSuchMatch", "There's no match with that code. It may have ended.");
-		case 409: return LOCTEXT("AlreadyHosting", "Your last match is still running. It ends about two minutes after everyone has left.");
+		case 409: return LOCTEXT("AlreadyHosting", "Your last match still has someone in it. You can start another once it's empty.");
 		case 429: return LOCTEXT("TooMany", "Too many tries. Wait a while, then try again.");
 		case 502: return LOCTEXT("SteamDown", "Steam isn't answering. Try again in a few minutes.");
 		case 503: return LOCTEXT("Full", "Every server is taken. Try again in a few minutes.");
@@ -67,6 +67,7 @@ FMatchService::~FMatchService()
 void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch InOnDone)
 {
 	Cancel();
+	bCreating = true;
 	OnDone = MoveTemp(InOnDone);
 	FString Body;
 	const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Body);
@@ -83,7 +84,7 @@ void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, 
 		Send(TEXT("POST"), TEXT("/matches"), Body);
 		return;
 	}
-	// Cancel, which the destructor calls too, removes this.
+	// Reset, which the destructor calls too, removes this.
 	WaitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this, Body, Deadline = FPlatformTime::Seconds() + TicketSeconds](float)
 	{
 		if (!Ticket->IsDone() && FPlatformTime::Seconds() < Deadline)
@@ -105,6 +106,23 @@ void FMatchService::Find(const FString& Code, FOnMatch InOnDone)
 
 void FMatchService::Cancel()
 {
+	// Otherwise its server would run for minutes, and count as the one match this player may have. If the service hasn't
+	// told us the code yet, it notices by itself that we stop listening.
+	if (bCreating && !StartingCode.IsEmpty())
+	{
+		const FString Url = BaseUrl() + TEXT("/matches/") + StartingCode;
+		UE_LOG(LogSweepSnipeMatchService, Log, TEXT("DELETE %s"), *Url);
+		const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Delete = FHttpModule::Get().CreateRequest();
+		Delete->SetVerb(TEXT("DELETE"));
+		Delete->SetURL(Url);
+		Delete->ProcessRequest(); // Whatever the answer.
+	}
+	Reset();
+}
+
+void FMatchService::Reset()
+{
+	bCreating = false;
 	OnDone.Reset();
 	FTSTicker::RemoveTicker(WaitHandle);
 	WaitHandle.Reset();
@@ -123,7 +141,7 @@ void FMatchService::Cancel()
 void FMatchService::Finish(const FText& Error, const FMatchInfo& Match)
 {
 	const FOnMatch Done = MoveTemp(OnDone); // Outlives the request, and lets it start another.
-	Cancel();
+	Reset();
 	Done(Error, Match);
 }
 
@@ -145,7 +163,7 @@ void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& 
 	{
 		Request->SetHeader(TEXT("Authorization"), TEXT("Steam ") + Ticket->GetHex());
 	}
-	// Cancel, which the destructor calls too, unbinds this.
+	// Reset, which the destructor calls too, unbinds this.
 	Request->OnProcessRequestComplete().BindLambda([this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
 		Request.Reset();
@@ -209,7 +227,7 @@ void FMatchService::AskAgain()
 		Finish(LOCTEXT("StartTimeout", "The match's server is taking too long to start. Try again."));
 		return;
 	}
-	// Cancel, which the destructor calls too, removes this.
+	// Reset, which the destructor calls too, removes this.
 	WaitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this](float)
 	{
 		WaitHandle.Reset();

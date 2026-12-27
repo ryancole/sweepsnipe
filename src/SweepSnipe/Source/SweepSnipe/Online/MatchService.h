@@ -54,7 +54,7 @@ public:
 	void Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch OnDone);
 	/** Find a match by its join code, in the usual form. Answers once its server takes players. */
 	void Find(const FString& Code, FOnMatch OnDone);
-	/** Forget the request under way, if any; its OnDone won't be called. */
+	/** Forget the request under way, if any; its OnDone won't be called. A match it was creating goes too. */
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
 
@@ -68,8 +68,11 @@ private:
 	void HandleAnswer(int32 Status, const FString& Content);
 	/** Ask again in a moment whether the server is ready. */
 	void AskAgain();
+	void Reset();
 	void Finish(const FText& Error, const FMatchInfo& Match = FMatchInfo());
 
+	/** Whether this is about a match of our own, not someone else's. */
+	bool bCreating = false;
 	/** Set while there's something to answer. */
 	FOnMatch OnDone;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request;

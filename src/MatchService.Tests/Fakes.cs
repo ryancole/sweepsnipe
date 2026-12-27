@@ -44,6 +44,10 @@ class FakeAzure
 	public Dictionary<string, string> Logs { get; } = [];
 	/// <summary>Names the list leaves out, as Azure may for new ones.</summary>
 	public HashSet<string> Unlisted { get; } = [];
+	/// <summary>Whether it still lists deleted servers, and shows them when asked, as Azure may for a while.</summary>
+	public bool DeletesSlowly { get; set; }
+	/// <summary>Called when a server is created.</summary>
+	public Action? Created { get; set; }
 	public bool RefusesTags { get; set; }
 	public bool RefusesCreate { get; set; }
 	public Handler Handler { get; }
@@ -100,6 +104,7 @@ class FakeAzure
 			group["properties"]!["provisioningState"] = "Creating";
 			group["properties"]!["ipAddress"]!["ip"] = "20.1.2.3";
 			Groups[name] = group;
+			Created?.Invoke();
 			return Handler.Json(group.ToJsonString(), HttpStatusCode.Created);
 		}
 		if (!Groups.TryGetValue(name, out var found))
@@ -114,7 +119,10 @@ class FakeAzure
 		}
 		if (request.Method == HttpMethod.Delete)
 		{
-			Groups.Remove(name);
+			if (!DeletesSlowly)
+			{
+				Groups.Remove(name);
+			}
 			return new HttpResponseMessage(HttpStatusCode.OK);
 		}
 		if (request.Method == HttpMethod.Patch)
