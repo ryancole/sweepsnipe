@@ -13,7 +13,7 @@ class SWEEPSNIPE_API USweepSnipeLocalPlayer : public ULocalPlayer
 	GENERATED_BODY()
 
 public:
-	/** Sent to the server when joining. Without Steam it's empty, and the server calls them "Player" and a number. */
+	/** Sent to the server when joining. "Player" without Steam. */
 	virtual FString GetNickname() const override;
 
 	/** Makes a name fit to send: it goes in a URL, whose options start with a question mark, and the server keeps 20 characters. */

@@ -11,7 +11,8 @@ namespace
 
 FString USweepSnipeLocalPlayer::GetNickname() const
 {
-	return CleanName(FSteamLobby::GetPlayerName());
+	const FString Name = CleanName(FSteamLobby::GetPlayerName());
+	return Name.IsEmpty() ? TEXT("Player") : Name; // Left empty, the server would show only a number.
 }
 
 FString USweepSnipeLocalPlayer::CleanName(const FString& Name)

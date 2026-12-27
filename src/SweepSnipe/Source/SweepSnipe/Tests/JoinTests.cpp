@@ -54,6 +54,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipePlayerNameTest, "SweepSnipe.Game.Pla
 bool FSweepSnipePlayerNameTest::RunTest(const FString& Parameters)
 {
 	TestTrue(TEXT("The engine uses our local player"), GEngine && GEngine->LocalPlayerClass && GEngine->LocalPlayerClass->IsChildOf<USweepSnipeLocalPlayer>());
+	TestEqual(TEXT("Without Steam, which tests run without"), GetDefault<USweepSnipeLocalPlayer>()->GetNickname(), FString(TEXT("Player")));
 	auto Clean = [](const TCHAR* Name) { return USweepSnipeLocalPlayer::CleanName(Name); };
 	TestEqual(TEXT("Leaves names alone"), Clean(TEXT("J\u00F6rg =[42]= \u732B")), FString(TEXT("J\u00F6rg =[42]= \u732B")));
 	TestEqual(TEXT("Can't add options to the URL"), Clean(TEXT(" a?Bots=9#b\n ")), FString(TEXT("aBots=9b")));
