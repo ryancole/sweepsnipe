@@ -1,6 +1,6 @@
 # Matches on Azure
 
-**The service and the game's side are built. The service has started servers on the real Azure, but no real Steam ticket has been sent or checked yet. The Bicep for the service isn't built.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
+**The service and the game's side are built. The service has started servers on the real Azure, and the game has got a real Steam ticket and sent it, but Steam has never checked one for the service. The Bicep for the service isn't built.** How the [match service](match-service.md) starts a server per match on Azure, and what lets it face the internet. Once it all is, fold this into match-service.md.
 
 ## What happens
 
