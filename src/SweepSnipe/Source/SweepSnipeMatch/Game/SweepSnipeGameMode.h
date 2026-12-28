@@ -65,6 +65,9 @@ public:
 	/** Moves the server and everyone on it to another map, with the same bots and host. */
 	void ChangeMap(const FPlayableMap& Map);
 
+	/** The match service says how good whoever has this account is. */
+	void SetRating(const FString& Account, int32 Rating);
+
 protected:
 	/** Listens for the new pawn's death. */
 	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
@@ -98,6 +101,9 @@ protected:
 private:
 	/** Ends the process once no human has been here for long enough, if the command line asks for that. */
 	void ExitWhenEmpty(float DeltaSeconds);
+
+	/** Asks the match service for everyone's rating, to show their rank. */
+	void AskRatings();
 
 	/** Makes the newcomer the host if there's none, or if they were before the map changed. */
 	void WelcomeHost(ASweepSnipePlayerState& Newcomer);

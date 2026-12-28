@@ -8,6 +8,7 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/HudStyle.h"
 #include "UI/MenuStyle.h"
+#include "UI/PlayerRank.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -151,6 +152,19 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 				{
 					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
 					return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : MenuStyle::Dim);
+				})
+			]
+		]
+		// Their rank. Its place stays free without one, so the rows line up.
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SBox).WidthOverride(32.f).HeightOverride(32.f)
+			[
+				SNew(SImage).Image_Lambda([this, Slot]()
+				{
+					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+					const TOptional<int32> Rating = Player ? Player->GetRating() : TOptional<int32>();
+					return Rating ? HudStyle::Brush(FPlayerRank::Of(*Rating).Icon) : FStyleDefaults::GetNoBrush();
 				})
 			]
 		];

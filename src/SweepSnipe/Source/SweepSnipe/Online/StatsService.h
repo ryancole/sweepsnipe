@@ -25,6 +25,8 @@ struct FPlayerStats
 	/** With the rifle. */
 	int64 ShotsFired = 0;
 	int64 ShotsHit = 0;
+	/** As in chess: beating better players raises it more. The service works it out. */
+	int64 Rating = 0;
 };
 
 /**

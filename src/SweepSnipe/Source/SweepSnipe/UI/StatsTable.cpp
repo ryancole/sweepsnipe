@@ -2,7 +2,10 @@
 
 #include "UI/StatsTable.h"
 #include "Online/StatsService.h"
+#include "UI/HudStyle.h"
 #include "UI/MenuStyle.h"
+#include "UI/PlayerRank.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -63,9 +66,31 @@ namespace SweepSnipe::StatsTable
 		};
 	}
 
+	FText NextRank(int64 Rating)
+	{
+		const FPlayerRank* Next = FPlayerRank::Of(Rating).GetNext();
+		return Next ? FText::Format(LOCTEXT("NextRank", "{0} at {1}"), Next->Name, Next->From) : FText::GetEmpty();
+	}
+
 	TSharedRef<SWidget> Make(const FPlayerStats& Stats)
 	{
-		const TSharedRef<SVerticalBox> Table = SNew(SVerticalBox);
+		const FPlayerRank& Rank = FPlayerRank::Of(Stats.Rating);
+		const TSharedRef<SVerticalBox> Table = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[ SNew(SImage).Image(HudStyle::Brush(Rank.Icon)) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(18.f, 0.f, 0.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(Rank.Name).Font(MenuStyle::Font(22)).ColorAndOpacity(FLinearColor::White) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
+					[
+						SNew(STextBlock).Text(FText::Format(LOCTEXT("Rating", "Rating {0}"), Stats.Rating)).Font(MenuStyle::Font(14)).ColorAndOpacity(MenuStyle::Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(NextRank(Stats.Rating)).Font(MenuStyle::Font(12, false)).ColorAndOpacity(LabelColor) ]
+				]
+			];
 		auto AddLines = [&Table](const TArray<FLine>& Lines)
 		{
 			for (const FLine& Line : Lines)

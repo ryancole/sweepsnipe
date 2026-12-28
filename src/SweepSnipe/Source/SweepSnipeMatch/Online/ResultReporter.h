@@ -10,6 +10,8 @@
 
 namespace SweepSnipe
 {
+	class FRatingReader;
+
 	/**
 	 * Sends results of matches to the match service, one at a time, and tries again while it or its database isn't
 	 * available: Azure's takes a minute to wake up. Signed with the key passes are checked with.
@@ -39,6 +41,9 @@ namespace SweepSnipe
 		/** Something is still to be sent. */
 		bool IsBusy() const { return !Queue.IsEmpty(); }
 
+		/** The service has stored a result. */
+		TFunction<void()> OnSent;
+
 		/** In hexadecimal, as the service checks it (PassSigner.IsSigned). */
 		static FString Sign(const FString& Json, const FString& Key);
 
@@ -61,7 +66,7 @@ namespace SweepSnipe
 	};
 }
 
-/** The dedicated server's reporter. It belongs to the game instance, as results mustn't be lost when the map changes. */
+/** The dedicated server's reporter, and what it reads players' ratings with. It belongs to the game instance, as results mustn't be lost when the map changes. */
 UCLASS()
 class SWEEPSNIPEMATCH_API UResultReporterSubsystem : public UGameInstanceSubsystem
 {
@@ -75,6 +80,15 @@ public:
 	void Add(const FString& Json);
 	bool IsBusy() const { return Reporter && Reporter->IsBusy(); }
 
+	/** OnRating has the answer, at once if it's known, if there ever is one. */
+	void AskRating(const FString& Account);
+
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRating, const FString& /* Account */, int32 /* Rating */);
+	FOnRating OnRating;
+	/** Matches have changed ratings: ask again. */
+	FSimpleMulticastDelegate OnRatingsChanged;
+
 private:
 	TUniquePtr<SweepSnipe::FResultReporter> Reporter;
+	TSharedPtr<SweepSnipe::FRatingReader> Ratings;
 };

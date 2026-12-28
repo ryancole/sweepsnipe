@@ -37,6 +37,8 @@ public class StoredPlayer
 	public short MeleeKills { get; set; }
 	public int ShotsFired { get; set; }
 	public int ShotsHit { get; set; }
+	/// <summary>What the match did to their rating: see Rating. Null if it wasn't rated, as none were at first.</summary>
+	public short? RatingChange { get; set; }
 }
 
 /// <summary>

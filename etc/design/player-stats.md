@@ -43,16 +43,48 @@ For each player, only while the match is in play:
 | Shots fired | Rifle shots the server accepted |
 | Shots hit | Rifle shots that hit at least one player. Hitting two is still one. The winning shot counts, though it hits just after the match is won |
 
-Accuracy, kills per death and win rate are calculated, never stored. Assists are left out: a duel can't have any.
+Accuracy, kills per death and win rate are calculated, never stored. Assists are left out: a duel can't have any. The [rating](#rating) is worked out by the service.
 
 Anything not counted now can't be worked out for old matches later. Anything that is can be shown whenever we like.
+
+## Rating
+
+Every recorded match changes both players' rating, by the Elo system chess uses (`Rating` in the service). Everyone starts at 1200.
+
+- **Beating someone better gives more** than beating someone worse. The chance to win expected of a player is `1 / (1 + 10^((opponent - own) / 400))`, so 400 points more means winning 10 times as often as losing.
+- **A match changes a rating by `K * (result - chance)`,** rounded, where the result is 1 for a win and 0 for a loss. Between equals that's half of K.
+- **K is 40 in a player's first 30 rated matches, then 20,** so new players soon get near where they belong. When only one of the two is new, one gains more than the other loses, as in chess.
+- **Only who won counts,** not the score. Leaving is a loss like any other.
+- **Each match stores its change** (`RatingChange`), and a rating is 1200 plus the sum of a player's changes. So ratings need no table, the service still only adds rows, and a result sent twice can't count twice.
+- **Changing the numbers above** affects only later matches. Matches from before there were ratings have no change and don't count toward the 30.
+- **Players see their own number** in *Your stats*, and [the rank](#ranks) of whoever is in the lobby with them. It isn't fit for a [public ranking](#what-counts) yet, and nothing uses it to match players.
+
+### Ranks
+
+A rank is the bracket a rating is in, with an icon. Each is a better shot than the last, seen through a scope.
+
+| Rank | From |
+|---|---|
+| Stray | Anything below 1000 |
+| Graze | 1000 |
+| Hit | 1150. Everyone starts in it |
+| Bullseye | 1300 |
+| Headshot | 1450 |
+| Sweep | 1600 |
+| Clean Sweep | 1800 |
+
+- **They're only a way of showing the rating,** so they're in the game alone (`UI/PlayerRank`). The brackets are guesses, to tune once there are enough players. Losing points can cost a rank.
+- **The icons are our own,** drawn by hand: `Rank1Stray.svg` and so on, in `Content/SweepSnipe/UI`. Never replace them with another game's.
+- **In the lobby** they're at the right of each player's row. Bots have none, nor does anyone without an account or until the service has answered.
+
+The match's server asks the service for each player's rating as they join, and again once a result is stored: `POST /matches/<code>/ratings` with `{"account": "7656..."}`, signed as [results](#reporting-a-result) are, gets `{"rating": 1264}`. The server puts it on the player state, which everyone in the match gets, so a modified game could show an opponent's exact number. While the database wakes, it asks again for 3 minutes. That means joining a lobby can wake the database, unless the service remembers the player.
 
 ## The database
 
 Two tables. There is no table of players, as we know nothing about them but their Steam ID, and none of totals: adding up one player's rows is quick with the index. If that ever gets slow, totals can be made from these.
 
 - **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
-- **`MatchPlayers`**, two rows per match: the account, who won, and [what's counted](#whats-counted).
+- **`MatchPlayers`**, two rows per match: the account, who won, [what's counted](#whats-counted), and the change to their [rating](#rating).
 
 The columns are in [`StatsDb`](../../src/MatchService/StatsDb.cs).
 
@@ -131,22 +163,22 @@ If losing results in an outage becomes a problem, the service can put them in a 
 `GET /stats`, with a Steam ticket as for hosting, answers with the player's own totals:
 
 ```json
-{"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ...}
+{"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ..., "rating": 1264}
 ```
 
-- **Only your own for now.** Showing others' is a decision about privacy, not only a feature.
+- **Only your own for now,** but for [ranks](#ranks). Showing others' is a decision about privacy, not only a feature.
 - **503 while the database wakes.** The game shows that it's loading and asks again.
 - **The service remembers a player's stats** until their next result (`CachedResultStore`). Otherwise anyone could keep the database awake, and use up its free time, just by asking. That's right only while one copy of the service runs, as it must anyway. Changes made by hand can take a day to show.
 - **Limited per IP address** too.
 
 ## What faces the internet
 
-There's no new server: stats are two more endpoints on the match service, which is public already.
+There's no new server: stats are three more endpoints on the match service, which is public already.
 
 | | Reachable | Who can use it |
 |---|---|---|
 | `GET /stats` | By anyone: games call it | Whoever has a valid Steam ticket, for their own stats |
-| `POST /matches/<code>/results` | By anyone | Only that match's server, which has the key. Players never get it |
+| `POST /matches/<code>/results` and `/ratings` | By anyone | Only that match's server, which has the key. Players never get it |
 | The database | Its address only | The service, and whoever administers it |
 
 - **Results stay public.** Servers need a public address for players, and as far as we know an Azure container instance can't have one and be on a private network too.
@@ -158,6 +190,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 - `Game/MatchRecord`: what's counted and how a match ended, as plain logic with unit tests, like `FDuelRules`.
 - `ASweepSnipeDuelGameMode` feeds it kills and shots, begins it when play does, and ends it when a result is final or someone leaves.
 - `Online/ResultReporter`: the queue, and the game instance subsystem that holds it. Only a dedicated server has one. A Shipping server prints what became of each result: `SWEEPSNIPE RESULT sent`, or `lost` or `refused` with the result itself.
+- `Online/RatingReader` asks for players' ratings, and `ASweepSnipeGameMode` puts them on their player states.
 
 **Shared** (`SweepSnipe`), which can't know about the above:
 - `FDeathBlow` says which weapon it was (`EWeaponKind`), on the server only.
@@ -165,10 +198,12 @@ There's no new server: stats are two more endpoints on the match service, which 
 
 **In the game**
 - `Online/StatsService` (`FStatsService`) asks for the stats, with a new Steam ticket each time. While the service answers 503 it asks again every 5 s, for up to 2 minutes.
+- `UI/PlayerRank` has the [ranks](#ranks). The stats page and the lobby show them.
 - `UI/StatsTable` is the page's table, with the rates. *Your stats* in the main menu (`SMainMenu`) shows it.
 
 **In the match service**
 - `StatsDb`: the tables, for Entity Framework Core. `ResultStore`: what the service does with them. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
+- `Rating` says what a match does to a [rating](#rating).
 - `MatchResult` reads results and refuses those that can't have happened.
 - `PassSigner` also checks results.
 - Both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE`, and `SWEEPSNIPE_SERVICE_URL` from the setting `ServiceUrl` of `Docker` or `Azure`. Without them or a key, a server reports nothing.
@@ -206,4 +241,4 @@ A Steam ID and a history of matches are personal data. We'll need a privacy poli
 
 ## Not included
 
-Rankings, matchmaking, achievements, other players' stats, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.
+Public rankings, matchmaking, achievements, other players' stats, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.

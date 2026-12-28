@@ -6,7 +6,7 @@
 
 struct FSlateBrush;
 
-/** The in-game HUD's colours and icons. The icons are the SVG files in Content/SweepSnipe/UI. */
+/** The in-game HUD's colours and icons, and those of players' ranks. The icons are the SVG files in Content/SweepSnipe/UI. */
 namespace SweepSnipe::HudStyle
 {
 	inline const FLinearColor Text(0.42f, 0.76f, 1.f, 1.f);
@@ -37,7 +37,7 @@ namespace SweepSnipe::HudStyle
 	void Initialize();
 	void Shutdown();
 
-	/** Rifle, Launcher, Grenade, Cartridge, Rocket, Speaker, Arrow or Disc, white to tint; or SelectedBox, a panel outlined in Main. */
+	/** Rifle, Launcher, Grenade, Cartridge, Rocket, Speaker, Arrow or Disc, white to tint; SelectedBox, a panel outlined in Main; or an FPlayerRank's Icon, in its own colours. */
 	const FSlateBrush* Brush(FName Name);
 
 	/** Swings between A and B, for warnings. */

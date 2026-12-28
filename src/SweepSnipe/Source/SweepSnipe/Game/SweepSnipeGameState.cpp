@@ -93,6 +93,7 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASweepSnipePlayerState, DuelSlot);
+	DOREPLIFETIME(ASweepSnipePlayerState, Rating);
 	DOREPLIFETIME(ASweepSnipePlayerState, bReady);
 	DOREPLIFETIME(ASweepSnipePlayerState, bHost);
 	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
@@ -103,6 +104,12 @@ void ASweepSnipePlayerState::SetReady(bool bNewReady)
 {
 	bReady = bNewReady;
 	ForceNetUpdate(); // Player states only replicate about once a second unless told to.
+}
+
+void ASweepSnipePlayerState::SetRating(int32 NewRating)
+{
+	Rating = NewRating;
+	ForceNetUpdate();
 }
 
 void ASweepSnipePlayerState::SetHost(bool bNewHost)

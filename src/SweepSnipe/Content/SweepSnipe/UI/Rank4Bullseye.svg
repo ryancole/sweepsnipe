@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Dead center. -->
+<circle cx="64" cy="64" r="44" fill="#0e2c4a"/>
+<circle cx="64" cy="64" r="44" fill="none" stroke="#3d9be8" stroke-width="9"/>
+<circle cx="64" cy="64" r="25" fill="none" stroke="#3d9be8" stroke-width="7"/>
+<path fill="none" stroke="#3d9be8" stroke-width="9" d="M64.0,20.0 L64.0,2.0"/><path fill="none" stroke="#3d9be8" stroke-width="9" d="M108.0,64.0 L126.0,64.0"/><path fill="none" stroke="#3d9be8" stroke-width="9" d="M64.0,108.0 L64.0,126.0"/><path fill="none" stroke="#3d9be8" stroke-width="9" d="M20.0,64.0 L2.0,64.0"/>
+<circle cx="64" cy="64" r="10" fill="#d6eeff"/>
+</svg>

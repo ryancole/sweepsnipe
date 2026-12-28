@@ -5,6 +5,7 @@
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Misc/SecureHash.h"
+#include "Online/RatingReader.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeResults, Log, All);
 
@@ -123,6 +124,10 @@ namespace SweepSnipe
 		{
 			Say(TEXT("sent"));
 			Queue.RemoveAt(0);
+			if (OnSent)
+			{
+				OnSent();
+			}
 		}
 		else if (Status >= 400 && Status < 500 && Status != 408 && Status != 429)
 		{
@@ -147,11 +152,20 @@ void UResultReporterSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Reporter = MakeUnique<SweepSnipe::FResultReporter>(SweepSnipe::FResultReporter::ParamsFromEnvironment());
+	Ratings = MakeShared<SweepSnipe::FRatingReader>(SweepSnipe::FResultReporter::ParamsFromEnvironment());
+	// Both belong to this, which outlives them.
+	Ratings->OnRating = [this](const FString& Account, int32 Rating) { OnRating.Broadcast(Account, Rating); };
+	Reporter->OnSent = [this]()
+	{
+		Ratings->Forget();
+		OnRatingsChanged.Broadcast();
+	};
 }
 
 void UResultReporterSubsystem::Deinitialize()
 {
 	Reporter.Reset();
+	Ratings.Reset();
 	Super::Deinitialize();
 }
 
@@ -160,5 +174,13 @@ void UResultReporterSubsystem::Add(const FString& Json)
 	if (Reporter)
 	{
 		Reporter->Add(Json);
+	}
+}
+
+void UResultReporterSubsystem::AskRating(const FString& Account)
+{
+	if (Ratings)
+	{
+		Ratings->Ask(Account);
 	}
 }

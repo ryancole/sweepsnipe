@@ -12,6 +12,7 @@
 #include "Online/MatchService.h"
 #include "Online/StatsService.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "UI/PlayerRank.h"
 #include "UI/StatsTable.h"
 
 namespace SweepSnipeMatchServiceTests
@@ -240,7 +241,7 @@ bool FMatchServiceCancelJoinTest::RunTest(const FString& Parameters)
 namespace SweepSnipeMatchServiceTests
 {
 	/** As the match service answers, with each stat different (StatsTests.cs has the same names). */
-	constexpr const TCHAR* StatsJson = TEXT("{\"matches\":8,\"wins\":6,\"seconds\":4980,\"kills\":36,\"deaths\":24,\"rifleKills\":20,\"headshotKills\":15,\"grenadeKills\":7,\"rocketKills\":5,\"meleeKills\":4,\"shotsFired\":1200,\"shotsHit\":300}");
+	constexpr const TCHAR* StatsJson = TEXT("{\"matches\":8,\"wins\":6,\"seconds\":4980,\"kills\":36,\"deaths\":24,\"rifleKills\":20,\"headshotKills\":15,\"grenadeKills\":7,\"rocketKills\":5,\"meleeKills\":4,\"shotsFired\":1200,\"shotsHit\":300,\"rating\":1234}");
 
 	/** Asks a stand-in for the match service, which gives these answers in turn, for stats. */
 	struct FStatsRun
@@ -333,6 +334,7 @@ bool FStatsTableTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	TestEqual(TEXT("Rating"), Stats.Rating, int64(1234));
 	auto Join = [](const TArray<SweepSnipe::StatsTable::FLine>& Lines)
 	{
 		return FString::JoinBy(Lines, TEXT("; "), [](const SweepSnipe::StatsTable::FLine& Line) { return Line.Label.ToString() + TEXT(" ") + Line.Value.ToString(); });
@@ -343,6 +345,26 @@ bool FStatsTableTest::RunTest(const FString& Parameters)
 		FString(TEXT("Rifle 20; Rifle, to the head 15; Sticky grenade 7; Rocket launcher 5; Melee 4")));
 	const TArray<SweepSnipe::StatsTable::FLine> Empty = SweepSnipe::StatsTable::Overall(FPlayerStats());
 	TestTrue(TEXT("No rates without anything to work them out from"), Empty[2].Value.ToString() == TEXT("-") && Empty[6].Value.ToString() == TEXT("-") && Empty[7].Value.ToString() == TEXT("-"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerRankTest, "SweepSnipe.Game.PlayerRank", TestFlags)
+bool FPlayerRankTest::RunTest(const FString& Parameters)
+{
+	const TPair<int64, const TCHAR*> Expected[] = {
+		{ -50, TEXT("Stray") }, { 999, TEXT("Stray") }, { 1000, TEXT("Graze") }, { 1149, TEXT("Graze") }, { 1200, TEXT("Hit") }, { 1300, TEXT("Bullseye") },
+		{ 1450, TEXT("Headshot") }, { 1799, TEXT("Sweep") }, { 1800, TEXT("Clean Sweep") }, { 5000, TEXT("Clean Sweep") },
+	};
+	for (const TPair<int64, const TCHAR*>& Pair : Expected)
+	{
+		TestEqual(FString::Printf(TEXT("Rank at %lld"), Pair.Key), FPlayerRank::Of(Pair.Key).Name.ToString(), FString(Pair.Value));
+	}
+	TestEqual(TEXT("Shows the next"), SweepSnipe::StatsTable::NextRank(1234).ToString(), FString(TEXT("Bullseye at 1,300")));
+	TestTrue(TEXT("There's none above the top"), SweepSnipe::StatsTable::NextRank(1800).IsEmpty());
+	for (const FPlayerRank& Rank : FPlayerRank::GetAll())
+	{
+		TestTrue(Rank.Icon.ToString() + TEXT(" has a file"), FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("SweepSnipe/UI") / Rank.Icon.ToString() + TEXT(".svg")));
+	}
 	return true;
 }
 

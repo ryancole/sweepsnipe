@@ -163,6 +163,11 @@ public:
 	const FString& GetAccountId() const { return AccountId; }
 	void SetAccountId(const FString& Id) { AccountId = Id; }
 
+	/** How good they are, to show their rank (FPlayerRank). Not set for bots, without an account, or until the match service has said. */
+	TOptional<int32> GetRating() const { return Rating == NoRating ? TOptional<int32>() : Rating; }
+	/** Server only. */
+	void SetRating(int32 NewRating);
+
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
 	int32 GetAssists() const { return Assists; }
@@ -185,6 +190,11 @@ private:
 
 	UPROPERTY(Replicated)
 	int8 DuelSlot = INDEX_NONE;
+
+	static constexpr int32 NoRating = MIN_int32;
+
+	UPROPERTY(Replicated)
+	int32 Rating = NoRating;
 
 	UPROPERTY(Replicated)
 	bool bReady = false;

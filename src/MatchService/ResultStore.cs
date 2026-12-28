@@ -10,10 +10,11 @@ public class StatsOptions
 }
 
 /// <summary>What a player did in all their matches. Rates are left to whoever shows them.</summary>
+/// <param name="Rating">See the class Rating.</param>
 public record PlayerStats(long Matches, long Wins, long Seconds, long Kills, long Deaths, long RifleKills, long HeadshotKills, long GrenadeKills,
-	long RocketKills, long MeleeKills, long ShotsFired, long ShotsHit)
+	long RocketKills, long MeleeKills, long ShotsFired, long ShotsHit, long Rating)
 {
-	public static readonly PlayerStats None = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+	public static readonly PlayerStats None = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, MatchService.Rating.Start);
 }
 
 /// <summary>The database can't be used now: it's waking up, say. Asking again later may work.</summary>
@@ -39,6 +40,20 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 
 	public Task AddAsync(MatchResult result, CancellationToken cancel) => UseAsync(async db =>
 	{
+		// Should two results of one player ever come at once, both start from the same rating. Neither change is lost, as they're added up.
+		var accounts = result.Players.Select(player => player.AccountId).ToArray();
+		var before = await db.MatchPlayers.Where(player => accounts.Contains(player.AccountId)).GroupBy(player => player.AccountId)
+			.Select(all => new { Account = all.Key, Points = all.Sum(player => (long)(player.RatingChange ?? 0)), Rated = all.Sum(player => player.RatingChange != null ? 1L : 0L) })
+			.ToListAsync(cancel);
+		(long Rating, long Rated) Before(PlayerResult player) =>
+			before.Find(all => all.Account == player.AccountId) is { } all ? (Rating.Start + all.Points, all.Rated) : (Rating.Start, 0);
+		short ChangeFor(PlayerResult player)
+		{
+			var (rating, rated) = Before(player);
+			var opponent = Before(result.Players.Single(other => other.Slot != player.Slot)).Rating;
+			return checked((short)Rating.Change(rating, opponent, rated, player.Won));
+		}
+
 		db.Matches.Add(new StoredMatch
 		{
 			Id = result.Id,
@@ -62,6 +77,7 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 				MeleeKills = checked((short)player.MeleeKills),
 				ShotsFired = player.ShotsFired,
 				ShotsHit = player.ShotsHit,
+				RatingChange = ChangeFor(player),
 			})],
 		});
 		try
@@ -88,7 +104,8 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			all.Sum(player => (long)player.RocketKills),
 			all.Sum(player => (long)player.MeleeKills),
 			all.Sum(player => (long)player.ShotsFired),
-			all.Sum(player => (long)player.ShotsHit))).SingleOrDefaultAsync(cancel) ?? PlayerStats.None, cancel);
+			all.Sum(player => (long)player.ShotsHit),
+			Rating.Start + all.Sum(player => (long)(player.RatingChange ?? 0)))).SingleOrDefaultAsync(cancel) ?? PlayerStats.None, cancel);
 
 	async Task<T> UseAsync<T>(Func<StatsDb, Task<T>> use, CancellationToken cancel)
 	{

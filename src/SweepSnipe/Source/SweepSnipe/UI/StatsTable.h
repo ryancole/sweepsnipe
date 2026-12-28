@@ -20,5 +20,9 @@ namespace SweepSnipe::StatsTable
 	SWEEPSNIPE_API TArray<FLine> Overall(const FPlayerStats& Stats);
 	SWEEPSNIPE_API TArray<FLine> KillsByWeapon(const FPlayerStats& Stats);
 
+	/** What it takes to get to the next rank. Empty at the top. */
+	SWEEPSNIPE_API FText NextRank(int64 Rating);
+
+	/** With the player's rank above it. */
 	TSharedRef<SWidget> Make(const FPlayerStats& Stats);
 }

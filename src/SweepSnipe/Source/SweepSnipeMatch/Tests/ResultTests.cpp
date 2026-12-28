@@ -10,6 +10,7 @@
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
 #include "Misc/AutomationTest.h"
+#include "Online/RatingReader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
@@ -314,6 +315,19 @@ bool FBotMatchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShownRatingTest, "SweepSnipe.Game.Results.ShownRating", TestFlags)
+bool FShownRatingTest::RunTest(const FString& Parameters)
+{
+	FDuel Duel;
+	TestFalse(TEXT("None at first"), Duel.StateOf(0)->GetRating().IsSet());
+	Duel.GameMode->SetRating(Duel.StateOf(1)->GetAccountId(), 1234);
+	TestTrue(TEXT("Only theirs"), Duel.StateOf(1)->GetRating() == 1234 && !Duel.StateOf(0)->GetRating().IsSet());
+	Duel.StateOf(0)->SetAccountId(FString());
+	Duel.GameMode->SetRating(FString(), 1500);
+	TestFalse(TEXT("None without an account"), Duel.StateOf(0)->GetRating().IsSet());
+	return true;
+}
+
 #if WITH_EDITOR
 
 namespace SweepSnipeResultTests
@@ -399,6 +413,97 @@ bool FResultReporterTest::RunTest(const FString& Parameters)
 	FResultReporter Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), Key });
 	Nowhere.Add(Json);
 	TestFalse(TEXT("Without a service there's nothing to do"), Nowhere.IsBusy());
+	return true;
+}
+
+namespace SweepSnipeResultTests
+{
+	/** Asks a stand-in for the match service, which gives these answers in turn, for ratings. */
+	struct FAsking
+	{
+		TArray<TPair<int32, FString>> Answers;
+		TArray<FString> Bodies;
+		TArray<int32> Ratings;
+		bool bSigned = true;
+		TSharedPtr<IHttpRouter> Router;
+		FHttpRouteHandle Route;
+		TUniquePtr<FRatingReader> Reader;
+		double Deadline = FPlatformTime::Seconds() + 20.0;
+
+		FAsking(TArray<TPair<int32, FString>> InAnswers, double GiveUpSeconds) : Answers(MoveTemp(InAnswers))
+		{
+			Router = FHttpServerModule::Get().GetHttpRouter(18094, true);
+			Route = Router->BindRoute(FHttpPath(TEXT("/matches/AAAA-2222/ratings")), EHttpServerRequestVerbs::VERB_POST,
+				FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)
+			{
+				const FUTF8ToTCHAR Body(reinterpret_cast<const ANSICHAR*>(Request.Body.GetData()), Request.Body.Num());
+				Bodies.Add(FString::ConstructFromPtrSize(Body.Get(), Body.Length()));
+				bSigned &= Request.Headers.Array().ContainsByPredicate([this](const TPair<FString, TArray<FString>>& Header)
+				{
+					return Header.Key.Equals(TEXT("X-SweepSnipe-Signature"), ESearchCase::IgnoreCase) && Header.Value.Contains(FResultReporter::Sign(Bodies.Last(), Key));
+				});
+				const TPair<int32, FString>& Answer = Answers[FMath::Min(Bodies.Num(), Answers.Num()) - 1];
+				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(Answer.Value, TEXT("application/json"));
+				Response->Code = EHttpServerResponseCodes(Answer.Key);
+				OnComplete(MoveTemp(Response));
+				return true;
+			}));
+			FHttpServerModule::Get().StartAllListeners();
+			Reader = MakeUnique<FRatingReader>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, GiveUpSeconds });
+			Reader->OnRating = [this](const FString&, int32 Rating) { Ratings.Add(Rating); };
+			Reader->Ask(TEXT("76561198000000001"));
+			Reader->Ask(TEXT("76561198000000001")); // Once is enough.
+		}
+
+		~FAsking()
+		{
+			Reader.Reset();
+			Router->UnbindRoute(Route);
+		}
+	};
+
+	void ExpectRating(FAutomationTestBase* Test, TArray<TPair<int32, FString>> Answers, double GiveUpSeconds, TOptional<int32> Rating, int32 AtLeast, int32 AtMost)
+	{
+		const TSharedPtr<TUniquePtr<FAsking>> Holder = MakeShared<TUniquePtr<FAsking>>();
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Holder, Answers, GiveUpSeconds, Rating, AtLeast, AtMost]()
+		{
+			if (!*Holder)
+			{
+				*Holder = MakeUnique<FAsking>(Answers, GiveUpSeconds);
+			}
+			FAsking& Asking = **Holder;
+			if (Asking.Reader->IsBusy() && FPlatformTime::Seconds() < Asking.Deadline)
+			{
+				return false;
+			}
+			Test->TestFalse(TEXT("Done"), Asking.Reader->IsBusy());
+			Test->TestTrue(FString::Printf(TEXT("Requests: %d"), Asking.Bodies.Num()), Asking.Bodies.Num() >= AtLeast && Asking.Bodies.Num() <= AtMost);
+			Test->TestTrue(TEXT("Asks for the account, signed"), !Asking.Bodies.IsEmpty() && Asking.Bodies[0] == TEXT("{\"account\":\"76561198000000001\"}") && Asking.bSigned);
+			Test->TestTrue(TEXT("The answer"), Rating ? Asking.Ratings == TArray<int32>{ *Rating } : Asking.Ratings.IsEmpty());
+			if (Rating)
+			{
+				Asking.Reader->Ask(TEXT("76561198000000001"));
+				Test->TestTrue(TEXT("Remembers it"), Asking.Ratings.Num() == 2 && !Asking.Reader->IsBusy());
+				Asking.Reader->Forget();
+				Asking.Reader->Ask(TEXT("76561198000000001"));
+				Test->TestTrue(TEXT("Until told to forget"), Asking.Ratings.Num() == 2 && Asking.Reader->IsBusy());
+			}
+			Holder->Reset();
+			return true;
+		}));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRatingReaderTest, "SweepSnipe.Game.Results.Ratings", TestFlags)
+bool FRatingReaderTest::RunTest(const FString& Parameters)
+{
+	const TPair<int32, FString> Good(200, TEXT("{\"rating\":1234}"));
+	const TPair<int32, FString> Waking(503, TEXT("{}"));
+	ExpectRating(this, { Good }, 10.0, 1234, 1, 1);
+	ExpectRating(this, { Waking, Waking, Good }, 10.0, 1234, 3, 3); // Tries again.
+	ExpectRating(this, { { 404, TEXT("") } }, 10.0, {}, 1, 1); // Doesn't: there's no database.
+	ExpectRating(this, { { 200, TEXT("{}") } }, 10.0, {}, 1, 1);
+	ExpectRating(this, { Waking }, 1.0, {}, 2, 8); // Not forever.
 	return true;
 }
 

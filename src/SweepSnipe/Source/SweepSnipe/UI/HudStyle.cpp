@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/HudStyle.h"
+#include "UI/PlayerRank.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Misc/Paths.h"
 #include "Styling/SlateStyle.h"
@@ -35,6 +36,10 @@ void HudStyle::Initialize()
 	Style->Set("Rocket", new IMAGE_BRUSH_SVG("Rocket", FVector2f(18.f, 36.f)));
 	Style->Set("Speaker", new IMAGE_BRUSH_SVG("Speaker", FVector2f(20.f, 20.f)));
 	Style->Set("Arrow", new IMAGE_BRUSH_SVG("Arrow", FVector2f(16.f, 16.f)));
+	for (const FPlayerRank& Rank : FPlayerRank::GetAll())
+	{
+		Style->Set(Rank.Icon, new IMAGE_BRUSH_SVG(Rank.Icon.ToString(), FVector2f(96.f, 96.f)));
+	}
 #undef RootToContentDir
 
 	// Without a radius, a rounded box is round at the ends.

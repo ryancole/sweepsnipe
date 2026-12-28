@@ -131,6 +131,36 @@ void ASweepSnipeGameMode::InitGameState()
 		State->OnMapRequested.BindUObject(this, &ASweepSnipeGameMode::ChangeMap);
 		State->OnBotsRequested.BindUObject(this, &ASweepSnipeGameMode::SetBots);
 	}
+	if (UResultReporterSubsystem* Service = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>())
+	{
+		Service->OnRating.AddUObject(this, &ASweepSnipeGameMode::SetRating);
+		Service->OnRatingsChanged.AddUObject(this, &ASweepSnipeGameMode::AskRatings);
+	}
+}
+
+void ASweepSnipeGameMode::AskRatings()
+{
+	UResultReporterSubsystem* Service = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>();
+	for (const AController* Player : GetPlayers())
+	{
+		const ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+		if (Service && State && !State->GetAccountId().IsEmpty())
+		{
+			Service->AskRating(State->GetAccountId());
+		}
+	}
+}
+
+void ASweepSnipeGameMode::SetRating(const FString& Account, int32 Rating)
+{
+	for (const AController* Player : GetPlayers())
+	{
+		ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+		if (State && !Account.IsEmpty() && State->GetAccountId() == Account)
+		{
+			State->SetRating(Rating);
+		}
+	}
 }
 
 void ASweepSnipeGameMode::ChangeMap(const FPlayableMap& Map)
@@ -230,6 +260,7 @@ void ASweepSnipeGameMode::PostLogin(APlayerController* NewPlayer)
 		{
 			Announce(JoinedMessage(*NewPlayer));
 		}
+		AskRatings(); // Those already known aren't asked for again.
 	}
 }
 

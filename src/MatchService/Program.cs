@@ -8,6 +8,8 @@
 //     as below. 404 if there's no such match. 204 without a Steam key, as on a developer's machine: servers let anyone in.
 //   POST /matches/7K3M-Q2XP/results {...}  ->  204. From the match's server, signed with its key: see MatchResult.
 //     400 it makes no sense, 401 wrong signature, 503 the database is waking up or down: send it again
+//   POST /matches/7K3M-Q2XP/ratings {"account": "..."}  ->  200 {"rating": 1234}, a player's, to show their rank. From the
+//     match's server, as above. 404 if there's no database
 //   GET /stats  ->  200 {"matches": 41, "wins": 23, ...}, the player's own. Needs a ticket, as below.
 //     404 if there's no database, 503 as above
 //   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
@@ -217,6 +219,32 @@ app.MapPost("/matches/{code}/results", async (string code, HttpRequest http, ISe
 		await store.AddAsync(result, cancel);
 		log.LogInformation("Stored match {Id} of {Code}", result.Id, code);
 		return Results.NoContent();
+	}
+	catch (StoreUnavailableException error)
+	{
+		return Unavailable(error, log);
+	}
+}).RequireRateLimiting(ResultLimit);
+
+app.MapPost("/matches/{code}/ratings", async (string code, HttpRequest http, IServiceProvider services, ILogger<Program> log, CancellationToken cancel) =>
+{
+	if (!JoinCode.IsValid(code) || services.GetService<IResultStore>() is not { } store)
+	{
+		return Results.NotFound();
+	}
+	using var body = new MemoryStream();
+	await http.Body.CopyToAsync(body, cancel);
+	if (!passes.IsSigned(code, body.ToArray(), http.Headers[SignatureHeader]))
+	{
+		return Results.Problem("Not signed by this match's server.", statusCode: 401);
+	}
+	if (RatingRequest.Parse(body.ToArray()) is not { } account)
+	{
+		return Results.Problem("Not a player's Steam ID.", statusCode: 400);
+	}
+	try
+	{
+		return Results.Ok(new { rating = (await store.GetStatsAsync(account, cancel)).Rating });
 	}
 	catch (StoreUnavailableException error)
 	{

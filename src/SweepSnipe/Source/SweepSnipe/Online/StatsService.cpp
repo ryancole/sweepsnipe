@@ -153,7 +153,7 @@ bool FStatsService::Parse(const FString& Json, FPlayerStats& OutStats)
 		{ TEXT("matches"), &OutStats.Matches }, { TEXT("wins"), &OutStats.Wins }, { TEXT("seconds"), &OutStats.Seconds }, { TEXT("kills"), &OutStats.Kills },
 		{ TEXT("deaths"), &OutStats.Deaths }, { TEXT("rifleKills"), &OutStats.RifleKills }, { TEXT("headshotKills"), &OutStats.HeadshotKills },
 		{ TEXT("grenadeKills"), &OutStats.GrenadeKills }, { TEXT("rocketKills"), &OutStats.RocketKills }, { TEXT("meleeKills"), &OutStats.MeleeKills },
-		{ TEXT("shotsFired"), &OutStats.ShotsFired }, { TEXT("shotsHit"), &OutStats.ShotsHit },
+		{ TEXT("shotsFired"), &OutStats.ShotsFired }, { TEXT("shotsHit"), &OutStats.ShotsHit }, { TEXT("rating"), &OutStats.Rating },
 	};
 	for (const TPair<const TCHAR*, int64*>& Field : Fields)
 	{

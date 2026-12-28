@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- It clips the ring. -->
+<circle cx="64" cy="64" r="42" fill="none" stroke="#a8683a" stroke-width="9"/>
+<path fill="#f0b27c" d="M14,60 L92,6 L104,8 L100,20Z"/>
+</svg>

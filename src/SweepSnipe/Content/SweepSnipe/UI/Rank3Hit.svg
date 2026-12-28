@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Inside, but off center. -->
+<circle cx="64" cy="64" r="42" fill="#14351f"/>
+<circle cx="64" cy="64" r="42" fill="none" stroke="#4fae68" stroke-width="9"/>
+<path fill="none" stroke="#4fae68" stroke-width="9" d="M64.0,22.0 L64.0,4.0"/><path fill="none" stroke="#4fae68" stroke-width="9" d="M106.0,64.0 L124.0,64.0"/><path fill="none" stroke="#4fae68" stroke-width="9" d="M64.0,106.0 L64.0,124.0"/><path fill="none" stroke="#4fae68" stroke-width="9" d="M22.0,64.0 L4.0,64.0"/>
+<circle cx="76" cy="54" r="11" fill="#c8f5d2"/>
+</svg>

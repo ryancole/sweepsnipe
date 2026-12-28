@@ -37,8 +37,8 @@ static class Sample
 	public static MatchResult Parsed(Guid? id = null, string winner = Ann, string loser = Bob) =>
 		MatchResult.Parse(Encoding.UTF8.GetBytes(Result(id, winner, loser).ToJsonString()), out _)!;
 
-	public static readonly PlayerStats AnnsWin = new(1, 1, 312, 5, 3, 4, 3, 0, 0, 1, 21, 9);
-	public static readonly PlayerStats BobsLoss = new(1, 0, 312, 3, 5, 1, 0, 1, 1, 0, 30, 6);
+	public static readonly PlayerStats AnnsWin = new(1, 1, 312, 5, 3, 4, 3, 0, 0, 1, 21, 9, 1220);
+	public static readonly PlayerStats BobsLoss = new(1, 0, 312, 3, 5, 1, 0, 1, 1, 0, 30, 6, 1180);
 }
 
 class FakeStore : IResultStore
@@ -164,6 +164,22 @@ public class MatchResultTests
 	}
 }
 
+public class RatingTests
+{
+	[Theory]
+	[InlineData(1200, 1200, 0, 20)]
+	[InlineData(1200, 1200, 29, 20)]
+	[InlineData(1200, 1200, 30, 10)]
+	[InlineData(1200, 1600, 30, 18)]
+	[InlineData(1600, 1200, 30, 2)]
+	[InlineData(3000, 1200, 30, 0)]
+	public void AWinIsWorthMoreAgainstSomeoneBetter(long rating, long opponent, long ratedMatches, int change)
+	{
+		Assert.Equal(change, Rating.Change(rating, opponent, ratedMatches, true));
+		Assert.Equal(-change, Rating.Change(opponent, rating, ratedMatches, false)); // The other's loss.
+	}
+}
+
 public class CachedResultStoreTests
 {
 	const long Ann = 76561198000000001, Bob = 76561198000000002, Cat = 76561198000000003;
@@ -235,15 +251,17 @@ public class StatsApiTests
 		});
 	}).CreateClient();
 
-	static async Task<HttpStatusCode> Send(HttpClient client, string body, string code = Code, string? signedFor = Code)
+	static async Task<HttpStatusCode> Send(HttpClient client, string body, string code = Code, string? signedFor = Code) => (await Post(client, "results", body, code, signedFor)).StatusCode;
+
+	static async Task<HttpResponseMessage> Post(HttpClient client, string what, string body, string code = Code, string? signedFor = Code)
 	{
-		var request = new HttpRequestMessage(HttpMethod.Post, $"/matches/{code}/results") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+		var request = new HttpRequestMessage(HttpMethod.Post, $"/matches/{code}/{what}") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 		if (signedFor is not null)
 		{
 			var key = Encoding.ASCII.GetBytes(new PassSigner("k").KeyFor(signedFor));
 			request.Headers.Add("X-SweepSnipe-Signature", Convert.ToHexString(HMACSHA1.HashData(key, Encoding.UTF8.GetBytes(body))));
 		}
-		return (await client.SendAsync(request)).StatusCode;
+		return await client.SendAsync(request);
 	}
 
 	static async Task<(HttpStatusCode, string)> Ask(HttpClient client, string? ticket)
@@ -293,10 +311,28 @@ public class StatsApiTests
 	[Fact]
 	public async Task GivesPlayersTheirOwnStats()
 	{
-		var none = """{"matches":0,"wins":0,"seconds":0,"kills":0,"deaths":0,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":0,"meleeKills":0,"shotsFired":0,"shotsHit":0}""";
+		var none = """{"matches":0,"wins":0,"seconds":0,"kills":0,"deaths":0,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":0,"meleeKills":0,"shotsFired":0,"shotsHit":0,"rating":1200}""";
 		Assert.Equal((HttpStatusCode.OK, none), await Ask(Create(), Sample.Ann));
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), null)).Item1);
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), "00")).Item1);
+	}
+
+	[Fact]
+	public async Task GivesServersPlayersRatings()
+	{
+		const string Ann = $$"""{"account":"{{Sample.Ann}}"}""";
+		var answer = await Post(Create(), "ratings", Ann);
+		Assert.Equal((HttpStatusCode.OK, """{"rating":1200}"""), (answer.StatusCode, await answer.Content.ReadAsStringAsync()));
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Post(Create(), "ratings", Ann, Code, null)).StatusCode);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Post(Create(), "ratings", Ann, Code, "BBBB-3333")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await Post(Create(), "ratings", Ann, "nonsense")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await Post(Create(false), "ratings", Ann)).StatusCode);
+		foreach (var nonsense in (string[])["", "null", "{}", "[]", """{"account":"1"}""", """{"account":1}"""])
+		{
+			Assert.Equal(HttpStatusCode.BadRequest, (await Post(Create(), "ratings", nonsense)).StatusCode);
+		}
+		store.IsDown = true;
+		Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Post(Create(), "ratings", Ann)).StatusCode);
 	}
 
 	[Fact]
@@ -392,9 +428,25 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		var store = Create();
 		await store.AddAsync(Result(), default);
 		await store.AddAsync(Result(), default);
-		Assert.Equal(new PlayerStats(2, 2, 624, 10, 6, 8, 6, 0, 0, 2, 42, 18), await store.GetStatsAsync(ann, default));
+		Assert.Equal(new PlayerStats(2, 2, 624, 10, 6, 8, 6, 0, 0, 2, 42, 18, 1238), await store.GetStatsAsync(ann, default));
 		Assert.Equal(2, (await store.GetStatsAsync(bob, default)).Matches);
 		Assert.Equal(PlayerStats.None, await store.GetStatsAsync(ann + 1_000_000, default));
+	}
+
+	[SqlFact]
+	public async Task RatesFromTheMatchesBefore()
+	{
+		var store = Create();
+		async Task<(long, long)> Ratings() => ((await store.GetStatsAsync(ann, default)).Rating, (await store.GetStatsAsync(bob, default)).Rating);
+		await store.AddAsync(Result(), default);
+		Assert.Equal((1220, 1180), await Ratings());
+		await store.AddAsync(Sample.Parsed(null, $"{bob}", $"{ann}"), default);
+		Assert.Equal((1198, 1202), await Ratings()); // The weaker one won.
+		// Matches from before there were ratings count for nothing.
+		await Database.RunAsync(database.ConnectionString, $"UPDATE dbo.MatchPlayers SET RatingChange = NULL WHERE AccountId IN ({ann}, {bob})");
+		Assert.Equal((1200, 1200), await Ratings());
+		await store.AddAsync(Result(), default);
+		Assert.Equal((1220, 1180), await Ratings());
 	}
 
 	[SqlFact]
