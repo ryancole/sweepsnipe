@@ -54,7 +54,20 @@ Two tables. There is no table of players, as we know nothing about them but thei
 - **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
 - **`MatchPlayers`**, two rows per match: the account, who won, and [what's counted](#whats-counted).
 
-The columns are in [`scripts/server/sql/001-matches.sql`](../../scripts/server/sql/001-matches.sql).
+The columns are in [`StatsDb`](../../src/MatchService/StatsDb.cs).
+
+### Changing it
+
+The service uses Entity Framework Core, and its migrations are the versions of the database. A table in it, `__EFMigrationsHistory`, says which it has.
+
+1. Change `StatsDb` or its classes.
+2. From the repository's root: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/MatchService`. Read what it made, above all for anything that drops data.
+3. `run-service.ps1 -Stats` applies it to the local database. `deploy.ps1` will do so on Azure, before the new service starts.
+
+- **The service never applies migrations.** It may only add and read rows. Whoever runs the scripts changes the tables.
+- **The old service runs for a moment on the new tables,** so a migration mustn't break it. To remove a column, first deploy a service that doesn't use it.
+- **Never edit a migration that's been deployed.** Add another.
+- A test fails if `StatsDb` has a change without a migration.
 
 - **A Steam ID fits `bigint`:** individual accounts are 17 digits starting 7656, below its limit.
 - **Names aren't stored.** They change, and Steam has the current one.
@@ -153,7 +166,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 **In the game, not built yet:** `FMatchService` gets the stats, and the main menu has a page for them.
 
 **In the match service**
-- `ResultStore`: the database, using `Microsoft.Data.SqlClient` and no ORM, for two inserts and a query. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
+- `StatsDb`: the tables, for Entity Framework Core. `ResultStore`: what the service does with them. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
 - `MatchResult` reads results and refuses those that can't have happened.
 - `PassSigner` also checks results.
 - Both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE`, and `SWEEPSNIPE_SERVICE_URL` from the setting `ServiceUrl` of `Docker` or `Azure`. Without them or a key, a server reports nothing.
@@ -162,7 +175,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 - The service gets `Azure__ServiceUrl`, its own address, and `Stats__ConnectionString`.
 - A SQL server that takes only Microsoft Entra sign-ins, and the free database.
 - The service's identity gets `SELECT` and `INSERT` on the two tables, nothing else. That takes SQL, not Bicep, so `deploy.ps1` does it as whoever deploys.
-- Changes to the tables are numbered scripts in `scripts/server/sql/`, which `deploy.ps1` applies before the new service. It runs all of them each time, so each must leave alone what's already there.
+- `deploy.ps1` applies [migrations](#changing-it) before the new service.
 - Signing in with a managed identity needs one more package, `Microsoft.Data.SqlClient.Extensions.Azure`.
 - The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 

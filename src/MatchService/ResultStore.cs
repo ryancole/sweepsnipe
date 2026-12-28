@@ -1,11 +1,11 @@
-using System.Data;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace MatchService;
 
 public class StatsOptions
 {
-	/// <summary>The SQL database with the tables of scripts/server/sql. Empty: nothing is recorded.</summary>
+	/// <summary>The SQL database, with the tables of StatsDb. Empty: nothing is recorded.</summary>
 	public string ConnectionString { get; set; } = "";
 }
 
@@ -33,95 +33,73 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 {
 	const int DuplicateKey = 2627;
 
-	const string AddMatch = """
-		INSERT INTO dbo.Matches (Id, EndedAt, Mode, Map, Seconds, KillsToWin, EndedBy)
-		VALUES (@Id, @EndedAt, @Mode, @Map, @Seconds, @KillsToWin, @EndedBy);
-		""";
-
-	const string AddPlayer = """
-		INSERT INTO dbo.MatchPlayers (MatchId, Slot, AccountId, Won, Kills, Deaths, RifleKills, HeadshotKills, GrenadeKills, RocketKills, MeleeKills,
-			ShotsFired, ShotsHit)
-		VALUES (@MatchId, @Slot, @AccountId, @Won, @Kills, @Deaths, @RifleKills, @HeadshotKills, @GrenadeKills, @RocketKills, @MeleeKills,
-			@ShotsFired, @ShotsHit);
-		""";
-
-	const string GetTotals = """
-		SELECT COUNT_BIG(*), SUM(CAST(p.Won AS bigint)), SUM(CAST(m.Seconds AS bigint)), SUM(CAST(p.Kills AS bigint)), SUM(CAST(p.Deaths AS bigint)),
-			SUM(CAST(p.RifleKills AS bigint)), SUM(CAST(p.HeadshotKills AS bigint)), SUM(CAST(p.GrenadeKills AS bigint)), SUM(CAST(p.RocketKills AS bigint)),
-			SUM(CAST(p.MeleeKills AS bigint)), SUM(CAST(p.ShotsFired AS bigint)), SUM(CAST(p.ShotsHit AS bigint))
-		FROM dbo.MatchPlayers p JOIN dbo.Matches m ON m.Id = p.MatchId
-		WHERE p.AccountId = @AccountId;
-		""";
-
 	/// <summary>Without a pool, as a connection kept open would keep Azure's database awake, which uses up its free time.</summary>
-	readonly string connectionString = new SqlConnectionStringBuilder(options.ConnectionString) { Pooling = false }.ConnectionString;
+	readonly DbContextOptions<StatsDb> database = new DbContextOptionsBuilder<StatsDb>()
+		.UseSqlServer(new SqlConnectionStringBuilder(options.ConnectionString) { Pooling = false }.ConnectionString).Options;
 
-	public Task AddAsync(MatchResult result, CancellationToken cancel) => UseAsync(async connection =>
+	public Task AddAsync(MatchResult result, CancellationToken cancel) => UseAsync(async db =>
 	{
-		await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancel);
-		await using (var command = new SqlCommand(AddMatch, connection, transaction))
+		db.Matches.Add(new StoredMatch
 		{
-			command.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = result.Id;
-			command.Parameters.Add("@EndedAt", SqlDbType.DateTime2).Value = time.GetUtcNow().UtcDateTime;
-			command.Parameters.Add("@Mode", SqlDbType.VarChar, 32).Value = result.Mode;
-			command.Parameters.Add("@Map", SqlDbType.VarChar, 64).Value = result.Map;
-			command.Parameters.Add("@Seconds", SqlDbType.Int).Value = result.Seconds;
-			command.Parameters.Add("@KillsToWin", SqlDbType.TinyInt).Value = result.KillsToWin;
-			command.Parameters.Add("@EndedBy", SqlDbType.VarChar, 16).Value = result.EndedBy.ToString();
-			try
+			Id = result.Id,
+			EndedAt = time.GetUtcNow().UtcDateTime,
+			Mode = result.Mode,
+			Map = result.Map,
+			Seconds = result.Seconds,
+			KillsToWin = checked((byte)result.KillsToWin),
+			EndedBy = result.EndedBy,
+			Players = [.. result.Players.Select(player => new StoredPlayer
 			{
-				await command.ExecuteNonQueryAsync(cancel);
-			}
-			catch (SqlException error) when (error.Number == DuplicateKey)
-			{
-				return true; // Sent before, and stored whole: it's one transaction.
-			}
-		}
-		foreach (var player in result.Players)
+				Slot = checked((byte)player.Slot),
+				AccountId = player.AccountId,
+				Won = player.Won,
+				Kills = checked((short)player.Kills),
+				Deaths = checked((short)player.Deaths),
+				RifleKills = checked((short)player.RifleKills),
+				HeadshotKills = checked((short)player.HeadshotKills),
+				GrenadeKills = checked((short)player.GrenadeKills),
+				RocketKills = checked((short)player.RocketKills),
+				MeleeKills = checked((short)player.MeleeKills),
+				ShotsFired = player.ShotsFired,
+				ShotsHit = player.ShotsHit,
+			})],
+		});
+		try
 		{
-			await using var command = new SqlCommand(AddPlayer, connection, transaction);
-			command.Parameters.Add("@MatchId", SqlDbType.UniqueIdentifier).Value = result.Id;
-			command.Parameters.Add("@Slot", SqlDbType.TinyInt).Value = player.Slot;
-			command.Parameters.Add("@AccountId", SqlDbType.BigInt).Value = player.AccountId;
-			command.Parameters.Add("@Won", SqlDbType.Bit).Value = player.Won;
-			command.Parameters.Add("@Kills", SqlDbType.SmallInt).Value = player.Kills;
-			command.Parameters.Add("@Deaths", SqlDbType.SmallInt).Value = player.Deaths;
-			command.Parameters.Add("@RifleKills", SqlDbType.SmallInt).Value = player.RifleKills;
-			command.Parameters.Add("@HeadshotKills", SqlDbType.SmallInt).Value = player.HeadshotKills;
-			command.Parameters.Add("@GrenadeKills", SqlDbType.SmallInt).Value = player.GrenadeKills;
-			command.Parameters.Add("@RocketKills", SqlDbType.SmallInt).Value = player.RocketKills;
-			command.Parameters.Add("@MeleeKills", SqlDbType.SmallInt).Value = player.MeleeKills;
-			command.Parameters.Add("@ShotsFired", SqlDbType.Int).Value = player.ShotsFired;
-			command.Parameters.Add("@ShotsHit", SqlDbType.Int).Value = player.ShotsHit;
-			await command.ExecuteNonQueryAsync(cancel);
+			return await db.SaveChangesAsync(cancel); // All of it or nothing: it's one transaction.
 		}
-		await transaction.CommitAsync(cancel);
-		return true;
+		catch (DbUpdateException error) when (error.InnerException is SqlException { Number: DuplicateKey })
+		{
+			// Sent before, unless something else is there twice.
+			return await db.Matches.AnyAsync(match => match.Id == result.Id, cancel) ? 0 : throw error.InnerException;
+		}
 	}, cancel);
 
-	public Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel) => UseAsync(async connection =>
-	{
-		await using var command = new SqlCommand(GetTotals, connection);
-		command.Parameters.Add("@AccountId", SqlDbType.BigInt).Value = account;
-		await using var rows = await command.ExecuteReaderAsync(cancel);
-		// One row always, but its sums are null without any matches.
-		return await rows.ReadAsync(cancel) && rows.GetInt64(0) > 0
-			? new PlayerStats(rows.GetInt64(0), rows.GetInt64(1), rows.GetInt64(2), rows.GetInt64(3), rows.GetInt64(4), rows.GetInt64(5), rows.GetInt64(6),
-				rows.GetInt64(7), rows.GetInt64(8), rows.GetInt64(9), rows.GetInt64(10), rows.GetInt64(11))
-			: PlayerStats.None;
-	}, cancel);
+	public Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel) => UseAsync(async db =>
+		await db.MatchPlayers.Where(player => player.AccountId == account).GroupBy(player => player.AccountId).Select(all => new PlayerStats(
+			all.LongCount(),
+			all.Sum(player => player.Won ? 1L : 0L),
+			all.Sum(player => (long)player.Match.Seconds),
+			all.Sum(player => (long)player.Kills),
+			all.Sum(player => (long)player.Deaths),
+			all.Sum(player => (long)player.RifleKills),
+			all.Sum(player => (long)player.HeadshotKills),
+			all.Sum(player => (long)player.GrenadeKills),
+			all.Sum(player => (long)player.RocketKills),
+			all.Sum(player => (long)player.MeleeKills),
+			all.Sum(player => (long)player.ShotsFired),
+			all.Sum(player => (long)player.ShotsHit))).SingleOrDefaultAsync(cancel) ?? PlayerStats.None, cancel);
 
-	async Task<T> UseAsync<T>(Func<SqlConnection, Task<T>> use, CancellationToken cancel)
+	async Task<T> UseAsync<T>(Func<StatsDb, Task<T>> use, CancellationToken cancel)
 	{
 		try
 		{
-			await using var connection = new SqlConnection(connectionString);
-			await connection.OpenAsync(cancel);
-			return await use(connection);
+			await using var db = new StatsDb(database);
+			return await use(db);
 		}
-		catch (SqlException error) when (!cancel.IsCancellationRequested)
+		catch (Exception error) when (!cancel.IsCancellationRequested && (error as SqlException ?? error.InnerException as SqlException) is { } cause)
 		{
-			throw new StoreUnavailableException(error);
+			throw new StoreUnavailableException(cause);
 		}
 	}
 }

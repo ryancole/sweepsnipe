@@ -85,9 +85,16 @@ if ($Stats) {
     $SteamKey = $env:STEAM_WEB_API_KEY ? $env:STEAM_WEB_API_KEY : (Read-Host -MaskInput 'Steam Web API key')
     if ($SteamKey -notmatch '^[0-9A-Fa-f]{32}$') { throw "That isn't a Steam Web API key: it has 32 hexadecimal digits." }
 
-    Invoke-Sql master "IF DB_ID('$Database') IS NULL CREATE DATABASE [$Database]" | Out-Null
-    foreach ($Script in Get-ChildItem (Join-Path $PSScriptRoot 'sql') -Filter *.sql | Sort-Object Name) {
-        Invoke-Sql $Database (Get-Content $Script -Raw) | Out-Null
+    # Creates the database if need be, and applies the migrations it doesn't have yet.
+    Push-Location (Join-Path $PSScriptRoot '..\..')
+    try {
+        dotnet tool restore --verbosity quiet | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Getting dotnet ef failed (exit code $LASTEXITCODE)." }
+        dotnet ef database update --project src\MatchService --connection "Server=$SqlServer;Database=$Database;Integrated Security=true;TrustServerCertificate=true"
+        if ($LASTEXITCODE -ne 0) { throw "Updating the database failed (exit code $LASTEXITCODE)." }
+    }
+    finally {
+        Pop-Location
     }
     # A new password each time, so there's none to keep. The service may add and read, as on Azure.
     $Password = "Aa1-$([guid]::NewGuid())"

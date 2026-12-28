@@ -1,0 +1,78 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace MatchService;
+
+/// <summary>A match in the database.</summary>
+public class StoredMatch
+{
+	/// <summary>Made by the match's server.</summary>
+	public Guid Id { get; set; }
+	/// <summary>UTC, when the service got the result.</summary>
+	public DateTime EndedAt { get; set; }
+	public required string Mode { get; set; }
+	public required string Map { get; set; }
+	/// <summary>In play.</summary>
+	public int Seconds { get; set; }
+	public byte KillsToWin { get; set; }
+	public EndedBy EndedBy { get; set; }
+	public List<StoredPlayer> Players { get; set; } = [];
+}
+
+/// <summary>What a player did in one.</summary>
+public class StoredPlayer
+{
+	public Guid MatchId { get; set; }
+	public StoredMatch Match { get; set; } = null!;
+	public byte Slot { get; set; }
+	/// <summary>Their Steam ID. Null once a player's data is deleted.</summary>
+	public long? AccountId { get; set; }
+	public bool Won { get; set; }
+	public short Kills { get; set; }
+	public short Deaths { get; set; }
+	public short RifleKills { get; set; }
+	public short HeadshotKills { get; set; }
+	public short GrenadeKills { get; set; }
+	public short RocketKills { get; set; }
+	public short MeleeKills { get; set; }
+	public int ShotsFired { get; set; }
+	public int ShotsHit { get; set; }
+}
+
+/// <summary>
+/// The stats database: see etc/design/player-stats.md. After changing anything here, make a migration for it from the
+/// repository's root: dotnet ef migrations add &lt;Name&gt; --project src/MatchService. The service never applies them
+/// itself, as it may only add and read rows.
+/// </summary>
+public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
+{
+	public DbSet<StoredMatch> Matches => Set<StoredMatch>();
+	public DbSet<StoredPlayer> MatchPlayers => Set<StoredPlayer>();
+
+	protected override void OnModelCreating(ModelBuilder model)
+	{
+		model.Entity<StoredMatch>(match =>
+		{
+			// The rows are in the order they come in, which random IDs aren't.
+			match.HasKey(m => m.Id).IsClustered(false);
+			match.HasIndex(m => m.EndedAt).IsClustered();
+			match.Property(m => m.Id).ValueGeneratedNever();
+			match.Property(m => m.EndedAt).HasPrecision(0);
+			match.Property(m => m.Mode).HasMaxLength(32).IsUnicode(false);
+			match.Property(m => m.Map).HasMaxLength(64).IsUnicode(false);
+			match.Property(m => m.EndedBy).HasConversion<string>().HasMaxLength(16).IsUnicode(false);
+		});
+		model.Entity<StoredPlayer>(player =>
+		{
+			player.HasKey(p => new { p.MatchId, p.Slot });
+			player.HasOne(p => p.Match).WithMany(m => m.Players).HasForeignKey(p => p.MatchId).OnDelete(DeleteBehavior.Restrict);
+			player.HasIndex(p => p.AccountId);
+		});
+	}
+}
+
+/// <summary>For "dotnet ef" only. It's told which database to change with --connection.</summary>
+public class StatsDbFactory : IDesignTimeDbContextFactory<StatsDb>
+{
+	public StatsDb CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<StatsDb>().UseSqlServer("Server=localhost;Database=SweepSnipe").Options);
+}

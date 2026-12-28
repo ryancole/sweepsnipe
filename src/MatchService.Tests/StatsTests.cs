@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatchService.Tests;
@@ -320,6 +321,16 @@ public class StatsApiTests
 		Assert.ThrowsAny<Exception>(() => Create(true, ("Steam:ApiKey", ""), ("Stats:ConnectionString", "Server=nowhere")));
 }
 
+public class StatsDbTests
+{
+	[Fact]
+	public void EveryChangeHasAMigration()
+	{
+		using var db = new StatsDbFactory().CreateDbContext([]);
+		Assert.False(db.Database.HasPendingModelChanges(), "Run: dotnet ef migrations add <Name> --project src/MatchService");
+	}
+}
+
 /// <summary>Skipped unless SWEEPSNIPE_TEST_SQL is a connection string to a SQL Server where we may create a database.</summary>
 class SqlFactAttribute : FactAttribute
 {
@@ -340,17 +351,11 @@ public sealed class Database : IAsyncLifetime
 		{
 			return;
 		}
-		await RunAsync(SqlFactAttribute.Server, $"CREATE DATABASE [{name}]");
-		var folder = new DirectoryInfo(AppContext.BaseDirectory);
-		while (!Directory.Exists(Path.Combine(folder.FullName, "scripts", "server", "sql")))
+		// Twice, as a deployment without changes to it does.
+		for (var times = 0; times < 2; ++times)
 		{
-			folder = folder.Parent ?? throw new DirectoryNotFoundException("scripts/server/sql");
-		}
-		// Twice, as deploying does.
-		var scripts = Directory.GetFiles(Path.Combine(folder.FullName, "scripts", "server", "sql"), "*.sql").Order().ToList();
-		foreach (var script in scripts.Concat(scripts))
-		{
-			await RunAsync(ConnectionString, await File.ReadAllTextAsync(script));
+			await using var db = new StatsDb(new DbContextOptionsBuilder<StatsDb>().UseSqlServer(new SqlConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString).Options);
+			await db.Database.MigrateAsync();
 		}
 	}
 
@@ -408,9 +413,10 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 	{
 		var store = Create();
 		var result = Result(Guid.NewGuid());
-		// Two players in one slot: the second is refused.
-		var bad = result with { Players = [result.Players[0], result.Players[1] with { Slot = 0 }] };
+		await Database.RunAsync(database.ConnectionString, "ALTER TABLE dbo.MatchPlayers ADD CONSTRAINT CK_Test CHECK (ShotsHit <> 12345)");
+		var bad = result with { Players = [result.Players[0], result.Players[1] with { ShotsHit = 12345 }] };
 		await Assert.ThrowsAsync<StoreUnavailableException>(() => store.AddAsync(bad, default));
+		Assert.Equal(0, await Database.RunAsync(database.ConnectionString, $"SELECT COUNT(*) FROM dbo.Matches WHERE Id = '{result.Id}'"));
 		await store.AddAsync(result, default);
 		Assert.Equal(1, (await store.GetStatsAsync(ann, default)).Matches);
 	}
