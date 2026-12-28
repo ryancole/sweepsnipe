@@ -11,7 +11,6 @@
 #include "UI/MenuStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SOverlay.h"
@@ -23,32 +22,14 @@ using namespace SweepSnipe;
 
 namespace
 {
-	/** The night blue everything here is tinted with. */
-	const FLinearColor Wash(0.006f, 0.015f, 0.065f, 0.8f);
-	const FLinearColor PanelTop(0.012f, 0.03f, 0.1f, 0.9f);
-	const FLinearColor PanelBottom(0.003f, 0.007f, 0.03f, 0.94f);
-	const FLinearColor Band(0.002f, 0.004f, 0.018f, 0.75f);
-	const FLinearColor Info(0.3f, 0.43f, 0.66f, 1.f);
-	const FLinearColor Line(0.1f, 0.2f, 0.45f, 0.6f);
-
-	/** From the left edge of the panel to its text. */
-	constexpr float Inset = 20.f;
-
-	/** Top to bottom, from one colour to another. */
-	class SFade : public SLeafWidget
+	/** Dark at the sides, behind the text, and clear in the middle, where the map shows. */
+	class SSideFade : public SLeafWidget
 	{
 	public:
-		SLATE_BEGIN_ARGS(SFade) {}
-			SLATE_ARGUMENT(FLinearColor, Top)
-			SLATE_ARGUMENT(FLinearColor, Bottom)
+		SLATE_BEGIN_ARGS(SSideFade) {}
 		SLATE_END_ARGS()
 
-		void Construct(const FArguments& InArgs)
-		{
-			Top = InArgs._Top;
-			Bottom = InArgs._Bottom;
-			SetVisibility(EVisibility::HitTestInvisible);
-		}
+		void Construct(const FArguments& InArgs) { SetVisibility(EVisibility::HitTestInvisible); }
 
 		virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override { return FVector2D::ZeroVector; }
 
@@ -56,304 +37,159 @@ namespace
 			FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& WidgetStyle, bool bParentEnabled) const override
 		{
 			const FVector2f Size(Geometry.GetLocalSize());
-			const FLinearColor Tint = WidgetStyle.GetColorAndOpacityTint();
-			// Stops across a horizontal line run down the box.
+			const FLinearColor Color = MenuStyle::Background * WidgetStyle.GetColorAndOpacityTint();
+			// Stops across a vertical line run along the box. The text at each side is 540 wide with its margin.
+			const float ClearFrom = 0.53f * Size.X;
+			const float ClearTo = 0.57f * Size.X;
 			FSlateDrawElement::MakeGradient(Out, LayerId, Geometry.ToPaintGeometry(),
-				{ FSlateGradientStop(FVector2f::ZeroVector, Top * Tint), FSlateGradientStop(Size, Bottom * Tint) }, Orient_Horizontal);
+				{
+					FSlateGradientStop(FVector2f::ZeroVector, Color.CopyWithNewOpacity(0.94f * Color.A)),
+					FSlateGradientStop(FVector2f(FMath::Min(540.f, ClearFrom), 0.f), Color.CopyWithNewOpacity(0.9f * Color.A)),
+					FSlateGradientStop(FVector2f(ClearFrom, 0.f), Color.CopyWithNewOpacity(0.2f * Color.A)),
+					FSlateGradientStop(FVector2f(ClearTo, 0.f), Color.CopyWithNewOpacity(0.2f * Color.A)),
+					FSlateGradientStop(FVector2f(FMath::Max(Size.X - 540.f, ClearTo), 0.f), Color.CopyWithNewOpacity(0.72f * Color.A)),
+					FSlateGradientStop(FVector2f(Size.X, 0.f), Color.CopyWithNewOpacity(0.85f * Color.A)),
+				}, Orient_Vertical);
 			return LayerId;
 		}
-
-	private:
-		FLinearColor Top;
-		FLinearColor Bottom;
 	};
-
-	TSharedRef<SWidget> Fill(const FLinearColor& Color)
-	{
-		return SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(Color).Visibility(EVisibility::HitTestInvisible);
-	}
-
-	TSharedRef<SWidget> Rule()
-	{
-		return SNew(SBox).HeightOverride(2.f)[ Fill(Line) ];
-	}
-
-	TSharedRef<SWidget> InfoLine(const FText& Text)
-	{
-		return SNew(STextBlock).Text(Text.ToUpper()).Font(MenuStyle::Font(20, false)).ColorAndOpacity(Info);
-	}
-
-	/** A key and what it does. */
-	TSharedRef<SWidget> KeyHint(const FText& Key, const FText& Action)
-	{
-		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(SOverlay)
-				+ SOverlay::Slot()[ Fill(Info.CopyWithNewOpacity(0.35f)) ]
-				+ SOverlay::Slot().Padding(8.f, 2.f)
-				[
-					SNew(STextBlock).Text(Key).Font(MenuStyle::Font(13)).ColorAndOpacity(MenuStyle::Text)
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 28.f, 0.f)
-			[
-				SNew(STextBlock).Text(Action).Font(MenuStyle::Font(18, false)).ColorAndOpacity(MenuStyle::Text)
-			];
-	}
 }
 
 void SLobby::Construct(const FArguments& InArgs)
 {
 	PlayerController = InArgs._PlayerController;
-	Travel = InArgs._Travel;
 	Build(InArgs._Travel, InArgs._OnLeave, InArgs._OnQuit,
 		SNew(SOverlay)
-		+ SOverlay::Slot()[ Fill(Wash) ]
-		+ SOverlay::Slot().HAlign(HAlign_Left).Padding(117.f, 0.f, 0.f, 0.f)
+		+ SOverlay::Slot()[ SNew(SSideFade) ]
+		+ SOverlay::Slot().VAlign(VAlign_Center).Padding(80.f, 0.f)
 		[
-			SNew(SBox).WidthOverride(700.f)[ MakePanel() ]
-		]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 56.f, 108.f, 0.f)
-		[
-			SNew(SBox).WidthOverride(640.f)[ MakePlayers() ]
+			// One row, so the players stay level with the title as the menu under it changes height.
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(460.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(LOCTEXT("LobbyTitle", "DUEL LOBBY")).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
+					[
+						SNew(STextBlock).Text_Lambda([this]() { return GetTitle(GetMatchText()); }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 16.f)
+					[
+						MakeStatus()
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						MakeRows()
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
+					[
+						SNew(STextBlock).Text_Lambda([this]() { return GetNotice(); }).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
+					]
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 16.f, 0.f, 0.f) // The title has room above its letters.
+			[
+				SNew(SBox).WidthOverride(460.f)[ MakePlayers() ]
+			]
 		]);
-}
-
-TSharedRef<SWidget> SLobby::MakePanel()
-{
-	const ASweepSnipeGameState* State = GetState();
-	const FString Map = State ? State->GetWorld()->GetOutermost()->GetName() : FString();
-	const FPlayableMap* Playable = USweepSnipeSettings::Get().FindMap(Map);
-	const FString Code = Travel.IsValid() ? Travel->GetJoinCode() : FString();
-	const TAttribute<EVisibility> OnMainPage = TAttribute<EVisibility>::CreateLambda([this]() { return IsOnMainPage() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
-
-	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)[ InfoLine(FText::Format(LOCTEXT("MapLine", "Map: {0}"), USweepSnipeTravelSubsystem::GetMapTitle(Map))) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
-		[
-			SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(Info)
-			.Text_Lambda([this]() { return GetState() ? FText::Format(LOCTEXT("GameLine", "GAME: DUEL TO {0}"), GetState()->GetKillsToWin()) : FText::GetEmpty(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
-		[
-			SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(Info)
-			.Text_Lambda([this]() { return FText::Format(LOCTEXT("BotLine", "BOT: {0}"), GetBotText().ToUpper()); })
-		];
-	if (!Code.IsEmpty())
-	{
-		Lines->AddSlot().AutoHeight().Padding(0.f, 3.f)[ InfoLine(FText::Format(LOCTEXT("CodeLine", "Join code: {0}"), FText::FromString(Code))) ];
-	}
-
-	Lines->AddSlot().AutoHeight().Padding(0.f, 3.f)
-	[
-		SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
-		.Visibility_Lambda([this]() { return GetState() && GetState()->GetLastResult().IsSet() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-		.Text_Lambda([this]()
-		{
-			const FDuelResult Result = GetState() ? GetState()->GetLastResult() : FDuelResult();
-			return FText::Format(LOCTEXT("LastResult", "Last match: {0} beat {1}, {2} to {3}"), FText::FromString(Result.Winner), FText::FromString(Result.Loser), Result.WinnerKills, Result.LoserKills);
-		})
-	];
-
-	return SNew(SOverlay)
-		+ SOverlay::Slot()[ SNew(SFade).Top(PanelTop).Bottom(PanelBottom) ]
-		+ SOverlay::Slot()
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
-			[
-				SNew(SOverlay)
-				+ SOverlay::Slot()[ SNew(SFade).Top(Band.CopyWithNewOpacity(0.1f)).Bottom(Band) ]
-				+ SOverlay::Slot().Padding(Inset, 60.f, Inset, 8.f)
-				[
-					SNew(STextBlock).Text_Lambda([this]() { return GetTitle(LOCTEXT("LobbyTitle", "Duel lobby")).ToUpper(); }).Font(MenuStyle::Font(42, false)).ColorAndOpacity(MenuStyle::Text)
-				]
-			]
-			+ SVerticalBox::Slot().AutoHeight()[ Rule() ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(Inset, 10.f, Inset, 0.f)
-			[
-				SNew(SBox).Visibility(OnMainPage)[ Lines ]
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 0.f)[ Rule() ]
-			+ SVerticalBox::Slot().AutoHeight()[ MakeRows() ]
-			+ SVerticalBox::Slot().AutoHeight()[ Rule() ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(Inset, 14.f, Inset, 0.f)
-			[
-				SNew(STextBlock).Font(MenuStyle::Font(18, false)).ColorAndOpacity(Info).AutoWrapText(true)
-				.Text_Lambda([this]() { return GetNotice().IsEmpty() && IsOnMainPage() ? GetStatus() : GetNotice(); })
-			]
-			// Shrinks when the rows above need the room.
-			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 14.f, 0.f, 0.f)
-			[
-				SNew(SBox).VAlign(VAlign_Bottom)
-				[
-					SNew(SBox).Visibility(OnMainPage).HeightOverride(210.f)
-					[
-						SNew(SOverlay)
-						+ SOverlay::Slot()[ Fill(Band) ]
-						+ SOverlay::Slot().Padding(60.f, 30.f)
-						[
-							SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
-							[
-								SNew(SImage).Image(HudStyle::Brush("Rifle")).ColorAndOpacity(Info.CopyWithNewOpacity(0.55f))
-							]
-						]
-					]
-				]
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(Inset, 16.f)
-			[
-				SNew(STextBlock).Text(Playable ? Playable->Description : FText::GetEmpty()).Visibility(OnMainPage).Font(MenuStyle::Font(18, false)).ColorAndOpacity(Info)
-			]
-			+ SVerticalBox::Slot().AutoHeight()[ Rule() ]
-			+ SVerticalBox::Slot().AutoHeight()
-			[
-				SNew(SOverlay)
-				+ SOverlay::Slot()[ Fill(Band) ]
-				+ SOverlay::Slot().Padding(Inset, 18.f)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth()[ KeyHint(LOCTEXT("EnterKey", "Enter"), LOCTEXT("SelectHint", "Select")) ]
-					+ SHorizontalBox::Slot().AutoWidth()[ KeyHint(LOCTEXT("ArrowKeys", "Up / Down"), LOCTEXT("MoveHint", "Move")) ]
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SBox).Visibility_Lambda([this]() { return IsOnMainPage() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-						[
-							KeyHint(LOCTEXT("EscapeKey", "Esc"), LOCTEXT("Back", "Back"))
-						]
-					]
-				]
-			]
-			+ SVerticalBox::Slot().AutoHeight()[ Rule() ]
-			+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).HeightOverride(40.f) ]
-		];
 }
 
 TSharedRef<SWidget> SLobby::MakePlayers() const
 {
 	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 8.f)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("PlayersSection", "PLAYERS")) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ MakePlayerRow(0) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ MakePlayerRow(1) ];
+}
+
+TSharedRef<SWidget> SLobby::MakeStatus() const
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Font(MenuStyle::Font(20, false)).ColorAndOpacity(MenuStyle::Text)
+			SNew(STextBlock).Text(this, &SLobby::GetStatus).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Dim).AutoWrapText(true)
+			.Visibility_Lambda([this]() { return GetState() && GetState()->GetLastResult().IsSet() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			.Text_Lambda([this]()
 			{
-				const int32 Count = (GetPlayer(0) ? 1 : 0) + (GetPlayer(1) ? 1 : 0);
-				return FText::Format(LOCTEXT("PlayerCount", "{0} {0}|plural(one=Player,other=Players) (2 max)"), Count);
+				const FDuelResult Result = GetState() ? GetState()->GetLastResult() : FDuelResult();
+				return FText::Format(LOCTEXT("LastResult", "Last match: {0} beat {1}, {2} to {3}"), FText::FromString(Result.Winner), FText::FromString(Result.Loser), Result.WinnerKills, Result.LoserKills);
 			})
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)[ MakePlayerRow(0) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)[ MakePlayerRow(1) ];
+		];
 }
 
 TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 {
-	return SNew(SBox).HeightOverride(50.f)
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 		[
-			SNew(SHorizontalBox)
-			// Lit once they're ready.
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 12.f, 0.f)
+			SNew(STextBlock).Font(MenuStyle::Font(16)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+			.Text_Lambda([this, Slot]()
+			{
+				const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+				return Player ? FText::FromString(Player->GetPlayerName()) : LOCTEXT("OpenSlot", "Open");
+			})
+			.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetPlayer(Slot) ? MenuStyle::Text : MenuStyle::Dim); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SImage).Image(HudStyle::Brush("Speaker")).ColorAndOpacity(MenuStyle::Accent)
+			// Hidden rather than collapsed, so the row keeps its height.
+			.Visibility_Lambda([this, Slot]()
+			{
+				const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+				return Player && PlayerController.IsValid() && PlayerController->IsTalking(*Player) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
+			})
+		]
+		// Of its own, so a long name can't push it out.
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Font(MenuStyle::Font(12, false)).ColorAndOpacity(MenuStyle::Dim)
+			.Text_Lambda([this, Slot]()
+			{
+				const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+				if (!Player)
+				{
+					return FText::GetEmpty();
+				}
+				if (Player == GetMine())
+				{
+					return Player->IsHost() ? LOCTEXT("YouHost", "you, host") : LOCTEXT("You", "you");
+				}
+				return Player->IsABot() ? LOCTEXT("Bot", "bot") : Player->IsHost() ? LOCTEXT("Host", "host") : FText::GetEmpty();
+			})
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).MinDesiredWidth(110.f).HAlign(HAlign_Right)
 			[
-				SNew(SBox).WidthOverride(18.f).HeightOverride(18.f)
-				[
-					SNew(SImage).Image(HudStyle::Brush("Disc"))
-					.ColorAndOpacity_Lambda([this, Slot]()
-					{
-						const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-						return FSlateColor(!Player ? FLinearColor::Transparent : Player->IsReady() ? HudStyle::Good : Info.CopyWithNewOpacity(0.35f));
-					})
-				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f)
-			[
-				SNew(SOverlay)
-				+ SOverlay::Slot()
-				[
-					SNew(SImage).Image(MenuStyle::White())
-					.ColorAndOpacity_Lambda([this, Slot]()
-					{
-						// The colours they have in the match.
-						const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-						return FSlateColor(!Player ? Band.CopyWithNewOpacity(0.5f) : Player == GetMine() ? HudStyle::OwnRow : HudStyle::FoeRow);
-					})
-				]
-				+ SOverlay::Slot()[ SNew(SFade).Top(FLinearColor(1.f, 1.f, 1.f, 0.1f)).Bottom(FLinearColor(0.f, 0.f, 0.f, 0.25f)) ]
-				+ SOverlay::Slot().VAlign(VAlign_Center).Padding(16.f, 0.f)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-					[
-						SNew(STextBlock).Font(MenuStyle::Font(20, false)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-						.Text_Lambda([this, Slot]()
-						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							return Player ? FText::FromString(Player->GetPlayerName()) : LOCTEXT("OpenSlot", "Open");
-						})
-						.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetPlayer(Slot) ? FLinearColor::White : Info); })
-					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
-					[
-						SNew(SImage).Image(HudStyle::Brush("Speaker"))
-						.Visibility_Lambda([this, Slot]()
-						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							return Player && PlayerController->IsTalking(*Player) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
-						})
-					]
-					// Of its own, so a long name can't push it out.
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
-					[
-						SNew(STextBlock).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text)
-						.Text_Lambda([this, Slot]()
-						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							if (!Player)
-							{
-								return FText::GetEmpty();
-							}
-							if (Player == GetMine())
-							{
-								return Player->IsHost() ? LOCTEXT("YouHost", "you, host") : LOCTEXT("You", "you");
-							}
-							return Player->IsABot() ? LOCTEXT("Bot", "bot") : Player->IsHost() ? LOCTEXT("Host", "host") : FText::GetEmpty();
-						})
-					]
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SBox).WidthOverride(130.f)
-				[
-					SNew(SOverlay)
-					+ SOverlay::Slot()[ Fill(Band) ]
-					+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-					[
-						SNew(STextBlock).Font(MenuStyle::Font(14))
-						.Text_Lambda([this, Slot]()
-						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							return !Player ? FText::GetEmpty() : Player->IsReady() ? LOCTEXT("IsReady", "READY") : LOCTEXT("NotReady", "NOT READY");
-						})
-						.ColorAndOpacity_Lambda([this, Slot]()
-						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							return FSlateColor(Player && Player->IsReady() ? HudStyle::Good : Info);
-						})
-					]
-				]
+				SNew(STextBlock).Font(MenuStyle::Font(16))
+				.Text_Lambda([this, Slot]()
+				{
+					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+					return !Player ? FText::GetEmpty() : Player->IsReady() ? LOCTEXT("IsReady", "Ready") : LOCTEXT("NotReady", "Not ready");
+				})
+				.ColorAndOpacity_Lambda([this, Slot]()
+				{
+					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+					return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : MenuStyle::Dim);
+				})
 			]
 		];
-}
-
-TSharedRef<SMenuButton> SLobby::MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const
-{
-	return SNew(SMenuButton).Label(Label).Detail(Detail).Filled(true).OnClicked(OnClicked);
 }
 
 void SLobby::AddMainRows()
 {
 	AddButton(
-		TAttribute<FText>::CreateSPLambda(this, [this]() { return GetMine() && GetMine()->IsReady() ? LOCTEXT("CancelReady", "CANCEL READY") : LOCTEXT("ReadyUp", "READY UP"); }),
+		TAttribute<FText>::CreateSPLambda(this, [this]() { return GetMine() && GetMine()->IsReady() ? LOCTEXT("CancelReady", "Cancel ready") : LOCTEXT("ReadyUp", "Ready up"); }),
 		FText::GetEmpty(),
 		FSimpleDelegate::CreateSPLambda(this, [this]()
 		{
@@ -363,9 +199,23 @@ void SLobby::AddMainRows()
 			}
 		}));
 	const TAttribute<EVisibility> ForHost = TAttribute<EVisibility>::CreateSPLambda(this, [this]() { return GetMine() && GetMine()->IsHost() ? EVisibility::Visible : EVisibility::Collapsed; });
-	AddButton(LOCTEXT("ChangeMap", "Change map"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps))->SetVisibility(ForHost);
-	AddButton(TAttribute<FText>::CreateSPLambda(this, [this]() { return FText::Format(LOCTEXT("ChangeBot", "Bot: {0}"), GetBotText()); }), FText::GetEmpty(),
-		FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))->SetVisibility(ForHost);
+	AddSection(LOCTEXT("SettingsSection", "MATCH SETTINGS"))->SetVisibility(ForHost);
+	AddSetting(LOCTEXT("MapSetting", "Map"), GetState() ? USweepSnipeTravelSubsystem::GetMapTitle(GetState()->GetWorld()->GetOutermost()->GetName()) : FText::GetEmpty(),
+		FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps))->SetVisibility(ForHost);
+	AddSetting(LOCTEXT("BotSetting", "Bot"), TAttribute<FText>::CreateSP(this, &SLobby::GetBotText), FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))->SetVisibility(ForHost);
+	AddSpace()->SetVisibility(ForHost);
+}
+
+FText SLobby::GetMatchText() const
+{
+	const ASweepSnipeGameState* State = GetState();
+	if (!State)
+	{
+		return FText::GetEmpty();
+	}
+	const FText Match = FText::Format(LOCTEXT("LobbyMatch", "{0}, duel to {1}"), USweepSnipeTravelSubsystem::GetMapTitle(State->GetWorld()->GetOutermost()->GetName()), State->GetKillsToWin());
+	const FString Code = Travel.IsValid() ? Travel->GetJoinCode() : FString();
+	return Code.IsEmpty() ? Match : FText::Format(LOCTEXT("LobbyMatchCode", "{0}. Join code {1}"), Match, FText::FromString(Code));
 }
 
 FText SLobby::GetBotText() const

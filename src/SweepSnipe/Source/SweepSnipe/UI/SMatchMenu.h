@@ -34,8 +34,13 @@ protected:
 	/** Rows of the main page above the shared ones. */
 	virtual void AddMainRows() = 0;
 
-	virtual TSharedRef<SMenuButton> MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const;
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked);
+	/** A row that shows a setting's value and changes it when clicked. */
+	TSharedRef<SMenuButton> AddSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked);
+	/** A small title and a line above the rows that follow. */
+	TSharedRef<SWidget> AddSection(const FText& Title);
+	/** Sets the rows that follow apart. */
+	TSharedRef<SWidget> AddSpace();
 	bool IsOnMainPage() const { return PageTitle.IsEmpty(); }
 	void ShowMain();
 	/** Another page, with a way back and the rows AddRows adds. */
@@ -44,6 +49,9 @@ protected:
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
 
 private:
+	TSharedRef<SMenuButton> AddRow(const TSharedRef<SMenuButton>& Row);
+	/** Runs OnClicked, which can remove its button, or the whole menu. */
+	FSimpleDelegate KeepingAlive(FSimpleDelegate OnClicked);
 	void ShowFriends();
 	/** Push to talk: the game doesn't get keys while a menu is up. */
 	void SetTalkKey(bool bDown) const;

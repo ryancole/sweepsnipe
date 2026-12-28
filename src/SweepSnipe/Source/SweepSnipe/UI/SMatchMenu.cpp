@@ -13,6 +13,7 @@
 #include "UI/MenuStyle.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeMenu"
@@ -60,26 +61,48 @@ void SMatchMenu::FocusFirst()
 	}
 }
 
-TSharedRef<SMenuButton> SMatchMenu::MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const
+FSimpleDelegate SMatchMenu::KeepingAlive(FSimpleDelegate OnClicked)
 {
-	return SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(OnClicked);
+	return FSimpleDelegate::CreateLambda([this, OnClicked]()
+	{
+		const TSharedRef<SWidget> KeepAlive = AsShared();
+		const FSimpleDelegate Action = OnClicked;
+		Action.ExecuteIfBound();
+	});
+}
+
+TSharedRef<SMenuButton> SMatchMenu::AddRow(const TSharedRef<SMenuButton>& Row)
+{
+	Rows->AddSlot().AutoHeight()[ Row ];
+	if (!FirstFocus.IsValid())
+	{
+		FirstFocus = Row->GetFocusTarget();
+	}
+	return Row;
 }
 
 TSharedRef<SMenuButton> SMatchMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked)
 {
-	const TSharedRef<SMenuButton> Button = MakeButton(Label, Detail, FSimpleDelegate::CreateLambda([this, OnClicked]()
-	{
-		// The action can remove this button, or the whole menu.
-		const TSharedRef<SWidget> KeepAlive = AsShared();
-		const FSimpleDelegate Action = OnClicked;
-		Action.ExecuteIfBound();
-	}));
-	Rows->AddSlot().AutoHeight()[ Button ];
-	if (!FirstFocus.IsValid())
-	{
-		FirstFocus = Button->GetFocusTarget();
-	}
-	return Button;
+	return AddRow(SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(KeepingAlive(OnClicked)));
+}
+
+TSharedRef<SMenuButton> SMatchMenu::AddSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked)
+{
+	return AddRow(SNew(SMenuButton).Label(Label).Value(Value).OnClicked(KeepingAlive(OnClicked)));
+}
+
+TSharedRef<SWidget> SMatchMenu::AddSection(const FText& Title)
+{
+	const TSharedRef<SWidget> Section = SweepSnipe::MenuStyle::Section(Title);
+	Rows->AddSlot().AutoHeight().Padding(20.f, 18.f, 0.f, 6.f)[ Section ]; // Lines up with the rows' text.
+	return Section;
+}
+
+TSharedRef<SWidget> SMatchMenu::AddSpace()
+{
+	const TSharedRef<SWidget> Space = SNew(SSpacer).Size(FVector2D(0.f, 14.f));
+	Rows->AddSlot().AutoHeight()[ Space ];
+	return Space;
 }
 
 void SMatchMenu::ShowMain()

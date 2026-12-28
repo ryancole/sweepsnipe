@@ -7,7 +7,6 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
-#include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
 using namespace SweepSnipe;
@@ -61,7 +60,7 @@ void SMenuButton::Construct(const FArguments& InArgs)
 	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(bSetting ? 16 : 22, !InArgs._Filled)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Text))
+			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(bSetting ? 16 : 22)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Text))
 		];
 	if (InArgs._Detail.IsBound() || !InArgs._Detail.Get().IsEmpty())
 	{
@@ -74,7 +73,7 @@ void SMenuButton::Construct(const FArguments& InArgs)
 	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
-			SNew(SBox).WidthOverride(4.f).Visibility(InArgs._Filled ? EVisibility::Hidden : EVisibility::HitTestInvisible)
+			SNew(SBox).WidthOverride(4.f)
 			[
 				SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(LitColor(MenuStyle::Accent, FLinearColor::Transparent))
 			]
@@ -93,26 +92,17 @@ void SMenuButton::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SOverlay)
-		+ SOverlay::Slot()
+		SAssignNew(Button, SPlainButton)
+		.IsEnabled_Lambda([this]() { return IsEnabled(); }) // Keyboard navigation asks the button, not the row.
+		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+		.ContentPadding(FMargin(0.f, 7.f))
+		.OnClicked_Lambda([this]()
+		{
+			OnClicked.ExecuteIfBound();
+			return FReply::Handled();
+		})
 		[
-			SNew(SImage).Image(MenuStyle::White()).Visibility(InArgs._Filled ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
-			.ColorAndOpacity(LitColor(MenuStyle::Highlight, FLinearColor::Transparent))
-		]
-		+ SOverlay::Slot()
-		[
-			SAssignNew(Button, SPlainButton)
-			.IsEnabled_Lambda([this]() { return IsEnabled(); }) // Keyboard navigation asks the button, not the row.
-			.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
-			.ContentPadding(FMargin(0.f, 7.f))
-			.OnClicked_Lambda([this]()
-			{
-				OnClicked.ExecuteIfBound();
-				return FReply::Handled();
-			})
-			[
-				Row
-			]
+			Row
 		]
 	];
 }

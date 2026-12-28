@@ -10,8 +10,8 @@ class ASweepSnipePlayerController;
 class ASweepSnipePlayerState;
 
 /**
- * Before and after a match: the match and what to do in a panel down the left, who is here and ready at the top right, over
- * the level. The match starts once both are ready.
+ * Before and after a match: the match's settings and ways to leave in a column like the main menu's, and who is here and
+ * ready at the right, level with its title, over a view of the map. The match starts once both are ready.
  */
 class SLobby : public SMatchMenu
 {
@@ -27,16 +27,18 @@ public:
 
 protected:
 	virtual void AddMainRows() override;
-	virtual TSharedRef<SMenuButton> MakeButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked) const override;
 
 private:
-	TSharedRef<SWidget> MakePanel();
 	TSharedRef<SWidget> MakePlayers() const;
+	/** What the match is waiting for, and how the last one ended. */
+	TSharedRef<SWidget> MakeStatus() const;
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
 	const ASweepSnipeGameState* GetState() const;
 	/** Null while that place is free. */
 	const ASweepSnipePlayerState* GetPlayer(int32 Slot) const;
 	const ASweepSnipePlayerState* GetMine() const;
+	/** The map, the score to reach and the join code, if there is one. */
+	FText GetMatchText() const;
 	/** "Easy" and so on, or that there's none. */
 	FText GetBotText() const;
 	void ShowMaps();
