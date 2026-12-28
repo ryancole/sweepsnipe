@@ -836,6 +836,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0.1", Units = "cm"))
 	float TrailWidthCm = 5.f;
 
+	/** The smoke thins and narrows to nothing over this length: behind the bullet as it flies, and where the trail starts. */
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
+	float TrailTipCm = 70.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "cm"))
+	float TrailStartCm = 50.f;
+
 	/** Time the trail stays solid and straight. */
 	UPROPERTY(Config, EditAnywhere, Category = "Shot Trail", meta = (ClampMin = "0", Units = "s"))
 	float TrailHoldSeconds = 0.5f;

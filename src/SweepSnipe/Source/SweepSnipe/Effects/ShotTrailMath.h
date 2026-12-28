@@ -8,7 +8,7 @@ class USweepSnipeSettings;
 
 /**
  * The sniper trail as data: points along a bullet's path, joined into one ribbon of smoke. No rendering, no world.
- * It holds as a solid straight line, then bends out of shape and fades at the same time, like a contrail in the wind.
+ * It grows behind the bullet, never ahead of it, holds as a solid straight line, then bends out of shape and fades at the same time, like a contrail in the wind.
  */
 namespace SweepSnipe::ShotTrail
 {
@@ -20,7 +20,9 @@ namespace SweepSnipe::ShotTrail
 		/** How far the wind has carried this point by the end of the fade. Neighbours are carried alike, so the line bends. */
 		FVector3f Drift = FVector3f::ZeroVector;
 		float HalfWidth = 0.f;
-		/** Age of the trail when the bullet would have reached this point. */
+		/** Length of the trail up to here (cm). */
+		float Along = 0.f;
+		/** Age of the trail when the bullet reaches this point. There's no smoke here before that. */
 		float DelaySeconds = 0.f;
 		/** Time this point takes to fade. Varies smoothly along the trail, so it thins out in patches. */
 		float FadeSeconds = 1.f;
@@ -42,6 +44,11 @@ namespace SweepSnipe::ShotTrail
 		float Spread = 2.5f;
 		/** Speed at which the bullet lays the trail down (cm/s). */
 		float EmitSpeedCm = 365760.f;
+		/** Age of the trail when the bullet is at its start. */
+		float StartSeconds = 0.f;
+		/** It thins and narrows to nothing over these lengths, behind the bullet and at the trail's start. 0 for a square end. */
+		float TipCm = 0.f;
+		float StartCm = 0.f;
 		/** Next to the shooter's eye the trail starts this thin and reaches full size after NearLengthCm. 0 disables. */
 		float NearLengthCm = 0.f;
 		float NearWidthCm = 0.6f;
@@ -62,6 +69,9 @@ namespace SweepSnipe::ShotTrail
 	SWEEPSNIPE_API TArray<FTrailPoint> BuildPoints(TConstArrayView<FVector> Path, const FParams& Params, FRandomStream& Random);
 
 	SWEEPSNIPE_API FPointState EvaluatePoint(const FTrailPoint& Point, const FParams& Params, float TrailAge);
+
+	/** Every point the bullet has passed at this age, as it looks, then the end of the smoke, between two points. Empty before there's anything to join. */
+	SWEEPSNIPE_API void EvaluateTrail(TConstArrayView<FTrailPoint> Points, const FParams& Params, float TrailAge, TArray<FPointState>& OutStates);
 
 	/** Age at which the whole trail is gone. */
 	SWEEPSNIPE_API float TrailDuration(TConstArrayView<FTrailPoint> Points, const FParams& Params);

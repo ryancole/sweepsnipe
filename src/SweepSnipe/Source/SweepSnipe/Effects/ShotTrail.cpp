@@ -75,16 +75,15 @@ namespace
 			const float Magnification = FMath::Max(float(View.ViewMatrices.GetViewToClip().M[0][0]), 0.01f);
 			const float PixelsAtUnitDistance = Magnification * 0.5f * FMath::Max(View.UnscaledViewRect.Width(), 1);
 
-			FDynamicMeshBuilder Builder(View.GetFeatureLevel());
-			Builder.ReserveVertices(Points.Num() * 2);
-			Builder.ReserveTriangles(Points.Num() * 2);
-
-			TArray<FPointState, TInlineAllocator<256>> States;
-			States.Reserve(Points.Num());
-			for (const FTrailPoint& Point : Points)
+			TArray<FPointState> States;
+			EvaluateTrail(Points, Params, Age, States);
+			if (States.IsEmpty())
 			{
-				States.Add(EvaluatePoint(Point, Params, Age));
+				return;
 			}
+			FDynamicMeshBuilder Builder(View.GetFeatureLevel());
+			Builder.ReserveVertices(States.Num() * 2);
+			Builder.ReserveTriangles(States.Num() * 2);
 
 			bool bAny = false;
 			FVector3f Right = ViewRight;

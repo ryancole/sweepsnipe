@@ -384,6 +384,7 @@ void AMenuSkirmish::Fire(const FMenuShot& Shot)
 	using namespace SweepSnipe::ShotTrail;
 	FParams Params = FParams::FromSettings(USweepSnipeSettings::Get());
 	Params.EmitSpeedCm = Speed;
+	Params.StartSeconds = 0.5f * BulletLengthCm / Speed; // From the bullet's tail, not its middle.
 	FRandomStream Random(FMath::Rand32());
 	const FVector Path[] = { From, Bullet.To };
 	TArray<FTrailPoint> Points = BuildPoints(Path, Params, Random);

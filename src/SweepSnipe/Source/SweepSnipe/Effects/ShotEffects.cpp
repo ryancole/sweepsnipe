@@ -156,6 +156,14 @@ namespace ShotEffects
 			Params.NearLengthCm = TrailNearLengthCm;
 			Params.NearWidthCm = TrailNearWidthCm;
 		}
+		else
+		{
+			// The projectile sets off a tick after the shot, but the smoke along the hitscan range takes longer than that to
+			// catch up with it. Wait for it, or this would run ahead.
+			const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+			Params.StartSeconds = FMath::Max(Settings.HitscanRangeCm() / FMath::Max(Settings.ProjectileSpeedCm(), 1.f) - Settings.SimTickSeconds(), 0.f);
+			Params.StartCm = 0.f; // It carries on from smoke that's already there.
+		}
 
 		FRandomStream Random(FMath::Rand32());
 		TArray<FTrailPoint> TrailPoints = BuildPoints(Points, Params, Random);

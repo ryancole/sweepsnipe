@@ -9,7 +9,7 @@
 #include "ShotTrail.generated.h"
 
 /**
- * Draws a bullet's smoke trail: one camera-facing ribbon that holds straight, then bends and fades (see ShotTrailMath.h).
+ * Draws a bullet's smoke trail: one camera-facing ribbon that grows behind the bullet, holds straight, then bends and fades (see ShotTrailMath.h).
  * The scene proxy works out shape, fade, facing and distance LOD for each view as it draws, so nothing ticks and every
  * view (scope capture included) sees it face-on.
  */

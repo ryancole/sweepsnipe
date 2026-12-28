@@ -555,6 +555,38 @@ bool FSweepSnipeShotTrailTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It fades in patches"), MaxFade > MinFade && MaxFade <= Params.FadeSeconds);
 	TestTrue(TEXT("The far end starts fading later"), Points.Last().DelaySeconds > Points[0].DelaySeconds);
 
+	// Growing: 12000 cm of path, with the bullet part of the way along it, and between two points.
+	FParams SlowParams = Params;
+	SlowParams.EmitSpeedCm = 1000.f;
+	SlowParams.StartSeconds = 0.5f;
+	const TArray<FTrailPoint> SlowPoints = BuildPoints(Path, SlowParams, Random);
+	TArray<FPointState> Laid;
+	EvaluateTrail(SlowPoints, SlowParams, 0.4f, Laid);
+	TestTrue(TEXT("No smoke before the bullet is at the start"), Laid.IsEmpty());
+	EvaluateTrail(SlowPoints, SlowParams, 0.81f, Laid);
+	TestEqual(TEXT("Smoke as far as the last point passed, and a tip"), Laid.Num(), 14);
+	TestTrue(TEXT("It ends right at the bullet"), Laid.Num() > 0 && Laid.Last().Position.Equals(FVector3f(310.f, 0.f, 0.f), 0.1f));
+	EvaluateTrail(SlowPoints, SlowParams, 12.6f, Laid);
+	TestEqual(TEXT("All of it once the bullet has landed"), Laid.Num(), SlowPoints.Num());
+
+	// Soft ends.
+	SlowParams.TipCm = 60.f;
+	SlowParams.StartCm = 50.f;
+	const TArray<FTrailPoint> SoftPoints = BuildPoints(Path, SlowParams, Random);
+	EvaluateTrail(SoftPoints, SlowParams, 0.81f, Laid);
+	float LargestStep = 0.f;
+	float Thickest = 0.f;
+	for (int32 Index = 0; Index < Laid.Num(); ++Index)
+	{
+		LargestStep = Index > 0 ? FMath::Max(LargestStep, FMath::Abs(Laid[Index].Alpha - Laid[Index - 1].Alpha)) : 0.f;
+		Thickest = FMath::Max(Thickest, Laid[Index].Alpha);
+	}
+	TestTrue(TEXT("It starts and ends in nothing"), Laid.Num() > 0 && Laid[0].Alpha < 0.001f && Laid.Last().Alpha < 0.001f);
+	TestTrue(TEXT("The tip is still right at the bullet"), Laid.Num() > 0 && Laid.Last().Position.Equals(FVector3f(310.f, 0.f, 0.f), 0.1f));
+	TestTrue(TEXT("Solid between, with no sudden steps"), Thickest > 0.999f && LargestStep < 0.35f);
+	EvaluateTrail(SoftPoints, SlowParams, 12.6f, Laid);
+	TestTrue(TEXT("Its end fills in once the bullet has gone"), Laid.Num() > 0 && Laid.Last().Alpha > 0.999f);
+
 	FTrailPoint Point;
 	Point.Drift = FVector3f(0.f, 0.f, 10.f);
 	Point.HalfWidth = 1.f;

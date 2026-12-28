@@ -47,8 +47,9 @@ namespace ShotEffects
 	SWEEPSNIPE_API FVector MuzzleLocation(const FVector& Origin, const FVector& Direction);
 
 	/**
-	 * A smoke trail along a bullet's path, ricochets included: a ribbon that holds, then bends and fades (see ShotTrail.h).
-	 * With bFromMuzzle, Path[0] is the shooter's eye and the trail starts at the muzzle instead.
+	 * A smoke trail along a bullet's path, ricochets included: a ribbon that grows at the bullet's speed, holds, then bends and fades (see ShotTrail.h).
+	 * With bFromMuzzle, Path[0] is the shooter's eye and the trail starts at the muzzle instead. Without it, the path is a tick
+	 * of a projectile's flight, past the hitscan range.
 	 */
 	SWEEPSNIPE_API void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, bool bFromMuzzle);
 	/** A puff where a bullet hits or bounces off the world, and the mark it leaves there (see BulletMark.h). */
