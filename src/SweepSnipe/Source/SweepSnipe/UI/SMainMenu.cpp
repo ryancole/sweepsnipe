@@ -8,6 +8,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/MenuStyle.h"
+#include "UI/StatsTable.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSpacer.h"
@@ -80,6 +81,10 @@ void SMainMenu::ShowPage(EPage NewPage)
 {
 	Page = NewPage;
 	Message = FText::GetEmpty();
+	if (Page != EPage::Stats)
+	{
+		StatsService.Cancel();
+	}
 	Rows->ClearChildren();
 	AddressBox.Reset();
 	FirstFocus.Reset();
@@ -90,6 +95,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
+		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
@@ -146,6 +152,26 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddButton(LOCTEXT("Connect", "Connect"), FText::GetEmpty(), [this]() { JoinTyped(); });
 		break;
 	}
+
+	case EPage::Stats:
+		Heading = LOCTEXT("StatsHeading", "Your stats");
+		if (Stats && Stats->Matches > 0)
+		{
+			Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 18.f)[ StatsTable::Make(*Stats) ];
+		}
+		else if (Stats || StatsService.IsBusy())
+		{
+			Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 18.f)
+			[
+				SNew(STextBlock).Text(Stats ? LOCTEXT("NoStats", "No matches yet. Finish a duel against another player and it shows up here. Bots don't count.") : LOCTEXT("LoadingStats", "Loading. This can take a minute."))
+				.Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
+			];
+		}
+		else
+		{
+			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadStats(); });
+		}
+		break;
 	}
 
 	if (Page != EPage::Root)
@@ -223,6 +249,21 @@ void SMainMenu::JoinTyped()
 		GConfig->SetString(ConfigSection, LastAddressKey, *Address, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
+}
+
+void SMainMenu::LoadStats()
+{
+	Stats.Reset();
+	StatsService.Get([this](const FText& Error, const FPlayerStats& NewStats)
+	{
+		if (Error.IsEmpty())
+		{
+			Stats = NewStats;
+		}
+		ShowPage(EPage::Stats);
+		Message = Error;
+	});
+	ShowPage(EPage::Stats);
 }
 
 void SMainMenu::Quit()

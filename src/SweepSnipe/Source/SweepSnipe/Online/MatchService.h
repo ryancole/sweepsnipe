@@ -68,6 +68,11 @@ public:
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
 
+	/** The service's address, without a slash at the end. */
+	static FString GetUrl();
+	/** A Steam ticket for the service. Null without Steam, or if others could read it on the way. */
+	static TSharedPtr<FSteamTicket> RequestTicket();
+
 	/** Reads the service's answer. Ready means there's an address that can be joined. */
 	static EMatchStatus ParseMatch(const FString& Json, FMatchInfo& OutMatch);
 	/** Whether a Steam ticket can be sent there without others reading it on the way. */

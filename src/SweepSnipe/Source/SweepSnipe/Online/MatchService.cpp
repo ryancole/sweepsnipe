@@ -35,14 +35,6 @@ namespace
 	/** The service's name for Steam tickets: SteamAuth.Identity in src/MatchService. */
 	const char* TicketService = "sweepsnipe-match-service";
 
-	FString BaseUrl()
-	{
-		FString Url = WITH_EDITOR ? USweepSnipeSettings::Get().EditorMatchServiceUrl : USweepSnipeSettings::Get().MatchServiceUrl;
-		FParse::Value(FCommandLine::Get(), TEXT("MatchService="), Url);
-		Url.RemoveFromEnd(TEXT("/"));
-		return Url;
-	}
-
 	FText ErrorFor(int32 Status, bool bSentTicket)
 	{
 		switch (Status)
@@ -59,6 +51,19 @@ namespace
 		default: return LOCTEXT("Failed", "The match service couldn't start a match.");
 		}
 	}
+}
+
+FString FMatchService::GetUrl()
+{
+	FString Url = WITH_EDITOR ? USweepSnipeSettings::Get().EditorMatchServiceUrl : USweepSnipeSettings::Get().MatchServiceUrl;
+	FParse::Value(FCommandLine::Get(), TEXT("MatchService="), Url);
+	Url.RemoveFromEnd(TEXT("/"));
+	return Url;
+}
+
+TSharedPtr<FSteamTicket> FMatchService::RequestTicket()
+{
+	return IsPrivate(GetUrl()) ? FSteamTicket::Request(TicketService) : nullptr;
 }
 
 FMatchService::~FMatchService()
@@ -99,7 +104,7 @@ void FMatchService::GetPass(const FMatchInfo& Match, FOnMatch InOnDone)
 
 void FMatchService::SendWithTicket(const FString& Path, const FString& Body)
 {
-	Ticket = IsPrivate(BaseUrl()) ? FSteamTicket::Request(TicketService) : nullptr;
+	Ticket = RequestTicket();
 	if (!Ticket)
 	{
 		Send(TEXT("POST"), Path, Body);
@@ -131,7 +136,7 @@ void FMatchService::Cancel()
 	// told us the code yet, it notices by itself that we stop listening.
 	if (bCreating && !StartingCode.IsEmpty())
 	{
-		const FString Url = BaseUrl() + TEXT("/matches/") + StartingCode;
+		const FString Url = GetUrl() + TEXT("/matches/") + StartingCode;
 		UE_LOG(LogSweepSnipeMatchService, Log, TEXT("DELETE %s"), *Url);
 		const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Delete = FHttpModule::Get().CreateRequest();
 		Delete->SetVerb(TEXT("DELETE"));
@@ -169,7 +174,7 @@ void FMatchService::Finish(const FText& Error, const FMatchInfo& Match)
 
 void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& Body)
 {
-	const FString Url = BaseUrl() + Path;
+	const FString Url = GetUrl() + Path;
 	UE_LOG(LogSweepSnipeMatchService, Log, TEXT("%s %s %s"), Verb, *Url, *Body);
 	Request = FHttpModule::Get().CreateRequest().ToSharedPtr();
 	Request->SetVerb(Verb);

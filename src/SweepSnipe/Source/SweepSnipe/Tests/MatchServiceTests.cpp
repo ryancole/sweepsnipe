@@ -10,7 +10,9 @@
 #include "IHttpRouter.h"
 #include "Misc/AutomationTest.h"
 #include "Online/MatchService.h"
+#include "Online/StatsService.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "UI/StatsTable.h"
 
 namespace SweepSnipeMatchServiceTests
 {
@@ -232,6 +234,115 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceCancelJoinTest, "SweepSnipe.Game.M
 bool FMatchServiceCancelJoinTest::RunTest(const FString& Parameters)
 {
 	CancelWhileStarting(this, true);
+	return true;
+}
+
+namespace SweepSnipeMatchServiceTests
+{
+	/** As the match service answers, with each stat different (StatsTests.cs has the same names). */
+	constexpr const TCHAR* StatsJson = TEXT("{\"matches\":8,\"wins\":6,\"seconds\":4980,\"kills\":36,\"deaths\":24,\"rifleKills\":20,\"headshotKills\":15,\"grenadeKills\":7,\"rocketKills\":5,\"meleeKills\":4,\"shotsFired\":1200,\"shotsHit\":300}");
+
+	/** Asks a stand-in for the match service, which gives these answers in turn, for stats. */
+	struct FStatsRun
+	{
+		TArray<FAnswer> Answers;
+		int32 Asked = 0;
+		TSharedPtr<IHttpRouter> Router;
+		FHttpRouteHandle Route;
+		FString OldUrl;
+		FStatsService Service;
+		bool bDone = false;
+		FText Error;
+		FPlayerStats Stats;
+		double Deadline = FPlatformTime::Seconds() + TimeoutSeconds;
+
+		explicit FStatsRun(TArray<FAnswer> InAnswers) : Answers(MoveTemp(InAnswers))
+		{
+			Router = FHttpServerModule::Get().GetHttpRouter(Port, true);
+			Route = Router->BindRoute(FHttpPath(TEXT("/stats")), EHttpServerRequestVerbs::VERB_GET, FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
+			{
+				const FAnswer& Answer = Answers[FMath::Min(Asked++, Answers.Num() - 1)];
+				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(FString(Answer.Json), TEXT("application/json"));
+				Response->Code = EHttpServerResponseCodes(Answer.Status);
+				OnComplete(MoveTemp(Response));
+				return true;
+			}));
+			FHttpServerModule::Get().StartAllListeners();
+			OldUrl = USweepSnipeSettings::Get().EditorMatchServiceUrl;
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = FString::Printf(TEXT("http://127.0.0.1:%u"), Port);
+			Service.RetrySeconds = 0.2;
+			Service.GiveUpSeconds = 2.0;
+			Service.Get([this](const FText& InError, const FPlayerStats& InStats)
+			{
+				bDone = true;
+				Error = InError;
+				Stats = InStats;
+			});
+		}
+
+		~FStatsRun()
+		{
+			Service.Cancel();
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = OldUrl;
+			Router->UnbindRoute(Route);
+		}
+	};
+
+	/** Expects stats, or an error, after asking at least this many times, and no more unless bMore. */
+	void ExpectStats(FAutomationTestBase* Test, TArray<FAnswer> Answers, bool bStats, int32 Asked, bool bMore = false)
+	{
+		const TSharedRef<TUniquePtr<FStatsRun>> Holder = MakeShared<TUniquePtr<FStatsRun>>();
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Holder, Answers, bStats, Asked, bMore]()
+		{
+			if (!*Holder)
+			{
+				*Holder = MakeUnique<FStatsRun>(Answers);
+			}
+			const FStatsRun& Run = **Holder;
+			if (!Run.bDone && FPlatformTime::Seconds() < Run.Deadline)
+			{
+				return false;
+			}
+			Test->TestTrue(TEXT("Answers, and isn't busy afterwards"), Run.bDone && !Run.Service.IsBusy());
+			Test->TestEqual(TEXT("Has an error only without stats"), Run.Error.IsEmpty(), bStats);
+			Test->TestEqual(TEXT("Kills"), Run.Stats.Kills, int64(bStats ? 36 : 0));
+			Test->TestTrue(FString::Printf(TEXT("Times asked: %d"), Run.Asked), Run.Asked == Asked || (bMore && Run.Asked > Asked));
+			Holder->Reset();
+			return true;
+		}));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStatsServiceTest, "SweepSnipe.Game.MatchService.Stats", TestFlags)
+bool FStatsServiceTest::RunTest(const FString& Parameters)
+{
+	ExpectStats(this, { { 200, StatsJson } }, true, 1);
+	ExpectStats(this, { { 503, TEXT("{}") }, { 503, TEXT("{}") }, { 200, StatsJson } }, true, 3); // The database wakes up.
+	ExpectStats(this, { { 503, TEXT("{}") } }, false, 2, true); // It doesn't.
+	ExpectStats(this, { { 401, TEXT("{}") } }, false, 1);
+	ExpectStats(this, { { 404, TEXT("") } }, false, 1);
+	ExpectStats(this, { { 200, TEXT("{\"matches\":8}") } }, false, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStatsTableTest, "SweepSnipe.Game.StatsTable", TestFlags)
+bool FStatsTableTest::RunTest(const FString& Parameters)
+{
+	FPlayerStats Stats;
+	if (!TestTrue(TEXT("Reads the service's answer"), FStatsService::Parse(StatsJson, Stats)))
+	{
+		return false;
+	}
+	auto Join = [](const TArray<SweepSnipe::StatsTable::FLine>& Lines)
+	{
+		return FString::JoinBy(Lines, TEXT("; "), [](const SweepSnipe::StatsTable::FLine& Line) { return Line.Label.ToString() + TEXT(" ") + Line.Value.ToString(); });
+	};
+	TestEqual(TEXT("Overall"), Join(SweepSnipe::StatsTable::Overall(Stats)),
+		FString(TEXT("Matches 8; Wins 6; Win rate 75%; Time played 1 h 23 min; Kills 36; Deaths 24; Kills per death 1.50; Rifle accuracy 25%")));
+	TestEqual(TEXT("By weapon"), Join(SweepSnipe::StatsTable::KillsByWeapon(Stats)),
+		FString(TEXT("Rifle 20; Rifle, to the head 15; Sticky grenade 7; Rocket launcher 5; Melee 4")));
+	const TArray<SweepSnipe::StatsTable::FLine> Empty = SweepSnipe::StatsTable::Overall(FPlayerStats());
+	TestTrue(TEXT("No rates without anything to work them out from"), Empty[2].Value.ToString() == TEXT("-") && Empty[6].Value.ToString() == TEXT("-") && Empty[7].Value.ToString() == TEXT("-"));
 	return true;
 }
 

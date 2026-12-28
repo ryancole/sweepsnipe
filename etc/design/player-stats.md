@@ -1,6 +1,6 @@
 # Player stats
 
-**Designed in December 2026. The match service's and the server's parts are built, but not deployed. Next: Azure, [step 4](#building-it).** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+**Designed in December 2026. Everything is built except [step 4](#building-it), Azure, which is next: until then only matches on a developer's machine are recorded.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
 
 Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
 
@@ -163,7 +163,9 @@ There's no new server: stats are two more endpoints on the match service, which 
 - `FDeathBlow` says which weapon it was (`EWeaponKind`), on the server only.
 - `USniperRifleComponent` announces shots accepted and shots that hit. The game mode listens, as it does to `UVitalsComponent::OnDeath`.
 
-**In the game, not built yet:** `FMatchService` gets the stats, and the main menu has a page for them.
+**In the game**
+- `Online/StatsService` (`FStatsService`) asks for the stats, with a new Steam ticket each time. While the service answers 503 it asks again every 5 s, for up to 2 minutes.
+- `UI/StatsTable` is the page's table, with the rates. *Your stats* in the main menu (`SMainMenu`) shows it.
 
 **In the match service**
 - `StatsDb`: the tables, for Entity Framework Core. `ResultStore`: what the service does with them. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
@@ -195,7 +197,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 2. ~~The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.~~ Done.
 3. ~~The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.~~ Done. A Shipping server recorded matches in a local database, against a bot, as those counted then. Not tried yet: two people.
 4. Bicep and `deploy.ps1`. Deploy the service before the servers, as servers send to it.
-5. The page in the menu.
+5. ~~The page in the menu.~~ Done, before step 4.
 
 Recording comes before showing: matches played before step 4 are gone for good.
 

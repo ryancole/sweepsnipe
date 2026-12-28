@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Online/StatsService.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UObject/WeakObjectPtr.h"
 #include "Widgets/SCompoundWidget.h"
@@ -13,7 +14,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: host a duel, join one, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: host a duel, join one, see your stats, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -35,6 +36,7 @@ private:
 		Root,
 		Host,
 		Join,
+		Stats,
 	};
 
 	void ShowPage(EPage NewPage);
@@ -49,6 +51,8 @@ private:
 	/** Runs Action on a click, unless a travel is under way. */
 	FSimpleDelegate WhenIdle(TFunction<void()> Action);
 	void JoinTyped();
+	/** Goes to the stats page and asks for them. */
+	void LoadStats();
 	void Quit();
 	FText GetMessage() const;
 
@@ -61,6 +65,9 @@ private:
 	FText Heading;
 	mutable FText Message;
 	EPage Page = EPage::Root;
+	FStatsService StatsService;
+	/** Once they're here. */
+	TOptional<FPlayerStats> Stats;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
 	bool bBotWhileWaiting = false;
 };
