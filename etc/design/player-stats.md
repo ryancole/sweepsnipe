@@ -193,7 +193,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 
 ## To check first
 
-1. That a Shipping Linux server can make HTTPS requests to the service: nothing on the server does yet.
+1. ~~That a Shipping Linux server can make HTTPS requests to the service.~~ **It can,** with the image as it is (December 2026): the live service's `/health` answered 200, and a site with a self-signed certificate was refused. The engine's own list of certificates is packaged with the server, so the image needs none.
 2. That the free tier can be created in our region and subscription.
 3. That the database really pauses with `Pooling=false`.
 
