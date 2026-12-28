@@ -159,6 +159,10 @@ public:
 	/** Server only. */
 	void SetHost(bool bNewHost);
 
+	/** Server only: their Steam ID, confirmed by the match service. Empty for bots, and for anyone on a server that lets anyone in, for testing. This is their account: names can change, and anyone can claim one. */
+	const FString& GetAccountId() const { return AccountId; }
+	void SetAccountId(const FString& Id) { AccountId = Id; }
+
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
 	int32 GetAssists() const { return Assists; }
@@ -175,6 +179,9 @@ public:
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPlayerVoiceComponent> Voice;
+
+	/** Not replicated: whose account it is isn't the other players' business. */
+	FString AccountId;
 
 	UPROPERTY(Replicated)
 	int8 DuelSlot = INDEX_NONE;

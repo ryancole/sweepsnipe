@@ -23,6 +23,8 @@ struct FMatchInfo
 	FString Code;
 	/** "host:port", once its server takes players. */
 	FString Address;
+	/** Tells the server who this player is (FMatchService::GetPass). Empty: only a server for testing lets them in. */
+	FString Pass;
 };
 
 enum class EMatchStatus : uint8
@@ -41,7 +43,8 @@ enum class EMatchStatus : uint8
  * -MatchService=<url> on the command line. Game thread only.
  *
  * A service on the internet only starts servers for players who prove who they are with a Steam ticket. The game sends one
- * if it can, and the service says if it needed one.
+ * if it can, and the service says if it needed one. For another ticket it gives a pass, which tells a match's server who
+ * the player is: the server never gets the ticket itself.
  */
 class SWEEPSNIPE_API FMatchService
 {
@@ -55,6 +58,12 @@ public:
 	void Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch OnDone);
 	/** Find a match by its join code, in the usual form. Answers once its server takes players. */
 	void Find(const FString& Code, FOnMatch OnDone);
+	/**
+	 * Fill in the pass for a match that's about to be joined, or say why this player can't have one. The pass stays empty if
+	 * the service says none is needed, or without a join code, when there's nobody to ask: the server then decides. May
+	 * answer before it returns.
+	 */
+	void GetPass(const FMatchInfo& Match, FOnMatch OnDone);
 	/** Forget the request under way, if any; its OnDone won't be called. A match it was creating goes too. */
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
@@ -63,10 +72,14 @@ public:
 	static EMatchStatus ParseMatch(const FString& Json, FMatchInfo& OutMatch);
 	/** Whether a Steam ticket can be sent there without others reading it on the way. */
 	static bool IsPrivate(const FString& Url);
+	/** Reads a pass from the service's answer. Empty unless it's one that fits in a URL. */
+	static FString ParsePass(const FString& Json);
 
 private:
 	void Send(const TCHAR* Verb, const FString& Path, const FString& Body = FString());
 	void HandleAnswer(int32 Status, const FString& Content);
+	/** Send this with a Steam ticket, once there is one. Without if there's none in time. */
+	void SendWithTicket(const FString& Path, const FString& Body);
 	/** Ask again in a moment whether the server is ready. */
 	void AskAgain();
 	void Reset();
@@ -74,6 +87,8 @@ private:
 
 	/** Whether this is about a match of our own, not someone else's. */
 	bool bCreating = false;
+	/** The match to get a pass for, while that's what this is about. */
+	TOptional<FMatchInfo> PassMatch;
 	/** Set while there's something to answer. */
 	FOnMatch OnDone;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request;

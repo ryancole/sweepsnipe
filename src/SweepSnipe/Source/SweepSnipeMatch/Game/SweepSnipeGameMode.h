@@ -38,6 +38,10 @@ public:
 	virtual void InitGameState() override;
 	/** Tells whoever started the server that it takes players now. */
 	virtual void StartPlay() override;
+	/** Refuses anyone without a valid pass for this match (PlayerPass.h). */
+	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+	/** Notes whose account they play with. */
+	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	/** Does nothing while MaySpawn says no. */

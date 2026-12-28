@@ -89,6 +89,8 @@ private:
 	bool IsConnecting() const;
 	bool HasPendingNetGame() const;
 
+	/** Get a pass, which tells the server who this is, then connect. The host also gets a Steam lobby. */
+	void Enter(const FMatchInfo& Match, bool bHosting);
 	void ConnectTo(const FMatchInfo& Match);
 	/** The match service answered. */
 	void HandleMatch(const FText& Error, const FMatchInfo& Match, bool bHosting);

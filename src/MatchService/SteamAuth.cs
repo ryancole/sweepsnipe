@@ -8,7 +8,7 @@ public class SteamOptions
 	/// <summary>Valve's public test app. Anyone on Steam can get a ticket for it.</summary>
 	public const int TestAppId = 480;
 
-	/// <summary>Web API key. Empty: anyone may start servers, which only a developer's machine allows.</summary>
+	/// <summary>Web API key. Empty: anyone may start and join matches, which only a developer's machine allows.</summary>
 	public string ApiKey { get; set; } = "";
 	public int AppId { get; set; } = TestAppId;
 	/// <summary>Takes a publisher's key. For an ordinary one: https://api.steampowered.com.</summary>

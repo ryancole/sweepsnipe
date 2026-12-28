@@ -50,5 +50,6 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Built $Image"
 
 if ($Run) {
-    docker run --rm --init --interactive --tty --publish 7777:7777/udp $Image
+    # Without the match service nobody can have a pass, so it takes anyone.
+    docker run --rm --init --interactive --tty --publish 7777:7777/udp --env SWEEPSNIPE_ALLOW_ANYONE=1 $Image
 }

@@ -89,7 +89,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	case EPage::Root:
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
-		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code or an address"), [this]() { ShowPage(EPage::Join); });
+		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
@@ -129,7 +129,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		[
 			SAssignNew(AddressBox, SEditableTextBox)
 			.Text(FText::FromString(LastAddress))
-			.HintText(LOCTEXT("AddressHint", "Join code or address"))
+			.HintText(LOCTEXT("AddressHint", "Join code"))
 			.Font(MenuStyle::Font(18, false))
 			.Padding(FMargin(12.f, 8.f))
 			.SelectAllTextWhenFocused(true)

@@ -6,6 +6,7 @@
     Builds src\MatchService into an image and starts it as the container sweepsnipe-match-service, replacing one that's
     already running. Matches in progress aren't affected. Needs the .NET 11 SDK and a server image from build.ps1.
     Whoever can reach the service can start servers, up to -MaxServers.
+    Its servers let anyone in, without checking who they are on Steam.
 
     See what it does:  docker logs -f sweepsnipe-match-service
     Stop it:           docker rm -f sweepsnipe-match-service

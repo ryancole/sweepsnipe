@@ -1,0 +1,32 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace MatchService;
+
+/// <summary>
+/// Signs passes: they tell a match's server who a player is on Steam, without it having to ask anyone. Each match has a key
+/// of its own, which its server gets, so a pass is good for one match only and a server can't make passes for others. The
+/// game's side is SweepSnipeMatch/Game/PlayerPass.
+/// </summary>
+/// <param name="secret">What the keys are made from, so that the service needn't remember them. Empty: there are no passes.</param>
+public class PassSigner(string secret)
+{
+	/// <summary>The environment variable a server reads its key from (SweepSnipe::PlayerPass).</summary>
+	public const string KeyVariable = "SWEEPSNIPE_PASS_KEY";
+
+	/// <summary>Set to 1, a server without a key lets anyone in. Otherwise it lets nobody in.</summary>
+	public const string AnyoneVariable = "SWEEPSNIPE_ALLOW_ANYONE";
+
+	public bool IsEnabled => secret.Length > 0;
+
+	/// <summary>What the server of the match with this code checks passes with.</summary>
+	public string KeyFor(string code) => IsEnabled
+		? Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"sweepsnipe pass key {code}")))
+		: throw new InvalidOperationException("Passes need a secret.");
+
+	/// <param name="player">A Steam ID that Steam has confirmed.</param>
+	/// <returns>The Steam ID, a hyphen and the signature: fit for a URL.</returns>
+	public string Sign(string code, string player) =>
+		// The engine has no other HMAC built in. SHA-1's weakness, collisions, doesn't matter to one.
+		$"{player}-{Convert.ToHexString(HMACSHA1.HashData(Encoding.ASCII.GetBytes(KeyFor(code)), Encoding.ASCII.GetBytes(player)))}";
+}

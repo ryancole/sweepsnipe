@@ -16,7 +16,7 @@ public class AzureServerHostTests
 
 	public AzureServerHostTests() => host = Create();
 
-	AzureServerHost Create() => new(options, new Credential(), new HttpClient(azure.Handler), clock, NullLogger<AzureServerHost>.Instance);
+	AzureServerHost Create() => new(options, new Credential(), new HttpClient(azure.Handler), new PassSigner("secret"), clock, NullLogger<AzureServerHost>.Instance);
 	Task<Match> Start(string code, string? player) => host.StartAsync(code, new MatchRequest("Drydock", 1, BotDifficulty.Hard), player, default);
 	/// <summary>Past the cache.</summary>
 	Task<Match?> Find(string code)
@@ -34,7 +34,11 @@ public class AzureServerHostTests
 		Assert.Equal("UDP", (string?)group["properties"]!["ipAddress"]!["ports"]![0]!["protocol"]);
 		Assert.Equal("reg.azurecr.io/sweepsnipe-server:abc", (string?)azure.Container(A)["image"]);
 		Assert.Equal("76561", (string?)group["tags"]!["sweepsnipe-player"]);
-		var env = azure.Container(A)["environmentVariables"]!.AsArray().ToDictionary(v => (string)v!["name"]!, v => (string)v!["value"]!);
+		var variables = azure.Container(A)["environmentVariables"]!.AsArray();
+		var key = Assert.Single(variables, v => v!["secureValue"] is not null)!;
+		Assert.Equal("SWEEPSNIPE_PASS_KEY", (string?)key["name"]);
+		Assert.Equal(new PassSigner("secret").KeyFor(A), (string?)key["secureValue"]);
+		var env = variables.Where(v => v != key).ToDictionary(v => (string)v!["name"]!, v => (string)v!["value"]!);
 		Assert.Equal(new Dictionary<string, string>
 		{
 			["MAP"] = "/Game/Maps/Drydock", ["BOTS"] = "1", ["BOT_DIFFICULTY"] = "Hard", ["PORT"] = "7777",

@@ -4,6 +4,8 @@
 //     ->  201 {"code": "7K3M-Q2XP", "status": "ready", "address": "host:port"}
 //     or  202 {"code": "7K3M-Q2XP", "status": "starting"}: ask for the match until its status is "ready" or "failed"
 //   GET /matches/7K3M-Q2XP  ->  200, the same, or 404
+//   POST /matches/7K3M-Q2XP/pass  ->  200 {"pass": "..."}, which tells the match's server who the player is. Needs a ticket,
+//     as below. 404 if there's no such match. 204 without a Steam key, as on a developer's machine: servers let anyone in.
 //   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
 //
 // "ServerHost" says where servers run: "Docker", this machine, for developers, or "Azure". On Azure the service faces the
@@ -24,6 +26,7 @@ const int MaxBots = 8;
 const string TicketScheme = "Steam ";
 const string HostingLimit = "hosting";
 const string LookupLimit = "lookup";
+const string PassLimit = "pass";
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 4096);
@@ -36,6 +39,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 var steam = builder.Configuration.GetSection("Steam").Get<SteamOptions>() ?? new SteamOptions();
 var limits = builder.Configuration.GetSection("Limits").Get<LimitOptions>() ?? new LimitOptions();
+// Made from the Steam key, so there's no second secret to look after. A server's key doesn't give it away.
+var passes = new PassSigner(steam.ApiKey);
 var hostName = builder.Configuration["ServerHost"] ?? "Docker";
 var isPublic = hostName == "Azure";
 switch (hostName)
@@ -50,7 +55,7 @@ switch (hostName)
 		steam.Validate();
 		builder.Services.AddSingleton(services => new AzureServerHost(azure,
 			azure.ServiceIdentityClientId is { Length: > 0 } id ? new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(id)) : new AzureCliCredential(),
-			new HttpClient(), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<AzureServerHost>>()));
+			new HttpClient(), passes, services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<AzureServerHost>>()));
 		builder.Services.AddSingleton<IServerHost>(services => services.GetRequiredService<AzureServerHost>());
 		builder.Services.AddHostedService<AzureSweeper>();
 		break;
@@ -58,6 +63,7 @@ switch (hostName)
 		throw new InvalidOperationException($"ServerHost is \"{hostName}\"; it can be Docker or Azure.");
 }
 builder.Services.AddSingleton(steam);
+builder.Services.AddSingleton(passes);
 builder.Services.AddSingleton(new SteamAuth(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
 builder.Services.AddSingleton(services => new StartLimiter(limits.StartsPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
 builder.Services.AddRateLimiter(limiter =>
@@ -65,6 +71,7 @@ builder.Services.AddRateLimiter(limiter =>
 	limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 	limiter.AddPolicy(HostingLimit, context => PerAddress(context, limits.HostingPerAddressPerMinute));
 	limiter.AddPolicy(LookupLimit, context => PerAddress(context, limits.LookupsPerAddressPerMinute));
+	limiter.AddPolicy(PassLimit, context => PerAddress(context, limits.PassesPerAddressPerMinute));
 });
 if (isPublic)
 {
@@ -103,20 +110,10 @@ app.MapPost("/matches", async (MatchRequest request, HttpRequest http, IServerHo
 	string? player = null;
 	if (steam.ApiKey.Length > 0)
 	{
-		var authorization = http.Headers.Authorization.ToString();
-		try
-		{
-			player = authorization.StartsWith(TicketScheme, StringComparison.OrdinalIgnoreCase)
-				? await auth.VerifyAsync(authorization[TicketScheme.Length..], cancel) : null;
-		}
-		catch (Exception error) when (!cancel.IsCancellationRequested)
-		{
-			log.LogError(error, "Couldn't check a Steam ticket");
-			return Results.Problem("Steam isn't answering.", statusCode: 502);
-		}
+		(player, var refused) = await IdentifyAsync(http, auth, log, cancel);
 		if (player is null)
 		{
-			return Results.Problem("Starting a match needs a valid Steam ticket.", statusCode: 401);
+			return refused!;
 		}
 		if (!steam.IsAllowed(player))
 		{
@@ -156,11 +153,42 @@ app.MapGet("/matches/{code}", async (string code, IServerHost host, Cancellation
 	JoinCode.IsValid(code) && await host.FindAsync(code, cancel) is { } match ? Results.Ok(match) : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
 
+app.MapPost("/matches/{code}/pass", async (string code, HttpRequest http, IServerHost host, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
+{
+	if (!JoinCode.IsValid(code) || await host.FindAsync(code, cancel) is null)
+	{
+		return Results.NotFound();
+	}
+	if (!passes.IsEnabled)
+	{
+		return Results.NoContent();
+	}
+	var (player, refused) = await IdentifyAsync(http, auth, log, cancel);
+	return player is null ? refused! : Results.Ok(new { pass = passes.Sign(code, player) });
+}).RequireRateLimiting(PassLimit);
+
 app.MapDelete("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
 	JoinCode.IsValid(code) && await host.CancelAsync(code, cancel) ? Results.NoContent() : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
 
 app.Run();
+
+// The Steam ID of whoever sent this, or the answer to refuse them with.
+static async Task<(string? Player, IResult? Refused)> IdentifyAsync(HttpRequest http, SteamAuth auth, ILogger log, CancellationToken cancel)
+{
+	var authorization = http.Headers.Authorization.ToString();
+	try
+	{
+		var player = authorization.StartsWith(TicketScheme, StringComparison.OrdinalIgnoreCase)
+			? await auth.VerifyAsync(authorization[TicketScheme.Length..], cancel) : null;
+		return player is null ? (null, Results.Problem("This needs a valid Steam ticket.", statusCode: 401)) : (player, null);
+	}
+	catch (Exception error) when (!cancel.IsCancellationRequested)
+	{
+		log.LogError(error, "Couldn't check a Steam ticket");
+		return (null, Results.Problem("Steam isn't answering.", statusCode: 502));
+	}
+}
 
 static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute)
 {
@@ -180,4 +208,6 @@ public class LimitOptions
 	public int HostingPerAddressPerMinute { get; set; } = 10;
 	/// <summary>The game asks 30 times a minute while a server starts, and several players can share an address.</summary>
 	public int LookupsPerAddressPerMinute { get; set; } = 120;
+	/// <summary>One for each match joined.</summary>
+	public int PassesPerAddressPerMinute { get; set; } = 20;
 }

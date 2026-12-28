@@ -11,6 +11,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/PlayerPass.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
@@ -44,9 +45,19 @@ namespace
 	/** Who hosted before the map changed: everyone has to reconnect, in whatever order. Outlives the world. */
 	FString HostToWelcome;
 
-	/** Names a player across a reconnect. */
-	FString KeyOf(const APlayerState& Player)
+	/** The account a joining player has proof of, or empty. */
+	FString AccountIn(const FString& Options)
 	{
+		return SweepSnipe::PlayerPass::Check(UGameplayStatics::ParseOption(Options, SweepSnipe::PlayerPass::Option), SweepSnipe::PlayerPass::GetKey());
+	}
+
+	/** Names a player across a reconnect. */
+	FString KeyOf(const ASweepSnipePlayerState& Player)
+	{
+		if (!Player.GetAccountId().IsEmpty())
+		{
+			return Player.GetAccountId();
+		}
 		return Player.GetUniqueId().IsValid() ? Player.GetUniqueId().ToString() : Player.GetPlayerName();
 	}
 
@@ -176,6 +187,27 @@ void ASweepSnipeGameMode::StartPlay()
 	{
 		TellMatchService("READY"); // It waits for this.
 	}
+}
+
+void ASweepSnipeGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
+	if (ErrorMessage.IsEmpty() && SweepSnipe::PlayerPass::IsRequired() && AccountIn(Options).IsEmpty())
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("Refused %s: no valid pass"), *Address);
+		ErrorMessage = TEXT("This match needs to know who you are. Sign in to Steam and join with the match's code.");
+	}
+}
+
+FString ASweepSnipeGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
+{
+	const FString Error = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
+	if (ASweepSnipePlayerState* State = NewPlayerController->GetPlayerState<ASweepSnipePlayerState>())
+	{
+		State->SetAccountId(AccountIn(Options));
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("%s's account: %s"), *State->GetPlayerName(), State->GetAccountId().IsEmpty() ? TEXT("none") : *State->GetAccountId());
+	}
+	return Error;
 }
 
 void ASweepSnipeGameMode::PostLogin(APlayerController* NewPlayer)

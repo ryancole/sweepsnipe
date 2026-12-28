@@ -31,7 +31,7 @@ param(
     [Parameter(Mandatory)]
     [string] $Location,
 
-    # Only these Steam IDs (17 digits) may start matches. Without it, anyone on Steam may. Anyone can join either way.
+    # Only these Steam IDs (17 digits) may start matches. Without it, anyone on Steam may, and can join either way.
     [ValidatePattern('^\d{17}$')]
     [string[]] $AllowedHosts = @(),
 

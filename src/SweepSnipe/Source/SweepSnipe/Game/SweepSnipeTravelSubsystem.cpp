@@ -103,7 +103,7 @@ bool USweepSnipeTravelSubsystem::Join(const FString& CodeOrAddress, FText& OutEr
 	const bool bCode = SweepSnipe::JoinCode::Normalize(CodeOrAddress, Code);
 	if (!bCode && !NormalizeAddress(CodeOrAddress, Match.Address))
 	{
-		OutError = LOCTEXT("BadAddress", "Enter a join code such as 7K3M-Q2XP, or an address such as 192.168.1.20.");
+		OutError = LOCTEXT("BadAddress", "Enter a join code such as 7K3M-Q2XP.");
 		return false;
 	}
 	JoinCode.Reset();
@@ -128,18 +128,7 @@ void USweepSnipeTravelSubsystem::HandleMatch(const FText& Error, const FMatchInf
 		Abort(Error);
 		return;
 	}
-	if (bHosting && Steam->IsAvailable())
-	{
-		// For invites. The match doesn't wait for it, or need it.
-		Steam->Create([WeakThis = TWeakObjectPtr<USweepSnipeTravelSubsystem>(this), Match](const FText& LobbyError)
-		{
-			if (WeakThis.IsValid() && LobbyError.IsEmpty())
-			{
-				WeakThis->Steam->Open(Match);
-			}
-		});
-	}
-	ConnectTo(Match);
+	Enter(Match, bHosting);
 }
 
 void USweepSnipeTravelSubsystem::JoinSteamLobby(uint64 LobbyId)
@@ -157,12 +146,37 @@ void USweepSnipeTravelSubsystem::JoinSteamLobby(uint64 LobbyId)
 		WeakThis->bSteamPending = false;
 		if (Error.IsEmpty())
 		{
-			WeakThis->ConnectTo(Match);
+			WeakThis->Enter(Match, false);
 		}
 		else
 		{
 			WeakThis->Abort(Error);
 		}
+	});
+}
+
+void USweepSnipeTravelSubsystem::Enter(const FMatchInfo& Match, bool bHosting)
+{
+	MatchService.GetPass(Match, [this, bHosting](const FText& Error, const FMatchInfo& WithPass)
+	{
+		if (!Error.IsEmpty())
+		{
+			Steam->Leave();
+			Abort(Error);
+			return;
+		}
+		if (bHosting && Steam->IsAvailable())
+		{
+			// For invites. The match doesn't wait for it, or need it.
+			Steam->Create([WeakThis = TWeakObjectPtr<USweepSnipeTravelSubsystem>(this), WithPass](const FText& LobbyError)
+			{
+				if (WeakThis.IsValid() && LobbyError.IsEmpty())
+				{
+					WeakThis->Steam->Open(WithPass);
+				}
+			});
+		}
+		ConnectTo(WithPass);
 	});
 }
 
@@ -174,7 +188,8 @@ void USweepSnipeTravelSubsystem::ConnectTo(const FMatchInfo& Match)
 	UE_LOG(LogSweepSnipeTravel, Log, TEXT("Connecting to %s, join code %s"), *Match.Address, Match.Code.IsEmpty() ? TEXT("unknown") : *Match.Code);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
-		PC->ClientTravel(Match.Address, TRAVEL_Absolute);
+		// The engine keeps the option when the server changes maps and everyone reconnects.
+		PC->ClientTravel(Match.Pass.IsEmpty() ? Match.Address : Match.Address + TEXT("?Pass=") + Match.Pass, TRAVEL_Absolute);
 	}
 }
 

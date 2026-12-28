@@ -25,7 +25,7 @@ public class DockerOptions
 }
 
 /// <summary>Runs each server as a container on this machine, through the Docker Engine's API on its local socket.</summary>
-public sealed class DockerServerHost(DockerOptions options, ILogger<DockerServerHost> log) : IServerHost, IDisposable
+public sealed class DockerServerHost(DockerOptions options, PassSigner passes, ILogger<DockerServerHost> log) : IServerHost, IDisposable
 {
 	const string CodeLabel = "sweepsnipe.code";
 	const string GamePort = "7777/udp";
@@ -129,6 +129,7 @@ public sealed class DockerServerHost(DockerOptions options, ILogger<DockerServer
 
 	async Task<string> CreateAsync(string code, MatchRequest request)
 	{
+		var whoMayJoin = passes.IsEnabled ? $"{PassSigner.KeyVariable}={passes.KeyFor(code)}" : $"{PassSigner.AnyoneVariable}=1";
 		var container = new
 		{
 			options.Image,
@@ -138,6 +139,7 @@ public sealed class DockerServerHost(DockerOptions options, ILogger<DockerServer
 				$"BOTS={request.Bots}",
 				$"BOT_DIFFICULTY={request.BotDifficulty}",
 				$"EMPTY_EXIT_SECONDS={options.EmptyExitSeconds}",
+				whoMayJoin,
 			},
 			Labels = new Dictionary<string, string> { [CodeLabel] = code },
 			ExposedPorts = new Dictionary<string, object> { [GamePort] = new { } },

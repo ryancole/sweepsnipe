@@ -39,7 +39,7 @@ namespace SweepSnipeMatchServiceTests
 		FMatchInfo Match;
 		double Deadline = 0.0;
 
-		explicit FRun(TArray<FAnswer> InAnswers, bool bJoin = false) : Answers(MoveTemp(InAnswers))
+		explicit FRun(TArray<FAnswer> InAnswers, bool bJoin = false, bool bPass = false) : Answers(MoveTemp(InAnswers))
 		{
 			Router = FHttpServerModule::Get().GetHttpRouter(Port, true);
 			auto Handler = FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
@@ -54,6 +54,7 @@ namespace SweepSnipeMatchServiceTests
 			{
 				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches")), EHttpServerRequestVerbs::VERB_POST, Handler));
 				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches/7K3M-Q2XP")), EHttpServerRequestVerbs::VERB_GET, Handler));
+				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches/7K3M-Q2XP/pass")), EHttpServerRequestVerbs::VERB_POST, Handler));
 				Routes.Add(Router->BindRoute(FHttpPath(TEXT("/matches/7K3M-Q2XP")), EHttpServerRequestVerbs::VERB_DELETE,
 					FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
 				{
@@ -72,7 +73,11 @@ namespace SweepSnipeMatchServiceTests
 				Error = InError;
 				Match = InMatch;
 			};
-			if (bJoin)
+			if (bPass)
+			{
+				Service.GetPass({ TEXT("7K3M-Q2XP"), TEXT("20.1.2.3:7777") }, OnDone);
+			}
+			else if (bJoin)
 			{
 				Service.Find(TEXT("7K3M-Q2XP"), OnDone);
 			}
@@ -130,6 +135,69 @@ SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceWaitTest, "WaitsForTheServer", TEXT("
 SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceFailedTest, "ServerFails", TEXT(""), 2, { 202, Starting }, { 200, Failed })
 SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceGoneTest, "ServerGoes", TEXT(""), 2, { 202, Starting }, { 404, TEXT("{}") })
 SWEEPSNIPE_MATCH_SERVICE_TEST(FMatchServiceRefusedTest, "Refused", TEXT(""), 1, { 401, TEXT("{}") })
+
+/** Expects to join with this pass, or not at all. */
+static void ExpectPass(FAutomationTestBase* Test, const FAnswer& Answer, bool bJoins, const FString& Pass)
+{
+	const TSharedPtr<FRun> Run = MakeShared<FRun>(TArray<FAnswer>{ Answer }, false, true);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Run, bJoins, Pass]()
+	{
+		if (!Run->bDone && FPlatformTime::Seconds() < Run->Deadline)
+		{
+			return false;
+		}
+		Test->TestTrue(TEXT("Answers"), Run->bDone);
+		Test->TestEqual(TEXT("Has an error only if it can't join"), Run->Error.IsEmpty(), bJoins);
+		Test->TestEqual(TEXT("Keeps the address"), Run->Match.Address, FString(bJoins ? TEXT("20.1.2.3:7777") : TEXT("")));
+		Test->TestEqual(TEXT("Keeps the code"), Run->Match.Code, FString(bJoins ? TEXT("7K3M-Q2XP") : TEXT("")));
+		Test->TestEqual(TEXT("Pass"), Run->Match.Pass, Pass);
+		Test->TestEqual(TEXT("Times asked"), Run->Asked, 1);
+		return true;
+	}));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServicePassTest, "SweepSnipe.Game.MatchService.GetsAPass", TestFlags)
+bool FMatchServicePassTest::RunTest(const FString& Parameters)
+{
+	ExpectPass(this, { 200, TEXT("{\"pass\":\"76561198000000001-A5\"}") }, true, TEXT("76561198000000001-A5"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceNoPassTest, "SweepSnipe.Game.MatchService.NeedsNoPass", TestFlags)
+bool FMatchServiceNoPassTest::RunTest(const FString& Parameters)
+{
+	ExpectPass(this, { 204, TEXT("") }, true, FString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceDeniedTest, "SweepSnipe.Game.MatchService.PassRefused", TestFlags)
+bool FMatchServiceDeniedTest::RunTest(const FString& Parameters)
+{
+	ExpectPass(this, { 401, TEXT("{}") }, false, FString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceBadPassTest, "SweepSnipe.Game.MatchService.PassMakesNoSense", TestFlags)
+bool FMatchServiceBadPassTest::RunTest(const FString& Parameters)
+{
+	ExpectPass(this, { 200, TEXT("{}") }, false, FString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceParsePassTest, "SweepSnipe.Game.MatchService.ParsePass", TestFlags)
+bool FMatchServiceParsePassTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("A pass"), FMatchService::ParsePass(TEXT("{\"pass\":\"1-A5\"}")), FString(TEXT("1-A5")));
+	TestEqual(TEXT("Can't add options to the URL"), FMatchService::ParsePass(TEXT("{\"pass\":\"1-A5?Name=x\"}")), FString());
+	TestEqual(TEXT("Not JSON"), FMatchService::ParsePass(TEXT("oops")), FString());
+
+	// Without a join code there's nobody to ask.
+	FMatchService Service;
+	FString Address;
+	Service.GetPass({ FString(), TEXT("20.1.2.3:7777") }, [&Address](const FText&, const FMatchInfo& Match) { Address = Match.Address; });
+	TestEqual(TEXT("Joins by address at once"), Address, FString(TEXT("20.1.2.3:7777")));
+	return true;
+}
 
 /** Cancels once the server is starting. Only whoever hosts may end the match with that. */
 static void CancelWhileStarting(FAutomationTestBase* Test, bool bJoin)

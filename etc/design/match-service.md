@@ -7,8 +7,23 @@ Every match runs on a dedicated server of its own. The game can't run one: *Host
 1. The menu sends the map and bots to the service (`FMatchService`): `POST /matches`.
 2. The service (`src/MatchService`) starts a server container for it and waits until the server says it takes players.
 3. It answers with a **join code** and an **address**. The game connects to the address and shows the code in the [lobby](#the-lobby).
-4. Others type the code, which the game looks up with `GET /matches/<code>`, or the address itself. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam. The game also sends the service a Steam ticket, which only [the Azure host](azure-matches.md) asks for.
+4. Others type the code, which the game looks up with `GET /matches/<code>`. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam. The game also sends the service a Steam ticket, which only [the Azure host](azure-matches.md) asks for, and gets a pass that tells the match's server [who the player is](#accounts).
 5. A server that has had nobody connected for two minutes ends, and its container goes with it. Bots don't count.
+
+## Accounts
+
+A player's account is their Steam ID. There are no passwords or accounts of our own, and nothing about players is stored yet: this is what stats and rankings will be kept under.
+
+1. Before connecting, the game sends the service a Steam ticket: `POST /matches/<code>/pass`. It does so for hosting, join codes and Steam invites alike.
+2. The service checks it with Steam and answers with a **pass**: the Steam ID, signed for that match (`PassSigner`).
+3. The game joins with `?Pass=...`. The server checks the signature (`SweepSnipeMatch/Game/PlayerPass`) and notes the ID on the player state: `ASweepSnipePlayerState::GetAccountId`, on the server only.
+
+- **Nobody plays without an account.** The server refuses anyone without a valid pass (`ASweepSnipeGameMode::PreLogin`). If the game can't get one, it goes back to the menu and says why.
+- **Join by code or invite.** An address alone has no pass, so it only works with a server for testing.
+- **Keep stats under the account ID** (`GetAccountId`), never a name: anyone can claim one. Bots have none.
+- **Each match has its own key,** which its server gets as `SWEEPSNIPE_PASS_KEY`. It's derived from the Steam Web API key and the join code, so the service needs no second secret and remembers nothing. A new Steam key makes later passes useless in matches already running.
+- **A pass lasts as long as its match,** as everyone reconnects with it when the map changes. Game traffic isn't encrypted, so someone who can read it could join that one match as that player. The ticket itself never goes to a match's server.
+- **For testing, a server can let anyone in.** That takes `SWEEPSNIPE_ALLOW_ANYONE=1`, which the service sets for its servers when it has no Steam key, or running through the editor's binary, as `launch.ps1` does. Any other server without a key lets nobody in. The Azure host can't run without a Steam key, so its servers always check.
 
 ## The lobby
 

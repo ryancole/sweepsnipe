@@ -153,6 +153,48 @@ public class ApiTests
 		Assert.Equal(HttpStatusCode.Unauthorized, await Post(client, null, "3.3.3.3, 8.8.8.8"));
 	}
 
+	static async Task<(HttpStatusCode, string)> AskForPass(HttpClient client, string code, string? ticket)
+	{
+		var request = new HttpRequestMessage(HttpMethod.Post, $"/matches/{code}/pass");
+		if (ticket is not null)
+		{
+			request.Headers.Add("Authorization", $"Steam {ticket}");
+		}
+		var response = await client.SendAsync(request);
+		return (response.StatusCode, await response.Content.ReadAsStringAsync());
+	}
+
+	[Fact]
+	public async Task GivesAnyoneOnSteamAPassForAMatch()
+	{
+		// Not on the list of hosts.
+		Assert.Equal((HttpStatusCode.OK, $$"""{"pass":"{{new PassSigner("k").Sign("AAAA-2222", "33")}}"}"""), await AskForPass(Create(true), "AAAA-2222", "33"));
+	}
+
+	[Theory]
+	[InlineData("AAAA-2222", null, HttpStatusCode.Unauthorized)]
+	[InlineData("AAAA-2222", "00", HttpStatusCode.Unauthorized)]
+	[InlineData("AAAA-2222", "ee", HttpStatusCode.BadGateway)]
+	[InlineData("BBBB-2222", "11", HttpStatusCode.NotFound)]
+	[InlineData("nonsense", "11", HttpStatusCode.NotFound)]
+	public async Task RefusesPasses(string code, string? ticket, HttpStatusCode status) =>
+		Assert.Equal(status, (await AskForPass(Create(true), code, ticket)).Item1);
+
+	[Fact]
+	public async Task NobodyNeedsAPassWithoutASteamKey()
+	{
+		Assert.Equal(HttpStatusCode.NoContent, (await AskForPass(Create(false), "AAAA-2222", null)).Item1);
+		Assert.Equal(HttpStatusCode.NotFound, (await AskForPass(Create(false), "BBBB-2222", null)).Item1);
+	}
+
+	[Fact]
+	public async Task LimitsPasses()
+	{
+		var client = Create(true, ("Limits:PassesPerAddressPerMinute", "1"));
+		Assert.Equal(HttpStatusCode.OK, (await AskForPass(client, "AAAA-2222", "11")).Item1);
+		Assert.Equal(HttpStatusCode.TooManyRequests, (await AskForPass(client, "AAAA-2222", "11")).Item1);
+	}
+
 	[Fact]
 	public async Task LimitsLookups()
 	{

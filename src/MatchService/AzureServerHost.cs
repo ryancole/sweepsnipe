@@ -56,7 +56,8 @@ public class AzureOptions
 /// container groups record whose match it is and whether it's ready. Only one copy of the service may run: counting
 /// servers and starting one is safe from overlapping only within it.
 /// </summary>
-public sealed class AzureServerHost(AzureOptions options, TokenCredential credential, HttpClient http, TimeProvider time, ILogger<AzureServerHost> log)
+public sealed class AzureServerHost(AzureOptions options, TokenCredential credential, HttpClient http, PassSigner passes, TimeProvider time,
+	ILogger<AzureServerHost> log)
 	: IServerHost, IDisposable
 {
 	const string ApiVersion = "api-version=2025-09-01";
@@ -378,6 +379,8 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 	{
 		static JsonObject Variable(string name, object value) =>
 			new() { ["name"] = name, ["value"] = Convert.ToString(value, CultureInfo.InvariantCulture) };
+		// Azure never shows a secure value again.
+		static JsonObject Secret(string name, string value) => new() { ["name"] = name, ["secureValue"] = value };
 		static JsonArray Port() => [new JsonObject { ["port"] = GamePort, ["protocol"] = "UDP" }];
 
 		var tags = new JsonObject { [CodeTag] = code, [CreatedTag] = time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) };
@@ -414,7 +417,8 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 							Variable("BOT_DIFFICULTY", request.BotDifficulty),
 							Variable("PORT", GamePort),
 							Variable("EMPTY_EXIT_SECONDS", options.EmptyExitSeconds),
-							Variable("MAX_LIFE_SECONDS", options.MaxLifeSeconds)),
+							Variable("MAX_LIFE_SECONDS", options.MaxLifeSeconds),
+							Secret(PassSigner.KeyVariable, passes.KeyFor(code))),
 					},
 				}),
 			},

@@ -24,6 +24,8 @@ namespace
 {
 	/** The service may answer only once the server has started, within 60 s. */
 	constexpr float TimeoutSeconds = 90.f;
+	/** The service gives Steam 10 s to answer. */
+	constexpr float PassTimeoutSeconds = 20.f;
 	constexpr float AskAgainSeconds = 2.f;
 	/** Longer than the service gives a server to start, after which it says it failed. */
 	constexpr double StartSeconds = 330.0;
@@ -47,7 +49,7 @@ namespace
 		{
 		case 0: return LOCTEXT("Unreachable", "The match service isn't answering.");
 		case 401: return bSentTicket ? LOCTEXT("BadTicket", "Steam couldn't confirm who you are. Restart Steam and the game, then try again.")
-			: LOCTEXT("NeedsSteam", "Starting a match needs Steam. Sign in to Steam, then restart the game.");
+			: LOCTEXT("NeedsSteam", "You need to be signed in to Steam to play. Sign in, then restart the game.");
 		case 403: return LOCTEXT("NotAllowed", "Your Steam account can't start matches yet. You can still join them.");
 		case 404: return LOCTEXT("NoSuchMatch", "There's no match with that code. It may have ended.");
 		case 409: return LOCTEXT("AlreadyHosting", "Your last match still has someone in it. You can start another once it's empty.");
@@ -78,21 +80,40 @@ void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, 
 	Writer->WriteObjectEnd();
 	Writer->Close();
 
+	SendWithTicket(TEXT("/matches"), Body);
+}
+
+void FMatchService::GetPass(const FMatchInfo& Match, FOnMatch InOnDone)
+{
+	Cancel();
+	OnDone = MoveTemp(InOnDone);
+	PassMatch = Match;
+	PassMatch->Pass.Reset();
+	if (Match.Code.IsEmpty())
+	{
+		Finish(FText::GetEmpty(), Match);
+		return;
+	}
+	SendWithTicket(TEXT("/matches/") + Match.Code + TEXT("/pass"), FString());
+}
+
+void FMatchService::SendWithTicket(const FString& Path, const FString& Body)
+{
 	Ticket = IsPrivate(BaseUrl()) ? FSteamTicket::Request(TicketService) : nullptr;
 	if (!Ticket)
 	{
-		Send(TEXT("POST"), TEXT("/matches"), Body);
+		Send(TEXT("POST"), Path, Body);
 		return;
 	}
 	// Reset, which the destructor calls too, removes this.
-	WaitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this, Body, Deadline = FPlatformTime::Seconds() + TicketSeconds](float)
+	WaitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this, Path, Body, Deadline = FPlatformTime::Seconds() + TicketSeconds](float)
 	{
 		if (!Ticket->IsDone() && FPlatformTime::Seconds() < Deadline)
 		{
 			return true;
 		}
 		WaitHandle.Reset();
-		Send(TEXT("POST"), TEXT("/matches"), Body);
+		Send(TEXT("POST"), Path, Body);
 		return false;
 	}));
 }
@@ -123,6 +144,7 @@ void FMatchService::Cancel()
 void FMatchService::Reset()
 {
 	bCreating = false;
+	PassMatch.Reset();
 	OnDone.Reset();
 	FTSTicker::RemoveTicker(WaitHandle);
 	WaitHandle.Reset();
@@ -152,8 +174,9 @@ void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& 
 	Request = FHttpModule::Get().CreateRequest().ToSharedPtr();
 	Request->SetVerb(Verb);
 	Request->SetURL(Url);
-	Request->SetTimeout(TimeoutSeconds);
-	Request->SetActivityTimeout(TimeoutSeconds); // It may say nothing while the server starts.
+	const float Timeout = PassMatch ? PassTimeoutSeconds : TimeoutSeconds;
+	Request->SetTimeout(Timeout);
+	Request->SetActivityTimeout(Timeout); // It may say nothing while the server starts.
 	if (!Body.IsEmpty())
 	{
 		Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
@@ -169,7 +192,7 @@ void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& 
 		Request.Reset();
 		const int32 Status = bConnected && Response.IsValid() ? Response->GetResponseCode() : 0;
 		const FString Content = Status ? Response->GetContentAsString() : FString();
-		UE_LOG(LogSweepSnipeMatchService, Log, TEXT("Answer %d: %s"), Status, Status ? *Content.Left(300) : TEXT("none"));
+		UE_LOG(LogSweepSnipeMatchService, Log, TEXT("Answer %d: %s"), Status, !Status ? TEXT("none") : PassMatch ? TEXT("(about a pass)") : *Content.Left(300));
 		HandleAnswer(Status, Content);
 	});
 	Request->ProcessRequest();
@@ -178,6 +201,20 @@ void FMatchService::Send(const TCHAR* Verb, const FString& Path, const FString& 
 void FMatchService::HandleAnswer(int32 Status, const FString& Content)
 {
 	const bool bSentTicket = Ticket && !Ticket->GetHex().IsEmpty();
+	if (PassMatch)
+	{
+		FMatchInfo Match = *PassMatch;
+		Match.Pass = Status == 200 ? ParsePass(Content) : FString();
+		if (!Match.Pass.IsEmpty() || Status == 204)
+		{
+			Finish(FText::GetEmpty(), Match);
+		}
+		else
+		{
+			Finish(Status >= 200 && Status < 300 || Status == 500 ? LOCTEXT("NoPass", "The match service couldn't confirm who you are. Try again.") : ErrorFor(Status, bSentTicket));
+		}
+		return;
+	}
 	Ticket.Reset(); // Only for the first question.
 	const FText StartFailed = LOCTEXT("StartFailed", "The match's server couldn't start. Try again.");
 
@@ -258,6 +295,26 @@ EMatchStatus FMatchService::ParseMatch(const FString& Json, FMatchInfo& OutMatch
 	FString Address;
 	return (Status.IsEmpty() || Status == TEXT("ready")) && Object->TryGetStringField(TEXT("address"), Address)
 		&& USweepSnipeTravelSubsystem::NormalizeAddress(Address, OutMatch.Address) ? EMatchStatus::Ready : EMatchStatus::Invalid;
+}
+
+FString FMatchService::ParsePass(const FString& Json)
+{
+	constexpr int32 MaxLength = 100;
+	TSharedPtr<FJsonObject> Object;
+	FString Pass;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid()
+		|| !Object->TryGetStringField(TEXT("pass"), Pass) || Pass.Len() > MaxLength)
+	{
+		return FString();
+	}
+	for (const TCHAR Char : Pass)
+	{
+		if (!FChar::IsAlnum(Char) && Char != TEXT('-'))
+		{
+			return FString();
+		}
+	}
+	return Pass;
 }
 
 bool FMatchService::IsPrivate(const FString& Url)
