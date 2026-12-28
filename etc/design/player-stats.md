@@ -1,6 +1,6 @@
 # Player stats
 
-**Designed, not built.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+**Designed in December 2026, not built. Next: [the checks](#to-check-first).** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
 
 Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
 
@@ -134,6 +134,12 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 - **Try for 3 minutes,** every 10 s. That's long enough for the database to wake.
 - **A server with results waiting isn't empty yet.** It neither says `SWEEPSNIPE EMPTY`, after which the service may delete it, nor exits, until they're sent or given up. A player who hosts again right after leaving may so be told that their last match is still running, for a minute or so while the database wakes.
 
+### Why HTTP
+
+It's one message of about 1 KB per match, sent after play ends, so its overhead doesn't matter: waking the database takes far longer. The service already speaks it, the engine has a client, and Azure looks after the certificate. gRPC or a protocol of our own would add work and save nothing we'd notice.
+
+If losing results in an outage becomes a problem, the service can put them in a queue before the database. Servers would still send the same request.
+
 ## Reading stats
 
 `GET /stats`, with a Steam ticket as for hosting, answers with the player's own totals, for matches with people and with bots:
@@ -145,6 +151,19 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 - **Only your own for now.** Showing others' is a decision about privacy, not only a feature.
 - **503 while the database wakes.** The game shows that it's loading and asks again.
 - **Limited per IP address and per account,** as each request can wake the database.
+
+## What faces the internet
+
+There's no new server: stats are two more endpoints on the match service, which is public already.
+
+| | Reachable | Who can use it |
+|---|---|---|
+| `GET /stats` | By anyone: games call it | Whoever has a valid Steam ticket, for their own stats |
+| `POST /matches/<code>/results` | By anyone | Only that match's server, which has the key. Players never get it |
+| The database | Its address only | The service, and whoever administers it |
+
+- **Results stay public.** Servers need a public address for players, and as far as we know an Azure container instance can't have one and be on a private network too.
+- **The database could be made private,** as only the service needs it. That costs extra and probably means a new Container Apps environment, which changes [the address games already sent out use](azure-matches.md#in-the-game). So decide before release.
 
 ## The pieces
 
@@ -168,7 +187,7 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 - A SQL server that takes only Microsoft Entra sign-ins, and the free database.
 - The service's identity gets `SELECT` and `INSERT` on the two tables, nothing else. That takes SQL, not Bicep, so `deploy.ps1` does it as whoever deploys.
 - Changes to the tables are numbered scripts in `scripts/server/sql/`, which `deploy.ps1` applies before the new service.
-- The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. A private network would be stricter, but isn't free.
+- The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 
 **On a developer's machine:** SQL Server in Docker, started by `run-service.ps1 -Stats`. It needs a Steam Web API key too, since without one nobody has an account.
 
