@@ -150,10 +150,9 @@ Consequence worth watching: the sweep only covers the **hitscan segment**. Targe
 | Headshot vs shields | **Kills through full shields.** |
 | Regen trigger | **Time since last damage taken.** Firing doesn't reset it. |
 | Health regen | **Yes**, on its own timer. |
-| HUD | **Halo 3's layout** with our own art: shield top centre, grenades top left, rifle and ammo top right, motion tracker bottom left, clock and scores bottom right. Of the vitals it shows **only the shield**; health is never shown. |
+| HUD | **Halo 3's layout** with our own art: shield top centre, grenades top left, rifle and ammo top right, server messages and who is talking bottom left, clock and scores bottom right. Of the vitals it shows **only the shield**; health is never shown. |
 | Score screen | **Held on Tab**: everyone's kills, deaths, assists and KDA (kills + assists / 3 - deaths) this match, in a section per team: yours blue and always on top, others red. In a duel each player is a team. An assist is damage the victim hadn't fully recovered from when someone else (or their own doing) killed them. |
 | Crosshair | **Turns red** when the aim is on an opponent in plain sight within hitscan range. |
-| Motion tracker | **25 m, everyone has one.** Opponents show as red dots while moving faster than a crouch; standing still or crouching hides you. Height isn't shown. Range and speed are config. |
 | Regen values | **Config, defaulting to Halo 3's:** shield 5 s delay at 40 pts/s; health 10 s delay at 9 pts/s. Max shield/health also config (default 70/45). |
 | Sensitivity | **No artificial cap.** One tick bounds how far a sweep can reach. |
 | First-person body | **Legs and body visible when looking down**, head hidden for the owner. |

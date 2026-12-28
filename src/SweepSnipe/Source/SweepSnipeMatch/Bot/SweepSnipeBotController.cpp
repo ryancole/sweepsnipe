@@ -206,7 +206,6 @@ bool ASweepSnipeBotController::HasClearView(const FVector& From, const FVector& 
 
 void ASweepSnipeBotController::UpdateContacts()
 {
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const ASweepSnipeCharacter* Me = GetLivingCharacter();
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector Eye = Me->GetPawnViewLocation();
@@ -258,11 +257,6 @@ void ASweepSnipeBotController::UpdateContacts()
 		if (Contact->bSeen)
 		{
 			Contact->Location = Body;
-			Contact->Time = Now;
-		}
-		else if (Distance <= Settings.MotionTrackerRangeMetres * 100.f && Other->GetVelocity().Size() >= Settings.MotionTrackerMinSpeed)
-		{
-			Contact->Location = Body; // A dot on the motion tracker.
 			Contact->Time = Now;
 		}
 

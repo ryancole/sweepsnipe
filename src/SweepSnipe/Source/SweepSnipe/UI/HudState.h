@@ -47,16 +47,6 @@ struct SWEEPSNIPE_API FHudState
 	/** Looking through the scope, which has its own readouts and takes the place of some of the HUD. */
 	bool IsInScope() const { return bAlive && bScoped; }
 
-	/** Someone else on the motion tracker. */
-	struct FBlip
-	{
-		/** On the tracker's unit disc: +X right, +Y down. */
-		FVector2f Position = FVector2f::ZeroVector;
-		float Opacity = 1.f;
-	};
-	TArray<FBlip> Blips;
-	float TrackerRangeMetres = 0.f;
-
 	// ---- Hits the server confirmed ----
 	double HitTime = -1000.0;
 	bool bHitKilled = false;
@@ -109,20 +99,11 @@ struct SWEEPSNIPE_API FHudState
 
 private:
 	void UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character);
-	void UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character);
 	void UpdateNotices(const APlayerController& PC);
 	void UpdateVoices(const APlayerController& PC);
 	void UpdateDuel(const APlayerController& PC);
 	void UpdateScoreLines(const APlayerController& PC);
 
-	/** Where and when someone was last seen moving fast enough to show. */
-	struct FTrack
-	{
-		TWeakObjectPtr<const AActor> Actor;
-		FVector Location = FVector::ZeroVector;
-		double Time = 0.0;
-	};
-	TArray<FTrack> Tracks;
 	TWeakObjectPtr<const ASweepSnipeCharacter> LastCharacter;
 	SweepSnipe::FShieldFlash ShieldFlash;
 };

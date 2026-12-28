@@ -8,7 +8,7 @@ Options the host turns on in the lobby to change how a match plays, on top of an
 
 - **Low gravity:** higher, slower jumps, and grenades that fly further.
 - **No scope only:** the rifle can't zoom.
-- Others to consider: headshots only, no shields, melee only, no grenades or unlimited ones, one round per magazine, faster movement, no motion tracker.
+- Others to consider: headshots only, no shields, melee only, no grenades or unlimited ones, one round per magazine, faster movement.
 
 Worth knowing when starting:
 

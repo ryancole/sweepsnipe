@@ -48,7 +48,6 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 	const FHudState* S = &State;
 	const TAttribute<EVisibility> WhileAlive = TAttribute<EVisibility>::CreateLambda([S]() { return S->bAlive ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
 	const TAttribute<EVisibility> InDuel = TAttribute<EVisibility>::CreateLambda([S]() { return S->bDuel && !S->IsInScope() ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
-	const TAttribute<EVisibility> Unscoped = TAttribute<EVisibility>::CreateLambda([S]() { return S->bAlive && !S->bScoped ? EVisibility::HitTestInvisible : EVisibility::Hidden; });
 	// Taking damage while scoped has to show, so the shield only hides when it has nothing to say.
 	const TAttribute<EVisibility> ShieldVisible = TAttribute<EVisibility>::CreateLambda([S]()
 	{
@@ -82,24 +81,6 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 					SNew(SHudWeapon).State(S).Visibility(WhileAlive).RenderTransform(Leaning(-Lean)).RenderTransformPivot(FVector2D(0.5, 0.5))
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(Edge, 0.f, 0.f, Edge)
-				[
-					SNew(SHorizontalBox).Visibility(Unscoped)
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SHudMotionTracker).State(S)
-					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([S]() { return FText::Format(LOCTEXT("Metres", "{0}m"), FMath::RoundToInt(S->TrackerRangeMetres)); })
-						.Font(MenuStyle::Font(16))
-						.ColorAndOpacity(HudStyle::Text)
-						.ShadowOffset(FVector2D(1.0, 1.0))
-						.ShadowColorAndOpacity(HudStyle::Shadow)
-					]
-				]
-				// Above the motion tracker, which is 170 high.
-				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(Edge, 0.f, 0.f, Edge + 170.f + 20.f)
 				[
 					MakeNotices()
 				]

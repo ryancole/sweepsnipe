@@ -5,9 +5,7 @@
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
-#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
@@ -74,7 +72,6 @@ void FHudState::Update(const APlayerController& PC)
 	Time = World->GetTimeSeconds();
 	Message = Detail = MeleeKill = FText::GetEmpty();
 	MessageColor = HudStyle::Text;
-	Blips.Reset();
 
 	const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(PC.GetPawn());
 	const bool bHasCharacter = Character && Character->GetRifle() && Character->GetGrenades() && Character->GetMelee() && Character->GetVitals();
@@ -89,7 +86,6 @@ void FHudState::Update(const APlayerController& PC)
 	{
 		LastCharacter = Character;
 		ShieldFlash = FShieldFlash();
-		Tracks.Reset();
 	}
 	if (bHasCharacter)
 	{
@@ -121,7 +117,6 @@ void FHudState::Update(const APlayerController& PC)
 	if (bAlive)
 	{
 		UpdateCharacter(PC, *Character);
-		UpdateTracker(PC, *Character);
 	}
 	UpdateNotices(PC);
 	UpdateVoices(PC);
@@ -155,46 +150,6 @@ void FHudState::UpdateCharacter(const APlayerController& PC, const ASweepSnipeCh
 	const float Reach = bScoped ? Settings.MaxRangeCm() : Settings.HitscanRangeCm();
 	AimDistance = FindAimDistance(*PC.GetWorld(), Character, Aim.Vector(), Reach, bScoped, bPlayer);
 	bOnTarget = bPlayer && AimDistance <= Settings.HitscanRangeCm();
-}
-
-void FHudState::UpdateTracker(const APlayerController& PC, const ASweepSnipeCharacter& Character)
-{
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	TrackerRangeMetres = Settings.MotionTrackerRangeMetres;
-
-	for (TActorIterator<ACharacter> It(PC.GetWorld()); It; ++It)
-	{
-		const UVitalsComponent* Vitals = *It != &Character ? It->FindComponentByClass<UVitalsComponent>() : nullptr;
-		if (!Vitals)
-		{
-			continue;
-		}
-		const int32 Known = Tracks.IndexOfByPredicate([&It](const FTrack& Track) { return Track.Actor == *It; });
-		if (Vitals->IsDead())
-		{
-			if (Known != INDEX_NONE)
-			{
-				Tracks.RemoveAtSwap(Known);
-			}
-		}
-		else if (It->GetVelocity().Size() >= Settings.MotionTrackerMinSpeed)
-		{
-			FTrack& Track = Known != INDEX_NONE ? Tracks[Known] : Tracks.AddDefaulted_GetRef();
-			Track = { *It, It->GetActorLocation(), Time };
-		}
-	}
-
-	const float FadeSeconds = FMath::Max(Settings.MotionTrackerFadeSeconds, UE_KINDA_SMALL_NUMBER);
-	Tracks.RemoveAllSwap([this, FadeSeconds](const FTrack& Track) { return !Track.Actor.IsValid() || Time - Track.Time > FadeSeconds; });
-	for (const FTrack& Track : Tracks)
-	{
-		FBlip Blip;
-		if (FindTrackerPosition(Character.GetActorLocation(), PC.GetControlRotation().Yaw, Track.Location, TrackerRangeMetres * 100.f, Blip.Position))
-		{
-			Blip.Opacity = 1.f - float(Time - Track.Time) / FadeSeconds;
-			Blips.Add(Blip);
-		}
-	}
 }
 
 void FHudState::UpdateNotices(const APlayerController& PC)

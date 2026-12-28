@@ -586,21 +586,6 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
 	float DeathCameraKillerDelaySeconds = 1.5f;
 
-	// ---- Motion tracker ----
-	// The HUD's radar. Everyone has one, so moving fast near an opponent gives you away. Initial values, to tune by play.
-
-	/** How far it reaches. */
-	UPROPERTY(Config, EditAnywhere, Category = "Motion Tracker", meta = (ClampMin = "1", Units = "m"))
-	float MotionTrackerRangeMetres = 25.f;
-
-	/** Anyone slower than this doesn't show. The default is above crouching speed (300) and below walking speed (600). */
-	UPROPERTY(Config, EditAnywhere, Category = "Motion Tracker", meta = (ClampMin = "0", Units = "cm/s"))
-	float MotionTrackerMinSpeed = 320.f;
-
-	/** How long a dot takes to fade, where it last moved, after its target slows down. */
-	UPROPERTY(Config, EditAnywhere, Category = "Motion Tracker", meta = (ClampMin = "0", Units = "s"))
-	float MotionTrackerFadeSeconds = 0.5f;
-
 	// ---- Menu and loading ----
 
 	/** The main menu level. Must also be the project's Game Default Map, where the engine goes after a disconnect. */

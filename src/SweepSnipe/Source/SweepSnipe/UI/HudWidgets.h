@@ -46,15 +46,6 @@ public:
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 };
 
-/** The motion tracker: you in the middle, facing up, and a red dot for each opponent moving fast enough to show. */
-class SHudMotionTracker : public SHudPart
-{
-public:
-	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(170.0, 170.0); }
-	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
-		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
-};
-
 /** How many grenades you carry, beside their icon: boxed in blue, or grey when there are none. */
 class SHudGrenades : public SCompoundWidget
 {

@@ -7,12 +7,6 @@
 /** The HUD's rules as plain functions, no engine objects, so they can be unit tested. */
 namespace SweepSnipe
 {
-	/**
-	 * Where a target shows on the motion tracker: +X right, +Y down, 1 at the rim, with the viewer's facing up. Height is
-	 * ignored. Returns false beyond Range.
-	 */
-	SWEEPSNIPE_API bool FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees, const FVector& Target, float Range, FVector2f& OutPosition);
-
 	/** One decimal, such as 8.7 or -4.7, and never -0.0. */
 	SWEEPSNIPE_API FString FormatKda(float Kda);
 

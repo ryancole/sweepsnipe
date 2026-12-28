@@ -17,7 +17,6 @@ namespace SweepSnipe::HudStyle
 	/** Behind text, icons and lines, so they show against a bright sky. */
 	inline const FLinearColor Shadow(0.f, 0.01f, 0.03f, 0.6f);
 	inline const FLinearColor Foe(1.f, 0.06f, 0.04f, 1.f);
-	inline const FLinearColor Friend(1.f, 0.75f, 0.05f, 1.f);
 	inline const FLinearColor Good(0.5f, 1.f, 0.6f, 1.f);
 	/** Over everything outside the scope's window: dark, but not so dark that you can't see someone coming. */
 	inline const FLinearColor ScopeSurround(0.f, 0.004f, 0.008f, 0.72f);

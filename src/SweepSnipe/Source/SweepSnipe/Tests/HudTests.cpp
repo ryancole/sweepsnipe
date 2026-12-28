@@ -14,20 +14,6 @@ namespace SweepSnipeHudTests
 
 using namespace SweepSnipeHudTests;
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMotionTrackerTest, "SweepSnipe.UI.MotionTracker", TestFlags)
-bool FSweepSnipeMotionTrackerTest::RunTest(const FString& Parameters)
-{
-	const FVector Viewer(100.0, 200.0, 300.0);
-	FVector2f Position;
-	TestTrue(TEXT("Ahead is in range"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(500.0, 0.0, 0.0), 1000.f, Position));
-	TestTrue(TEXT("Ahead is up"), Position.Equals(FVector2f(0.f, -0.5f), 1e-4f));
-	TestTrue(TEXT("To the right"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(0.0, 500.0, 0.0), 1000.f, Position) && Position.Equals(FVector2f(0.5f, 0.f), 1e-4f));
-	TestTrue(TEXT("Turns with the view"), FindTrackerPosition(Viewer, 90.f, Viewer + FVector(0.0, 500.0, 0.0), 1000.f, Position) && Position.Equals(FVector2f(0.f, -0.5f), 1e-4f));
-	TestTrue(TEXT("Height is ignored"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(500.0, 0.0, 5000.0), 1000.f, Position) && Position.Equals(FVector2f(0.f, -0.5f), 1e-4f));
-	TestFalse(TEXT("Out of range"), FindTrackerPosition(Viewer, 0.f, Viewer + FVector(1001.0, 0.0, 0.0), 1000.f, Position));
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeHudReadoutTest, "SweepSnipe.UI.Readouts", TestFlags)
 bool FSweepSnipeHudReadoutTest::RunTest(const FString& Parameters)
 {

@@ -4,17 +4,6 @@
 
 using namespace SweepSnipe;
 
-bool SweepSnipe::FindTrackerPosition(const FVector& Viewer, float ViewYawDegrees, const FVector& Target, float Range, FVector2f& OutPosition)
-{
-	const FVector Local = FRotator(0.f, ViewYawDegrees, 0.f).UnrotateVector(Target - Viewer);
-	if (Range <= 0.f || Local.SizeSquared2D() > FMath::Square(double(Range)))
-	{
-		return false;
-	}
-	OutPosition = FVector2f(float(Local.Y), float(-Local.X)) / Range;
-	return true;
-}
-
 void SweepSnipe::RankScores(TArray<FScoreLine>& Lines)
 {
 	TMap<int32, int32> TeamKills;

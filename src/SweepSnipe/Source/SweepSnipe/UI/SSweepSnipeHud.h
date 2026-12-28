@@ -10,10 +10,10 @@ class APlayerController;
 
 /**
  * The in-game HUD. Reads the game into an FHudState once a frame and lays out the parts (HudWidgets.h) that show it:
- * shield top centre, grenades top left, rifle and ammo top right, motion tracker bottom left, scores bottom right, the
- * reticle over the whole view, match messages in the middle and server messages above the motion tracker. Health is never shown. Through the scope the tracker and
- * scores go away, and so does the shield unless it's damaged. Holding the score key puts the score screen over the middle,
- * in place of the messages.
+ * shield top centre, grenades top left, rifle and ammo top right, server messages bottom left, scores bottom right, the
+ * reticle over the whole view and match messages in the middle. Health is never shown. Through the scope the scores go
+ * away, and so does the shield unless it's damaged. Holding the score key puts the score screen over the middle, in place
+ * of the messages.
  */
 class SSweepSnipeHud : public SCompoundWidget
 {

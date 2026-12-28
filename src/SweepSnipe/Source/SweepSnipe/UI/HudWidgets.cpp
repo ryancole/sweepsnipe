@@ -367,38 +367,6 @@ int32 SHudShieldBar::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	return LayerId + 2;
 }
 
-// ---- Motion tracker ----
-
-int32 SHudMotionTracker::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
-	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
-{
-	constexpr float DotRadius = 5.f;
-	const FVector2f Center = FVector2f(AllottedGeometry.GetLocalSize()) * 0.5f;
-	const float Radius = Center.X - 1.f;
-	DrawDisc(OutDrawElements, LayerId, AllottedGeometry, Center, Radius, HudStyle::Panel);
-	DrawDisc(OutDrawElements, LayerId + 1, AllottedGeometry, Center, Radius * 0.36f, HudStyle::Shield.CopyWithNewOpacity(0.25f));
-
-	// A lighter wedge over what's in view.
-	constexpr int32 Segments = 16;
-	const float HalfAngle = FMath::DegreesToRadians(0.5f * State->FieldOfView);
-	TArray<FVector2f> Rim, Middle;
-	for (int32 Index = 0; Index <= Segments; ++Index)
-	{
-		const float Angle = FMath::Lerp(-HalfAngle, HalfAngle, float(Index) / Segments);
-		Rim.Add(Center + FVector2f(FMath::Sin(Angle), -FMath::Cos(Angle)) * Radius);
-		Middle.Add(Center);
-	}
-	DrawBand(OutDrawElements, LayerId + 1, AllottedGeometry, Rim, Middle, HudStyle::Main.CopyWithNewOpacity(0.14f));
-	DrawRing(OutDrawElements, LayerId + 2, AllottedGeometry, Center, Radius, HudStyle::Main.CopyWithNewOpacity(0.6f), 1.5f);
-
-	DrawDisc(OutDrawElements, LayerId + 3, AllottedGeometry, Center, DotRadius, HudStyle::Friend);
-	for (const FHudState::FBlip& Blip : State->Blips)
-	{
-		DrawDisc(OutDrawElements, LayerId + 4, AllottedGeometry, Center + Blip.Position * (Radius - DotRadius), DotRadius, HudStyle::Foe.CopyWithNewOpacity(Blip.Opacity));
-	}
-	return LayerId + 4;
-}
-
 // ---- Grenades ----
 
 void SHudGrenades::Construct(const FArguments& InArgs)

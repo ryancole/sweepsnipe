@@ -12,7 +12,7 @@ A bot is a player whose decisions are made on the server. It has a player state,
 
 - **The number asked for is kept, as far as there's room.** Humans come first: one joining a full duel takes a bot's place, which ends its match and takes both players to the lobby. When a human leaves, a bot comes back.
 - **Every mode has them.** `ASweepSnipeGameMode` adds and removes them. A new mode works with `GetPlayers()` and overrides `OnPlayerJoining`, `OnPlayerJoined`, `Logout` and `GetMaxPlayers`; iterating player controllers would miss bots.
-- **They only know what a player there could:** what's in their field of view (narrower when scoped) and not behind cover or grenade smoke, gunfire, roughly where from, and their motion tracker.
+- **They only know what a player there could:** what's in their field of view (narrower when scoped) and not behind cover or grenade smoke, and gunfire, roughly where from.
 - **No aim help.** They miss for the same reasons people do.
 
 ## How they shoot

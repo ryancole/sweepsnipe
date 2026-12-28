@@ -8,7 +8,7 @@ Players hear each other by proximity, as in Halo 3: during a match a voice comes
 - **In the lobby, and once a match is over,** everyone hears everyone, at the same volume wherever they are.
 - **The dead still talk and hear,** from their body, until they respawn, as far as the living do.
 - **The microphone is open by default,** and sends when it hears speech. *Settings* in the main menu changes that to push to talk (hold **V** unless they changed the key, in menus too) or *Off*, which closes the microphone and hears nobody. It's the player's own choice for every match, not a match setting: servers always support voice chat. It's kept in the player's `GameUserSettings.ini`. The microphone is never open outside a match or its lobby.
-- **A speaker icon** shows who is talking: by name above the motion tracker, and on their row in the lobby. It shows you too, while your voice goes out.
+- **A speaker icon** shows who is talking: by name in the bottom left of the screen, and on their row in the lobby. It shows you too, while your voice goes out.
 - **Bots** neither talk nor listen.
 
 The numbers are initial values, to tune by play. There are no teams yet; when there are, Halo 3 also let teammates talk at any distance, over a team channel.

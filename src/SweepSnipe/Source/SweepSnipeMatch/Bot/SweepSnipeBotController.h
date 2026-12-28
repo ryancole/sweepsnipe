@@ -15,8 +15,8 @@ class UBotNavigationSubsystem;
  * and works it as a human does: it walks, turns its view, and presses the trigger, zoom, reload, grenade and melee keys. Every
  * rule and every hit is then the game's, and clients can't tell it from another player.
  *
- * It only acts on what a human in its place could know: what's in its field of view and not behind something, gunfire,
- * and its motion tracker. How well it plays is an FBotSkill.
+ * It only acts on what a human in its place could know: what's in its field of view and not behind something, and
+ * gunfire. How well it plays is an FBotSkill.
  */
 UCLASS(NotPlaceable)
 class SWEEPSNIPEMATCH_API ASweepSnipeBotController : public AAIController
