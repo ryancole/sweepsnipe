@@ -1,6 +1,6 @@
 """Imports the main menu's music as /Game/SweepSnipe/Audio/S_MenuMusic, looping. Rerunning replaces it.
 
-Render it first: uv run --script scripts/audio/make_menu_music.py
+Make its file first, from monody's render: scripts/audio/loop_menu_music.py
 """
 import os
 
@@ -11,7 +11,7 @@ NAME = "S_MenuMusic"
 SOURCE = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "Music", f"{NAME}.wav")
 
 if not os.path.exists(SOURCE):
-    raise RuntimeError(f"{SOURCE} isn't there. Run scripts/audio/make_menu_music.py first")
+    raise RuntimeError(f"{SOURCE} isn't there. Run scripts/audio/loop_menu_music.py first")
 
 task = unreal.AssetImportTask()
 task.set_editor_property("filename", SOURCE)

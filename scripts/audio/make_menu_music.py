@@ -2,12 +2,13 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy", "scipy"]
 # ///
-"""Composes and renders the main menu's music: a chant in E Dorian over low strings, piano and a distant drum.
+"""The first version of the main menu's music: a chant in E Dorian over low strings, piano and a distant drum.
 
     uv run --script scripts/audio/make_menu_music.py [out.wav] [--stems]
 
+The game now plays these same notes as made in monody (loop_menu_music.py); this is where they were written.
 Everything is synthesized here, from the notes below, so no outside audio is used and the tune is our own. Without a path
-it writes src/SweepSnipe/Saved/Music/S_MenuMusic.wav, which scripts/editor/import_menu_music.py brings into the game.
+it writes src/SweepSnipe/Saved/Music/MenuMusicSketch.wav.
 --stems also writes each instrument on its own, next to it.
 
 The piece is a circle: whatever rings past the end (notes, the hall) is added to the start, so it loops without a seam.
@@ -446,7 +447,7 @@ def write_wav(path, track):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    path = os.path.abspath(args[0]) if args else os.path.join(root, "src", "SweepSnipe", "Saved", "Music", "S_MenuMusic.wav")
+    path = os.path.abspath(args[0]) if args else os.path.join(root, "src", "SweepSnipe", "Saved", "Music", "MenuMusicSketch.wav")
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
     jobs = []

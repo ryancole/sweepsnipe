@@ -1035,7 +1035,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath LobbyReadySound;
 
-	/** Behind the main menu, over and over. Made by scripts/audio/make_menu_music.py. */
+	/** Behind the main menu, over and over. Made in monody; see scripts/audio/loop_menu_music.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath MenuMusic;
 
