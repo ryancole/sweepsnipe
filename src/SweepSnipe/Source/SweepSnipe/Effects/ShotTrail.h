@@ -23,6 +23,9 @@ public:
 
 	void SetPoints(TArray<SweepSnipe::ShotTrail::FTrailPoint> InPoints, const SweepSnipe::ShotTrail::FParams& InParams, UMaterialInterface* InMaterial);
 
+	/** End the trail this far along it (cm), leaving the smoke up to there as it is. */
+	void EndAt(float AlongCm);
+
 	virtual FPrimitiveSceneProxy* CreateSceneProxy() override;
 	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 	virtual int32 GetNumMaterials() const override { return 1; }
@@ -49,6 +52,9 @@ public:
 	AShotTrailActor();
 
 	void Setup(TArray<SweepSnipe::ShotTrail::FTrailPoint> Points, const SweepSnipe::ShotTrail::FParams& Params, UMaterialInterface* Material);
+
+	/** The bullet stopped this far along the trail (cm), short of the path it was set up with. */
+	void EndAt(float AlongCm);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Trail")

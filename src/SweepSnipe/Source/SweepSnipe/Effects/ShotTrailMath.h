@@ -68,6 +68,9 @@ namespace SweepSnipe::ShotTrail
 	/** Points along Path, relative to Path[0]. It turns corners at ricochets. */
 	SWEEPSNIPE_API TArray<FTrailPoint> BuildPoints(TConstArrayView<FVector> Path, const FParams& Params, FRandomStream& Random);
 
+	/** End the trail this far along, where the bullet turned out to stop. It's pinned there, as at any other end. */
+	SWEEPSNIPE_API void EndPointsAt(TArray<FTrailPoint>& Points, float Along);
+
 	SWEEPSNIPE_API FPointState EvaluatePoint(const FTrailPoint& Point, const FParams& Params, float TrailAge);
 
 	/** Every point the bullet has passed at this age, as it looks, then the end of the smoke, between two points. Empty before there's anything to join. */

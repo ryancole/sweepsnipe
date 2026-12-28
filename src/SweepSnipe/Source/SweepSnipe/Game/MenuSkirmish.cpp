@@ -3,6 +3,7 @@
 #include "Game/MenuSkirmish.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Combat/BallisticsMath.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -395,6 +396,7 @@ void AMenuSkirmish::Fire(const FMenuShot& Shot)
 		if (AShotTrailActor* Trail = GetWorld()->SpawnActor<AShotTrailActor>(AShotTrailActor::StaticClass(), FTransform(From), SpawnParams))
 		{
 			Trail->Setup(MoveTemp(Points), Params, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/SweepSnipe/Effects/M_ShotTrail.M_ShotTrail")));
+			Bullet.Trail = Trail;
 		}
 	}
 
@@ -416,7 +418,21 @@ void AMenuSkirmish::MoveBullets()
 			ASweepSnipeCharacter* Target = Bullet.Target.Get();
 			if (Target && !Target->GetVitals()->IsDead())
 			{
-				Target->GetVitals()->ApplyHit(EDamageSection::Head, 1.f, nullptr, Target->GetHeadCenter(), Direction);
+				const SweepSnipe::FHitOutcome Outcome = Target->GetVitals()->ApplyHit(EDamageSection::Head, 1.f, nullptr, Target->GetHeadCenter(), Direction);
+				if (!SweepSnipe::Ballistics::PassesThrough(Outcome.ShieldAtImpact, 0, USweepSnipeSettings::Get().MaxPenetrations))
+				{
+					// As in the game, a shield stops the bullet, and its smoke with it.
+					if (Bullet.Mesh.IsValid())
+					{
+						Bullet.Mesh->DestroyComponent();
+					}
+					if (Bullet.Trail.IsValid())
+					{
+						const float Flown = float(FVector::Dist(Bullet.From, Bullet.To)) * Bullet.TargetSeconds / FMath::Max(Bullet.WallSeconds, UE_SMALL_NUMBER);
+						Bullet.Trail->EndAt(Flown);
+					}
+					continue;
+				}
 			}
 		}
 		if (UStaticMeshComponent* Mesh = Bullet.Mesh.Get())

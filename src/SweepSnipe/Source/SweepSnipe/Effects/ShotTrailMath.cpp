@@ -34,6 +34,18 @@ namespace SweepSnipe::ShotTrail
 		{
 			return FMath::PerlinNoise1D(Along / FMath::Max(0.5f * Wavelength, 1.f) + Phase);
 		}
+
+		FTrailPoint Between(const FTrailPoint& A, const FTrailPoint& B, float Alpha)
+		{
+			FTrailPoint Point;
+			Point.Position = FMath::Lerp(A.Position, B.Position, Alpha);
+			Point.Drift = FMath::Lerp(A.Drift, B.Drift, Alpha);
+			Point.HalfWidth = FMath::Lerp(A.HalfWidth, B.HalfWidth, Alpha);
+			Point.Along = FMath::Lerp(A.Along, B.Along, Alpha);
+			Point.DelaySeconds = FMath::Lerp(A.DelaySeconds, B.DelaySeconds, Alpha);
+			Point.FadeSeconds = FMath::Lerp(A.FadeSeconds, B.FadeSeconds, Alpha);
+			return Point;
+		}
 	}
 
 	FParams FParams::FromSettings(const USweepSnipeSettings& Settings)
@@ -120,6 +132,28 @@ namespace SweepSnipe::ShotTrail
 		return Points;
 	}
 
+	void EndPointsAt(TArray<FTrailPoint>& Points, float Along)
+	{
+		const int32 Past = Points.IndexOfByPredicate([Along](const FTrailPoint& Point) { return Point.Along > Along; });
+		if (Past == INDEX_NONE)
+		{
+			return; // It ends sooner.
+		}
+		if (Past == 0)
+		{
+			Points.Reset();
+			return;
+		}
+		const FTrailPoint& Before = Points[Past - 1];
+		const FTrailPoint End = Between(Before, Points[Past], (Along - Before.Along) / (Points[Past].Along - Before.Along));
+		Points.SetNum(Past);
+		Points.Add(End);
+		for (FTrailPoint& Point : Points)
+		{
+			Point.Drift *= FMath::SmoothStep(0.f, PinLengthCm, End.Along - Point.Along);
+		}
+	}
+
 	FPointState EvaluatePoint(const FTrailPoint& Point, const FParams& Params, float TrailAge)
 	{
 		const float FadeAge = FMath::Max(TrailAge - Point.DelaySeconds - Params.HoldSeconds, 0.f);
@@ -149,18 +183,6 @@ namespace SweepSnipe::ShotTrail
 
 	void EvaluateTrail(TConstArrayView<FTrailPoint> Points, const FParams& Params, float TrailAge, TArray<FPointState>& OutStates)
 	{
-		auto Between = [](const FTrailPoint& A, const FTrailPoint& B, float Alpha)
-		{
-			FTrailPoint Point;
-			Point.Position = FMath::Lerp(A.Position, B.Position, Alpha);
-			Point.Drift = FMath::Lerp(A.Drift, B.Drift, Alpha);
-			Point.HalfWidth = FMath::Lerp(A.HalfWidth, B.HalfWidth, Alpha);
-			Point.Along = FMath::Lerp(A.Along, B.Along, Alpha);
-			Point.DelaySeconds = FMath::Lerp(A.DelaySeconds, B.DelaySeconds, Alpha);
-			Point.FadeSeconds = FMath::Lerp(A.FadeSeconds, B.FadeSeconds, Alpha);
-			return Point;
-		};
-
 		OutStates.Reset(Points.Num() + TipSteps * 4);
 		const float Head = HeadAlong(Params, TrailAge);
 		for (int32 Index = 0; Index < Points.Num() && Points[Index].DelaySeconds <= TrailAge; ++Index)

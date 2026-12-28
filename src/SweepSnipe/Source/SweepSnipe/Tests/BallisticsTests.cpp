@@ -587,6 +587,14 @@ bool FSweepSnipeShotTrailTest::RunTest(const FString& Parameters)
 	EvaluateTrail(SoftPoints, SlowParams, 12.6f, Laid);
 	TestTrue(TEXT("Its end fills in once the bullet has gone"), Laid.Num() > 0 && Laid.Last().Alpha > 0.999f);
 
+	// Stopped short, between two points.
+	TArray<FTrailPoint> Stopped = Points;
+	EndPointsAt(Stopped, 5010.f);
+	TestTrue(TEXT("It ends where the bullet stopped"), Stopped.Num() == 202 && Stopped.Last().Position.Equals(FVector3f(5010.f, 0.f, 0.f), 0.1f));
+	TestTrue(TEXT("Pinned there, and as it was further back"), Stopped.Last().Drift.IsNearlyZero() && Stopped[100].Drift.Equals(Points[100].Drift));
+	EndPointsAt(Stopped, 6000.f);
+	TestEqual(TEXT("Stopping past its end changes nothing"), Stopped.Num(), 202);
+
 	FTrailPoint Point;
 	Point.Drift = FVector3f(0.f, 0.f, 10.f);
 	Point.HalfWidth = 1.f;

@@ -6,6 +6,7 @@
 #include "Camera/CameraActor.h"
 #include "MenuSkirmish.generated.h"
 
+class AShotTrailActor;
 class ASweepSnipeCharacter;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -119,6 +120,7 @@ private:
 	struct FBullet
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Mesh;
+		TWeakObjectPtr<AShotTrailActor> Trail;
 		TWeakObjectPtr<ASweepSnipeCharacter> Target;
 		FVector From = FVector::ZeroVector;
 		FVector To = FVector::ZeroVector;

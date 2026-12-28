@@ -160,6 +160,12 @@ void UShotTrailComponent::SetPoints(TArray<FTrailPoint> InPoints, const FParams&
 	MarkRenderStateDirty();
 }
 
+void UShotTrailComponent::EndAt(float AlongCm)
+{
+	EndPointsAt(Points, AlongCm);
+	MarkRenderStateDirty(); // The bounds still hold what's left.
+}
+
 FPrimitiveSceneProxy* UShotTrailComponent::CreateSceneProxy()
 {
 	if (Points.Num() < 2)
@@ -195,4 +201,9 @@ void AShotTrailActor::Setup(TArray<FTrailPoint> Points, const FParams& Params, U
 {
 	SetLifeSpan(FMath::Max(TrailDuration(Points, Params), 0.01f) + USweepSnipeSettings::Get().SimTickSeconds());
 	Trail->SetPoints(MoveTemp(Points), Params, Material);
+}
+
+void AShotTrailActor::EndAt(float AlongCm)
+{
+	Trail->EndAt(AlongCm);
 }
