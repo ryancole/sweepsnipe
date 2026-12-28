@@ -166,7 +166,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 - Signing in with a managed identity needs one more package, `Microsoft.Data.SqlClient.Extensions.Azure`.
 - The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 
-**On a developer's machine:** `run-service.ps1 -Stats` starts SQL Server in Docker, which keeps its matches until its container is deleted. It asks for a Steam Web API key, since without one nobody has an account.
+**On a developer's machine:** `run-service.ps1 -Stats` records matches in the database `SweepSnipe` of the machine's own SQL Server, which it creates. SQL Server must allow SQL Server logins and have TCP/IP enabled, as the service in its container can't sign in with Windows. The service gets a login with the same rights as on Azure, and a new password each run. The script asks for a Steam Web API key, since without one nobody has an account.
 
 **Tests:** `dotnet test src/MatchService.Tests` skips those of the database unless `SWEEPSNIPE_TEST_SQL` is a connection string to a SQL Server, such as `Server=localhost;Integrated Security=true;TrustServerCertificate=true`. They create a database of their own there and delete it.
 
