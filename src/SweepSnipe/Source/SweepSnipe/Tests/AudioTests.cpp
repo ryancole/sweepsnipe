@@ -4,6 +4,7 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,6 +31,19 @@ bool FSweepSnipeShotDistanceTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The far end of Farfield (175 m) can still be heard"), Quieter(175.f) < 24.f);
 		TestTrue(TEXT("Distance dulls it"), Settings->bAttenuateWithLPF && Settings->LPFFrequencyAtMax < 5000.f && Settings->LPFRadiusMax > 11000.f);
 		TestTrue(TEXT("It comes from somewhere"), bool(Settings->bSpatialize));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMenuMusicTest, "SweepSnipe.Audio.MenuMusic", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeMenuMusicTest::RunTest(const FString& Parameters)
+{
+	const USoundWave* Music = Cast<USoundWave>(USweepSnipeSettings::Get().MenuMusic.TryLoad());
+	if (TestNotNull(TEXT("The menu's music"), Music))
+	{
+		TestTrue(TEXT("It loops"), bool(Music->bLooping));
+		TestEqual(TEXT("It's in stereo"), Music->NumChannels, 2);
+		TestTrue(TEXT("It takes minutes to come round"), Music->Duration > 120.f);
 	}
 	return true;
 }

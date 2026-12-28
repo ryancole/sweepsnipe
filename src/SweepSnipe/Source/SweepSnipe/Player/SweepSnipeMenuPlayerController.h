@@ -7,8 +7,9 @@
 #include "SweepSnipeMenuPlayerController.generated.h"
 
 class SMainMenu;
+class UAudioComponent;
 
-/** Puts the main menu on screen. The view behind it is AMenuSkirmish's. */
+/** Puts the main menu on screen and plays its music. The view behind it is AMenuSkirmish's. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipeMenuPlayerController : public APlayerController
 {
@@ -19,5 +20,10 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	void StartMusic();
+
 	TSharedPtr<SMainMenu> Menu;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> Music;
 };

@@ -1035,6 +1035,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath LobbyReadySound;
 
+	/** Behind the main menu, over and over. Made by scripts/audio/make_menu_music.py. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath MenuMusic;
+
+	/** 0 turns it off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float MenuMusicVolume = 0.7f;
+
 	// ---- Voice ----
 	// Voice chat carries as far as a voice would, so opponents nearby hear it too. In the lobby and once a match is over,
 	// everyone hears everyone.
