@@ -14,15 +14,14 @@ static class Sample
 {
 	public const string Ann = "76561198000000001", Bob = "76561198000000002";
 
-	/// <summary>Ann beats Bob, or a bot.</summary>
-	public static JsonObject Result(Guid? id = null, string winner = Ann, string? loser = Bob)
+	/// <summary>Ann beats Bob.</summary>
+	public static JsonObject Result(Guid? id = null, string winner = Ann, string loser = Bob)
 	{
 		var second = new JsonObject
 		{
-			["slot"] = 1, ["won"] = false, ["kills"] = 3, ["deaths"] = 5, ["rifleKills"] = 1, ["headshotKills"] = 0, ["grenadeKills"] = 1, ["rocketKills"] = 1,
+			["slot"] = 1, ["account"] = loser, ["won"] = false, ["kills"] = 3, ["deaths"] = 5, ["rifleKills"] = 1, ["headshotKills"] = 0, ["grenadeKills"] = 1, ["rocketKills"] = 1,
 			["meleeKills"] = 0, ["shotsFired"] = 30, ["shotsHit"] = 6,
 		};
-		second[loser is null ? "botDifficulty" : "account"] = loser ?? "hard";
 		return new JsonObject
 		{
 			["id"] = (id ?? Guid.NewGuid()).ToString(), ["mode"] = "Duel", ["map"] = "Drydock", ["seconds"] = 312, ["killsToWin"] = 5, ["endedBy"] = "score",
@@ -34,11 +33,11 @@ static class Sample
 		};
 	}
 
-	public static MatchResult Parsed(Guid? id = null, string winner = Ann, string? loser = Bob) =>
+	public static MatchResult Parsed(Guid? id = null, string winner = Ann, string loser = Bob) =>
 		MatchResult.Parse(Encoding.UTF8.GetBytes(Result(id, winner, loser).ToJsonString()), out _)!;
 
-	public static readonly Totals AnnsWin = new(1, 1, 312, 5, 3, 4, 3, 0, 0, 1, 21, 9);
-	public static readonly Totals BobsLoss = new(1, 0, 312, 3, 5, 1, 0, 1, 1, 0, 30, 6);
+	public static readonly PlayerStats AnnsWin = new(1, 1, 312, 5, 3, 4, 3, 0, 0, 1, 21, 9);
+	public static readonly PlayerStats BobsLoss = new(1, 0, 312, 3, 5, 1, 0, 1, 1, 0, 30, 6);
 }
 
 class FakeStore : IResultStore
@@ -61,7 +60,7 @@ class FakeStore : IResultStore
 		{
 			throw new StoreUnavailableException(new Exception());
 		}
-		var stats = new PlayerStats(Totals.None with { Matches = Added.Count(result => result.Players.Any(player => player.AccountId == account)) }, Totals.None);
+		var stats = PlayerStats.None with { Matches = Added.Count(result => result.Players.Any(player => player.AccountId == account)) };
 		await (WhileReading?.Invoke() ?? Task.CompletedTask);
 		return stats;
 	}
@@ -74,11 +73,10 @@ public class MatchResultTests
 	[Fact]
 	public void ReadsWhatServersSend()
 	{
-		var result = Sample.Parsed(loser: null);
-		Assert.Equal(("Duel", "Drydock", 312, 5, EndedBy.Score, true), (result.Mode, result.Map, result.Seconds, result.KillsToWin, result.EndedBy, result.HasBots));
-		Assert.Equal(new PlayerResult(0, true, 5, 3, 4, 3, 0, 0, 1, 21, 9, Sample.Ann), result.Players[0]);
-		Assert.Equal((null, BotDifficulty.Hard), (result.Players[1].AccountId, result.Players[1].BotDifficulty));
-		Assert.False(Sample.Parsed().HasBots);
+		var result = Sample.Parsed();
+		Assert.Equal(("Duel", "Drydock", 312, 5, EndedBy.Score), (result.Mode, result.Map, result.Seconds, result.KillsToWin, result.EndedBy));
+		Assert.Equal(new PlayerResult(0, Sample.Ann, true, 5, 3, 4, 3, 0, 0, 1, 21, 9), result.Players[0]);
+		Assert.Equal(76561198000000002, result.Players[1].AccountId);
 	}
 
 	/// <summary>The game's tests make the same result and sign it with the same key (ResultTests.cpp).</summary>
@@ -86,10 +84,10 @@ public class MatchResultTests
 	public void ReadsAndChecksWhatTheGameMakes()
 	{
 		var json = """
-			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","players":[{"slot":0,"account":"76561198000000001","won":true,"kills":2,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"botDifficulty":"hard","won":false,"kills":1,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
+			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","players":[{"slot":0,"account":"76561198000000001","won":true,"kills":2,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"account":"76561198000000002","won":false,"kills":1,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
 			"""u8;
-		Assert.Equal((2, BotDifficulty.Hard), (MatchResult.Parse(json, out _)!.Players[0].Kills, MatchResult.Parse(json, out _)!.Players[1].BotDifficulty));
-		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "4765EFABC69BB414A81E920CA68A603975C0F66D"));
+		Assert.Equal(2, MatchResult.Parse(json, out _)!.Players[0].Kills);
+		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "8605549376F593A7F8543BFB23EAEA03F193DF83"));
 	}
 
 	[Fact]
@@ -132,7 +130,6 @@ public class MatchResultTests
 	[InlineData("account", "1")]
 	[InlineData("account", "")]
 	[InlineData("account", null)]
-	[InlineData("botDifficulty", "hard")]
 	[InlineData("kills", 6)]
 	[InlineData("deaths", -1)]
 	[InlineData("deaths", 40000)]
@@ -156,10 +153,9 @@ public class MatchResultTests
 		var missing = Sample.Result();
 		missing["players"]![1] = null;
 		Assert.Null(Parse(missing));
-		var bots = Sample.Result(loser: null);
-		bots["players"]![0]!.AsObject().Remove("account");
-		bots["players"]![0]!["botDifficulty"] = "easy";
-		Assert.Null(Parse(bots));
+		var bot = Sample.Result();
+		bot["players"]![1]!.AsObject().Remove("account");
+		Assert.Null(Parse(bot));
 		var incomplete = Sample.Result();
 		incomplete["players"]![1]!.AsObject().Remove("shotsHit");
 		Assert.Null(Parse(incomplete));
@@ -176,7 +172,7 @@ public class CachedResultStoreTests
 
 	public CachedResultStoreTests() => cached = new(store, clock);
 
-	async Task<long> Matches(long account) => (await cached.GetStatsAsync(account, default)).People.Matches;
+	async Task<long> Matches(long account) => (await cached.GetStatsAsync(account, default)).Matches;
 
 	[Fact]
 	public async Task AsksAgainOnlyAfterAResult()
@@ -297,7 +293,7 @@ public class StatsApiTests
 	public async Task GivesPlayersTheirOwnStats()
 	{
 		var none = """{"matches":0,"wins":0,"seconds":0,"kills":0,"deaths":0,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":0,"meleeKills":0,"shotsFired":0,"shotsHit":0}""";
-		Assert.Equal((HttpStatusCode.OK, $$"""{"people":{{none}},"bots":{{none}}}"""), await Ask(Create(), Sample.Ann));
+		Assert.Equal((HttpStatusCode.OK, none), await Ask(Create(), Sample.Ann));
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), null)).Item1);
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), "00")).Item1);
 	}
@@ -383,7 +379,7 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 	readonly Clock clock = new();
 
 	SqlResultStore Create() => new(new StatsOptions { ConnectionString = database.ConnectionString }, clock);
-	MatchResult Result(Guid? id = null, bool bot = false) => Sample.Parsed(id, $"{ann}", bot ? null : $"{bob}");
+	MatchResult Result(Guid? id = null) => Sample.Parsed(id, $"{ann}", $"{bob}");
 
 	[SqlFact]
 	public async Task AddsUpEachPlayersMatches()
@@ -391,11 +387,9 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		var store = Create();
 		await store.AddAsync(Result(), default);
 		await store.AddAsync(Result(), default);
-		await store.AddAsync(Result(bot: true), default);
-		var twice = new Totals(2, 2, 624, 10, 6, 8, 6, 0, 0, 2, 42, 18);
-		Assert.Equal(new PlayerStats(twice, Sample.AnnsWin), await store.GetStatsAsync(ann, default));
-		Assert.Equal(2, (await store.GetStatsAsync(bob, default)).People.Matches);
-		Assert.Equal(new PlayerStats(Totals.None, Totals.None), await store.GetStatsAsync(ann + 1_000_000, default));
+		Assert.Equal(new PlayerStats(2, 2, 624, 10, 6, 8, 6, 0, 0, 2, 42, 18), await store.GetStatsAsync(ann, default));
+		Assert.Equal(2, (await store.GetStatsAsync(bob, default)).Matches);
+		Assert.Equal(PlayerStats.None, await store.GetStatsAsync(ann + 1_000_000, default));
 	}
 
 	[SqlFact]
@@ -405,8 +399,8 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		var result = Result(Guid.NewGuid());
 		await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => store.AddAsync(result, default)));
 		await store.AddAsync(result, default);
-		Assert.Equal(new PlayerStats(Sample.AnnsWin, Totals.None), await store.GetStatsAsync(ann, default));
-		Assert.Equal(new PlayerStats(Sample.BobsLoss, Totals.None), await store.GetStatsAsync(bob, default));
+		Assert.Equal(Sample.AnnsWin, await store.GetStatsAsync(ann, default));
+		Assert.Equal(Sample.BobsLoss, await store.GetStatsAsync(bob, default));
 	}
 
 	[SqlFact]
@@ -418,16 +412,16 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		var bad = result with { Players = [result.Players[0], result.Players[1] with { Slot = 0 }] };
 		await Assert.ThrowsAsync<StoreUnavailableException>(() => store.AddAsync(bad, default));
 		await store.AddAsync(result, default);
-		Assert.Equal(1, (await store.GetStatsAsync(ann, default)).People.Matches);
+		Assert.Equal(1, (await store.GetStatsAsync(ann, default)).Matches);
 	}
 
 	[SqlFact]
 	public async Task StoresTheMatchItself()
 	{
 		var id = Guid.NewGuid();
-		await Create().AddAsync(Result(id, true), default);
-		Assert.Equal("Duel Drydock 312 5 Score 1 2026-12-27 12:00:00 Hard", await Database.RunAsync(database.ConnectionString, $"""
-			SELECT CONCAT_WS(' ', m.Mode, m.Map, m.Seconds, m.KillsToWin, m.EndedBy, m.HasBots, CONVERT(varchar(19), m.EndedAt, 120), p.BotDifficulty)
+		await Create().AddAsync(Result(id), default);
+		Assert.Equal($"Duel Drydock 312 5 Score 2026-12-27 12:00:00 {bob}", await Database.RunAsync(database.ConnectionString, $"""
+			SELECT CONCAT_WS(' ', m.Mode, m.Map, m.Seconds, m.KillsToWin, m.EndedBy, CONVERT(varchar(19), m.EndedAt, 120), p.AccountId)
 			FROM dbo.Matches m JOIN dbo.MatchPlayers p ON p.MatchId = m.Id AND p.Slot = 1 WHERE m.Id = '{id}'
 			"""));
 	}

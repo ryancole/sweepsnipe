@@ -57,7 +57,7 @@ private:
 	void ClearLevel();
 	void PublishState();
 
-	/** Play begins: count what everyone does. */
+	/** Play begins: count what everyone does, unless one of them is a bot. */
 	void BeginRecord();
 	/** Ends the record, if there is one, before the scores are reset. Leaver is who made the match end, or null. */
 	void EndRecord(const AController* Leaver);

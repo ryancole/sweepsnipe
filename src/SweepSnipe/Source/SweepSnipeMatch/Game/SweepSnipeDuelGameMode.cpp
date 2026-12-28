@@ -1,7 +1,6 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Game/SweepSnipeDuelGameMode.h"
-#include "Bot/SweepSnipeBotController.h"
 #include "Combat/VitalsComponent.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/GameSession.h"
@@ -263,18 +262,18 @@ void ASweepSnipeDuelGameMode::FinishRestartPlayer(AController* NewPlayer, const 
 
 void ASweepSnipeDuelGameMode::BeginRecord()
 {
+	const TArray<AController*> Duelists = GetDuelists();
+	if (Duelists.ContainsByPredicate([](const AController* Duelist) { return Duelist->PlayerState->IsABot(); }))
+	{
+		return; // Only matches between people count.
+	}
 	Record.Emplace();
 	Record->Id = FGuid::NewGuid();
 	Record->Map = UWorld::RemovePIEPrefix(GetWorld()->GetMapName());
 	Record->KillsToWin = Rules.GetParams().KillsToWin;
-	for (const AController* Duelist : GetDuelists())
+	for (const AController* Duelist : Duelists)
 	{
-		FMatchRecord::FPlayer& Player = Record->Players[SlotOf(Duelist)];
-		Player.AccountId = Duelist->GetPlayerState<ASweepSnipePlayerState>()->GetAccountId();
-		if (const ASweepSnipeBotController* Bot = Cast<ASweepSnipeBotController>(Duelist))
-		{
-			Player.Bot = Bot->GetDifficulty();
-		}
+		Record->Players[SlotOf(Duelist)].AccountId = Duelist->GetPlayerState<ASweepSnipePlayerState>()->GetAccountId();
 	}
 }
 
@@ -293,7 +292,7 @@ void ASweepSnipeDuelGameMode::EndRecord(const AController* Leaver)
 		Result.EndedBy = EEndedBy::Score; // Whoever leaves now, it was won.
 		SendRecord(Result);
 	}
-	else if (Leaver && !Leaver->PlayerState->IsABot()) // A bot only leaves to make room.
+	else if (Leaver)
 	{
 		Result.EndedBy = EEndedBy::Leaving;
 		Result.Winner = 1 - SlotOf(Leaver);
@@ -307,7 +306,7 @@ void ASweepSnipeDuelGameMode::SendRecord(const FMatchRecord& Finished) const
 	OnMatchRecorded.Broadcast(Finished);
 	const UGameInstance* GameInstance = GetGameInstance();
 	UResultReporterSubsystem* Reporter = GameInstance ? GameInstance->GetSubsystem<UResultReporterSubsystem>() : nullptr;
-	if (Reporter && Finished.HasAccount())
+	if (Reporter && Finished.HasAccounts())
 	{
 		Reporter->Add(Finished.ToJson());
 	}

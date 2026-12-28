@@ -11,7 +11,6 @@ BEGIN
 		Seconds     int              NOT NULL, -- In play.
 		KillsToWin  tinyint          NOT NULL,
 		EndedBy     varchar(16)      NOT NULL, -- 'Score' or 'Leaving'
-		HasBots     bit              NOT NULL,
 		INDEX IX_Matches_EndedAt CLUSTERED (EndedAt)
 	);
 END;
@@ -21,8 +20,7 @@ BEGIN
 	CREATE TABLE dbo.MatchPlayers (
 		MatchId       uniqueidentifier NOT NULL CONSTRAINT FK_MatchPlayers_Matches REFERENCES dbo.Matches (Id),
 		Slot          tinyint          NOT NULL,
-		AccountId     bigint           NULL, -- The Steam ID. None for bots, and for players whose data was deleted.
-		BotDifficulty varchar(16)      NULL, -- Only for bots.
+		AccountId     bigint           NULL, -- The Steam ID. None once a player's data is deleted.
 		Won           bit              NOT NULL,
 		Kills         smallint         NOT NULL,
 		Deaths        smallint         NOT NULL,

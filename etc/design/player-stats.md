@@ -21,12 +21,12 @@ Playing never depends on any of this. If the service or the database is down, ma
 | A person leaving during play, whatever the score | A loss for them, a win for the other |
 | Both people dropping out within 2 s | Nothing: more likely our server or network than them |
 | Someone leaving during the countdown | Nothing |
-| A person taking the bot's place | Nothing |
+| Anything, if one of the players is a bot | Nothing |
 | The server crashing or reaching its four hours | Nothing |
 
 - **The 2 s are short on purpose** (`BothLeftSeconds`). Someone whose opponent has left may well leave next, and that mustn't undo their win.
 - **Leaving and losing the connection look the same** to the server, so both are a loss. Otherwise pulling the plug would save a losing player's record.
-- **Matches with a bot are stored but kept apart** from those between people, and never count towards a ranking.
+- **Only matches between people count.** The server doesn't count those with a bot, and the service refuses a result without two accounts.
 - **Players without an account aren't recorded,** so neither is anything on a server that lets anyone in.
 - **Nothing here is fit for a public ranking.** People choose their opponents by code or invite, so two friends can trade wins. That has to wait for matchmaking.
 
@@ -51,8 +51,8 @@ Anything not counted now can't be worked out for old matches later. Anything tha
 
 Two tables. There is no table of players, as we know nothing about them but their Steam ID, and none of totals: adding up one player's rows is quick with the index. If that ever gets slow, totals can be made from these.
 
-- **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended, whether it had a bot.
-- **`MatchPlayers`**, two rows per match: the account or the bot's difficulty, who won, and [what's counted](#whats-counted).
+- **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
+- **`MatchPlayers`**, two rows per match: the account, who won, and [what's counted](#whats-counted).
 
 The columns are in [`scripts/server/sql/001-matches.sql`](../../scripts/server/sql/001-matches.sql).
 
@@ -82,7 +82,7 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
   "players": [
     {"slot": 0, "account": "76561198000000001", "won": true, "kills": 5, "deaths": 3, "rifleKills": 4, "headshotKills": 3,
      "grenadeKills": 0, "rocketKills": 0, "meleeKills": 1, "shotsFired": 21, "shotsHit": 9},
-    {"slot": 1, "botDifficulty": "hard", "won": false, ...}
+    {"slot": 1, "account": "76561198000000002", "won": false, ...}
   ]
 }
 ```
@@ -96,7 +96,7 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 
 - **The key** is the match's own, `SWEEPSNIPE_PASS_KEY`. The service works it out from the code again, so it still remembers nothing, and it doesn't matter if the container is already gone. A result is JSON and a pass signs only digits, so neither signature can stand in for the other. HMAC-SHA1 is what the engine has, as for passes.
 - **The match ID makes retries harmless.** One server hosts many matches under one code, so the code can't be the ID. Both tables are written in one transaction, and an ID that's already there counts as stored.
-- **The service checks** that the map and mode are plain names, there are two different slots, exactly one won, no account appears twice, numbers are in a sensible range, the weapons add up to the kills, and at least one player has an account.
+- **The service checks** that the map and mode are plain names, there are two different slots, exactly one won, the accounts differ, numbers are in a sensible range, the weapons add up to the kills, and both players have an account.
 - **A server is trusted beyond that.** Someone who took one over could invent results. They couldn't touch stored ones: the service may only add and read.
 
 ### Not losing results
@@ -115,10 +115,10 @@ If losing results in an outage becomes a problem, the service can put them in a 
 
 ## Reading stats
 
-`GET /stats`, with a Steam ticket as for hosting, answers with the player's own totals, for matches with people and with bots:
+`GET /stats`, with a Steam ticket as for hosting, answers with the player's own totals:
 
 ```json
-{"people": {"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ...}, "bots": {...}}
+{"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ...}
 ```
 
 - **Only your own for now.** Showing others' is a decision about privacy, not only a feature.
@@ -180,7 +180,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 
 1. The checks above. The two that are left need Azure, so they come with step 4.
 2. ~~The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.~~ Done.
-3. ~~The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.~~ Done. A Shipping server recorded two matches against a bot in a local database: one lost, one left.
+3. ~~The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.~~ Done. A Shipping server recorded matches in a local database, against a bot, as those counted then. Not tried yet: two people.
 4. Bicep and `deploy.ps1`. Deploy the service before the servers, as servers send to it.
 5. The page in the menu.
 

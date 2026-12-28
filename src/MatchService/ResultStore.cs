@@ -9,16 +9,12 @@ public class StatsOptions
 	public string ConnectionString { get; set; } = "";
 }
 
-/// <summary>One player's totals. Rates are left to whoever shows them.</summary>
-public record Totals(long Matches, long Wins, long Seconds, long Kills, long Deaths, long RifleKills, long HeadshotKills, long GrenadeKills, long RocketKills,
-	long MeleeKills, long ShotsFired, long ShotsHit)
+/// <summary>What a player did in all their matches. Rates are left to whoever shows them.</summary>
+public record PlayerStats(long Matches, long Wins, long Seconds, long Kills, long Deaths, long RifleKills, long HeadshotKills, long GrenadeKills,
+	long RocketKills, long MeleeKills, long ShotsFired, long ShotsHit)
 {
-	public static readonly Totals None = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+	public static readonly PlayerStats None = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
-
-/// <param name="People">From matches between people.</param>
-/// <param name="Bots">From matches with a bot.</param>
-public record PlayerStats(Totals People, Totals Bots);
 
 /// <summary>The database can't be used now: it's waking up, say. Asking again later may work.</summary>
 public class StoreUnavailableException(Exception inner) : Exception("The database isn't available.", inner);
@@ -38,24 +34,23 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 	const int DuplicateKey = 2627;
 
 	const string AddMatch = """
-		INSERT INTO dbo.Matches (Id, EndedAt, Mode, Map, Seconds, KillsToWin, EndedBy, HasBots)
-		VALUES (@Id, @EndedAt, @Mode, @Map, @Seconds, @KillsToWin, @EndedBy, @HasBots);
+		INSERT INTO dbo.Matches (Id, EndedAt, Mode, Map, Seconds, KillsToWin, EndedBy)
+		VALUES (@Id, @EndedAt, @Mode, @Map, @Seconds, @KillsToWin, @EndedBy);
 		""";
 
 	const string AddPlayer = """
-		INSERT INTO dbo.MatchPlayers (MatchId, Slot, AccountId, BotDifficulty, Won, Kills, Deaths, RifleKills, HeadshotKills, GrenadeKills, RocketKills, MeleeKills,
+		INSERT INTO dbo.MatchPlayers (MatchId, Slot, AccountId, Won, Kills, Deaths, RifleKills, HeadshotKills, GrenadeKills, RocketKills, MeleeKills,
 			ShotsFired, ShotsHit)
-		VALUES (@MatchId, @Slot, @AccountId, @BotDifficulty, @Won, @Kills, @Deaths, @RifleKills, @HeadshotKills, @GrenadeKills, @RocketKills, @MeleeKills,
+		VALUES (@MatchId, @Slot, @AccountId, @Won, @Kills, @Deaths, @RifleKills, @HeadshotKills, @GrenadeKills, @RocketKills, @MeleeKills,
 			@ShotsFired, @ShotsHit);
 		""";
 
 	const string GetTotals = """
-		SELECT m.HasBots, COUNT_BIG(*), SUM(CAST(p.Won AS bigint)), SUM(CAST(m.Seconds AS bigint)), SUM(CAST(p.Kills AS bigint)), SUM(CAST(p.Deaths AS bigint)),
+		SELECT COUNT_BIG(*), SUM(CAST(p.Won AS bigint)), SUM(CAST(m.Seconds AS bigint)), SUM(CAST(p.Kills AS bigint)), SUM(CAST(p.Deaths AS bigint)),
 			SUM(CAST(p.RifleKills AS bigint)), SUM(CAST(p.HeadshotKills AS bigint)), SUM(CAST(p.GrenadeKills AS bigint)), SUM(CAST(p.RocketKills AS bigint)),
 			SUM(CAST(p.MeleeKills AS bigint)), SUM(CAST(p.ShotsFired AS bigint)), SUM(CAST(p.ShotsHit AS bigint))
 		FROM dbo.MatchPlayers p JOIN dbo.Matches m ON m.Id = p.MatchId
-		WHERE p.AccountId = @AccountId
-		GROUP BY m.HasBots;
+		WHERE p.AccountId = @AccountId;
 		""";
 
 	/// <summary>Without a pool, as a connection kept open would keep Azure's database awake, which uses up its free time.</summary>
@@ -73,7 +68,6 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			command.Parameters.Add("@Seconds", SqlDbType.Int).Value = result.Seconds;
 			command.Parameters.Add("@KillsToWin", SqlDbType.TinyInt).Value = result.KillsToWin;
 			command.Parameters.Add("@EndedBy", SqlDbType.VarChar, 16).Value = result.EndedBy.ToString();
-			command.Parameters.Add("@HasBots", SqlDbType.Bit).Value = result.HasBots;
 			try
 			{
 				await command.ExecuteNonQueryAsync(cancel);
@@ -88,8 +82,7 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			await using var command = new SqlCommand(AddPlayer, connection, transaction);
 			command.Parameters.Add("@MatchId", SqlDbType.UniqueIdentifier).Value = result.Id;
 			command.Parameters.Add("@Slot", SqlDbType.TinyInt).Value = player.Slot;
-			command.Parameters.Add("@AccountId", SqlDbType.BigInt).Value = (object?)player.AccountId ?? DBNull.Value;
-			command.Parameters.Add("@BotDifficulty", SqlDbType.VarChar, 16).Value = (object?)player.BotDifficulty?.ToString() ?? DBNull.Value;
+			command.Parameters.Add("@AccountId", SqlDbType.BigInt).Value = player.AccountId;
 			command.Parameters.Add("@Won", SqlDbType.Bit).Value = player.Won;
 			command.Parameters.Add("@Kills", SqlDbType.SmallInt).Value = player.Kills;
 			command.Parameters.Add("@Deaths", SqlDbType.SmallInt).Value = player.Deaths;
@@ -111,14 +104,11 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		await using var command = new SqlCommand(GetTotals, connection);
 		command.Parameters.Add("@AccountId", SqlDbType.BigInt).Value = account;
 		await using var rows = await command.ExecuteReaderAsync(cancel);
-		var stats = new PlayerStats(Totals.None, Totals.None);
-		while (await rows.ReadAsync(cancel))
-		{
-			var totals = new Totals(rows.GetInt64(1), rows.GetInt64(2), rows.GetInt64(3), rows.GetInt64(4), rows.GetInt64(5), rows.GetInt64(6), rows.GetInt64(7),
-				rows.GetInt64(8), rows.GetInt64(9), rows.GetInt64(10), rows.GetInt64(11), rows.GetInt64(12));
-			stats = rows.GetBoolean(0) ? stats with { Bots = totals } : stats with { People = totals };
-		}
-		return stats;
+		// One row always, but its sums are null without any matches.
+		return await rows.ReadAsync(cancel) && rows.GetInt64(0) > 0
+			? new PlayerStats(rows.GetInt64(0), rows.GetInt64(1), rows.GetInt64(2), rows.GetInt64(3), rows.GetInt64(4), rows.GetInt64(5), rows.GetInt64(6),
+				rows.GetInt64(7), rows.GetInt64(8), rows.GetInt64(9), rows.GetInt64(10), rows.GetInt64(11))
+			: PlayerStats.None;
 	}, cancel);
 
 	async Task<T> UseAsync<T>(Func<SqlConnection, Task<T>> use, CancellationToken cancel)

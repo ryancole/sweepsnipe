@@ -66,14 +66,7 @@ namespace SweepSnipe
 			const FPlayer& Player = Players[Slot];
 			Writer->WriteObjectStart();
 			Writer->WriteValue(TEXT("slot"), Slot);
-			if (Player.Bot)
-			{
-				Writer->WriteValue(TEXT("botDifficulty"), StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(*Player.Bot)).ToLower());
-			}
-			else
-			{
-				Writer->WriteValue(TEXT("account"), Player.AccountId);
-			}
+			Writer->WriteValue(TEXT("account"), Player.AccountId);
 			Writer->WriteValue(TEXT("won"), Slot == Winner);
 			Writer->WriteValue(TEXT("kills"), Player.Kills);
 			Writer->WriteValue(TEXT("deaths"), Player.Deaths);

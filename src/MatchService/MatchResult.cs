@@ -13,11 +13,10 @@ public enum EndedBy
 	Leaving,
 }
 
-/// <param name="Account">Their Steam ID, or null for a bot.</param>
-/// <param name="BotDifficulty">Only for bots.</param>
+/// <param name="Account">Their Steam ID.</param>
 /// <param name="ShotsHit">Rifle shots that hit at least one player.</param>
-public record PlayerResult(int Slot, bool Won, int Kills, int Deaths, int RifleKills, int HeadshotKills, int GrenadeKills, int RocketKills, int MeleeKills,
-	int ShotsFired, int ShotsHit, string? Account = null, BotDifficulty? BotDifficulty = null)
+public record PlayerResult(int Slot, string Account, bool Won, int Kills, int Deaths, int RifleKills, int HeadshotKills, int GrenadeKills, int RocketKills, int MeleeKills,
+	int ShotsFired, int ShotsHit)
 {
 	/// <summary>Steam IDs of people start here; there are 32 bits of them.</summary>
 	const long FirstAccount = 76561197960265728;
@@ -29,7 +28,7 @@ public record PlayerResult(int Slot, bool Won, int Kills, int Deaths, int RifleK
 		long.TryParse(account, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id is >= FirstAccount and <= FirstAccount + uint.MaxValue ? id : null;
 }
 
-/// <summary>What a match's server says happened in it. See etc/design/player-stats.md.</summary>
+/// <summary>What a match's server says happened in it. Only matches between people: those with a bot aren't recorded. See etc/design/player-stats.md.</summary>
 /// <param name="Id">Made by the server, so that sending a result twice does no harm.</param>
 /// <param name="Seconds">In play.</param>
 public record MatchResult(Guid Id, string Mode, string Map, int Seconds, int KillsToWin, EndedBy EndedBy, PlayerResult[] Players)
@@ -46,9 +45,6 @@ public record MatchResult(Guid Id, string Mode, string Map, int Seconds, int Kil
 		RespectNullableAnnotations = true,
 		RespectRequiredConstructorParameters = true,
 	};
-
-	[JsonIgnore]
-	public bool HasBots => Players.Any(player => player.BotDifficulty is not null);
 
 	/// <returns>Null, with what's wrong, if it isn't a result or can't have happened.</returns>
 	public static MatchResult? Parse(ReadOnlySpan<byte> json, out string? problem)
@@ -88,13 +84,9 @@ public record MatchResult(Guid Id, string Mode, string Map, int Seconds, int Kil
 		{
 			return "Not one winner.";
 		}
-		if (Players.Any(player => player.Account is null == player.BotDifficulty is null || (player.Account is not null && player.AccountId is null)))
+		if (Players.Any(player => player.AccountId is null) || Players[0].AccountId == Players[1].AccountId)
 		{
-			return "Each player has either a Steam ID or a bot's difficulty.";
-		}
-		if (Players.All(player => player.Account is null) || Players[0].AccountId == Players[1].AccountId)
-		{
-			return "Nobody to record it for, or the same player twice.";
+			return "Not the Steam IDs of two people.";
 		}
 		foreach (var player in Players)
 		{

@@ -8,7 +8,7 @@
 //     as below. 404 if there's no such match. 204 without a Steam key, as on a developer's machine: servers let anyone in.
 //   POST /matches/7K3M-Q2XP/results {...}  ->  204. From the match's server, signed with its key: see MatchResult.
 //     400 it makes no sense, 401 wrong signature, 503 the database is waking up or down: send it again
-//   GET /stats  ->  200 {"people": {"matches": 41, "wins": 23, ...}, "bots": {...}}, the player's own. Needs a ticket, as below.
+//   GET /stats  ->  200 {"matches": 41, "wins": 23, ...}, the player's own. Needs a ticket, as below.
 //     404 if there's no database, 503 as above
 //   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
 //

@@ -35,8 +35,8 @@ namespace SweepSnipeResultTests
 	const TCHAR* Key = TEXT("B3E083823F51170DC52D221D03D6C12C84EFAB9810C3C25F853753C6F7CAD3F2");
 	const TCHAR* Json = TEXT("{\"id\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"mode\":\"Duel\",\"map\":\"Drydock\",\"seconds\":312,\"killsToWin\":2,\"endedBy\":\"score\",\"players\":[")
 		TEXT("{\"slot\":0,\"account\":\"76561198000000001\",\"won\":true,\"kills\":2,\"deaths\":1,\"rifleKills\":1,\"headshotKills\":1,\"grenadeKills\":0,\"rocketKills\":0,\"meleeKills\":1,\"shotsFired\":3,\"shotsHit\":1},")
-		TEXT("{\"slot\":1,\"botDifficulty\":\"hard\",\"won\":false,\"kills\":1,\"deaths\":2,\"rifleKills\":0,\"headshotKills\":0,\"grenadeKills\":0,\"rocketKills\":1,\"meleeKills\":0,\"shotsFired\":0,\"shotsHit\":0}]}");
-	const TCHAR* Signature = TEXT("4765EFABC69BB414A81E920CA68A603975C0F66D");
+		TEXT("{\"slot\":1,\"account\":\"76561198000000002\",\"won\":false,\"kills\":1,\"deaths\":2,\"rifleKills\":0,\"headshotKills\":0,\"grenadeKills\":0,\"rocketKills\":1,\"meleeKills\":0,\"shotsFired\":0,\"shotsHit\":0}]}");
+	const TCHAR* Signature = TEXT("8605549376F593A7F8543BFB23EAEA03F193DF83");
 
 	/** A duel between two people with accounts, or one and a bot in slot 0. */
 	struct FDuel
@@ -151,7 +151,7 @@ bool FMatchRecordTest::RunTest(const FString& Parameters)
 	Record.Seconds = 312;
 	Record.KillsToWin = 2;
 	Record.Players[0].AccountId = TEXT("76561198000000001");
-	Record.Players[1].Bot = EBotDifficulty::Hard;
+	Record.Players[1].AccountId = TEXT("76561198000000002");
 
 	Record.OnShotFired(0, 1);
 	Record.OnShotFired(0, 2);
@@ -170,8 +170,9 @@ bool FMatchRecordTest::RunTest(const FString& Parameters)
 	Record.OnKill(INDEX_NONE, 1, EWeaponKind::Grenade, false);
 	Record.OnKill(1, 1, EWeaponKind::Grenade, false);
 	TestTrue(TEXT("Your own doing is only a death"), Record.Players[1].Deaths == 4 && Record.Players[1].Kills == 1 && Record.Players[1].GrenadeKills == 0);
-	TestTrue(TEXT("Has someone to record it for"), Record.HasAccount());
-	TestFalse(TEXT("Has nobody"), FMatchRecord().HasAccount());
+	TestTrue(TEXT("Between two people we know"), Record.HasAccounts());
+	Record.Players[1].AccountId.Reset();
+	TestFalse(TEXT("Or not"), Record.HasAccounts());
 	return true;
 }
 
@@ -290,8 +291,18 @@ bool FBotMatchTest::RunTest(const FString& Parameters)
 		}
 		Duel.Players[1]->Destroy();
 		Duel.Test.Run(3.f);
-		TestTrue(TEXT("Leaving a bot is a loss too"), Duel.Records.Num() == 1 && Duel.Records[0].Winner == 0 && Duel.Records[0].Players[0].Bot == EBotDifficulty::Hard
-			&& Duel.Records[0].Players[0].AccountId.IsEmpty() && !Duel.Records[0].Players[1].Bot);
+		TestTrue(TEXT("Leaving a bot doesn't count"), Duel.Records.IsEmpty());
+	}
+	{
+		FDuel Duel(true);
+		Duel.Start();
+		for (int32 Kills = 0; Kills < USweepSnipeMatchSettings::Get().DuelKillsToWin; ++Kills)
+		{
+			Duel.Kill(0, EWeaponKind::Rifle);
+		}
+		TestTrue(TEXT("Won"), Duel.State->GetDuelPhase() == EDuelPhase::MatchOver);
+		Duel.RunUntil(EDuelPhase::Lobby);
+		TestTrue(TEXT("Beating one doesn't either"), Duel.Records.IsEmpty());
 	}
 	{
 		FDuel Duel(true);

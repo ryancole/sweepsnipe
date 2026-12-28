@@ -3,12 +3,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Settings/SweepSnipeSettings.h"
 
 enum class EWeaponKind : uint8;
 
 /**
- * What each player does in a duel, for their stats: plain logic, so it can be unit tested. The duel game mode begins one
+ * What each player does in a duel between two people, for their stats: plain logic, so it can be unit tested. The duel game mode begins one
  * when play does, feeds it kills and shots, and sends it to the match service, which reads it with MatchResult.cs. See
  * etc/design/player-stats.md.
  */
@@ -26,10 +25,8 @@ namespace SweepSnipe
 	{
 		struct FPlayer
 		{
-			/** Their Steam ID. Empty for bots, and for anyone on a server that lets anyone in. */
+			/** Their Steam ID. Empty on a server that lets anyone in. */
 			FString AccountId;
-			/** Set for bots only. */
-			TOptional<EBotDifficulty> Bot;
 
 			int32 Kills = 0;
 			int32 Deaths = 0;
@@ -63,8 +60,8 @@ namespace SweepSnipe
 		/** It hit someone. Counts once per shot, and also after the match: the winning shot hits just after it's won. */
 		void OnShotHit(int32 Slot, int32 ShotId);
 
-		/** Anyone to record it for. */
-		bool HasAccount() const { return !Players[0].AccountId.IsEmpty() || !Players[1].AccountId.IsEmpty(); }
+		/** The match service only takes matches between people it knows. */
+		bool HasAccounts() const { return !Players[0].AccountId.IsEmpty() && !Players[1].AccountId.IsEmpty(); }
 
 		/** As the match service takes it. */
 		FString ToJson() const;
