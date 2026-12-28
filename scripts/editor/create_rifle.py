@@ -14,8 +14,9 @@ and the glass.
   looking backward), mirrored and bent by the lens's curve. Without one it's a dark coated mirror the renderer reflects in.
 - M_RifleScreen: the screen. Unlit green phosphor look: shows the texture parameter Feed (the thermal capture) with a
   pixel grid, scanlines and a vignette. With no feed (others' rifles) it shows a faint idle glow.
-- M_ThermalFeed: post-process material for the capture. Characters (custom stencil 1) are hot; the world is cold,
-  shaded a little by surface angle and fading with distance, so the room reads without washing the targets out.
+- M_ThermalFeed: post-process material for the capture. Characters (custom stencil 1) are hot where nothing hides
+  them, as heat doesn't pass through walls; the world is cold, shaded a little by surface angle and fading with
+  distance, so the room reads without washing the targets out.
 """
 
 import os
@@ -276,20 +277,24 @@ def thermal_material():
     normal = scene_texture(unreal.SceneTextureId.PPI_WORLD_NORMAL, 0)
     depth = scene_texture(unreal.SceneTextureId.PPI_SCENE_DEPTH, 200)
     stencil = scene_texture(unreal.SceneTextureId.PPI_CUSTOM_STENCIL, 400)
-    camera = lib.create_material_expression(material, unreal.MaterialExpressionCameraVectorWS, -800, 600)
+    body_depth = scene_texture(unreal.SceneTextureId.PPI_CUSTOM_DEPTH, 600)
+    camera = lib.create_material_expression(material, unreal.MaterialExpressionCameraVectorWS, -800, 800)
     code = "\n".join([
         "float3 n = normalize(N.xyz);",
         "float facing = saturate(dot(n, Cam));",
         "float fade = saturate(Depth.r / 8000.0);",
         "float world = lerp(0.30 + 0.12 * saturate(n.z), 0.12, fade) * (0.6 + 0.4 * facing);",
         "if (Depth.r > 1000000.0) world = 0.05;",
-        "float hot = Stencil.r > 0.5 ? 0.8 + 0.2 * facing : 0.0;",
+        # Custom depth and stencil ignore what's in front, so a body only shows where it's also the nearest surface.
+        "bool visible = BodyDepth.r <= Depth.r * 1.001 + 5.0;",
+        "float hot = Stencil.r > 0.5 && visible ? 0.8 + 0.2 * facing : 0.0;",
         "return max(world, hot).xxx;",
     ])
-    node = custom_node(material, -400, 200, code, ["N", "Depth", "Stencil", "Cam"])
+    node = custom_node(material, -400, 200, code, ["N", "Depth", "Stencil", "BodyDepth", "Cam"])
     lib.connect_material_expressions(normal, "Color", node, "N")
     lib.connect_material_expressions(depth, "Color", node, "Depth")
     lib.connect_material_expressions(stencil, "Color", node, "Stencil")
+    lib.connect_material_expressions(body_depth, "Color", node, "BodyDepth")
     lib.connect_material_expressions(camera, "", node, "Cam")
     lib.connect_material_property(node, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     lib.recompile_material(material)
