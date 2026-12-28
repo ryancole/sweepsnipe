@@ -12,7 +12,7 @@ Every match runs on a dedicated server of its own. The game can't run one: *Host
 
 ## Accounts
 
-A player's account is their Steam ID. There are no passwords or accounts of our own, and nothing about players is stored yet: this is what stats and rankings will be kept under.
+A player's account is their Steam ID. There are no passwords or accounts of our own, and nothing about players is stored yet: this is what [stats](player-stats.md) and rankings will be kept under.
 
 1. Before connecting, the game sends the service a Steam ticket: `POST /matches/<code>/pass`. It does so for hosting, join codes and Steam invites alike.
 2. The service checks it with Steam and answers with a **pass**: the Steam ID, signed for that match (`PassSigner`).

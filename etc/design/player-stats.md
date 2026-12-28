@@ -1,0 +1,197 @@
+# Player stats
+
+**Designed, not built.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+
+Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
+
+## What happens
+
+1. The match's server counts what each player does while the match is in play.
+2. When the match is over, it sends the result to the match service: `POST /matches/<code>/results`, signed with the key it already has for checking passes.
+3. The service checks the signature and the numbers, and stores the match. **Only the service touches the database.** Servers face players, so they get no way in.
+4. The game asks the service for the player's own stats with a Steam ticket: `GET /stats`. The service adds them up from the stored matches.
+
+Playing never depends on any of this. If the service or the database is down, matches run as before and the result may be lost.
+
+## What counts
+
+| Match ends by | Recorded as |
+|---|---|
+| Someone reaching the kills to win | A win and a loss |
+| A person leaving during play, whatever the score | A loss for them, a win for the other |
+| Both people dropping out within 10 s | Nothing: more likely our server or network than them |
+| Someone leaving during the countdown | Nothing |
+| A person taking the bot's place | Nothing |
+| The server crashing or reaching its four hours | Nothing |
+
+- **Leaving and losing the connection look the same** to the server, so both are a loss. Otherwise pulling the plug would save a losing player's record.
+- **Matches with a bot are stored but kept apart** from those between people, and never count towards a ranking.
+- **Players without an account aren't recorded,** so neither is anything on a server that lets anyone in.
+- **Nothing here is fit for a public ranking.** People choose their opponents by code or invite, so two friends can trade wins. That has to wait for matchmaking.
+
+## What's counted
+
+For each player, only while the match is in play:
+
+| Stat | Meaning |
+|---|---|
+| Kills | As the score counts them |
+| Deaths | Including by their own doing |
+| Kills by weapon | Rifle, grenade, rocket, melee. They add up to the kills |
+| Headshot kills | Rifle kills to the head |
+| Shots fired | Rifle shots the server accepted |
+| Shots hit | Rifle shots that hit at least one player. Hitting two is still one |
+
+Accuracy, kills per death and win rate are calculated, never stored. Assists are left out: a duel can't have any.
+
+Anything not counted now can't be worked out for old matches later. Anything that is can be shown whenever we like.
+
+## The database
+
+Two tables. There is no table of players, as we know nothing about them but their Steam ID, and none of totals: adding up one player's rows is quick with the index. If that ever gets slow, totals can be made from these.
+
+```sql
+CREATE TABLE Matches (
+	Id          uniqueidentifier NOT NULL PRIMARY KEY NONCLUSTERED, -- Made by the match's server.
+	EndedAt     datetime2(0)     NOT NULL,                          -- UTC, when the service got the result.
+	Mode        varchar(32)      NOT NULL,                          -- 'Duel'
+	Map         varchar(64)      NOT NULL,
+	Seconds     int              NOT NULL,                          -- In play.
+	KillsToWin  tinyint          NOT NULL,
+	EndedBy     varchar(16)      NOT NULL,                          -- 'Score' or 'Leaving'
+	HasBots     bit              NOT NULL
+);
+CREATE CLUSTERED INDEX IX_Matches_EndedAt ON Matches (EndedAt);
+
+CREATE TABLE MatchPlayers (
+	MatchId       uniqueidentifier NOT NULL REFERENCES Matches (Id),
+	Slot          tinyint          NOT NULL,
+	AccountId     bigint           NULL, -- The Steam ID. None for bots, and for players whose data was deleted.
+	BotDifficulty varchar(16)      NULL, -- Only for bots.
+	Won           bit              NOT NULL,
+	Kills         smallint         NOT NULL,
+	Deaths        smallint         NOT NULL,
+	RifleKills    smallint         NOT NULL,
+	HeadshotKills smallint         NOT NULL,
+	GrenadeKills  smallint         NOT NULL,
+	RocketKills   smallint         NOT NULL,
+	MeleeKills    smallint         NOT NULL,
+	ShotsFired    int              NOT NULL,
+	ShotsHit      int              NOT NULL,
+	PRIMARY KEY (MatchId, Slot)
+);
+CREATE INDEX IX_MatchPlayers_AccountId ON MatchPlayers (AccountId) WHERE AccountId IS NOT NULL;
+```
+
+- **A Steam ID fits `bigint`:** individual accounts are 17 digits starting 7656, below its limit.
+- **Names aren't stored.** They change, and Steam has the current one.
+- **Deleting a player's data** clears `AccountId` in their rows. The other player's history stays whole.
+
+### Where it runs
+
+**Azure SQL Database**, serverless, on its free tier. The service is already .NET on Azure and can sign in with its managed identity, so there's no password. As of December 2026, [Microsoft gives](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-offer?view=azuresql) each free database 100,000 vCore seconds a month and 32 GB, for as long as the subscription lasts. There's no uptime guarantee, and it's meant for development, so reconsider before release.
+
+- **It pauses after 15 minutes without use,** and [waking takes about a minute](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-auto-pause-resume?view=azuresql). Meanwhile connections fail with error 40613. The retries below are for that, not only for outages.
+- **The free amount is about 55 hours awake a month** at the least it uses, half a vCore. A match on its own keeps it awake for at least 15 minutes, so that's at most 220 separate wakes. Matches close together share one.
+- **Nothing may keep it awake.** An open connection does, so the service connects with `Pooling=false`, and `/health` never touches the database.
+- **When the free amount runs out, it stops until next month** (`freeLimitExhaustionBehavior: AutoPause`), and results until then are lost. That can't cost anything. Switching to paying for the excess (`BillOverUsage`) is one setting, but can't be undone. Do it once people rely on their stats.
+
+PostgreSQL would do as well, but its smallest Azure server is paid for around the clock.
+
+## Reporting a result
+
+```
+POST /matches/7K3M-Q2XP/results
+X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
+
+{
+  "id": "0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11", "mode": "Duel", "map": "Drydock", "seconds": 312, "killsToWin": 5, "endedBy": "score",
+  "players": [
+    {"slot": 0, "account": "76561198000000001", "won": true, "kills": 5, "deaths": 3, "rifleKills": 4, "headshotKills": 3,
+     "grenadeKills": 0, "rocketKills": 0, "meleeKills": 1, "shotsFired": 21, "shotsHit": 9},
+    {"slot": 1, "botDifficulty": "hard", "won": false, ...}
+  ]
+}
+```
+
+| Answer | Meaning | The server then |
+|---|---|---|
+| 204 | Stored, now or before | Forgets it |
+| 400 | Makes no sense | Logs it and gives up |
+| 401 | Wrong signature | Logs it and gives up |
+| 429, 503 | Too many requests; the database is waking or down | Tries again |
+
+- **The key** is the match's own, `SWEEPSNIPE_PASS_KEY`. The service works it out from the code again, so it still remembers nothing, and it doesn't matter if the container is already gone. A result is JSON and a pass signs only digits, so neither signature can stand in for the other. HMAC-SHA1 is what the engine has, as for passes.
+- **The match ID makes retries harmless.** One server hosts many matches under one code, so the code can't be the ID. Both tables are written in one transaction, and an ID that's already there counts as stored.
+- **The service checks** that the map and mode are plain names, there are two different slots, exactly one won, no account appears twice, numbers are in a sensible range, the weapons add up to the kills, and at least one player has an account.
+- **A server is trusted beyond that.** Someone who took one over could invent results. They couldn't touch stored ones: the service may only add and read.
+
+### Not losing results
+
+- **Wait for the end of the result screen.** Two blows can cross, and the second counts even after the winning kill (`FDuelRules::OnKill`, `bAnswer`), which can put the match back in play. So a win is final when `MatchOver` ends, or when someone leaves during it.
+- **Close the record first in `Logout`.** What follows resets the scores and gives up the slot.
+- **The queue outlives the map.** Changing the map replaces the game mode, so results wait in a game instance subsystem.
+- **Try for 3 minutes,** every 10 s. That's long enough for the database to wake.
+- **A server with results waiting isn't empty yet.** It neither says `SWEEPSNIPE EMPTY`, after which the service may delete it, nor exits, until they're sent or given up. A player who hosts again right after leaving may so be told that their last match is still running, for a minute or so while the database wakes.
+
+## Reading stats
+
+`GET /stats`, with a Steam ticket as for hosting, answers with the player's own totals, for matches with people and with bots:
+
+```json
+{"people": {"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ...}, "bots": {...}}
+```
+
+- **Only your own for now.** Showing others' is a decision about privacy, not only a feature.
+- **503 while the database wakes.** The game shows that it's loading and asks again.
+- **Limited per IP address and per account,** as each request can wake the database.
+
+## The pieces
+
+**On the server** (`SweepSnipeMatch`)
+- `Game/MatchRecord`: what's counted and how a match ended, as plain logic with unit tests, like `FDuelRules`.
+- `ASweepSnipeDuelGameMode` feeds it kills, the start and end of play, and who leaves.
+- `Online/ResultReporter`: the game instance subsystem with the queue. The module needs `HTTP` and `Json`.
+
+**Shared** (`SweepSnipe`), which can't know about the above:
+- `FDeathBlow` says which weapon it was, on the server only. Today a blast doesn't know if it was a grenade or a rocket.
+- `USniperRifleComponent` announces shots accepted and shots that hit. The game mode listens, as it does to `UVitalsComponent::OnDeath`.
+
+**In the game:** `FMatchService` gets the stats, and the main menu has a page for them.
+
+**In the match service**
+- `ResultStore`: the database, using `Microsoft.Data.SqlClient` and no ORM, for two inserts and a query. Without a connection string there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404.
+- `PassSigner` also checks results.
+- Both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE` and `SWEEPSNIPE_SERVICE_URL`. Without them or a key, a server reports nothing.
+
+**In Azure** (`resources.bicep`, `deploy.ps1`)
+- A SQL server that takes only Microsoft Entra sign-ins, and the free database.
+- The service's identity gets `SELECT` and `INSERT` on the two tables, nothing else. That takes SQL, not Bicep, so `deploy.ps1` does it as whoever deploys.
+- Changes to the tables are numbered scripts in `scripts/server/sql/`, which `deploy.ps1` applies before the new service.
+- The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. A private network would be stricter, but isn't free.
+
+**On a developer's machine:** SQL Server in Docker, started by `run-service.ps1 -Stats`. It needs a Steam Web API key too, since without one nobody has an account.
+
+## To check first
+
+1. That a Shipping Linux server can make HTTPS requests to the service: nothing on the server does yet.
+2. That the free tier can be created in our region and subscription.
+3. That the database really pauses with `Pooling=false`.
+
+## Building it
+
+1. The checks above.
+2. The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.
+3. The server: `MatchRecord`, weapons and shots, `ResultReporter`, with tests.
+4. Bicep and `deploy.ps1`. Deploy the service before the servers, as servers send to it.
+5. The page in the menu.
+
+Recording comes before showing: matches played before step 4 are gone for good.
+
+## Before the game is released
+
+A Steam ID and a history of matches are personal data. We'll need a privacy policy and a way for players to ask for deletion. We should also decide how long to keep matches.
+
+## Not included
+
+Rankings, matchmaking, achievements, other players' stats, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.
