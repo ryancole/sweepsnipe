@@ -211,7 +211,7 @@ void FMatchService::HandleAnswer(int32 Status, const FString& Content)
 		}
 		else
 		{
-			Finish(Status >= 200 && Status < 300 || Status == 500 ? LOCTEXT("NoPass", "The match service couldn't confirm who you are. Try again.") : ErrorFor(Status, bSentTicket));
+			Finish((Status >= 200 && Status < 300) || Status == 500 ? LOCTEXT("NoPass", "The match service couldn't confirm who you are. Try again.") : ErrorFor(Status, bSentTicket));
 		}
 		return;
 	}
