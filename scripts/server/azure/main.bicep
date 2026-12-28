@@ -1,6 +1,6 @@
 // Everything hosting needs on Azure, starting with its resource group: the match service, and what it starts servers with.
 // Deployed by scripts/server/deploy.ps1, first without images (the registry must exist to push to, and the key vault to
-// put the Steam key in), then with them. Design: etc/design/azure-matches.md.
+// put the Steam key in, and the database before the service uses it), then with them. Design: etc/design/azure-matches.md.
 //
 // Names are <workload>-<type>, with the type abbreviations from
 // https://learn.microsoft.com/azure/cloud-adoption-framework/ready/azure-best-practices/resource-abbreviations
@@ -60,4 +60,9 @@ output resourceGroupName string = group.name
 output registryName string = resources.outputs.registryName
 output loginServer string = resources.outputs.loginServer
 output vaultName string = resources.outputs.vaultName
+output sqlServerName string = resources.outputs.sqlServerName
+output sqlServerAddress string = resources.outputs.sqlServerAddress
+output databaseName string = resources.outputs.databaseName
+output serviceIdentityName string = resources.outputs.serviceIdentityName
+output serviceIdentityClientId string = resources.outputs.serviceIdentityClientId
 output serviceUrl string = resources.outputs.serviceUrl

@@ -14,6 +14,8 @@
   <ItemGroup>
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
+    <!-- Signs in to the database with a managed identity. The same version as SqlClient, which Entity Framework chooses. -->
+    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
     <!-- For "dotnet ef", which makes and applies migrations. Not in the service itself. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" PrivateAssets="all" />
     <!-- SqlClient asks for a version with CVE-2026-128145. Remove this once it no longer does. -->

@@ -26,6 +26,7 @@ All in `sweepsnipe-rg`:
 | Managed identity | `sweepsnipe-service-id` | The service: may manage container instances |
 | Managed identity | `sweepsnipe-server-id` | Servers: may only pull images |
 | Key vault | `sweepsnipe-kv-<suffix>` | The Steam Web API key |
+| SQL server and database | `sweepsnipe-sql-<suffix>`, `sweepsnipe-sqldb` | [Players' stats](player-stats.md), on the free tier |
 | Log Analytics workspace | `sweepsnipe-log` | The service's logs |
 | Budget | `sweepsnipe-budget` | An email to the subscription's owners when a month's spending nears $50 |
 

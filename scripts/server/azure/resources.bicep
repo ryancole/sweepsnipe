@@ -17,6 +17,7 @@ param deployerId string
 var suffix = uniqueString(resourceGroup().id)
 var steamKeySecret = 'steam-api-key'
 var testAppId = 480
+var serviceName = '${workload}-ca'
 
 func role(id string) string => subscriptionResourceId('Microsoft.Authorization/roleDefinitions', id)
 var acrPull = role('7f951dda-4ed3-4680-a7ca-43fe172d538d')
@@ -122,6 +123,52 @@ resource serviceMayReadKey 'Microsoft.Authorization/roleAssignments@2022-04-01' 
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The players' stats: etc/design/player-stats.md. deploy.ps1 makes the tables and lets the service in, as that takes SQL.
+
+resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
+  name: '${workload}-sql-${suffix}'
+  location: location
+  properties: {
+    minimalTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'
+    // No passwords. The administrator is whoever deploys; the name is only a label.
+    administrators: {
+      administratorType: 'ActiveDirectory'
+      azureADOnlyAuthentication: true
+      login: '${workload}-deployer'
+      principalType: 'User'
+      sid: deployerId
+      tenantId: tenant().tenantId
+    }
+  }
+}
+
+// These addresses mean all of Azure, other customers included: the service has no address of its own. They still have to
+// sign in as someone we let in.
+resource azureMayConnect 'Microsoft.Sql/servers/firewallRules@2023-08-01' = {
+  parent: sqlServer
+  name: 'AllowAllWindowsAzureIps'
+  properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
+}
+
+resource statsDatabase 'Microsoft.Sql/servers/databases@2023-08-01' = {
+  parent: sqlServer
+  name: '${workload}-sqldb'
+  location: location
+  sku: { name: 'GP_S_Gen5', tier: 'GeneralPurpose', family: 'Gen5', capacity: 1 }
+  properties: {
+    // The free offer. Once a month's free amount is used up, it stops until the next, rather than cost anything.
+    useFreeLimit: true
+    freeLimitExhaustionBehavior: 'AutoPause'
+    minCapacity: json('0.5')
+    autoPauseDelay: 15
+    maxSizeBytes: 34359738368
+    requestedBackupStorageRedundancy: 'Local'
+    zoneRedundant: false
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The match service
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2025-07-01' = {
@@ -150,7 +197,7 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
 }
 
 resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceImage)) {
-  name: '${workload}-ca'
+  name: serviceName
   location: location
   dependsOn: [serviceMayPull, serviceMayReadKey, serviceMayRunServers, serviceMayAssign, serverMayPull]
   identity: {
@@ -200,6 +247,9 @@ resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceIm
             { name: 'Azure__ServerIdentity', value: serverIdentity.id }
             { name: 'Azure__ServiceIdentityClientId', value: serviceIdentity.properties.clientId }
             { name: 'Azure__MaxServers', value: string(maxServers) }
+            { name: 'Azure__ServiceUrl', value: 'https://${serviceName}.${environment.properties.defaultDomain}' }
+            // Not a secret: it signs in as its identity.
+            { name: 'Stats__ConnectionString', value: 'Server=${sqlServer.properties.fullyQualifiedDomainName};Database=${statsDatabase.name};Authentication=Active Directory Managed Identity;User Id=${serviceIdentity.properties.clientId};Connect Timeout=30' }
             { name: 'Steam__ApiKey', secretRef: steamKeySecret }
             { name: 'Steam__AppId', value: string(steamAppId) }
             // A publisher's key, which goes with an app of our own, has its own address.
@@ -231,4 +281,9 @@ resource budget 'Microsoft.Consumption/budgets@2024-08-01' = {
 output registryName string = registry.name
 output loginServer string = registry.properties.loginServer
 output vaultName string = vault.name
+output sqlServerName string = sqlServer.name
+output sqlServerAddress string = sqlServer.properties.fullyQualifiedDomainName
+output databaseName string = statsDatabase.name
+output serviceIdentityName string = serviceIdentity.name
+output serviceIdentityClientId string = serviceIdentity.properties.clientId
 output serviceUrl string = empty(serviceImage) ? '' : 'https://${service!.properties.configuration.ingress.fqdn}'

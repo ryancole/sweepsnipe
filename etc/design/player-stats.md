@@ -1,6 +1,6 @@
 # Player stats
 
-**Designed in December 2026. Everything is built except [step 4](#building-it), Azure, which is next: until then only matches on a developer's machine are recorded.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+**Designed in December 2026. Everything is built, but not deployed yet: until then only matches on a developer's machine are recorded.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
 
 Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
 
@@ -62,7 +62,7 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 
 1. Change `StatsDb` or its classes.
 2. From the repository's root: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/MatchService`. Read what it made, above all for anything that drops data.
-3. `run-service.ps1 -Stats` applies it to the local database. `deploy.ps1` will do so on Azure, before the new service starts.
+3. `run-service.ps1 -Stats` applies it to the local database. `deploy.ps1` does so on Azure, before the new service starts.
 
 - **The service never applies migrations.** It may only add and read rows. Whoever runs the scripts changes the tables.
 - **The old service runs for a moment on the new tables,** so a migration mustn't break it. To remove a column, first deploy a service that doesn't use it.
@@ -173,12 +173,11 @@ There's no new server: stats are two more endpoints on the match service, which 
 - `PassSigner` also checks results.
 - Both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE`, and `SWEEPSNIPE_SERVICE_URL` from the setting `ServiceUrl` of `Docker` or `Azure`. Without them or a key, a server reports nothing.
 
-**In Azure, not built yet** (`resources.bicep`, `deploy.ps1`)
-- The service gets `Azure__ServiceUrl`, its own address, and `Stats__ConnectionString`.
-- A SQL server that takes only Microsoft Entra sign-ins, and the free database.
-- The service's identity gets `SELECT` and `INSERT` on the two tables, nothing else. That takes SQL, not Bicep, so `deploy.ps1` does it as whoever deploys.
-- `deploy.ps1` applies [migrations](#changing-it) before the new service.
-- Signing in with a managed identity needs one more package, `Microsoft.Data.SqlClient.Extensions.Azure`.
+**In Azure** (`resources.bicep`, `deploy.ps1`)
+- `sweepsnipe-sql-<suffix>` is a SQL server that takes only Microsoft Entra sign-ins, with whoever deploys as its administrator. `sweepsnipe-sqldb` is the free database.
+- The service gets `Azure__ServiceUrl`, its own address, and `Stats__ConnectionString`, which holds no secret: it signs in as `sweepsnipe-service-id`. That's what the package `Microsoft.Data.SqlClient.Extensions.Azure` is for.
+- `deploy.ps1` applies [migrations](#changing-it) before the new service, signed in as whoever is to `az`. For that it opens the firewall to their address, and closes it again. If it's cut off in between, delete the rule `deploy-...`.
+- It then gives the service's identity `SELECT` and `INSERT` on the two tables, nothing else. A new table needs a line there, and in `run-service.ps1`.
 - The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 
 **On a developer's machine:** `run-service.ps1 -Stats` records matches in the database `SweepSnipe` of the machine's own SQL Server, which it creates. SQL Server must allow SQL Server logins and have TCP/IP enabled, as the service in its container can't sign in with Windows. The service gets a login with the same rights as on Azure, and a new password each run. The script asks for a Steam Web API key, since without one nobody has an account.
@@ -188,7 +187,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 ## To check first
 
 1. ~~That a Shipping Linux server can make HTTPS requests to the service.~~ **It can,** with the image as it is (December 2026): the live service's `/health` answered 200, and a site with a self-signed certificate was refused. The engine's own list of certificates is packaged with the server, so the image needs none.
-2. That the free tier can be created in our region and subscription.
+2. That the free tier can be created in our region and subscription. A preview of the deployment passes, which doesn't prove it.
 3. That the database really pauses with `Pooling=false`.
 
 ## Building it
@@ -196,7 +195,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 1. The checks above. The two that are left need Azure, so they come with step 4.
 2. ~~The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.~~ Done.
 3. ~~The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.~~ Done. A Shipping server recorded matches in a local database, against a bot, as those counted then. Not tried yet: two people.
-4. Bicep and `deploy.ps1`. Deploy the service before the servers, as servers send to it.
+4. ~~Bicep and `deploy.ps1`.~~ Written. Deploy, then play a match between two people.
 5. ~~The page in the menu.~~ Done, before step 4.
 
 Recording comes before showing: matches played before step 4 are gone for good.

@@ -8,6 +8,8 @@
     Contributor and User Access Administrator), as it says who may do what. Needs Docker and the .NET 11 SDK.
 
     The first time, it asks for the Steam Web API key and puts it in the key vault. Matches in progress survive an update.
+    It applies the stats database's migrations as you, before the new service starts. For that it lets this machine's address
+    through the database's firewall for a moment.
 
     It costs about $11 a month, and about $0.05 an hour for each server while it runs. To stop players starting servers:
         az containerapp ingress disable --resource-group sweepsnipe-rg --name sweepsnipe-ca
@@ -124,17 +126,96 @@ function Set-SteamKey([string] $Vault) {
     }
 }
 
+# Runs SQL as whoever is signed in to az. Batches are separated by GO, as "dotnet ef" writes them. Waits for the database
+# to wake up, and calls $OnBlocked with this machine's address if the firewall doesn't let it in.
+function Invoke-StatsSql($Azure, [string] $Sql, [scriptblock] $OnBlocked) {
+    $Token = Invoke-Checked 'Signing in to the database' { az account get-access-token --resource https://database.windows.net/ --query accessToken --output tsv }
+    $Deadline = (Get-Date).AddMinutes(6)
+    while ($true) {
+        $Connection = [System.Data.SqlClient.SqlConnection]::new("Server=$($Azure.sqlServerAddress.value);Database=$($Azure.databaseName.value);Encrypt=true;Pooling=false;Connect Timeout=30")
+        $Connection.AccessToken = $Token
+        try {
+            $Connection.Open()
+            break
+        }
+        catch {
+            $Connection.Dispose()
+            $Cause = $_.Exception.GetBaseException()
+            if ((Get-Date) -gt $Deadline) { throw }
+            if ($Cause.Number -eq 40615 -and $Cause.Message -match "IP address '([0-9.]+)'") {
+                & $OnBlocked $Matches[1]
+            }
+            elseif ($Cause.Number -ne 40613) {
+                throw
+            }
+            Write-Host 'Waiting for the database...'
+            Start-Sleep -Seconds 10
+        }
+    }
+    try {
+        foreach ($Batch in $Sql -split '(?m)^\s*GO\s*$') {
+            if ($Batch.Trim()) {
+                $Command = $Connection.CreateCommand()
+                $Command.CommandTimeout = 300
+                $Command.CommandText = $Batch
+                $Command.ExecuteNonQuery() | Out-Null
+            }
+        }
+    }
+    finally {
+        $Connection.Dispose() # Undoes a migration that failed halfway.
+    }
+}
+
+function Update-StatsDatabase($Azure) {
+    $File = New-TemporaryFile
+    $Rule = "deploy-$([guid]::NewGuid())"
+    $Server = '--resource-group', $Azure.resourceGroupName.value, '--server', $Azure.sqlServerName.value, '--name', $Rule
+    try {
+        Push-Location $Root
+        try {
+            Invoke-Checked 'Getting dotnet ef' { dotnet tool restore --verbosity quiet | Out-Null }
+            Invoke-Checked 'Reading the migrations' { dotnet ef migrations script --idempotent --project src\MatchService --output $File | Out-Null }
+        }
+        finally {
+            Pop-Location
+        }
+        # The service may add and read, and nothing else. SQL knows an identity by its client id.
+        $Name = $Azure.serviceIdentityName.value
+        $Sid = '0x' + [Convert]::ToHexString(([guid] $Azure.serviceIdentityClientId.value).ToByteArray())
+        $Access = @"
+
+GO
+IF USER_ID('$Name') IS NULL CREATE USER [$Name] WITH SID = $Sid, TYPE = E;
+GRANT SELECT, INSERT ON dbo.Matches TO [$Name];
+GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Name];
+"@
+        Invoke-StatsSql $Azure ((Get-Content $File -Raw) + $Access) {
+            param($Address)
+            Invoke-Checked 'Opening the database to this machine' {
+                az sql server firewall-rule create @Server --start-ip-address $Address --end-ip-address $Address --output none
+            }
+        }
+        Write-Host 'The stats database is up to date.'
+    }
+    finally {
+        Remove-Item $File
+        az sql server firewall-rule delete @Server --output none 2>$null
+    }
+}
+
 Invoke-Checked "Finding $ServerImage" { docker image inspect $ServerImage --format 'Found {{.Id}}' }
 Invoke-Checked 'Building the match service' {
     dotnet publish (Join-Path $Root 'src\MatchService') --nologo --verbosity quiet --os linux --arch x64 /t:PublishContainer "-p:ContainerImageTag=$ServiceTag"
 }
 
 # A subscription that hasn't used these services before has to turn them on. Takes no time if it has.
-foreach ($Provider in 'App', 'Consumption', 'ContainerInstance', 'ContainerRegistry', 'KeyVault', 'ManagedIdentity', 'OperationalInsights') {
+foreach ($Provider in 'App', 'Consumption', 'ContainerInstance', 'ContainerRegistry', 'KeyVault', 'ManagedIdentity', 'OperationalInsights', 'Sql') {
     Invoke-Checked "Registering Microsoft.$Provider" { az provider register --namespace "Microsoft.$Provider" --wait }
 }
 $Base = Deploy-Template @()
 Set-SteamKey $Base.vaultName.value
+Update-StatsDatabase $Base
 
 Invoke-Checked 'Signing in to the registry' { az acr login --name $Base.registryName.value }
 Push-Image $ServerImage $Base.loginServer.value
