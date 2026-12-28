@@ -29,6 +29,40 @@ namespace
 		Map.LobbyViewRotation = ViewRotation;
 		return Map;
 	}
+
+	FSoftObjectPath AudioPath(const FString& Name)
+	{
+		return FSoftObjectPath(FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), *Name, *Name));
+	}
+
+	/** Heard all the time from each of these places, and from the same ones turned half round, as the maps are: neither end gets more noise. */
+	FAmbientSource MakeLoop(const TCHAR* Sound, float Volume, TConstArrayView<FVector> Places)
+	{
+		FAmbientSource Source;
+		Source.Sounds = { AudioPath(Sound) };
+		Source.Volume = Volume;
+		for (const FVector& Place : Places)
+		{
+			Source.Places.Add(Place);
+			Source.Places.Add(FVector(-Place.X, -Place.Y, Place.Z));
+		}
+		return Source;
+	}
+
+	/** Sounds <Name>1 to <Name><Variants>, now and then from one of these places. */
+	FAmbientSource MakeOccasional(const TCHAR* Name, int32 Variants, float Volume, float MinWaitSeconds, float MaxWaitSeconds, TConstArrayView<FVector> Places)
+	{
+		FAmbientSource Source;
+		for (int32 Index = 1; Index <= Variants; ++Index)
+		{
+			Source.Sounds.Add(AudioPath(FString::Printf(TEXT("%s%d"), Name, Index)));
+		}
+		Source.Places = Places;
+		Source.Volume = Volume;
+		Source.MinWaitSeconds = MinWaitSeconds;
+		Source.MaxWaitSeconds = MaxWaitSeconds;
+		return Source;
+	}
 }
 
 const FPlayableMap* USweepSnipeSettings::FindMap(const FString& Path) const
@@ -48,6 +82,35 @@ USweepSnipeSettings::USweepSnipeSettings()
 			FVector(-3400.0, -2900.0, 1000.0), FRotator(-8.0, 24.0, 0.0)),
 		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish"),
 			FVector(-3800.0, -4000.0, 1600.0), FRotator(-12.0, 31.0, 0.0)),
+	};
+
+	// Where things are comes from etc/art/<map>/<Map>.json, whose +Y is Unreal's -Y.
+	FPlayableMap& Drydock = Maps[0];
+	Drydock.AmbienceBed = AudioPath(TEXT("S_DrydockBed"));
+	Drydock.Ambience = {
+		// The slip: the trench under the hull.
+		MakeLoop(TEXT("S_DrydockWater"), 1.f, { FVector(-1800.0, 0.0, -240.0) }),
+		// The workshops' strip lights.
+		MakeLoop(TEXT("S_DrydockLamp"), 1.f, { FVector(-3200.0, 2350.0, 372.0), FVector(-2000.0, 2350.0, 372.0) }),
+		MakeOccasional(TEXT("S_DrydockDrip"), 4, 0.25f, 4.f, 14.f, { FVector(-2600.0, 150.0, -240.0), FVector(2600.0, -150.0, -240.0), FVector(-700.0, -200.0, -240.0), FVector(700.0, 200.0, -240.0) }),
+		// The travelling crane, over the hall at one end.
+		MakeOccasional(TEXT("S_DrydockChain"), 3, 0.2f, 25.f, 70.f, { FVector(-2100.0, 600.0, 850.0), FVector(-2100.0, -900.0, 850.0) }),
+		// The hull on its blocks.
+		MakeOccasional(TEXT("S_DrydockCreak"), 3, 0.3f, 30.f, 90.f, { FVector(0.0, 900.0, 600.0), FVector(0.0, -900.0, 600.0), FVector(0.0, 0.0, 150.0) }),
+	};
+	FPlayableMap& Farfield = Maps[1];
+	Farfield.AmbienceBed = AudioPath(TEXT("S_FarfieldBed"));
+	Farfield.Ambience = {
+		// Stands of larch: above the bench, and beside the gallery and the station.
+		MakeLoop(TEXT("S_FarfieldLarch"), 1.f, { FVector(-4800.0, -4050.0, 1100.0), FVector(-1250.0, -4200.0, 900.0), FVector(-4100.0, 2800.0, 500.0), FVector(-5600.0, -1650.0, 700.0) }),
+		// The great dish, round its rim.
+		MakeLoop(TEXT("S_FarfieldDish"), 1.f, { FVector(-1500.0, 0.0, 50.0) }),
+		// The control rooms and the cable galleries, where the lights are still on.
+		MakeLoop(TEXT("S_FarfieldHum"), 1.f, { FVector(-7100.0, 0.0, 550.0), FVector(-3250.0, 3600.0, 200.0) }),
+		// The dish and the two big antennas.
+		MakeOccasional(TEXT("S_FarfieldGroan"), 3, 0.3f, 30.f, 90.f, { FVector(0.0, 0.0, -300.0), FVector(-6700.0, 2300.0, 900.0), FVector(6700.0, -2300.0, 900.0) }),
+		// The small masts.
+		MakeOccasional(TEXT("S_FarfieldWire"), 2, 0.12f, 20.f, 60.f, { FVector(-4400.0, 1300.0, 500.0), FVector(4400.0, -1300.0, 500.0), FVector(-3800.0, -900.0, 450.0), FVector(3800.0, 900.0, 450.0) }),
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));
@@ -77,7 +140,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	ScopeScreenMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_RifleScreen.M_RifleScreen"));
 	ScopeThermalMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_ThermalFeed.M_ThermalFeed"));
 
-	auto Sound = [](const TCHAR* Name) { return FSoftObjectPath(FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name)); };
+	auto Sound = [](const TCHAR* Name) { return AudioPath(Name); };
 	FireSounds = { Sound(TEXT("S_RifleReport1")), Sound(TEXT("S_RifleReport2")), Sound(TEXT("S_RifleReport3")), Sound(TEXT("S_RifleReport4")) };
 	CycleSound = Sound(TEXT("S_RifleCycle"));
 	DryFireSound = Sound(TEXT("S_RifleDryFire"));

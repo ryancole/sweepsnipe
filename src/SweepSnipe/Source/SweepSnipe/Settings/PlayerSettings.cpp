@@ -21,6 +21,11 @@ void UPlayerSettings::SetMusicVolume(float New)
 	MusicVolume = Clean(FMath::GridSnap(New, VolumeStep), 0.f, 1.f); // UMenuMusicSubsystem follows it.
 }
 
+void UPlayerSettings::SetAmbienceVolume(float New)
+{
+	AmbienceVolume = Clean(FMath::GridSnap(New, VolumeStep), 0.f, 1.f); // UAmbienceSubsystem follows it.
+}
+
 void UPlayerSettings::ApplyVolume() const
 {
 	if (FAudioDeviceManager* Devices = GEngine ? GEngine->GetAudioDeviceManager() : nullptr)

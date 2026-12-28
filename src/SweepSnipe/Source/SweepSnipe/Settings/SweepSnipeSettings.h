@@ -62,6 +62,32 @@ enum class EBotDifficulty : uint8
 	Hard,
 };
 
+/** Something heard from places in a map: all the time from each of them, or now and then from one of them. */
+USTRUCT(BlueprintType)
+struct FAmbientSource
+{
+	GENERATED_BODY()
+
+	/** One at random each time. If it's heard all the time, only the first, which has to loop. */
+	UPROPERTY(EditAnywhere, Category = "Ambience", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> Sounds;
+
+	UPROPERTY(EditAnywhere, Category = "Ambience")
+	TArray<FVector> Places;
+
+	UPROPERTY(EditAnywhere, Category = "Ambience", meta = (ClampMin = "0"))
+	float Volume = 1.f;
+
+	/** The shortest and longest wait between one and the next, wherever it is. 0 for a sound that never stops. */
+	UPROPERTY(EditAnywhere, Category = "Ambience", meta = (ClampMin = "0", Units = "s"))
+	float MinWaitSeconds = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Ambience", meta = (ClampMin = "0", Units = "s"))
+	float MaxWaitSeconds = 0.f;
+
+	bool IsLoop() const { return MaxWaitSeconds <= 0.f; }
+};
+
 /** A level the main menu offers. */
 USTRUCT(BlueprintType)
 struct FPlayableMap
@@ -86,6 +112,13 @@ struct FPlayableMap
 
 	UPROPERTY(EditAnywhere, Category = "Map", meta = (ClampMin = "10", ClampMax = "150", Units = "deg"))
 	float LobbyViewFOV = 75.f;
+
+	/** Heard everywhere in the map, all the time (UAmbienceSubsystem). */
+	UPROPERTY(EditAnywhere, Category = "Map", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath AmbienceBed;
+
+	UPROPERTY(EditAnywhere, Category = "Map")
+	TArray<FAmbientSource> Ambience;
 };
 
 /**
@@ -1031,6 +1064,10 @@ public:
 	/** 0 turns it off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
 	float MenuMusicVolume = 0.7f;
+
+	/** Of every map's ambience. What there is to hear is in Maps. The sounds are made so that footsteps stand out at 1 (scripts/audio/make_ambience.py). 0 turns it off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float AmbienceVolume = 1.f;
 
 	// ---- Voice ----
 	// Voice chat carries as far as a voice would, so opponents nearby hear it too. In the lobby and once a match is over,
