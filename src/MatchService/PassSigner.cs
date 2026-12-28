@@ -24,6 +24,16 @@ public class PassSigner(string secret)
 		? Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"sweepsnipe pass key {code}")))
 		: throw new InvalidOperationException("Passes need a secret.");
 
+	/// <summary>Whether a match's server signed this result with its key. A result is JSON and a pass signs only digits, so neither signature does for the other.</summary>
+	/// <param name="signature">In hexadecimal.</param>
+	public bool IsSigned(string code, ReadOnlySpan<byte> result, string? signature)
+	{
+		var expected = HMACSHA1.HashData(Encoding.ASCII.GetBytes(KeyFor(code)), result);
+		var given = new byte[expected.Length];
+		return signature?.Length == 2 * expected.Length && Convert.FromHexString(signature, given, out _, out _) == System.Buffers.OperationStatus.Done
+			&& CryptographicOperations.FixedTimeEquals(given, expected);
+	}
+
 	/// <param name="player">A Steam ID that Steam has confirmed.</param>
 	/// <returns>The Steam ID, a hyphen and the signature: fit for a URL.</returns>
 	public string Sign(string code, string player) =>

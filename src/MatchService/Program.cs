@@ -6,6 +6,10 @@
 //   GET /matches/7K3M-Q2XP  ->  200, the same, or 404
 //   POST /matches/7K3M-Q2XP/pass  ->  200 {"pass": "..."}, which tells the match's server who the player is. Needs a ticket,
 //     as below. 404 if there's no such match. 204 without a Steam key, as on a developer's machine: servers let anyone in.
+//   POST /matches/7K3M-Q2XP/results {...}  ->  204. From the match's server, signed with its key: see MatchResult.
+//     400 it makes no sense, 401 wrong signature, 503 the database is waking up or down: send it again
+//   GET /stats  ->  200 {"people": {"matches": 41, "wins": 23, ...}, "bots": {...}}, the player's own. Needs a ticket, as below.
+//     404 if there's no database, 503 as above
 //   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
 //
 // "ServerHost" says where servers run: "Docker", this machine, for developers, or "Azure". On Azure the service faces the
@@ -27,6 +31,9 @@ const string TicketScheme = "Steam ";
 const string HostingLimit = "hosting";
 const string LookupLimit = "lookup";
 const string PassLimit = "pass";
+const string ResultLimit = "result";
+const string StatsLimit = "stats";
+const string SignatureHeader = "X-SweepSnipe-Signature";
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 4096);
@@ -62,6 +69,19 @@ switch (hostName)
 	default:
 		throw new InvalidOperationException($"ServerHost is \"{hostName}\"; it can be Docker or Azure.");
 }
+var stats = builder.Configuration.GetSection("Stats").Get<StatsOptions>() ?? new StatsOptions();
+if (stats.ConnectionString.Length > 0)
+{
+	if (!passes.IsEnabled)
+	{
+		throw new InvalidOperationException("Stats need Steam:ApiKey: without it nobody has an account, and results can't be checked.");
+	}
+	builder.Services.AddSingleton<IResultStore>(services =>
+	{
+		var time = services.GetRequiredService<TimeProvider>();
+		return new CachedResultStore(new SqlResultStore(stats, time), time);
+	});
+}
 builder.Services.AddSingleton(steam);
 builder.Services.AddSingleton(passes);
 builder.Services.AddSingleton(new SteamAuth(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
@@ -72,6 +92,8 @@ builder.Services.AddRateLimiter(limiter =>
 	limiter.AddPolicy(HostingLimit, context => PerAddress(context, limits.HostingPerAddressPerMinute));
 	limiter.AddPolicy(LookupLimit, context => PerAddress(context, limits.LookupsPerAddressPerMinute));
 	limiter.AddPolicy(PassLimit, context => PerAddress(context, limits.PassesPerAddressPerMinute));
+	limiter.AddPolicy(ResultLimit, context => PerAddress(context, limits.ResultsPerAddressPerMinute));
+	limiter.AddPolicy(StatsLimit, context => PerAddress(context, limits.StatsPerAddressPerMinute));
 });
 if (isPublic)
 {
@@ -167,6 +189,66 @@ app.MapPost("/matches/{code}/pass", async (string code, HttpRequest http, IServe
 	return player is null ? refused! : Results.Ok(new { pass = passes.Sign(code, player) });
 }).RequireRateLimiting(PassLimit);
 
+// Doesn't look for the match: its server may be gone by the time a result gets through.
+app.MapPost("/matches/{code}/results", async (string code, HttpRequest http, IServiceProvider services, ILogger<Program> log, CancellationToken cancel) =>
+{
+	if (!JoinCode.IsValid(code))
+	{
+		return Results.NotFound();
+	}
+	if (services.GetService<IResultStore>() is not { } store)
+	{
+		return Results.NoContent(); // Nothing is recorded, and the server needn't try again.
+	}
+	using var body = new MemoryStream();
+	await http.Body.CopyToAsync(body, cancel);
+	if (!passes.IsSigned(code, body.ToArray(), http.Headers[SignatureHeader]))
+	{
+		log.LogWarning("Refused a result for {Code}: wrong signature", code);
+		return Results.Problem("Not signed by this match's server.", statusCode: 401);
+	}
+	if (MatchResult.Parse(body.ToArray(), out var problem) is not { } result)
+	{
+		log.LogWarning("Refused a result for {Code}: {Problem}", code, problem);
+		return Results.Problem(problem, statusCode: 400);
+	}
+	try
+	{
+		await store.AddAsync(result, cancel);
+		log.LogInformation("Stored match {Id} of {Code}", result.Id, code);
+		return Results.NoContent();
+	}
+	catch (StoreUnavailableException error)
+	{
+		return Unavailable(error, log);
+	}
+}).RequireRateLimiting(ResultLimit);
+
+app.MapGet("/stats", async (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
+{
+	if (services.GetService<IResultStore>() is not { } store)
+	{
+		return Results.NotFound();
+	}
+	var (player, refused) = await IdentifyAsync(http, auth, log, cancel);
+	if (player is null)
+	{
+		return refused!;
+	}
+	if (PlayerResult.ParseAccount(player) is not { } account)
+	{
+		return Results.Problem("Not a player's Steam ID.", statusCode: 401);
+	}
+	try
+	{
+		return Results.Ok(await store.GetStatsAsync(account, cancel));
+	}
+	catch (StoreUnavailableException error)
+	{
+		return Unavailable(error, log);
+	}
+}).RequireRateLimiting(StatsLimit);
+
 app.MapDelete("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
 	JoinCode.IsValid(code) && await host.CancelAsync(code, cancel) ? Results.NoContent() : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
@@ -190,6 +272,12 @@ static async Task<(string? Player, IResult? Refused)> IdentifyAsync(HttpRequest 
 	}
 }
 
+static IResult Unavailable(StoreUnavailableException error, ILogger log)
+{
+	log.LogWarning(error.InnerException, "The database isn't available");
+	return Results.Problem("The database isn't available. Try again soon.", statusCode: 503);
+}
+
 static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute)
 {
 	var address = context.Connection.RemoteIpAddress ?? IPAddress.None;
@@ -210,4 +298,8 @@ public class LimitOptions
 	public int LookupsPerAddressPerMinute { get; set; } = 120;
 	/// <summary>One for each match joined.</summary>
 	public int PassesPerAddressPerMinute { get; set; } = 20;
+	/// <summary>A server tries every 10 s until a result is stored, and on a developer's machine they share an address.</summary>
+	public int ResultsPerAddressPerMinute { get; set; } = 60;
+	/// <summary>The game asks again every few seconds while the database wakes.</summary>
+	public int StatsPerAddressPerMinute { get; set; } = 30;
 }

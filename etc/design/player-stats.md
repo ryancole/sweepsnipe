@@ -1,6 +1,6 @@
 # Player stats
 
-**Designed in December 2026, not built. Next: [the checks](#to-check-first).** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+**Designed in December 2026. The match service's part is built, but not deployed. Next: the server's part, [step 3](#building-it).** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
 
 Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
 
@@ -50,38 +50,10 @@ Anything not counted now can't be worked out for old matches later. Anything tha
 
 Two tables. There is no table of players, as we know nothing about them but their Steam ID, and none of totals: adding up one player's rows is quick with the index. If that ever gets slow, totals can be made from these.
 
-```sql
-CREATE TABLE Matches (
-	Id          uniqueidentifier NOT NULL PRIMARY KEY NONCLUSTERED, -- Made by the match's server.
-	EndedAt     datetime2(0)     NOT NULL,                          -- UTC, when the service got the result.
-	Mode        varchar(32)      NOT NULL,                          -- 'Duel'
-	Map         varchar(64)      NOT NULL,
-	Seconds     int              NOT NULL,                          -- In play.
-	KillsToWin  tinyint          NOT NULL,
-	EndedBy     varchar(16)      NOT NULL,                          -- 'Score' or 'Leaving'
-	HasBots     bit              NOT NULL
-);
-CREATE CLUSTERED INDEX IX_Matches_EndedAt ON Matches (EndedAt);
+- **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended, whether it had a bot.
+- **`MatchPlayers`**, two rows per match: the account or the bot's difficulty, who won, and [what's counted](#whats-counted).
 
-CREATE TABLE MatchPlayers (
-	MatchId       uniqueidentifier NOT NULL REFERENCES Matches (Id),
-	Slot          tinyint          NOT NULL,
-	AccountId     bigint           NULL, -- The Steam ID. None for bots, and for players whose data was deleted.
-	BotDifficulty varchar(16)      NULL, -- Only for bots.
-	Won           bit              NOT NULL,
-	Kills         smallint         NOT NULL,
-	Deaths        smallint         NOT NULL,
-	RifleKills    smallint         NOT NULL,
-	HeadshotKills smallint         NOT NULL,
-	GrenadeKills  smallint         NOT NULL,
-	RocketKills   smallint         NOT NULL,
-	MeleeKills    smallint         NOT NULL,
-	ShotsFired    int              NOT NULL,
-	ShotsHit      int              NOT NULL,
-	PRIMARY KEY (MatchId, Slot)
-);
-CREATE INDEX IX_MatchPlayers_AccountId ON MatchPlayers (AccountId) WHERE AccountId IS NOT NULL;
-```
+The columns are in [`scripts/server/sql/001-matches.sql`](../../scripts/server/sql/001-matches.sql).
 
 - **A Steam ID fits `bigint`:** individual accounts are 17 digits starting 7656, below its limit.
 - **Names aren't stored.** They change, and Steam has the current one.
@@ -150,7 +122,8 @@ If losing results in an outage becomes a problem, the service can put them in a 
 
 - **Only your own for now.** Showing others' is a decision about privacy, not only a feature.
 - **503 while the database wakes.** The game shows that it's loading and asks again.
-- **Limited per IP address and per account,** as each request can wake the database.
+- **The service remembers a player's stats** until their next result (`CachedResultStore`). Otherwise anyone could keep the database awake, and use up its free time, just by asking. That's right only while one copy of the service runs, as it must anyway. Changes made by hand can take a day to show.
+- **Limited per IP address** too.
 
 ## What faces the internet
 
@@ -179,17 +152,21 @@ There's no new server: stats are two more endpoints on the match service, which 
 **In the game:** `FMatchService` gets the stats, and the main menu has a page for them.
 
 **In the match service**
-- `ResultStore`: the database, using `Microsoft.Data.SqlClient` and no ORM, for two inserts and a query. Without a connection string there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404.
+- `ResultStore`: the database, using `Microsoft.Data.SqlClient` and no ORM, for two inserts and a query. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
+- `MatchResult` reads results and refuses those that can't have happened.
 - `PassSigner` also checks results.
-- Both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE` and `SWEEPSNIPE_SERVICE_URL`. Without them or a key, a server reports nothing.
+- **Not built yet:** both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE` and `SWEEPSNIPE_SERVICE_URL`. Without them or a key, a server reports nothing.
 
 **In Azure** (`resources.bicep`, `deploy.ps1`)
 - A SQL server that takes only Microsoft Entra sign-ins, and the free database.
 - The service's identity gets `SELECT` and `INSERT` on the two tables, nothing else. That takes SQL, not Bicep, so `deploy.ps1` does it as whoever deploys.
-- Changes to the tables are numbered scripts in `scripts/server/sql/`, which `deploy.ps1` applies before the new service.
+- Changes to the tables are numbered scripts in `scripts/server/sql/`, which `deploy.ps1` applies before the new service. It runs all of them each time, so each must leave alone what's already there.
+- Signing in with a managed identity needs one more package, `Microsoft.Data.SqlClient.Extensions.Azure`.
 - The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 
-**On a developer's machine:** SQL Server in Docker, started by `run-service.ps1 -Stats`. It needs a Steam Web API key too, since without one nobody has an account.
+**On a developer's machine:** `run-service.ps1 -Stats` starts SQL Server in Docker, which keeps its matches until its container is deleted. It asks for a Steam Web API key, since without one nobody has an account.
+
+**Tests:** `dotnet test src/MatchService.Tests` skips those of the database unless `SWEEPSNIPE_TEST_SQL` is a connection string to a SQL Server, such as `Server=localhost;Integrated Security=true;TrustServerCertificate=true`. They create a database of their own there and delete it.
 
 ## To check first
 
@@ -199,9 +176,9 @@ There's no new server: stats are two more endpoints on the match service, which 
 
 ## Building it
 
-1. The checks above.
-2. The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.
-3. The server: `MatchRecord`, weapons and shots, `ResultReporter`, with tests.
+1. The checks above. The two that are left need Azure, so they come with step 4.
+2. ~~The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.~~ Done.
+3. The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.
 4. Bicep and `deploy.ps1`. Deploy the service before the servers, as servers send to it.
 5. The page in the menu.
 
