@@ -157,11 +157,10 @@ resource statsDatabase 'Microsoft.Sql/servers/databases@2023-08-01' = {
   location: location
   sku: { name: 'GP_S_Gen5', tier: 'GeneralPurpose', family: 'Gen5', capacity: 1 }
   properties: {
-    // The free offer. Once a month's free amount is used up, it stops until the next, rather than cost anything.
+    // The free offer. Once a month's free amount is used up, it stops until the next, rather than cost anything. How long
+    // it stays awake without use can't be set: giving any time but the default is an error.
     useFreeLimit: true
     freeLimitExhaustionBehavior: 'AutoPause'
-    minCapacity: json('0.5')
-    autoPauseDelay: 15
     maxSizeBytes: 34359738368
     requestedBackupStorageRedundancy: 'Local'
     zoneRedundant: false

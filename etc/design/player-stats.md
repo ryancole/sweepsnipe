@@ -1,6 +1,6 @@
 # Player stats
 
-**Designed in December 2026. Everything is built, but not deployed yet: until then only matches on a developer's machine are recorded.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+**Designed in December 2026. Everything is built, and on Azure since 28 December 2026. Not tried there yet: a match between two people.** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
 
 Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
 
@@ -77,8 +77,8 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 
 **Azure SQL Database**, serverless, on its free tier. The service is already .NET on Azure and can sign in with its managed identity, so there's no password. As of December 2026, [Microsoft gives](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-offer?view=azuresql) each free database 100,000 vCore seconds a month and 32 GB, for as long as the subscription lasts. There's no uptime guarantee, and it's meant for development, so reconsider before release.
 
-- **It pauses after 15 minutes without use,** and [waking takes about a minute](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-auto-pause-resume?view=azuresql). Meanwhile connections fail with error 40613. The retries below are for that, not only for outages.
-- **The free amount is about 55 hours awake a month** at the least it uses, half a vCore. A match on its own keeps it awake for at least 15 minutes, so that's at most 220 separate wakes. Matches close together share one.
+- **It pauses after an hour without use,** going by what Azure shows for it (its documentation says 15 minutes, and it can't be set), and [waking takes about a minute](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-auto-pause-resume?view=azuresql). Meanwhile connections fail with error 40613. The retries below are for that, not only for outages.
+- **The free amount is about 55 hours awake a month** at the least it uses, half a vCore. A match on its own keeps it awake for at least an hour, so that's at most 55 separate wakes. Matches close together share one.
 - **Nothing may keep it awake.** An open connection does, so the service connects with `Pooling=false`, and `/health` never touches the database.
 - **When the free amount runs out, it stops until next month** (`freeLimitExhaustionBehavior: AutoPause`), and results until then are lost. That can't cost anything. Switching to paying for the excess (`BillOverUsage`) is one setting, but can't be undone. Do it once people rely on their stats.
 
@@ -187,7 +187,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 ## To check first
 
 1. ~~That a Shipping Linux server can make HTTPS requests to the service.~~ **It can,** with the image as it is (December 2026): the live service's `/health` answered 200, and a site with a self-signed certificate was refused. The engine's own list of certificates is packaged with the server, so the image needs none.
-2. That the free tier can be created in our region and subscription. A preview of the deployment passes, which doesn't prove it.
+2. ~~That the free tier can be created in our region and subscription.~~ It can, in South Central US.
 3. That the database really pauses with `Pooling=false`.
 
 ## Building it
@@ -195,7 +195,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 1. The checks above. The two that are left need Azure, so they come with step 4.
 2. ~~The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.~~ Done.
 3. ~~The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.~~ Done. A Shipping server recorded matches in a local database, against a bot, as those counted then. Not tried yet: two people.
-4. ~~Bicep and `deploy.ps1`.~~ Written. Deploy, then play a match between two people.
+4. ~~Bicep and `deploy.ps1`. Deploy.~~ Done. Play a match between two people.
 5. ~~The page in the menu.~~ Done, before step 4.
 
 Recording comes before showing: matches played before step 4 are gone for good.
