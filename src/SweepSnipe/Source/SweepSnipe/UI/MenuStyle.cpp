@@ -157,12 +157,52 @@ namespace
 	{
 	public:
 		virtual const FSlateBrush* GetFocusBrush() const override { return nullptr; }
+
+		virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override
+		{
+			const FKey Key = InKeyEvent.GetKey();
+			if (OnStep.IsBound() && IsEnabled() && (Key == EKeys::Left || Key == EKeys::Right))
+			{
+				OnStep.Execute(Key == EKeys::Right ? 1 : -1);
+				return FReply::Handled();
+			}
+			return SButton::OnKeyDown(MyGeometry, InKeyEvent);
+		}
+
+		virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+		{
+			if (bStepsOnClick && IsEnabled() && MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+			{
+				OnStep.ExecuteIfBound(-1);
+				return FReply::Handled();
+			}
+			return SButton::OnMouseButtonDown(MyGeometry, MouseEvent);
+		}
+
+		FOnMenuStep OnStep;
+		bool bStepsOnClick = false;
 	};
+
+	const FSliderStyle& GetSliderStyle()
+	{
+		static const FSliderStyle Style = []()
+		{
+			FSlateBrush Bar = *MenuStyle::White();
+			FSlateBrush Thumb = Bar;
+			Thumb.ImageSize = FVector2f(8.f, 18.f);
+			return FSliderStyle()
+				.SetNormalBarImage(Bar).SetHoveredBarImage(Bar).SetDisabledBarImage(Bar)
+				.SetNormalThumbImage(Thumb).SetHoveredThumbImage(Thumb).SetDisabledThumbImage(Thumb)
+				.SetBarThickness(3.f);
+		}();
+		return Style;
+	}
 }
 
 void SMenuButton::Construct(const FArguments& InArgs)
 {
 	OnClicked = InArgs._OnClicked;
+	OnStep = InArgs._OnStep;
 
 	auto LitColor = [this](const FLinearColor& Lit, const FLinearColor& Unlit)
 	{
@@ -170,6 +210,7 @@ void SMenuButton::Construct(const FArguments& InArgs)
 	};
 
 	const bool bSetting = InArgs._Value.IsSet();
+	const bool bSlider = InArgs._SliderValue.IsSet();
 	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -195,29 +236,54 @@ void SMenuButton::Construct(const FArguments& InArgs)
 		[
 			Lines
 		];
+	if (bSlider)
+	{
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SBox).WidthOverride(170.f)
+			[
+				SNew(SSlider).Style(&GetSliderStyle()).Value(InArgs._SliderValue)
+				.OnValueChanged(InArgs._OnSlide).OnMouseCaptureEnd(InArgs._OnSlideEnd)
+				.IsFocusable(false) // The row has the focus, and passes on the arrow keys.
+				.SliderBarColor(MenuStyle::Dim).SliderHandleColor(LitColor(FLinearColor::White, MenuStyle::Accent))
+			]
+		];
+	}
 	if (bSetting)
 	{
 		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)
 		[
-			SNew(STextBlock).Text(InArgs._Value).Font(MenuStyle::Font(16)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Accent))
+			// Beside a slider it keeps its width, or the slider would move as it's dragged.
+			SNew(SBox).WidthOverride(bSlider ? FOptionalSize(60.f) : FOptionalSize()).HAlign(HAlign_Right)
+			[
+				SNew(STextBlock).Text(InArgs._Value).Font(MenuStyle::Font(16)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Accent))
+			]
 		];
 	}
 
+	TSharedPtr<SPlainButton> Plain;
 	ChildSlot
 	[
-		SAssignNew(Button, SPlainButton)
+		SAssignNew(Plain, SPlainButton)
 		.IsEnabled_Lambda([this]() { return IsEnabled(); }) // Keyboard navigation asks the button, not the row.
 		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
 		.ContentPadding(FMargin(0.f, 7.f))
-		.OnClicked_Lambda([this]()
+		.OnClicked_Lambda([this, bSlider]()
 		{
 			OnClicked.ExecuteIfBound();
+			if (!bSlider)
+			{
+				OnStep.ExecuteIfBound(1);
+			}
 			return FReply::Handled();
 		})
 		[
 			Row
 		]
 	];
+	Plain->OnStep = OnStep;
+	Plain->bStepsOnClick = OnStep.IsBound() && !bSlider;
+	Button = Plain;
 }
 
 bool SMenuButton::IsLit() const

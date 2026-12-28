@@ -6,8 +6,12 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Input/Reply.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Widgets/Input/SSlider.h"
 
 struct FSlateBrush;
+
+/** 1 for the next value, -1 for the one before. */
+DECLARE_DELEGATE_OneParam(FOnMenuStep, int32);
 
 /**
  * The look shared by the main menu, the lobby, the pause menu and the loading screen. Menus have their title and buttons in a
@@ -56,6 +60,13 @@ public:
 		/** Makes the row a setting: a smaller label, with this at the right, that a click changes. */
 		SLATE_ATTRIBUTE(FText, Value)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
+		/** For a setting that goes both ways: the left and right arrow keys, and unless it has a slider, clicks with either button. */
+		SLATE_EVENT(FOnMenuStep, OnStep)
+		/** Puts a slider before the value, from 0 to 1. */
+		SLATE_ATTRIBUTE(float, SliderValue)
+		SLATE_EVENT(FOnFloatValueChanged, OnSlide)
+		/** The player let go of the slider. */
+		SLATE_EVENT(FSimpleDelegate, OnSlideEnd)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -68,4 +79,5 @@ private:
 
 	TSharedPtr<SWidget> Button;
 	FSimpleDelegate OnClicked;
+	FOnMenuStep OnStep;
 };

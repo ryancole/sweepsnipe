@@ -54,6 +54,8 @@ private:
 	/** Runs OnClicked, which can remove its button, or the whole menu. */
 	FSimpleDelegate KeepingAlive(FSimpleDelegate OnClicked);
 	void ShowFriends();
+	/** The player's own, but for their keys, which a match reads when it's joined. */
+	void ShowSettings();
 	/** Push to talk: the game doesn't get keys while a menu is up. */
 	void SetTalkKey(bool bDown) const;
 	static bool IsTalkKey(const FKey& Key);

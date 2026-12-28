@@ -44,7 +44,18 @@ private:
 		Settings,
 	};
 
+	/** What the settings page shows at the right. */
+	enum class ESettingsTab : uint8
+	{
+		Controls,
+		Sound,
+		Graphics,
+	};
+
 	void ShowPage(EPage NewPage);
+	/** The settings page's button for a tab. */
+	void AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail);
+	void AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows);
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	/** A button for each map. */
 	void AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action);
@@ -84,6 +95,7 @@ private:
 	/** What went wrong, under it. */
 	mutable FText Message;
 	EPage Page = EPage::Root;
+	ESettingsTab Tab = ESettingsTab::Controls;
 	/** The action that waits for a key. */
 	TOptional<EKeyBind> Binding;
 	/** Until it's released, or another key is pressed. */

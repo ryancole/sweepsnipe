@@ -27,6 +27,8 @@ private:
 	bool Tick(float DeltaSeconds);
 	/** Whether this is a place for music. Unset between levels, and until the match state has arrived: leave it as it is. */
 	TOptional<bool> IsWanted() const;
+	/** The game's volume for it times the player's. */
+	static float GetVolume();
 	void Start();
 	void Stop();
 
@@ -34,6 +36,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Music;
 
+	/** The last answer to IsWanted. */
+	bool bRightPlace = false;
 	bool bPlaying = false;
+	/** What it was last set to. */
+	float Volume = 0.f;
 	FTSTicker::FDelegateHandle TickHandle;
 };

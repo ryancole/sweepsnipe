@@ -10,6 +10,7 @@
 #include "Player/KeyBinds.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "UI/MenuStyle.h"
+#include "UI/SettingsRows.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -109,6 +110,7 @@ void SMatchMenu::ShowMain()
 			}
 		}));
 	}
+	AddButton(LOCTEXT("Settings", "Settings"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowSettings));
 	AddButton(LOCTEXT("Leave", "Leave to main menu"), FText::GetEmpty(), OnLeave);
 	AddButton(LOCTEXT("QuitGame", "Quit game"), FText::GetEmpty(), OnQuit);
 	FocusFirst();
@@ -140,6 +142,25 @@ void SMatchMenu::ShowFriends()
 		{
 			Notice = LOCTEXT("NoFriends", "None of your Steam friends are online. You can still send them the join code.");
 		}
+	});
+}
+
+void SMatchMenu::ShowSettings()
+{
+	using namespace SweepSnipe;
+	ShowPage(LOCTEXT("SettingsTitle", "Settings"), [this]()
+	{
+		auto AddRows = [this](const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows)
+		{
+			Rows->AddSlot().AutoHeight().Padding(20.f, 16.f, 0.f, 6.f)[ MenuStyle::Section(Title) ];
+			for (const TSharedRef<SMenuButton>& Row : NewRows)
+			{
+				AddRow(Row);
+			}
+		};
+		AddRows(SettingsRows::MouseTitle(), SettingsRows::Mouse());
+		AddRows(SettingsRows::SoundTitle(), SettingsRows::Sound());
+		AddRows(SettingsRows::GraphicsTitle(), SettingsRows::Graphics());
 	});
 }
 

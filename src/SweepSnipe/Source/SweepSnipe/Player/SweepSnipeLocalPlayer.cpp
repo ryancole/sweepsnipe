@@ -2,11 +2,18 @@
 
 #include "Player/SweepSnipeLocalPlayer.h"
 #include "Online/SteamLobby.h"
+#include "Settings/PlayerSettings.h"
 
 namespace
 {
 	/** What AGameModeBase::InitNewPlayer keeps of a name. */
 	constexpr int32 MaxNameLength = 20;
+}
+
+void USweepSnipeLocalPlayer::PlayerAdded(UGameViewportClient* InViewportClient, FPlatformUserId InUserId)
+{
+	Super::PlayerAdded(InViewportClient, InUserId);
+	UPlayerSettings::Get().ApplyVolume();
 }
 
 FString USweepSnipeLocalPlayer::GetNickname() const

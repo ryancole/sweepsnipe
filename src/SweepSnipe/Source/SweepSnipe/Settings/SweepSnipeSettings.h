@@ -432,7 +432,7 @@ public:
 
 	// ---- Input ----
 
-	/** Degrees of view rotation per mouse count. No cap: one tick bounds how far a sweep reaches. */
+	/** Degrees of view rotation per mouse count, which the player's own sensitivity multiplies (UPlayerSettings). No cap: one tick bounds how far a sweep reaches. */
 	UPROPERTY(Config, EditAnywhere, Category = "Input", meta = (ClampMin = "0.0001"))
 	float MouseSensitivity = 0.07f;
 

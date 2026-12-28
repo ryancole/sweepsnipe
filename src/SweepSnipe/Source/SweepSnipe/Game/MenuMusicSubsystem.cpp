@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "Player/SweepSnipeMenuPlayerController.h"
+#include "Settings/PlayerSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundBase.h"
 
@@ -17,6 +18,8 @@ namespace
 {
 	constexpr float FadeInSeconds = 2.f;
 	constexpr float FadeOutSeconds = 1.5f;
+	/** To a volume the player is choosing. */
+	constexpr float AdjustSeconds = 0.1f;
 }
 
 bool UMenuMusicSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -60,7 +63,8 @@ TOptional<bool> UMenuMusicSubsystem::IsWanted() const
 
 bool UMenuMusicSubsystem::Tick(float DeltaSeconds)
 {
-	const bool bWanted = IsWanted().Get(bPlaying);
+	bRightPlace = IsWanted().Get(bRightPlace);
+	const bool bWanted = bRightPlace && GetVolume() > 0.f;
 	if (bWanted != bPlaying)
 	{
 		bPlaying = bWanted;
@@ -68,16 +72,25 @@ bool UMenuMusicSubsystem::Tick(float DeltaSeconds)
 	}
 	if (bPlaying && Music)
 	{
+		if (Volume != GetVolume())
+		{
+			Volume = GetVolume();
+			Music->AdjustVolume(AdjustSeconds, Volume);
+		}
 		// The lobby is heard without the focus, for its alerts, but nobody wants music over what they went off to do.
 		Music->SetPaused(!FApp::HasFocus());
 	}
 	return true;
 }
 
+float UMenuMusicSubsystem::GetVolume()
+{
+	return USweepSnipeSettings::Get().MenuMusicVolume * UPlayerSettings::Get().GetMusicVolume();
+}
+
 void UMenuMusicSubsystem::Start()
 {
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	USoundBase* Sound = Settings.MenuMusicVolume > 0.f ? Cast<USoundBase>(Settings.MenuMusic.TryLoad()) : nullptr;
+	USoundBase* Sound = Cast<USoundBase>(USweepSnipeSettings::Get().MenuMusic.TryLoad());
 	if (!Sound)
 	{
 		return;
@@ -89,7 +102,8 @@ void UMenuMusicSubsystem::Start()
 	Music = UGameplayStatics::CreateSound2D(GetWorld(), Sound, 1.f, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
 	if (Music) // Null without an audio device.
 	{
-		Music->FadeIn(FadeInSeconds, Settings.MenuMusicVolume);
+		Volume = GetVolume();
+		Music->FadeIn(FadeInSeconds, Volume);
 		UE_LOG(LogSweepSnipeMusic, Log, TEXT("Menu music starts in %s"), *GetWorld()->GetMapName());
 	}
 }

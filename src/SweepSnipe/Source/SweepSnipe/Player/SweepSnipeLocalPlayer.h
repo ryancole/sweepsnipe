@@ -13,6 +13,9 @@ class SWEEPSNIPE_API USweepSnipeLocalPlayer : public ULocalPlayer
 	GENERATED_BODY()
 
 public:
+	/** The player's volume starts to count. */
+	virtual void PlayerAdded(UGameViewportClient* InViewportClient, FPlatformUserId InUserId) override;
+
 	/** Sent to the server when joining. "Player" without Steam. */
 	virtual FString GetNickname() const override;
 

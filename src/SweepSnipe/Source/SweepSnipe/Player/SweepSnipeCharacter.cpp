@@ -34,6 +34,7 @@
 #include "Player/SweepSnipePlayerController.h"
 #include "Player/ThrowAnimation.h"
 #include "Player/ViewArmComponent.h"
+#include "Settings/PlayerSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/LauncherPickup.h"
@@ -406,7 +407,7 @@ void ASweepSnipeCharacter::OnLook(const FInputActionValue& Value)
 		return; // The death camera can't be turned.
 	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	float Sensitivity = GMouseSensitivityOverride > 0.f ? GMouseSensitivityOverride : Settings.MouseSensitivity;
+	float Sensitivity = GMouseSensitivityOverride > 0.f ? GMouseSensitivityOverride : Settings.MouseSensitivity * UPlayerSettings::Get().GetSensitivity();
 	if (Settings.bScaleSensitivityWithZoom)
 	{
 		Sensitivity /= GetHeldGun()->GetMagnification();

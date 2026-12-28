@@ -6,10 +6,10 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
-#include "Online/VoiceChat.h"
 #include "Player/KeyBinds.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/MenuStyle.h"
+#include "UI/SettingsRows.h"
 #include "UI/StatsTable.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
@@ -135,7 +135,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
-		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Voice chat and key binds"), [this]() { ShowPage(EPage::Settings); });
+		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
@@ -212,27 +212,33 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	case EPage::Settings:
 		Heading = LOCTEXT("SettingsHeading", "Settings");
+		AddTab(ESettingsTab::Controls, LOCTEXT("Controls", "Controls"), LOCTEXT("ControlsDetail", "Mouse and key binds"));
+		AddTab(ESettingsTab::Sound, LOCTEXT("Sound", "Sound"), LOCTEXT("SoundDetail", "Volume and voice chat"));
+		AddTab(ESettingsTab::Graphics, LOCTEXT("Graphics", "Graphics"), LOCTEXT("GraphicsDetail", "Quality and display"));
 		AddTo = SideRows;
-		AddSection(LOCTEXT("VoiceSection", "VOICE"));
-		AddSetting(
-			LOCTEXT("VoiceChat", "Voice chat"),
-			LOCTEXT("VoiceChatDetail", "In every lobby and match"),
-			TAttribute<FText>::CreateStatic(&UVoiceChatSettings::GetModeText),
-			[]()
-			{
-				const EVoiceMode Mode = UVoiceChatSettings::GetMode();
-				UVoiceChatSettings::SetMode(Mode == EVoiceMode::OpenMic ? EVoiceMode::PushToTalk : Mode == EVoiceMode::PushToTalk ? EVoiceMode::Off : EVoiceMode::OpenMic);
-			});
-		AddSection(LOCTEXT("KeyBindsSection", "KEY BINDS"));
-		AddKeyBinds();
-		AddTo = Rows;
-		AddButton(LOCTEXT("ResetKeys", "Reset key binds"), FText::GetEmpty(), [this]()
+		switch (Tab)
 		{
-			Binding.Reset();
-			Message = FText::GetEmpty();
-			UKeyBinds::Get().ResetToDefaults();
-			UKeyBinds::Get().SaveConfig();
-		});
+		case ESettingsTab::Controls:
+			AddRows(SettingsRows::MouseTitle(), SettingsRows::Mouse());
+			AddSection(LOCTEXT("KeyBindsSection", "KEY BINDS"));
+			AddKeyBinds();
+			AddTo = Rows;
+			AddButton(LOCTEXT("ResetKeys", "Reset key binds"), FText::GetEmpty(), [this]()
+			{
+				Binding.Reset();
+				Message = FText::GetEmpty();
+				UKeyBinds::Get().ResetToDefaults();
+				UKeyBinds::Get().SaveConfig();
+			});
+			break;
+		case ESettingsTab::Sound:
+			AddRows(SettingsRows::SoundTitle(), SettingsRows::Sound());
+			break;
+		case ESettingsTab::Graphics:
+			AddRows(SettingsRows::GraphicsTitle(), SettingsRows::Graphics());
+			break;
+		}
+		AddTo = Rows;
 		break;
 	}
 
@@ -244,6 +250,28 @@ void SMainMenu::ShowPage(EPage NewPage)
 	{
 		// Nothing happens here before the menu is on screen; it then gets the focus and passes it on.
 		FSlateApplication::Get().SetAllUserFocus(Focus, EFocusCause::SetDirectly);
+	}
+}
+
+void SMainMenu::AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail)
+{
+	const TSharedRef<SMenuButton> Button = AddButton(Label, Detail, [this, NewTab]()
+	{
+		Tab = NewTab;
+		ShowPage(EPage::Settings);
+	});
+	if (Tab == NewTab)
+	{
+		FirstFocus = Button->GetFocusTarget();
+	}
+}
+
+void SMainMenu::AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows)
+{
+	AddSection(Title);
+	for (const TSharedRef<SMenuButton>& Row : NewRows)
+	{
+		AddRow(Row);
 	}
 }
 
