@@ -21,7 +21,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual FGunStats GetStats() const override;
 
-	/** Whether the player has one, held or not. Known to the owner and the server. */
+	/** Whether the player has one, held or not. Known to everyone: others see it on the back. */
 	bool IsCarried() const { return bCarried; }
 	int32 GetRockets() const { return MagazineAmmo + ReserveAmmo; }
 

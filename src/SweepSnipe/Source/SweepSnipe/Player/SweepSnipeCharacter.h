@@ -99,6 +99,8 @@ private:
 	void UpdateBody(float DeltaSeconds);
 	/** Puts the gun to show in the hands. */
 	void UpdateShownGun();
+	/** Puts the other gun, if there is one, on the back, and the grenades not in the hand on the belt. */
+	void UpdateCarried();
 	void UpdateRifle();
 	void UpdateBodyThrow();
 	void UpdateBodyMelee();
@@ -163,6 +165,18 @@ private:
 	/** The grenade in the body's hand during a throw, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WorldGrenade;
+
+	/** The gun that isn't in the hands, on the body's back. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> BackGun;
+
+	/** The grenades carried, on the body's belt: one for each of GrenadesOnBelt. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> BeltGrenades;
+
+	/** The same on the body only the owner sees. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> OwnerBeltGrenades;
 
 	/** GetMesh, as what it is. */
 	UPROPERTY(Transient)
@@ -256,6 +270,20 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Body")
 	FVector LauncherHoldOffset = FVector(0.f, 9.f, -2.f);
 
+	/**
+	 * Where the body carries what isn't in its hands, as it stands in the mesh's reference pose: +X is its left, +Y forward,
+	 * +Z up from the feet (cm). The guns move with the chest, no higher than the head, standing or crouched, so they
+	 * don't give away someone behind cover. The grenades move with the hips; the first is the last to be thrown.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	FTransform RifleOnBack;
+
+	UPROPERTY(EditAnywhere, Category = "Body")
+	FTransform LauncherOnBack;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Body")
+	TArray<FTransform> GrenadesOnBelt;
+
 	/** Where the guns sit in the view when nothing moves them. */
 	FTransform ViewRifleRest;
 	FTransform ViewLauncherRest;
@@ -275,6 +303,10 @@ private:
 	/** The whole rifle, for others. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> WorldRifleAsset;
+
+	/** The whole launcher, for the back. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> WorldLauncherAsset;
 
 	/** Kept loaded, so the first shot doesn't stall on it. */
 	UPROPERTY(Transient)

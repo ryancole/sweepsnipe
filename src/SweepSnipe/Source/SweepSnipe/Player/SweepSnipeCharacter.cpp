@@ -2,6 +2,7 @@
 
 #include "Player/SweepSnipeCharacter.h"
 #include "Animation/AnimationAsset.h"
+#include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/DamageSectionsComponent.h"
@@ -50,6 +51,10 @@ namespace
 	const FName RifleHandBone(TEXT("hand_r"));
 	const FName ThrowingHandBone(TEXT("hand_l"));
 
+	/** What the guns on the back and the grenades on the belt move with. */
+	const FName BackBone(TEXT("spine_04"));
+	const FName BeltBone(TEXT("pelvis"));
+
 	/** For the body to get down to its crouched height, or back up. About as long as the eye takes. */
 	constexpr float CrouchSeconds = 0.2f;
 
@@ -80,6 +85,26 @@ namespace
 			Core->SetVectorParameterValue(TEXT("Color"), Settings.GrenadeColor);
 			Core->SetScalarParameterValue(TEXT("Brightness"), HeldGrenadeBrightness);
 		}
+	}
+
+	/** From a place on the body in its reference pose to one relative to a bone. */
+	FTransform RelativeToBone(const USkeletalMesh* Body, FName Bone, const FTransform& OnBody)
+	{
+		const int32 Index = Body ? Body->GetRefSkeleton().FindBoneIndex(Bone) : INDEX_NONE;
+		return Index != INDEX_NONE ? OnBody.GetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(Body->GetRefSkeleton(), Index)) : OnBody;
+	}
+
+	/**
+	 * A gun slung across the back on its left side, the grip up by the right shoulder and the muzzle down to the left:
+	 * GunMiddle (from its grip) at Middle on the body, Tilt degrees from upright, with the muzzle Lean degrees out.
+	 */
+	FTransform Slung(const FVector& Middle, const FVector& GunMiddle, float Tilt, float Lean)
+	{
+		const float Across = FMath::DegreesToRadians(Tilt);
+		const float Out = FMath::DegreesToRadians(Lean);
+		const FVector Barrel(FMath::Sin(Across) * FMath::Cos(Out), -FMath::Sin(Out), -FMath::Cos(Across) * FMath::Cos(Out));
+		const FQuat Rotation = FRotationMatrix::MakeFromXY(Barrel, FVector(0.f, -1.f, 0.f)).ToQuat();
+		return FTransform(Rotation, Middle - Rotation.RotateVector(GunMiddle));
 	}
 
 	void SetupMesh(USkeletalMeshComponent* Mesh, USkeletalMesh* Asset)
@@ -190,7 +215,38 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 	WorldGrenade = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldGrenade"));
 	WorldGrenade->SetupAttachment(Body); // Moved to the hand in BeginPlay.
 	WorldGrenade->SetVisibility(false);
-	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get(), WorldLauncher.Get(), WorldTubes.Get(), WorldGrenade.Get() })
+	BackGun = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BackGun"));
+	BackGun->SetupAttachment(Body); // Moved to the back in UpdateCarried.
+	BackGun->SetVisibility(false);
+
+	// Low, or they would stand above the head when the body leans forward to crouch. The rifle's stock is tipped in toward
+	// the shoulder and its barrel away from the legs.
+	RifleOnBack = Slung(FVector(0.f, -20.f, 100.f), FVector(43.f, 0.f, 1.5f), 55.f, 5.f);
+	LauncherOnBack = Slung(FVector(0.f, -30.f, 110.f), FVector(10.f, 0.f, 9.f), 55.f, 0.f);
+	// One on each hip, with the spoked end out. The left hand throws, so the left one goes first.
+	GrenadesOnBelt = {
+		FTransform(FRotationMatrix::MakeFromZ(-FVector::ForwardVector).ToQuat(), FVector(-24.5f, 1.f, 101.f)),
+		FTransform(FRotationMatrix::MakeFromZ(FVector::ForwardVector).ToQuat(), FVector(24.5f, 1.f, 101.f)),
+	};
+	for (int32 Index = 0; Index < GrenadesOnBelt.Num(); ++Index)
+	{
+		UStaticMeshComponent* Grenade = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("BeltGrenade%d"), Index));
+		Grenade->SetupAttachment(Body); // Moved to the hips in BeginPlay, as is the owner's.
+		Grenade->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
+		BeltGrenades.Add(Grenade);
+		UStaticMeshComponent* OwnerGrenade = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("OwnerBeltGrenade%d"), Index));
+		OwnerGrenade->SetupAttachment(OwnerBody);
+		OwnerGrenade->SetOnlyOwnerSee(true);
+		OwnerGrenade->SetCastShadow(false);
+		OwnerBeltGrenades.Add(OwnerGrenade);
+		for (UStaticMeshComponent* Piece : { Grenade, OwnerGrenade })
+		{
+			Piece->bReceivesDecals = false;
+			Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Piece->SetVisibility(false);
+		}
+	}
+	for (UStaticMeshComponent* Piece : { WorldRifle.Get(), WorldBolt.Get(), WorldMagazine.Get(), WorldLauncher.Get(), WorldTubes.Get(), WorldGrenade.Get(), BackGun.Get() })
 	{
 		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 		Piece->bReceivesDecals = false;
@@ -237,6 +293,18 @@ void ASweepSnipeCharacter::BeginPlay()
 		WorldTubes->SetStaticMesh(LauncherTubes);
 		SetupHeldGrenade(*ViewGrenade);
 		SetupHeldGrenade(*WorldGrenade);
+		WorldLauncherAsset = Cast<UStaticMesh>(Settings.LauncherMesh.TryLoad());
+		for (int32 Index = 0; Index < BeltGrenades.Num(); ++Index)
+		{
+			FTransform OnHips = RelativeToBone(BodyAsset, BeltBone, GrenadesOnBelt.IsValidIndex(Index) ? GrenadesOnBelt[Index] : FTransform::Identity);
+			OnHips.SetScale3D(FVector(AStickyGrenade::GetMeshScale()));
+			for (UStaticMeshComponent* Grenade : { BeltGrenades[Index].Get(), OwnerBeltGrenades[Index].Get() })
+			{
+				SetupHeldGrenade(*Grenade);
+				Grenade->AttachToComponent(Grenade->GetAttachParent(), FAttachmentTransformRules::KeepRelativeTransform, BeltBone);
+				Grenade->SetRelativeTransform(OnHips);
+			}
+		}
 		CasingAsset = Settings.CasingMesh.TryLoad();
 	}
 
@@ -248,6 +316,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	WorldRifle->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
 	WorldLauncher->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, RifleHandBone);
 	WorldGrenade->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, ThrowingHandBone);
+	BackGun->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, BackBone);
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
 	OwnerBody->SetLeader(BodyMesh);
 	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
@@ -370,6 +439,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
 	UpdateDuck(DeltaSeconds);
 	UpdateShownGun();
+	UpdateCarried();
 	if (SweepSnipe::IsLocalHuman(this))
 	{
 		UpdateCamera(DeltaSeconds);
@@ -530,6 +600,29 @@ void ASweepSnipeCharacter::UpdateShownGun()
 	// On the server too: the damage sections follow the arms.
 	const SweepSnipe::LauncherAnimation::FSwitchPose Switch = SweepSnipe::LauncherAnimation::EvaluateSwitch(WeaponSlots->GetSwitchFraction());
 	BodyMesh->SetSwitch(Switch.Offset, Switch.Turn);
+}
+
+void ASweepSnipeCharacter::UpdateCarried()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return; // Only for show: shots don't hit them.
+	}
+	const bool bDead = Vitals->IsDead();
+	UStaticMesh* OnBack = bLauncherShown ? WorldRifleAsset.Get() : Launcher->IsCarried() ? WorldLauncherAsset.Get() : nullptr;
+	if (OnBack && OnBack != BackGun->GetStaticMesh())
+	{
+		BackGun->SetStaticMesh(OnBack);
+		BackGun->SetRelativeTransform(RelativeToBone(GetMesh()->GetSkeletalMeshAsset(), BackBone, bLauncherShown ? RifleOnBack : LauncherOnBack));
+	}
+	BackGun->SetVisibility(!bDead && OnBack);
+
+	const int32 OnBelt = bDead ? 0 : Grenades->GetCountOnBelt();
+	for (int32 Index = 0; Index < BeltGrenades.Num(); ++Index)
+	{
+		BeltGrenades[Index]->SetVisibility(Index < OnBelt);
+		OwnerBeltGrenades[Index]->SetVisibility(Index < OnBelt);
+	}
 }
 
 void ASweepSnipeCharacter::UpdateRifle()
@@ -706,7 +799,15 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 		}
 		// The ragdoll takes over from the body, which hides until the respawn.
 		const FDeathBlow& Blow = Vitals->GetDeathBlow();
-		const ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), bLauncherShown ? nullptr : WorldRifle, GetVelocity(), Blow); // A launcher drops as a pickup.
+		// The rifle falls from the hands or the back. A launcher drops as a pickup.
+		ACorpse* Corpse = ACorpse::Spawn(*GetMesh(), bLauncherShown ? BackGun : WorldRifle, GetVelocity(), Blow);
+		for (const UStaticMeshComponent* Grenade : BeltGrenades)
+		{
+			if (Corpse && Grenade->GetVisibleFlag())
+			{
+				Corpse->Wear(*Grenade);
+			}
+		}
 		if (SweepSnipe::IsLocalHuman(this))
 		{
 			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.Killer != this ? Blow.Killer.Get() : nullptr);

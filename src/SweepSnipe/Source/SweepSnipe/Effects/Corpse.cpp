@@ -253,6 +253,21 @@ void ACorpse::DropRifle(const UStaticMeshComponent& Source, const FVector& Veloc
 	RifleBox->SetPhysicsAngularVelocityInDegrees(RifleBox->GetForwardVector() * RifleDropSpin);
 }
 
+void ACorpse::Wear(const UStaticMeshComponent& Worn)
+{
+	UStaticMeshComponent* Copy = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	Copy->SetStaticMesh(Worn.GetStaticMesh());
+	for (int32 Index = 0; Index < Worn.GetNumMaterials(); ++Index)
+	{
+		Copy->SetMaterial(Index, Worn.GetMaterial(Index));
+	}
+	Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copy->bReceivesDecals = false;
+	Copy->SetupAttachment(Mesh, Worn.GetAttachSocketName());
+	Copy->SetRelativeTransform(Worn.GetRelativeTransform());
+	Copy->RegisterComponent();
+}
+
 void ACorpse::ConfigurePusher(UCapsuleComponent& Capsule, UCapsuleComponent& Pusher)
 {
 	Capsule.SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);

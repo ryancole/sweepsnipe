@@ -8,6 +8,7 @@ A power weapon found on the map: slow rockets you can see coming, and explosions
 - **Fetching it is a risk.** See [Where it lies](#where-it-lies).
 - **Four rockets with it, eight at most:** two in the tubes, up to six spare. Walking over another adds its rockets.
 - **Q or the mouse wheel changes guns.** Taking a launcher doesn't put it in your hands. Changing takes 0.6 s, leaves the scope and gives up on a reload; no firing, throwing or melee meanwhile.
+- **The gun not in your hands is on your back,** where everyone sees it, so they know who has the launcher.
 - **One rocket per trigger pull, 0.8 s apart.** The pair of tubes turns to bring up the second. No spread: it goes exactly where the reticle is. **2x zoom.**
 - **Both tubes are replaced at once, in 3.5 s.** Pulling the trigger on empty tubes does it, as does the reload key.
 - **The last rocket gone, it's thrown away** and the rifle comes back out.
@@ -57,6 +58,7 @@ The fire interval, magazine, speeds, range, zoom and damage come from the brief 
 An original design: two pale composite tubes, canted, in an angular olive cradle with an open side, orange bands and a sight on the left. The rocket has the same colours and four swept fins.
 
 - `scripts/blender/create_launcher.py` models both (`etc/art/launcher`), and `scripts/editor/create_launcher.py` imports them. The grip and fore-end are where the rifle's are, so **the arms hold it with the rifle's animations**. The body holds it a little further right, clear of the head.
+- **The gun on the back is only for show:** shots don't hit it, nor the grenades on the belt. It hangs low, so it's no higher than the head even when crouched and doesn't give away someone behind cover (`RifleOnBack` and `LauncherOnBack` in `ASweepSnipeCharacter`). The owner sees it only in their shadow and reflections. When its owner dies, a rifle falls off the back, and grenades stay on the ragdoll's belt.
 - `Player/LauncherAnimation` keys the kick, the turning tubes, the reload and the change of guns in code. Others see them on the body too.
 - **A thick white trail** hangs behind a rocket for 1.6 s, so it can be seen coming and traced back. The explosion is orange, and its smoke clears in 1 s: unlike a grenade's, it isn't meant to hide anyone.
 - The HUD shows the gun held and its rounds, with the other below. The launcher has its own reticle, broken and wide.

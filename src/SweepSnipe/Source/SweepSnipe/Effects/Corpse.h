@@ -33,6 +33,9 @@ public:
 	 */
 	static ACorpse* Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow);
 
+	/** Keep on the ragdoll something the body wore, where it was on the same bone. */
+	void Wear(const UStaticMeshComponent& Worn);
+
 	/**
 	 * Let a character shove corpses and dropped rifles aside as it moves. Pusher is a second, physics-only capsule
 	 * attached to the character's own one, which itself ignores them so they can't get in the way of its movement.

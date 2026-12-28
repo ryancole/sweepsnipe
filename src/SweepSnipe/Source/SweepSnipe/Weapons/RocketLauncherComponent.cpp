@@ -47,7 +47,7 @@ namespace
 void URocketLauncherComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION(URocketLauncherComponent, bCarried, COND_OwnerOnly);
+	DOREPLIFETIME(URocketLauncherComponent, bCarried);
 }
 
 FGunStats URocketLauncherComponent::GetStats() const

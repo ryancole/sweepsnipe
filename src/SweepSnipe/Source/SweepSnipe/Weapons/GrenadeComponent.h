@@ -29,7 +29,10 @@ public:
 	/** Owning client: throw one, if there's one to throw and the hands are free. */
 	void PressThrow();
 
+	/** Known to everyone: others see them on the belt. */
 	int32 GetCount() const { return Count; }
+	/** How many are on the belt, as this machine shows it: one being thrown leaves it when the throw begins. */
+	int32 GetCountOnBelt() const;
 
 	/** Server: alive, and carrying fewer than the most allowed. */
 	bool HasRoom() const;
@@ -63,6 +66,8 @@ protected:
 
 private:
 	bool CanThrow() const;
+	/** On this machine. */
+	void ShowThrow(float ReleaseSeconds);
 	void OnSimTick(const FSweepSnipeSimTick& SimTick);
 	void Release();
 
@@ -90,6 +95,7 @@ private:
 	// Every machine
 	double ShownThrowStartTime = -1000.0;
 	float ShownReleaseSeconds = 0.f;
+	int32 ShownThrowCountLeft = 0;
 
 	// Server
 	double ServerThrowStartTime = -1000.0;

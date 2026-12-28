@@ -41,7 +41,7 @@ UGrenadeComponent::UGrenadeComponent()
 void UGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION(UGrenadeComponent, Count, COND_OwnerOnly);
+	DOREPLIFETIME(UGrenadeComponent, Count);
 }
 
 void UGrenadeComponent::BeginPlay()
@@ -111,8 +111,7 @@ void UGrenadeComponent::PressThrow()
 		return;
 	}
 	ThrowStartTime = GetWorld()->GetTimeSeconds();
-	ShownThrowStartTime = ThrowStartTime;
-	ShownReleaseSeconds = USweepSnipeSettings::Get().GrenadeReleaseSeconds;
+	ShowThrow(USweepSnipeSettings::Get().GrenadeReleaseSeconds);
 	if (UGunComponent* Gun = UWeaponSlotsComponent::HeldGunOf(GetOwner()))
 	{
 		Gun->LeaveScope();
@@ -151,8 +150,23 @@ void UGrenadeComponent::Multicast_ThrowStarted_Implementation(float ReleaseSecon
 	{
 		return; // The thrower's began when they pressed the key.
 	}
+	ShowThrow(FMath::Max(ReleaseSeconds, MinShownReleaseSeconds));
+}
+
+void UGrenadeComponent::ShowThrow(float ReleaseSeconds)
+{
 	ShownThrowStartTime = GetWorld()->GetTimeSeconds();
-	ShownReleaseSeconds = FMath::Max(ReleaseSeconds, MinShownReleaseSeconds);
+	ShownReleaseSeconds = ReleaseSeconds;
+	ShownThrowCountLeft = FMath::Max(Count - 1, 0);
+}
+
+int32 UGrenadeComponent::GetCountOnBelt() const
+{
+	// The server takes it off the count as it leaves the hand, which this machine hears of a little before or after showing it.
+	float Time, ReleaseSeconds, ThrowSeconds;
+	GetShownThrow(Time, ReleaseSeconds, ThrowSeconds);
+	const bool bThrowing = GetWorld()->GetTimeSeconds() - ShownThrowStartTime < ThrowSeconds;
+	return bThrowing ? FMath::Min(Count, ShownThrowCountLeft) : Count;
 }
 
 void UGrenadeComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)

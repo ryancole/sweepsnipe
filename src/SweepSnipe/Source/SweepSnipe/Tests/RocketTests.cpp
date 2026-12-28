@@ -286,6 +286,52 @@ bool FSweepSnipeLauncherHandlingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeCarriedTest, "SweepSnipe.Combat.Carried", TestFlags)
+bool FSweepSnipeCarriedTest::RunTest(const FString& Parameters)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	FTestWorld Test;
+	ASweepSnipeCharacter* Carrier = Player(Test, FVector::ZeroVector, FRotator::ZeroRotator);
+	auto Shown = [Carrier](const TCHAR* Name) -> const UStaticMesh*
+	{
+		const UStaticMeshComponent* Part = FindObjectFast<UStaticMeshComponent>(Carrier, Name);
+		return Part && Part->GetVisibleFlag() ? Part->GetStaticMesh().Get() : nullptr;
+	};
+	auto OnBelt = [&Shown]() { return (Shown(TEXT("BeltGrenade0")) ? 1 : 0) + (Shown(TEXT("BeltGrenade1")) ? 1 : 0); };
+	const UObject* RifleMesh = Settings.RifleMesh.TryLoad();
+	const UObject* LauncherMesh = Settings.LauncherMesh.TryLoad();
+	Test.Run(0.3f);
+	TestEqual(TEXT("Both grenades on the belt"), OnBelt(), 2);
+	TestNull(TEXT("Nothing on the back"), Shown(TEXT("BackGun")));
+
+	Carrier->GetGrenades()->PressThrow();
+	Test.Run(0.1f);
+	TestTrue(TEXT("The one in the hand isn't on the belt"), Carrier->GetGrenades()->GetCount() == 2 && OnBelt() == 1);
+	Test.Run(1.2f);
+	TestTrue(TEXT("Thrown"), Carrier->GetGrenades()->GetCount() == 1 && OnBelt() == 1);
+	Carrier->GetGrenades()->PressThrow();
+	Test.Run(1.3f);
+	TestEqual(TEXT("None left"), OnBelt(), 0);
+	Carrier->GetGrenades()->PickUp();
+	Test.Run(0.1f);
+	TestEqual(TEXT("One picked up"), OnBelt(), 1);
+
+	Carrier->GetLauncher()->PickUp(4);
+	Test.Run(0.1f);
+	TestTrue(TEXT("A launcher goes on the back"), Shown(TEXT("BackGun")) == LauncherMesh);
+	Carrier->GetWeaponSlots()->PressSwitch();
+	Test.Run(1.f);
+	TestTrue(TEXT("In the hands, the rifle does"), Shown(TEXT("BackGun")) == RifleMesh);
+	Carrier->GetWeaponSlots()->PressSwitch();
+	Test.Run(1.f);
+	TestTrue(TEXT("And back"), Shown(TEXT("BackGun")) == LauncherMesh);
+
+	Carrier->GetVitals()->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector, EWeaponKind::Grenade);
+	Test.Run(0.1f);
+	TestTrue(TEXT("The dead show nothing"), OnBelt() == 0 && !Shown(TEXT("BackGun")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeLauncherPickupTest, "SweepSnipe.Rockets.Pickup", TestFlags)
 bool FSweepSnipeLauncherPickupTest::RunTest(const FString& Parameters)
 {
