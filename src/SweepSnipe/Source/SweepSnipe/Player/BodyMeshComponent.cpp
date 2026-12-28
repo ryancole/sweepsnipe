@@ -21,6 +21,9 @@ namespace
 	/** How far a shoulder moves to help its arm reach (cm). */
 	constexpr double FurthestShoulderPush = 12.0;
 
+	/** How far the chest turns to stand behind the gun (degrees). */
+	constexpr float FurthestSquaring = 60.f;
+
 	/** Where the elbow of a throwing arm points from the shoulder: along the aim, X forward, Y right, Z up (cm). */
 	const FVector ThrowElbow(-10.f, -30.f, -15.f);
 
@@ -28,6 +31,12 @@ namespace
 	FQuat PitchTurn(float Degrees)
 	{
 		return FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Degrees));
+	}
+
+	double ArmLength(const TArray<FTransform>& Pose, const SweepSnipe::LimbPose::FLimb& Arm)
+	{
+		const FVector Elbow = Pose[Arm.Lower].GetLocation();
+		return FVector::Dist(Pose[Arm.Upper].GetLocation(), Elbow) + FVector::Dist(Elbow, Pose[Arm.End].GetLocation());
 	}
 
 	/** Lower than this, the hips would be on the ground: the body leans forward instead (cm). */
@@ -197,15 +206,30 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		return;
 	}
 
-	LimbPose::TwistTorso(Skeleton, Pose, Throw.TorsoTwist + Melee.TorsoTwist);
+	// Running and crouching turn the right shoulder forward, into the stock: the chest turns back to face as in the stance.
+	auto ShoulderYaw = [&](const TArray<FTransform>& In)
+	{
+		const FVector Across = In[LeftArm.Upper].GetLocation() - In[RightArm.Upper].GetLocation();
+		return FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X));
+	};
+	const float Squaring = FMath::Clamp(float(FMath::FindDeltaAngleDegrees(ShoulderYaw(Pose), ShoulderYaw(Stance))), -FurthestSquaring, FurthestSquaring);
+	LimbPose::TwistTorso(Skeleton, Pose, Squaring + Throw.TorsoTwist + Melee.TorsoTwist);
 
-	// Held as in the stance, whichever way the shoulders lean, and turned about them to the aim. The hands and elbows turn
-	// with it, so they stay in reach.
+	// Held as in the stance from the right shoulder, where the stock rests, whichever way the shoulders lean. It turns to the
+	// aim about the point midway between them, and the hands and elbows turn with it, so they stay in reach.
 	auto Shoulders = [&](const TArray<FTransform>& In) { return (In[LeftArm.Upper].GetLocation() + In[RightArm.Upper].GetLocation()) * 0.5f; };
 	const FTransform StanceRifle = RifleInHand * Stance[RifleHand];
 	const FQuat Aim = PitchTurn(AimPitch);
-	FTransform NewRifle(Aim * StanceRifle.GetRotation(), Shoulders(Pose) + Aim.RotateVector(StanceRifle.GetLocation() - Shoulders(Stance)));
+	const FVector Pivot = Pose[RightArm.Upper].GetLocation() + Shoulders(Stance) - Stance[RightArm.Upper].GetLocation();
+	FTransform NewRifle(Aim * StanceRifle.GetRotation(), Pivot + Aim.RotateVector(StanceRifle.GetLocation() - Shoulders(Stance)));
 	NewRifle = FTransform(HoldOffset) * NewRifle;
+
+	// Aimed steeply up, the fore-end can be out of the left arm's reach: the gun comes back to it.
+	const FVector LeftShoulder = Pose[LeftArm.Upper].GetLocation();
+	const FVector ToForeEnd = (Stance[LeftArm.End].GetRelativeTransform(StanceRifle) * NewRifle).GetLocation() - LeftShoulder;
+	const double LeftReach = ArmLength(Pose, LeftArm) * StraightestArm + FurthestShoulderPush;
+	NewRifle.AddToTranslation(-ToForeEnd.GetSafeNormal() * FMath::Max(ToForeEnd.Size() - LeftReach, 0.0));
+
 	if (bReloading)
 	{
 		NewRifle = FTransform(Reload.RifleTurn * RifleMovement, Reload.RifleOffset * RifleMovement) * NewRifle;
@@ -239,9 +263,8 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		const FVector Elbow = Shoulder + FMath::Lerp(StanceElbow, AimSpace.TransformVectorNoScale(ThrowElbow), ThrowWeight);
 
 		// A running torso twists the shoulders away from the rifle: one pushes forward when its arm is too short.
-		const double Length = FVector::Dist(Shoulder, Pose[Arm.Lower].GetLocation()) + FVector::Dist(Pose[Arm.Lower].GetLocation(), Pose[Arm.End].GetLocation());
 		const FVector ToHand = Hand.GetLocation() - Shoulder;
-		const FVector Push = ToHand.GetSafeNormal() * FMath::Clamp(ToHand.Size() - Length * StraightestArm, 0.0, FurthestShoulderPush);
+		const FVector Push = ToHand.GetSafeNormal() * FMath::Clamp(ToHand.Size() - ArmLength(Pose, Arm) * StraightestArm, 0.0, FurthestShoulderPush);
 		Moves.Add(Skeleton.GetParentIndex(Arm.Upper), FTransform(Push * 0.5)); // The collarbone, halfway.
 		LimbPose::Reach(Pose, Arm, Shoulder + Push, Elbow + Push, Hand, Moves);
 	};

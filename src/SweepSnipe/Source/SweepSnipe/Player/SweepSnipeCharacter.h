@@ -266,7 +266,11 @@ private:
 	/** Where the player looks, up or down, as the body shows it (degrees). */
 	float AimPitch = 0.f;
 
-	/** Where the body holds the rocket launcher, from where it holds the rifle: beside the head, which the tubes would go through. */
+	/** Where the body holds the rifle, from where its stance has the hands: far enough forward for the stock's pad to rest on the shoulder. */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	FVector RifleHoldOffset = FVector(8.f, 0.f, 0.f);
+
+	/** Where the body holds the rocket launcher, from where its stance has the hands: beside the head, which the tubes would go through. */
 	UPROPERTY(EditAnywhere, Category = "Body")
 	FVector LauncherHoldOffset = FVector(0.f, 9.f, -2.f);
 
@@ -303,6 +307,10 @@ private:
 	/** The whole rifle, for others. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> WorldRifleAsset;
+
+	/** WorldRifle while its pieces move. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> WorldRifleFrameAsset;
 
 	/** The whole launcher, for the back. */
 	UPROPERTY(Transient)

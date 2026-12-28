@@ -6,8 +6,8 @@ and the glass.
 
 - SM_Rifle: forward is +X, up is +Z, the origin is the grip and the scale is real. Slots: Body, Metal, Polymer, Marking,
   Screen and Lens.
-- SM_Rifle_Frame, SM_Rifle_Bolt, SM_Rifle_Magazine: the same rifle in pieces, sharing its origin, for the first-person
-  rifle, whose reload moves them.
+- SM_Rifle_Frame, SM_Rifle_Bolt, SM_Rifle_Magazine: the same rifle in pieces, sharing its origin, for a reload to
+  move. SM_Rifle_ViewFrame is the frame in first person, with a longer stock that runs out of the view.
 - M_Rifle: the painted, metal and polymer surfaces, with an instance per slot (MI_Rifle*). T_Rifle_Mask gives it
   occlusion (R), worn edges (G) and grain (B); T_Rifle_Normal the fine surface texture.
 - M_RifleLens: the scope's glass. For the player holding the rifle it shows the texture parameter Reflection (a capture
@@ -348,8 +348,8 @@ def import_mesh(name):
 
 
 mesh = import_mesh("SM_Rifle")
-pieces = [import_mesh(name) for name in ("SM_Rifle_Frame", "SM_Rifle_Bolt", "SM_Rifle_Magazine")]
-for whole in (mesh, pieces[0]):
+pieces = [import_mesh(name) for name in ("SM_Rifle_Frame", "SM_Rifle_ViewFrame", "SM_Rifle_Bolt", "SM_Rifle_Magazine")]
+for whole in (mesh, pieces[0], pieces[1]):
     if len(whole.get_editor_property("static_materials")) != len(materials):
         raise RuntimeError(f"{whole.get_name()} should have the slots {list(materials)}")
 

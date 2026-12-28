@@ -3,6 +3,8 @@
 #include "Combat/DamageSectionsComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -118,6 +120,7 @@ bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 	Test.Run(0.5f);
 	const FVector LeftHand = OnRifle(TEXT("hand_l"));
 	const FVector RightHand = OnRifle(TEXT("hand_r"));
+	const double Pad = CastChecked<UStaticMeshComponent>(*Rifle)->GetStaticMesh()->GetBoundingBox().Min.X; // The back of the stock.
 	for (const bool bCrouched : { false, true })
 	{
 		bCrouched ? Player->Crouch() : Player->UnCrouch();
@@ -128,6 +131,7 @@ bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 				Player->SetActorLocation(FVector(0, 0, Player->GetActorLocation().Z));
 				Player->SetRemoteViewPitch(Pitch); // As it reaches other clients.
 				double WorstPitch = 0.0, WorstYaw = 0.0, WorstLeft = 0.0, WorstRight = 0.0;
+				double PadNearest = UE_BIG_NUMBER, PadAway = 0.0;
 				for (int32 Frame = 0; Frame < 60; ++Frame)
 				{
 					Player->AddMovementInput(Move);
@@ -139,12 +143,16 @@ bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 						WorstYaw = FMath::Max(WorstYaw, FMath::Abs(Barrel.Yaw));
 						WorstLeft = FMath::Max(WorstLeft, FVector::Dist(LeftHand, OnRifle(TEXT("hand_l"))));
 						WorstRight = FMath::Max(WorstRight, FVector::Dist(RightHand, OnRifle(TEXT("hand_r"))));
+						const FVector FromShoulder = (*Rifle)->GetComponentTransform().TransformPosition(FVector(Pad, 0, 0)) - Player->GetMesh()->GetSocketLocation(TEXT("upperarm_r"));
+						PadNearest = FMath::Min(PadNearest, FromShoulder.X); // It faces +X.
+						PadAway = FMath::Max(PadAway, FromShoulder.Size());
 					}
 				}
-				AddInfo(FString::Printf(TEXT("AIM %s moving %s aim %.0f: barrel off by %.1f pitch %.1f yaw, hands off by %.1f left %.1f right"),
-					bCrouched ? TEXT("crouched") : TEXT("standing"), *Move.ToCompactString(), Pitch, WorstPitch, WorstYaw, WorstLeft, WorstRight));
+				AddInfo(FString::Printf(TEXT("AIM %s moving %s aim %.0f: barrel off by %.1f pitch %.1f yaw, hands off by %.1f left %.1f right, stock at least %.1f ahead of the shoulder and up to %.1f from it"),
+					bCrouched ? TEXT("crouched") : TEXT("standing"), *Move.ToCompactString(), Pitch, WorstPitch, WorstYaw, WorstLeft, WorstRight, PadNearest, PadAway));
 				TestTrue(TEXT("The rifle points where the player looks"), WorstPitch < 3.0 && WorstYaw < 3.0 / FMath::Cos(FMath::DegreesToRadians(Pitch)));
 				TestTrue(TEXT("Both hands stay on it"), WorstLeft < 3.0 && WorstRight < 3.0);
+				TestTrue(TEXT("The stock rests on the front of the shoulder, not through it"), PadNearest > 0.0 && (FMath::Abs(Pitch) > 45.f || PadAway < 16.0));
 			}
 		}
 	}

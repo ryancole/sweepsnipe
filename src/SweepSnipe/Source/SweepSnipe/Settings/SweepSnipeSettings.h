@@ -702,9 +702,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleMesh;
 
-	/** The same rifle in first person, in the pieces its reload moves, all with the rifle's origin: everything else, */
+	/** The same rifle in the pieces its reload moves, all with the rifle's origin: everything else, */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath RifleFrameMesh;
+
+	/** that in first person, with a longer stock that runs out of the view, */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath RifleViewFrameMesh;
 
 	/** the bolt with its handle, */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))

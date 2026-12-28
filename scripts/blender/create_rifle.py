@@ -3,12 +3,13 @@
     blender --background --factory-startup --python scripts/blender/create_rifle.py -- [--no-bake] [--preview DIR]
 
 Writes to etc/art/rifle: SM_Rifle.glb (the whole rifle), the same rifle in the pieces the reload moves (SM_Rifle_Frame.glb,
-SM_Rifle_Bolt.glb and SM_Rifle_Magazine.glb, all with the rifle's origin), T_Rifle_Mask.png (R ambient occlusion, G edge
+SM_Rifle_Bolt.glb and SM_Rifle_Magazine.glb, all with the rifle's origin), SM_Rifle_ViewFrame.glb (the frame in first
+person, with a longer stock), T_Rifle_Mask.png (R ambient occlusion, G edge
 wear, B grain), T_Rifle_Normal.png (surface grain, OpenGL green) and Rifle.blend (to look at; edits there are lost on the
 next run).
 Then run scripts/editor/create_rifle.py in the Unreal editor to import them.
 
-An original anti-materiel rifle, about 1.9 m long. Everything below is in Unreal's axes and centimetres: +X forward,
+An original anti-materiel rifle, about 1.7 m long. Everything below is in Unreal's axes and centimetres: +X forward,
 +Y right, +Z up, origin at the grip. Material slots: Body (painted chassis), Metal, Polymer, Marking, Screen (the thermal
 display) and Lens (scope glass).
 """
@@ -29,6 +30,11 @@ OUT = os.path.normpath(OUT)
 TEXTURE_SIZE = 4096
 BARREL_Z = 4.5
 SCOPE_Z = 16.0
+
+# The held-out rifle in first person would show where its stock ends, so there the stock is longer: everything behind
+# VIEW_STOCK_FROM, which crosses only plain faces, moves back by VIEW_STOCK_EXTRA. It keeps the same UVs and textures.
+VIEW_STOCK_FROM = -22.0
+VIEW_STOCK_EXTRA = 19.5
 
 # Which piece each part belongs to.
 FRAME, BOLT, MAGAZINE = range(3)
@@ -112,26 +118,26 @@ round_profile = [(8.2, 0.85), (8.3, 0.95), (8.6, 0.95), (8.7, 0.82), (8.9, 0.82)
 finish(lathe(round_profile, "x", (0, 0, -2.55), 32), "Metal")
 gun.piece = FRAME
 
-# ---- Stock: an open frame with a riser and a ribbed pad ----
+# ---- Stock: a short open frame with a riser and a ribbed pad. The arms have to reach the grip with the pad on the shoulder. ----
 
-frame = [(-11, 8.2), (-11, -0.8), (-16, -1.6), (-27, -4.8), (-40, -9.4), (-46.5, -9.8), (-46.5, 8.6), (-24, 8.6)]
-window = [(-18, 4.2), (-18, 1.6), (-28, -1.6), (-37.5, -5.0), (-40.8, -5.0), (-40.8, 4.2)]
+frame = [(-11, 8.2), (-11, -0.8), (-14.5, -1.6), (-19, -4.8), (-23, -9.4), (-27, -9.8), (-27, 8.6), (-17, 8.6)]
+window = [(-17, 4.2), (-17, 0.8), (-19, -1.2), (-21.3, -3.6), (-21.3, 4.2)]
 finish(side(frame, (-2.5, 2.5)), "Body", 0.35, [
     side(window, (-6, 6)),
-    side([(-44.8, -8), (-42.6, -8), (-42.6, 6.6), (-44.8, 6.6)], (-6, -2.3)),
-    side([(-44.8, -8), (-42.6, -8), (-42.6, 6.6), (-44.8, 6.6)], (2.3, 6)),
+    side([(-25.3, -8), (-23.1, -8), (-23.1, 6.6), (-25.3, 6.6)], (-6, -2.3)),
+    side([(-25.3, -8), (-23.1, -8), (-23.1, 6.6), (-25.3, 6.6)], (2.3, 6)),
 ], segments=3)
 finish(box((-15.5, -10.5), (-3.0, 3.0), (-0.9, 8.4)), "Body", 0.3, segments=3)  # Hinge block.
 finish(rod("z", (-1.3, 8.9), 0.7, (-13.2, -3.0, 0), 0.12, 28), "Metal")
-for x in (-36, -26):  # Riser posts.
+for x in (-24.5, -18.5):  # Riser posts.
     finish(rod("z", (8, 10), 0.6, (x, 0, 0), 0.05, 24), "Metal")
 cheek = lambda grow: rounded(2.5 + grow, (9.1, 11.9 + grow * 0.4), 1.1)
-finish(loft([[(x, y, z) for y, z in cheek(g)] for x, g in ((-41, -0.5), (-40.2, 0), (-22, 0), (-19.6, -0.7))]), "Polymer", 0)
-finish(knurled("y", (2.4, 3.6), 1.05, (-31, 0, 6.6), 22), "Metal")  # Riser lock.
-finish(box((-48.2, -46.2), (-2.7, 2.7), (-10.0, 8.8)), "Metal", 0.2)
-pad = [(-48, 9.2), (-50.6, 9.0), (-51.6, 7.0), (-51.2, 0), (-51.6, -7.5), (-50.8, -10.2), (-48, -10.4)]
-finish(side(pad, (-2.9, 2.9)), "Polymer", 0.55, [box((-50.2 + i * 0.75, -49.85 + i * 0.75), ys, (-9, 7.8)) for i in range(3) for ys in ((-4, -2.65), (2.65, 4))], segments=4)
-finish(rod("y", (-3.1, 3.1), 0.75, (-20.2, 0, 6.4), 0.1, 28), "Metal")  # Sling socket.
+finish(loft([[(x, y, z) for y, z in cheek(g)] for x, g in ((-27.5, -0.5), (-26.7, 0), (-18, 0), (-15.8, -0.7))]), "Polymer", 0)
+finish(knurled("y", (2.4, 3.6), 1.05, (-20.2, 0, 6.6), 22), "Metal")  # Riser lock.
+finish(box((-28.7, -26.7), (-2.7, 2.7), (-10.0, 8.8)), "Metal", 0.2)
+pad = [(-28.5, 9.2), (-31.1, 9.0), (-32.1, 7.0), (-31.7, 0), (-32.1, -7.5), (-31.3, -10.2), (-28.5, -10.4)]
+finish(side(pad, (-2.9, 2.9)), "Polymer", 0.55, [box((-30.7 + i * 0.75, -30.35 + i * 0.75), ys, (-9, 7.8)) for i in range(3) for ys in ((-4, -2.65), (2.65, 4))], segments=4)
+finish(rod("y", (-3.1, 3.1), 0.75, (-17.1, 0, 6.4), 0.1, 28), "Metal")  # Sling socket.
 
 # ---- Handguard, barrel, muzzle brake ----
 
@@ -284,4 +290,9 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "Rifle.blend"), compress=
 export(rifle, OUT, "SM_Rifle")
 for piece, name in PIECES.items():
     export(separate(rifle, piece, name), OUT, name)
+view_frame = separate(rifle, FRAME, "SM_Rifle_ViewFrame")
+for vertex in view_frame.data.vertices:  # In metres by now.
+    if vertex.co.x < VIEW_STOCK_FROM / 100:
+        vertex.co.x -= VIEW_STOCK_EXTRA / 100
+export(view_frame, OUT, "SM_Rifle_ViewFrame")
 print("RIFLE: written to", OUT)

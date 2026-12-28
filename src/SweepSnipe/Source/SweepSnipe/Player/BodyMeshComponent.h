@@ -13,7 +13,8 @@ class UStaticMeshComponent;
 
 /**
  * The body other players see, with a rifle in its hands. On top of whatever it's playing, it:
- * - holds the rifle at the shoulder as in the standing stance, pointed where the player looks, and turns the head with it:
+ * - holds the rifle at the shoulder as in the standing stance, pointed where the player looks, with the chest turned to stand
+ *   behind it, and turns the head with it:
  *   the running animations carry it low, and the crouched ones have empty hands;
  * - stoops under a height, so a crouched player is no taller moving than still;
  * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold;

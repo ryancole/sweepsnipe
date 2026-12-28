@@ -222,7 +222,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 
 	// Low, or they would stand above the head when the body leans forward to crouch. The rifle's stock is tipped in toward
 	// the shoulder and its barrel away from the legs.
-	RifleOnBack = Slung(FVector(0.f, -20.f, 100.f), FVector(43.f, 0.f, 1.5f), 55.f, 5.f);
+	RifleOnBack = Slung(FVector(0.f, -20.f, 100.f), FVector(53.f, 0.f, 1.5f), 55.f, 5.f);
 	LauncherOnBack = Slung(FVector(0.f, -30.f, 110.f), FVector(10.f, 0.f, 9.f), 55.f, 0.f);
 	// One on each hip, with the spoked end out. The left hand throws, so the left one goes first.
 	GrenadesOnBelt = {
@@ -283,7 +283,8 @@ void ASweepSnipeCharacter::BeginPlay()
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		ViewRifle->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleFrameMesh.TryLoad()));
+		WorldRifleFrameAsset = Cast<UStaticMesh>(Settings.RifleFrameMesh.TryLoad());
+		ViewRifle->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleViewFrameMesh.TryLoad()));
 		ViewBolt->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleBoltMesh.TryLoad()));
 		ViewMagazine->SetStaticMesh(Cast<UStaticMesh>(Settings.RifleMagazineMesh.TryLoad()));
 		UStaticMesh* LauncherFrame = Cast<UStaticMesh>(Settings.LauncherFrameMesh.TryLoad());
@@ -321,6 +322,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
 	OwnerBody->SetLeader(BodyMesh);
 	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
+	BodyMesh->SetHeldGun(WorldRifle, RifleHoldOffset);
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		ViewArms->Setup(BodyAsset, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()), RifleHandBone, WorldRifle->GetRelativeTransform());
@@ -592,7 +594,7 @@ void ASweepSnipeCharacter::UpdateShownGun()
 		SplitWorldRifle(false);
 		// Both are held alike, so the arms only have to move from one to the other.
 		ViewArms->AttachToComponent(bLauncherShown ? ViewLauncher : ViewRifle, FAttachmentTransformRules::KeepRelativeTransform);
-		BodyMesh->SetHeldGun(bLauncherShown ? WorldLauncher : WorldRifle, bLauncherShown ? LauncherHoldOffset : FVector::ZeroVector);
+		BodyMesh->SetHeldGun(bLauncherShown ? WorldLauncher : WorldRifle, bLauncherShown ? LauncherHoldOffset : RifleHoldOffset);
 	}
 	const bool bDead = Vitals->IsDead();
 	WorldRifle->SetVisibility(!bDead && !bLauncherShown, true);
@@ -707,12 +709,12 @@ void ASweepSnipeCharacter::UpdateBodyMelee()
 
 void ASweepSnipeCharacter::SplitWorldRifle(bool bSplit)
 {
-	// The first-person rifle has the pieces. A dedicated server shows neither.
+	// The bolt and magazine are the first-person rifle's. A dedicated server shows neither.
 	if (GetNetMode() == NM_DedicatedServer || bSplit == (WorldMagazine->GetStaticMesh() != nullptr))
 	{
 		return;
 	}
-	WorldRifle->SetStaticMesh(bSplit ? ViewRifle->GetStaticMesh().Get() : WorldRifleAsset.Get());
+	WorldRifle->SetStaticMesh(bSplit ? WorldRifleFrameAsset.Get() : WorldRifleAsset.Get());
 	WorldBolt->SetStaticMesh(bSplit ? ViewBolt->GetStaticMesh().Get() : nullptr);
 	WorldMagazine->SetStaticMesh(bSplit ? ViewMagazine->GetStaticMesh().Get() : nullptr);
 }
