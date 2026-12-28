@@ -11,8 +11,8 @@ public class SteamOptions
 	/// <summary>Web API key. Empty: anyone may start and join matches, which only a developer's machine allows.</summary>
 	public string ApiKey { get; set; } = "";
 	public int AppId { get; set; } = TestAppId;
-	/// <summary>Takes a publisher's key. For an ordinary one: https://api.steampowered.com.</summary>
-	public string ApiUrl { get; set; } = "https://partner.steam-api.com";
+	/// <summary>The test app isn't ours, so it only works with an ordinary key. Our own takes a publisher's, which has its own address.</summary>
+	public string ApiUrl => AppId == TestAppId ? "https://api.steampowered.com" : "https://partner.steam-api.com";
 	/// <summary>Steam IDs that may start servers, separated by commas. Empty: anyone with a valid ticket, which with the test app is anyone on Steam.</summary>
 	public string AllowedHosts { get; set; } = "";
 

@@ -37,7 +37,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 ## Who may start a server
 
 - **Hosting needs Steam.** The game calls `GetAuthTicketForWebApi`, and the service checks the ticket with `ISteamUserAuth/AuthenticateUserTicket`. The answer is a Steam ID, so a player can't pretend to be another. There are no accounts or passwords of our own.
-- **Anyone on Steam may host.** The game uses Valve's shared test app (480), so any Steam user can get a ticket for it, with or without the game. What they can cost is limited by [servers at once](#limits). Once the game has its own app id, only people who have it can host.
+- **Anyone on Steam may host.** The game uses Valve's shared test app (480), so any Steam user can get a ticket for it, with or without the game. What they can cost is limited by [servers at once](#limits). Once the game has [its own app id](steam.md), only people who have it can host.
 - **Hosting can be kept to a list** of Steam IDs again by deploying with `-AllowedHosts`.
 - **Joining needs the code and Steam:** the server lets nobody in without [an account](match-service.md#accounts).
 - **On a developer's machine** nothing changes: no Steam check with the Docker host. With the Azure host, the service refuses to start without a Steam key.

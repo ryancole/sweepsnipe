@@ -16,7 +16,6 @@ param deployerId string
 // For names that must be unique across Azure.
 var suffix = uniqueString(resourceGroup().id)
 var steamKeySecret = 'steam-api-key'
-var testAppId = 480
 var serviceName = '${workload}-ca'
 
 func role(id string) string => subscriptionResourceId('Microsoft.Authorization/roleDefinitions', id)
@@ -251,8 +250,6 @@ resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceIm
             { name: 'Stats__ConnectionString', value: 'Server=${sqlServer.properties.fullyQualifiedDomainName};Database=${statsDatabase.name};Authentication=Active Directory Managed Identity;User Id=${serviceIdentity.properties.clientId};Connect Timeout=30' }
             { name: 'Steam__ApiKey', secretRef: steamKeySecret }
             { name: 'Steam__AppId', value: string(steamAppId) }
-            // A publisher's key, which goes with an app of our own, has its own address.
-            { name: 'Steam__ApiUrl', value: steamAppId == testAppId ? 'https://api.steampowered.com' : 'https://partner.steam-api.com' }
             { name: 'Steam__AllowedHosts', value: allowedHosts }
           ]
         }

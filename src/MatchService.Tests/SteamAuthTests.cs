@@ -4,10 +4,10 @@ namespace MatchService.Tests;
 
 public class SteamAuthTests
 {
-	static (SteamAuth, Handler) Create(string answer, HttpStatusCode status = HttpStatusCode.OK)
+	static (SteamAuth, Handler) Create(string answer, HttpStatusCode status = HttpStatusCode.OK, int appId = 1234560)
 	{
 		var handler = new Handler((_, _) => Handler.Json(answer, status));
-		return (new SteamAuth(new SteamOptions { ApiKey = "secret" }, new HttpClient(handler)), handler);
+		return (new SteamAuth(new SteamOptions { ApiKey = "secret", AppId = appId }, new HttpClient(handler)), handler);
 	}
 
 	[Fact]
@@ -16,9 +16,17 @@ public class SteamAuthTests
 		var (auth, handler) = Create("""{"response":{"params":{"result":"OK","steamid":"76561198000000001","ownersteamid":"1","vacbanned":false}}}""");
 		Assert.Equal("76561198000000001", await auth.VerifyAsync("14AB", default));
 		var request = Assert.Single(handler.Requests);
-		Assert.Equal("https://partner.steam-api.com/ISteamUserAuth/AuthenticateUserTicket/v1/?appid=480&ticket=14AB&identity=sweepsnipe-match-service",
+		Assert.Equal("https://partner.steam-api.com/ISteamUserAuth/AuthenticateUserTicket/v1/?appid=1234560&ticket=14AB&identity=sweepsnipe-match-service",
 			request.RequestUri!.ToString());
 		Assert.Equal("secret", Assert.Single(request.Headers.GetValues("x-webapi-key")));
+	}
+
+	[Fact]
+	public async Task ChecksTheTestAppWhereOrdinaryKeysWork()
+	{
+		var (auth, handler) = Create("""{"response":{"params":{"result":"OK","steamid":"76561198000000001"}}}""", appId: SteamOptions.TestAppId);
+		await auth.VerifyAsync("14AB", default);
+		Assert.StartsWith("https://api.steampowered.com/ISteamUserAuth/AuthenticateUserTicket/v1/?appid=480&", Assert.Single(handler.Requests).RequestUri!.ToString());
 	}
 
 	[Fact]

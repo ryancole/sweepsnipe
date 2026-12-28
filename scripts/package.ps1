@@ -14,6 +14,10 @@
 .EXAMPLE
     .\scripts\package.ps1 -Configuration Development
     Slower, but with the console and logs, for tracking down a problem.
+
+.EXAMPLE
+    .\scripts\package.ps1 -Steam
+    The files Steam gets, in Packaged\Steam\Windows, and no zip. upload-steam.ps1 does this itself.
 #>
 [CmdletBinding()]
 param(
@@ -23,18 +27,25 @@ param(
     # Don't build the editor target first. Use it when the editor is open; its build must already be up to date.
     [switch] $SkipEditorBuild,
 
+    # Package for upload to Steam: a Shipping build without steam_appid.txt, as Steam tells the game its app id.
+    [switch] $Steam,
+
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
     [string] $EngineDir
 )
 
 $ErrorActionPreference = 'Stop'
 
+if ($Steam -and $Configuration -ne 'Shipping') {
+    throw "Steam gets Shipping builds only."
+}
+$AppId = & (Join-Path $PSScriptRoot 'get-steam-app-id.ps1')
 & (Join-Path $PSScriptRoot 'restore-epic-content.ps1') -Check
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ProjectDir = Join-Path $Root 'src\SweepSnipe'
 $ProjectFile = Join-Path $ProjectDir 'SweepSnipe.uproject'
-$OutputDir = Join-Path $Root "Packaged\$Configuration"
+$OutputDir = Join-Path $Root "Packaged\$($Steam ? 'Steam' : $Configuration)"
 
 if (-not $EngineDir) {
     $Association = (Get-Content $ProjectFile -Raw | ConvertFrom-Json).EngineAssociation
@@ -75,17 +86,22 @@ if (-not (Test-Path $ExeDir)) {
     throw "The packaged game isn't where it was expected: $ExeDir"
 }
 
-# Started outside Steam, the game learns its app id from this file. Only non-Shipping builds write it themselves.
-$EngineIni = Get-Content (Join-Path $ProjectDir 'Config\DefaultEngine.ini') -Raw
-if ($EngineIni -notmatch '(?m)^SteamDevAppId=(\d+)') {
-    throw "SteamDevAppId isn't set in DefaultEngine.ini."
-}
-Set-Content -Path (Join-Path $ExeDir 'steam_appid.txt') -Value $Matches[1] -NoNewline -Encoding ascii
-
 $Commit = git -C $Root rev-parse --short HEAD
 if (git -C $Root status --porcelain) {
     $Commit += '-modified'
 }
+
+if ($Steam) {
+    Remove-Item (Join-Path $GameDir 'Manifest_*.txt')
+    # Beside the game, not in it: upload-steam.ps1 reads which build this is.
+    Set-Content -Path (Join-Path $OutputDir 'build.txt') -Value "$AppId $Commit" -NoNewline -Encoding ascii
+    Write-Host "Done: $GameDir"
+    return
+}
+
+# Started outside Steam, the game learns its app id from this file. Only non-Shipping builds write it themselves.
+Set-Content -Path (Join-Path $ExeDir 'steam_appid.txt') -Value "$AppId" -NoNewline -Encoding ascii
+
 $Suffix = if ($Configuration -eq 'Shipping') { '' } else { "-$Configuration" }
 $Zip = Join-Path $Root "Packaged\SweepSnipe-$Commit$Suffix.zip"
 if (Test-Path $Zip) {

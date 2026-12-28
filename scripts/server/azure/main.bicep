@@ -17,8 +17,8 @@ param serviceImage string = ''
 @description('Image of the servers it starts, as repository:tag in the registry.')
 param serverImage string = ''
 
-@description('The game\'s Steam app id. 480 is Valve\'s test app, which anyone can get tickets for.')
-param steamAppId int = 480
+@description('The game\'s Steam app id, which deploy.ps1 takes from DefaultEngine.ini. 480 is Valve\'s test app, which anyone can get tickets for.')
+param steamAppId int
 
 @description('Steam IDs that may start matches, separated by commas. Empty: anyone with a Steam ticket for the app, which for 480 is anyone on Steam.')
 param allowedHosts string = ''

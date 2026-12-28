@@ -3,6 +3,7 @@
 
 #include "SweepSnipe.h"
 #include "Modules/ModuleManager.h"
+#include "Online/SteamLaunch.h"
 #include "UI/HudStyle.h"
 
 class FSweepSnipeModule : public FDefaultGameModuleImpl
@@ -12,6 +13,7 @@ public:
 	{
 		if (!IsRunningDedicatedServer())
 		{
+			SweepSnipe::RestartInSteamIfNeeded();
 			SweepSnipe::HudStyle::Initialize();
 		}
 	}

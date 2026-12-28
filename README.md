@@ -46,3 +46,7 @@ To put the match service on Azure, where it starts a server for each match:
 ```
 
 It creates the resource group `sweepsnipe-rg` from the Bicep templates in `scripts/server/azure/`, in the subscription `az account show` names, and asks for a Steam Web API key the first time. `-WhatIf` shows what it would change. It costs about $11 a month, plus about $0.05 an hour for each server while it runs. See [etc/design/azure-matches.md](etc/design/azure-matches.md). Clients must be built from the same commit as the server.
+
+## Steam
+
+`.\scripts\upload-steam.ps1` packages the game and uploads it to Steam, once it has its own app id. See [etc/design/steam.md](etc/design/steam.md).

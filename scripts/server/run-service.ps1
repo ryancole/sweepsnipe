@@ -11,7 +11,8 @@
     With -Stats it records matches in the database SweepSnipe of this machine's SQL Server, which it creates if need be,
     signed in as you. The service gets a login of its own there, sweepsnipe-service, with a new password each time. SQL
     Server must allow SQL Server logins as well as Windows ones, and have TCP/IP enabled.
-    It also needs a Steam Web API key, as stats belong to Steam accounts: https://steamcommunity.com/dev/apikey.
+    It also needs a Steam Web API key, as stats belong to Steam accounts: https://steamcommunity.com/dev/apikey while the
+    game uses Valve's test app, and a publisher's key once it has its own (etc\design\steam.md).
     It asks for one, or takes it from the environment variable STEAM_WEB_API_KEY. Hosting and joining then need Steam.
 
     See what it does:  docker logs -f sweepsnipe-match-service
@@ -105,7 +106,7 @@ IF USER_ID('$Login') IS NULL CREATE USER [$Login] FOR LOGIN [$Login];
 GRANT SELECT, INSERT ON dbo.Matches TO [$Login];
 GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Login];
 "@ | Out-Null
-    $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', 'Steam__ApiUrl=https://api.steampowered.com',
+    $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', "Steam__AppId=$(& (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1'))",
         '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port"
 }
 

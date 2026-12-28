@@ -7,7 +7,8 @@
     etc\design\azure-matches.md. Uses the subscription "az account show" names, and needs the Owner role on it (or
     Contributor and User Access Administrator), as it says who may do what. Needs Docker and the .NET 11 SDK.
 
-    The first time, it asks for the Steam Web API key and puts it in the key vault. Matches in progress survive an update.
+    The first time, it asks for the Steam Web API key and puts it in the key vault. It asks again when the game's app id has
+    changed, as each needs its own key (etc\design\steam.md). Matches in progress survive an update.
     It applies the stats database's migrations as you, before the new service starts. For that it lets this machine's address
     through the database's firewall for a moment.
 
@@ -36,9 +37,6 @@ param(
     # Only these Steam IDs (17 digits) may start matches. Without it, anyone on Steam may, and can join either way.
     [ValidatePattern('^\d{17}$')]
     [string[]] $AllowedHosts = @(),
-
-    # The game's own app id, once it has one. Then only people who have the game can start matches.
-    [int] $SteamAppId = 480,
 
     # Servers that may run at once. This is what limits the cost.
     [ValidateRange(1, 50)]
@@ -74,6 +72,7 @@ if (git -C $Root status --porcelain -- src/MatchService) {
 $ServerImage = "sweepsnipe-server:$Tag"
 $ServiceImage = "sweepsnipe-match-service:$ServiceTag"
 $SecretName = 'steam-api-key'
+$SteamAppId = & (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1')
 
 # A budget's start can't change, so an existing one keeps it.
 $BudgetStart = az consumption budget show --resource-group sweepsnipe-rg --budget-name sweepsnipe-budget `
@@ -106,20 +105,24 @@ function Set-SteamKey([string] $Vault) {
     # The right to do this comes with the deployment, and can take minutes to work.
     $Deadline = (Get-Date).AddMinutes(5)
     while ($true) {
-        $Found = az keyvault secret list --vault-name $Vault --query "[?name=='$SecretName'].name" --output tsv 2>$null
+        $Found = az keyvault secret list --vault-name $Vault --query "[?name=='$SecretName'].{appId: tags.appId}" --output json 2>$null
         if ($LASTEXITCODE -eq 0) { break }
         if ((Get-Date) -gt $Deadline) { throw "Can't read the key vault $Vault." }
         Write-Host 'Waiting for access to the key vault...'
         Start-Sleep -Seconds 10
     }
-    if ($Found -and -not $NewSteamKey) { return }
-    $Key = Read-Host -MaskInput 'Steam Web API key'
+    $Secret = $Found | ConvertFrom-Json | Select-Object -First 1
+    # Keys from before they were tagged are for the test app.
+    $KeyAppId = if ($Secret.appId) { [int] $Secret.appId } else { 480 }
+    if ($Secret -and $KeyAppId -eq $SteamAppId -and -not $NewSteamKey) { return }
+    $Kind = if ($SteamAppId -eq 480) { 'an ordinary one, from https://steamcommunity.com/dev/apikey' } else { "the publisher's, from Steamworks" }
+    $Key = Read-Host -MaskInput "Steam Web API key for app $SteamAppId ($Kind)"
     if ($Key -notmatch '^[0-9A-Fa-f]{32}$') { throw "That isn't a Steam Web API key: it has 32 hexadecimal digits." }
     # Through a file, as other programs can see a command line.
     $File = New-TemporaryFile
     try {
         Set-Content -Path $File -Value $Key -NoNewline
-        Invoke-Checked 'Storing the Steam key' { az keyvault secret set --vault-name $Vault --name $SecretName --file $File --encoding utf-8 --output none }
+        Invoke-Checked 'Storing the Steam key' { az keyvault secret set --vault-name $Vault --name $SecretName --file $File --encoding utf-8 --tags "appId=$SteamAppId" --output none }
     }
     finally {
         Remove-Item $File
