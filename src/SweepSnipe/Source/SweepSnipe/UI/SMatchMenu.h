@@ -33,6 +33,7 @@ protected:
 	FText GetTitle(const FText& MainTitle) const;
 	/** What the last button did, when it doesn't show. */
 	FText GetNotice() const { return Notice; }
+	void SetNotice(const FText& Text) { Notice = Text; }
 
 	/** Rows of the main page above the shared ones. */
 	virtual void AddMainRows() = 0;

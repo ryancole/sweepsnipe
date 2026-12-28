@@ -43,8 +43,13 @@ namespace
 	/** Before looking again for somewhere to spawn, when everything is taken. */
 	constexpr float NoRoomRetrySeconds = 0.25f;
 
-	/** Who hosted before the map changed: everyone has to reconnect, in whatever order. Outlives the world. */
+	/**
+	 * Who hosted before the map changed, for when everyone has to reconnect, in whatever order: the engine doesn't travel
+	 * seamlessly in the editor, or once a server has been up for two days. Outlives the world.
+	 */
 	FString HostToWelcome;
+	/** How the last match ended, for the lobby on the next map. Outlives the world. */
+	FDuelResult ResultToKeep;
 
 	/** The account a joining player has proof of, or empty. */
 	FString AccountIn(const FString& Options)
@@ -102,6 +107,7 @@ namespace
 ASweepSnipeGameMode::ASweepSnipeGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bUseSeamlessTravel = true;
 	DefaultPawnClass = ASweepSnipeCharacter::StaticClass();
 	PlayerControllerClass = ASweepSnipePlayerController::StaticClass();
 	HUDClass = ASweepSnipeHUD::StaticClass();
@@ -128,6 +134,8 @@ void ASweepSnipeGameMode::InitGameState()
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
 		State->SetBots(WantedBots, BotDifficulty);
+		State->SetLastResult(ResultToKeep);
+		ResultToKeep = FDuelResult();
 		State->OnMapRequested.BindUObject(this, &ASweepSnipeGameMode::ChangeMap);
 		State->OnBotsRequested.BindUObject(this, &ASweepSnipeGameMode::SetBots);
 	}
@@ -165,16 +173,60 @@ void ASweepSnipeGameMode::SetRating(const FString& Account, int32 Rating)
 
 void ASweepSnipeGameMode::ChangeMap(const FPlayableMap& Map)
 {
-	HostToWelcome.Reset();
-	for (const AController* Player : GetPlayers())
+	// The engine can end up on the wrong map if a client is sent to another while it's still loading one.
+	if (GetWorld()->IsInSeamlessTravel() || GetPlayers().ContainsByPredicate([](const AController* Player)
 	{
+		const ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+		return State && State->IsChangingMap();
+	}))
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("Not changing map: someone is still loading this one"));
+		return;
+	}
+	HostToWelcome.Reset();
+	for (AController* Player : GetPlayers())
+	{
+		if (ASweepSnipeBotController* Bot = Cast<ASweepSnipeBotController>(Player))
+		{
+			RemoveBot(*Bot); // The new map gets its own, once they can find their way around it.
+			continue;
+		}
 		const ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
 		if (State && State->IsHost())
 		{
 			HostToWelcome = KeyOf(*State);
 		}
 	}
+	const ASweepSnipeGameState* Match = GetGameState<ASweepSnipeGameState>();
+	ResultToKeep = Match ? Match->GetLastResult() : FDuelResult();
 	GetWorld()->ServerTravel(FString::Printf(TEXT("%s?Bots=%d?BotDifficulty=%s"), *Map.Map.GetLongPackageName(), WantedBots, *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(BotDifficulty))));
+	if (!GetWorld()->IsInSeamlessTravel())
+	{
+		return;
+	}
+	HostToWelcome.Reset(); // Nobody reconnects.
+	for (const AController* Player : GetPlayers())
+	{
+		if (ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>())
+		{
+			State->SetReady(false); // They were for the other map.
+			State->SetChangingMap(true);
+		}
+	}
+}
+
+void ASweepSnipeGameMode::HandleSeamlessTravelPlayer(AController*& Player)
+{
+	if (Player)
+	{
+		OnPlayerJoining(*Player);
+	}
+	Super::HandleSeamlessTravelPlayer(Player); // Replaces it.
+	if (Player && !Player->IsActorBeingDestroyed() && Player->PlayerState)
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("%s has loaded %s"), *Player->PlayerState->GetPlayerName(), *GetWorld()->GetMapName());
+		OnPlayerJoined(*Player);
+	}
 }
 
 void ASweepSnipeGameMode::WelcomeHost(ASweepSnipePlayerState& Newcomer)
@@ -255,6 +307,7 @@ void ASweepSnipeGameMode::PostLogin(APlayerController* NewPlayer)
 		if (ASweepSnipePlayerState* State = NewPlayer->GetPlayerState<ASweepSnipePlayerState>())
 		{
 			WelcomeHost(*State);
+			State->SetChangingMap(!NewPlayer->HasClientLoadedCurrentWorld()); // They came in while the map was changing.
 		}
 		if (NewPlayer->PlayerState)
 		{
@@ -275,6 +328,10 @@ void ASweepSnipeGameMode::Announce(const FText& Message)
 void ASweepSnipeGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (GetWorld()->IsInSeamlessTravel())
+	{
+		return; // On the way to another map, through an empty level.
+	}
 	UpdateBots(true);
 	ExitWhenEmpty(DeltaSeconds);
 	if (GetWorld()->GetTimeSeconds() >= NextPresenceTime)
@@ -295,7 +352,7 @@ void ASweepSnipeGameMode::ExitWhenEmpty(float DeltaSeconds)
 	const UResultReporterSubsystem* Reporter = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>();
 	const UNetDriver* Driver = GetWorld()->GetNetDriver();
 	EmptySeconds = GetNumPlayers() > 0 || (Reporter && Reporter->IsBusy()) || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
-	// While it's empty, the service may end it to start another for the same host. Not at once: everyone reconnects after a map change.
+	// While it's empty, the service may end it to start another for the same host. Not at once: everyone may have to reconnect after a map change.
 	const bool bEmpty = EmptySeconds >= SayEmptySeconds;
 	if ((bEmpty || EmptySeconds == 0.f) && SaidEmpty != bEmpty)
 	{

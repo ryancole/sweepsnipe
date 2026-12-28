@@ -196,6 +196,69 @@ bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMapChangeTest, "SweepSnipe.Game.MapChange", TestFlags)
+bool FSweepSnipeMapChangeTest::RunTest(const FString& Parameters)
+{
+	// The players as they arrive on another map. The travel itself takes a server and clients.
+	SweepSnipeTests::FTestWorld Test(ASweepSnipeDuelGameMode::StaticClass());
+	ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+	const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+	AController* Players[2];
+	auto StateOf = [&Players](int32 Index) { return Players[Index]->GetPlayerState<ASweepSnipePlayerState>(); };
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		APlayerStart* Start = Test.World->SpawnActor<APlayerStart>(FVector(Index * 2000.0 - 1000.0, 0.0, 100.0), FRotator::ZeroRotator);
+		Start->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+		ASweepSnipePlayerController* Player = Test.World->SpawnActor<ASweepSnipePlayerController>();
+		Player->Player = NewObject<UPlayer>(Test.World);
+		GameMode->PostLogin(Player);
+		Players[Index] = Player;
+		StateOf(Index)->SetPlayerName(FString::Printf(TEXT("Player%d"), Index));
+		StateOf(Index)->SetAccountId(FString::Printf(TEXT("Account%d"), Index));
+		StateOf(Index)->SetRating(1000 + Index);
+		TestFalse(TEXT("Joining isn't changing maps"), StateOf(Index)->IsChangingMap());
+		StateOf(Index)->SetChangingMap(true);
+	}
+	auto SetReady = [&Players](int32 Index) { CastChecked<ASweepSnipePlayerController>(Players[Index])->Server_SetReady(true); };
+
+	SetReady(0);
+	TestFalse(TEXT("Nobody gets ready before they've loaded the map"), StateOf(0)->IsReady());
+
+	// The second one first.
+	for (const int32 Index : { 1, 0 })
+	{
+		const AController* Old = Players[Index];
+		const int32 PlayerId = StateOf(Index)->GetPlayerId();
+		GameMode->HandleSeamlessTravelPlayer(Players[Index]);
+		const ASweepSnipePlayerState* Mine = StateOf(Index);
+		if (!TestTrue(TEXT("A new controller, with a player state"), Players[Index] != Old && Mine))
+		{
+			return false;
+		}
+		TestFalse(TEXT("Loaded"), Mine->IsChangingMap());
+		TestEqual(TEXT("Same place"), Mine->GetDuelSlot(), Index);
+		TestEqual(TEXT("Same host"), Mine->IsHost(), Index == 0);
+		TestEqual(TEXT("Same name"), Mine->GetPlayerName(), FString::Printf(TEXT("Player%d"), Index));
+		TestEqual(TEXT("Same account"), Mine->GetAccountId(), FString::Printf(TEXT("Account%d"), Index));
+		TestTrue(TEXT("Same rating"), Mine->GetRating() == 1000 + Index);
+		TestEqual(TEXT("Same ID"), Mine->GetPlayerId(), PlayerId);
+		TestEqual(TEXT("Nobody is counted twice"), GameMode->GetPlayers().Num(), 2);
+		if (Index == 1)
+		{
+			SetReady(1);
+			Test.Run(1.f);
+			TestTrue(TEXT("The match waits for whoever is loading"), State->IsInLobby() && Mine->IsReady());
+			TestEqual(TEXT("Without a time limit"), State->GetPhaseTimeLeft(), 0.f);
+		}
+	}
+	Test.Run(0.1f);
+	TestTrue(TEXT("Which starts once they're here"), State->GetPhaseTimeLeft() > 0.f);
+	SetReady(0);
+	Test.Run(0.1f);
+	TestTrue(TEXT("Both ready: the match starts"), State->GetDuelPhase() == EDuelPhase::Countdown && Players[0]->GetPawn() && Players[1]->GetPawn());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeLobbyWaitTest, "SweepSnipe.Game.LobbyWait", TestFlags)
 bool FSweepSnipeLobbyWaitTest::RunTest(const FString& Parameters)
 {

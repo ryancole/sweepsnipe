@@ -96,6 +96,7 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(ASweepSnipePlayerState, Rating);
 	DOREPLIFETIME(ASweepSnipePlayerState, bReady);
 	DOREPLIFETIME(ASweepSnipePlayerState, bHost);
+	DOREPLIFETIME(ASweepSnipePlayerState, bChangingMap);
 	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
 	DOREPLIFETIME(ASweepSnipePlayerState, Assists);
 }
@@ -116,6 +117,24 @@ void ASweepSnipePlayerState::SetHost(bool bNewHost)
 {
 	bHost = bNewHost;
 	ForceNetUpdate();
+}
+
+void ASweepSnipePlayerState::SetChangingMap(bool bNewChangingMap)
+{
+	bChangingMap = bNewChangingMap;
+	ForceNetUpdate();
+}
+
+void ASweepSnipePlayerState::CopyProperties(APlayerState* Other)
+{
+	Super::CopyProperties(Other);
+	if (ASweepSnipePlayerState* State = Cast<ASweepSnipePlayerState>(Other))
+	{
+		State->AccountId = AccountId;
+		State->DuelSlot = DuelSlot;
+		State->Rating = Rating;
+		State->bHost = bHost;
+	}
 }
 
 void ASweepSnipePlayerState::ResetScores()

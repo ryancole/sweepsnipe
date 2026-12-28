@@ -45,6 +45,7 @@ class FVoiceChat
 public:
 	/** Every frame, from the local player's controller. */
 	void Update(APlayerController& Player);
+	/** Also has to come before the player's world goes. */
 	void Stop(APlayerController& Player);
 
 	void SetTalkKey(bool bDown) { bTalkKey = bDown; }

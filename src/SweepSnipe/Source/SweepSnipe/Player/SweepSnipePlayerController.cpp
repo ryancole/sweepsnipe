@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Effects/ShotAudio.h"
 #include "EnhancedInputComponent.h"
 #include "Game/SweepSnipeGameState.h"
@@ -28,9 +29,37 @@ void ASweepSnipePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (IsLocalController())
+	if (!IsLocalController())
+	{
+		return;
+	}
+	for (TActorIterator<ASweepSnipePlayerController> It(GetWorld()); It; ++It)
+	{
+		if (*It != this && !It->HasAuthority())
+		{
+			TakeOverFrom(**It); // A client only has its own.
+		}
+	}
+	if (!Lobby.IsValid())
 	{
 		FocusGame();
+	}
+}
+
+void ASweepSnipePlayerController::TakeOverFrom(ASweepSnipePlayerController& Old)
+{
+	Old.bReplaced = true;
+	OthersInLobby = MoveTemp(Old.OthersInLobby);
+	OthersReady = Old.OthersReady;
+	UnfocusedVolume = Old.UnfocusedVolume;
+	Old.UnfocusedVolume.Reset();
+	if (Old.Lobby.IsValid())
+	{
+		Lobby = MoveTemp(Old.Lobby);
+		Lobby->SetPlayerController(this);
+		// The lobby has the focus already, wherever the player is in it.
+		SetShowMouseCursor(true);
+		SetInputMode(FInputModeUIOnly().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
 	}
 }
 
@@ -104,15 +133,26 @@ void ASweepSnipePlayerController::CloseMenu()
 void ASweepSnipePlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	if (bReplaced)
+	{
+		return;
+	}
 	AlertInLobby();
 	UpdateLobby();
-	VoiceChat.Update(*this);
+	if (!bLeavingMap)
+	{
+		VoiceChat.Update(*this);
+	}
 }
 
 void ASweepSnipePlayerController::UpdateLobby()
 {
 	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
-	const bool bInLobby = State && State->IsInLobby();
+	if (!State)
+	{
+		return; // Joining, or the map is changing: the lobby stays up until the new match state says otherwise.
+	}
+	const bool bInLobby = State->IsInLobby();
 	if (bInLobby == Lobby.IsValid())
 	{
 		return;
@@ -133,9 +173,7 @@ void ASweepSnipePlayerController::UpdateLobby()
 	CloseMenu();
 	Lobby = SNew(SLobby)
 		.PlayerController(this)
-		.Travel(Travel)
-		.OnLeave(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Leave))
-		.OnQuit(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Quit));
+		.Travel(Travel);
 	Viewport->AddViewportWidgetContent(Lobby.ToSharedRef(), 20); // Where the pause menu goes.
 	FocusMenu(Lobby.ToSharedRef());
 }
@@ -144,7 +182,7 @@ void ASweepSnipePlayerController::Server_SetReady_Implementation(bool bReady)
 {
 	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
 	ASweepSnipePlayerState* Mine = GetPlayerState<ASweepSnipePlayerState>();
-	if (Mine && State && State->IsInLobby())
+	if (Mine && !Mine->IsChangingMap() && State && State->IsInLobby())
 	{
 		Mine->SetReady(bReady); // The game mode looks at everyone's.
 	}
@@ -154,7 +192,7 @@ ASweepSnipeGameState* ASweepSnipePlayerController::GetStateToChange() const
 {
 	ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
 	const ASweepSnipePlayerState* Mine = GetPlayerState<ASweepSnipePlayerState>();
-	return State && State->IsInLobby() && Mine && Mine->IsHost() ? State : nullptr;
+	return State && State->IsInLobby() && Mine && Mine->IsHost() && !Mine->IsChangingMap() ? State : nullptr;
 }
 
 void ASweepSnipePlayerController::Server_ChangeMap_Implementation(const FString& Map)
@@ -201,6 +239,16 @@ bool ASweepSnipePlayerController::IsTalking(const ASweepSnipePlayerState& Who) c
 	return &Who == PlayerState ? VoiceChat.IsSending() : Who.GetVoice()->IsTalking();
 }
 
+void ASweepSnipePlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
+{
+	Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
+	if (bIsSeamlessTravel)
+	{
+		bLeavingMap = true;
+		VoiceChat.Stop(*this);
+	}
+}
+
 void ASweepSnipePlayerController::ClientWasKicked_Implementation(const FText& KickReason)
 {
 	if (USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance()))
@@ -212,9 +260,13 @@ void ASweepSnipePlayerController::ClientWasKicked_Implementation(const FText& Ki
 void ASweepSnipePlayerController::AlertInLobby()
 {
 	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
-	const bool bInLobby = State && State->IsInLobby();
+	if (!State)
+	{
+		return; // See UpdateLobby.
+	}
+	const bool bInLobby = State->IsInLobby();
 	// Through the countdown, so the start is heard too.
-	const bool bHeard = bInLobby || (State && State->IsDuel() && State->GetDuelPhase() == SweepSnipe::EDuelPhase::Countdown);
+	const bool bHeard = bInLobby || (State->IsDuel() && State->GetDuelPhase() == SweepSnipe::EDuelPhase::Countdown);
 	if (bHeard && !UnfocusedVolume)
 	{
 		UnfocusedVolume = FApp::GetUnfocusedVolumeMultiplier();
@@ -229,33 +281,40 @@ void ASweepSnipePlayerController::AlertInLobby()
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	if (!bInLobby)
 	{
-		if (OthersInLobby >= 0 && bHeard)
+		if (OthersInLobby && bHeard)
 		{
 			Alert(Settings.LobbyReadySound); // The match starts.
 		}
-		OthersInLobby = -1;
+		OthersInLobby.Reset();
 		return;
 	}
-	int32 Others = 0;
+	const bool bFirstLook = !OthersInLobby;
+	if (bFirstLook)
+	{
+		OthersInLobby.Emplace();
+	}
+	bool bNewcomer = false;
 	int32 Ready = 0;
 	for (const APlayerState* Someone : State->PlayerArray)
 	{
 		const ASweepSnipePlayerState* Other = Cast<ASweepSnipePlayerState>(Someone);
 		if (Other && Other != PlayerState && !Other->IsABot() && Other->GetDuelSlot() != INDEX_NONE)
 		{
-			++Others;
+			// By ID, which stays the same through a map change, when their player state is replaced.
+			bool bKnown = false;
+			OthersInLobby->Add(Other->GetPlayerId(), &bKnown);
+			bNewcomer |= !bKnown;
 			Ready += Other->IsReady() ? 1 : 0;
 		}
 	}
-	if (OthersInLobby >= 0 && Others > OthersInLobby)
+	if (!bFirstLook && bNewcomer)
 	{
 		Alert(Settings.LobbyJoinSound);
 	}
-	else if (OthersInLobby >= 0 && Ready > OthersReady)
+	else if (!bFirstLook && Ready > OthersReady)
 	{
 		Alert(Settings.LobbyReadySound);
 	}
-	OthersInLobby = Others;
 	OthersReady = Ready;
 }
 

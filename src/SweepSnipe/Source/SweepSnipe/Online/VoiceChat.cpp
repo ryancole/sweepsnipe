@@ -11,6 +11,7 @@
 #include "Player/KeyBinds.h"
 #include "Player/PlayerVoiceComponent.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "UObject/UObjectHash.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeVoice"
 
@@ -23,6 +24,29 @@ namespace
 	 * Not NAME_GameSession, which would change what the engine does on a disconnect.
 	 */
 	const FName VoiceSession(TEXT("SweepSnipeVoice"));
+
+	/**
+	 * The voice engine makes a component in the world for each speaker, outside any actor. It drops them once another level
+	 * has loaded, which is too late in seamless travel: the world has gone by then, and they crash the game.
+	 */
+	void DestroyPlayback(const UWorld* World)
+	{
+		const UClass* Class = FindObject<UClass>(nullptr, TEXT("/Script/OnlineSubsystemUtils.VoipListenerSynthComponent"));
+		if (!ensure(Class))
+		{
+			return;
+		}
+		TArray<UObject*> Components;
+		GetObjectsOfClass(Class, Components, false, RF_ClassDefaultObject, EInternalObjectFlags::Garbage);
+		for (UObject* Object : Components)
+		{
+			UActorComponent* Component = CastChecked<UActorComponent>(Object);
+			if (Component->GetWorld() == World)
+			{
+				Component->DestroyComponent();
+			}
+		}
+	}
 }
 
 void UVoiceChatSettings::SetMode(EVoiceMode NewMode)
@@ -134,7 +158,7 @@ void FVoiceChat::Stop(APlayerController& Player)
 			Sessions->DestroySession(VoiceSession); // Closes the microphone.
 		}
 	}
-	// The voice interface stops with the session, so it won't end these itself.
+	// The voice interface stops with the session, so it won't end any of this itself.
 	if (const AGameStateBase* State = Player.GetWorld()->GetGameState())
 	{
 		for (const APlayerState* Other : State->PlayerArray)
@@ -145,6 +169,7 @@ void FVoiceChat::Stop(APlayerController& Player)
 			}
 		}
 	}
+	DestroyPlayback(Player.GetWorld()); // Also of those who have gone quiet, or left.
 	UE_LOG(LogSweepSnipeVoice, Log, TEXT("Voice chat is off"));
 }
 

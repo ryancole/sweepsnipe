@@ -22,7 +22,7 @@ A player's account is their Steam ID. There are no passwords or accounts of our 
 - **Join by code or invite.** An address alone has no pass, so it only works with a server for testing.
 - **Keep stats under the account ID** (`GetAccountId`), never a name: anyone can claim one. Bots have none.
 - **Each match has its own key,** which its server gets as `SWEEPSNIPE_PASS_KEY`. It's derived from the Steam Web API key and the join code, so the service needs no second secret and remembers nothing. A new Steam key makes later passes useless in matches already running.
-- **A pass lasts as long as its match,** as everyone reconnects with it when the map changes. Game traffic isn't encrypted, so someone who can read it could join that one match as that player. The ticket itself never goes to a match's server.
+- **A pass lasts as long as its match,** as everyone may have to reconnect with it when the map changes. Game traffic isn't encrypted, so someone who can read it could join that one match as that player. The ticket itself never goes to a match's server.
 - **For testing, a server can let anyone in.** That takes `SWEEPSNIPE_ALLOW_ANYONE=1`, which the service sets for its servers when it has no Steam key, or running through the editor's binary, as `launch.ps1` does. Any other server without a key lets nobody in. The Azure host can't run without a Steam key, so its servers always check.
 
 ## The lobby
@@ -35,7 +35,11 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 - **Someone joining while the host plays a bot** takes the bot's place, which ends that match: both are in the lobby. A duel between two people takes nobody else.
 - **Each player's [rank](player-stats.md#ranks)** is an icon at the right of their row.
 - **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The menu is on the left and the players and match settings on the right, where the view is darkened, so frame what matters in the middle.
-- **The host can change the map and the bot.** That's whoever has been there longest. A new map keeps the server, and so the join code and address: everyone reconnects to it, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
+- **The host can change the map and the bot.** That's whoever has been there longest. A new map keeps the server, and so the join code and address, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
+- **Nobody reconnects when the map changes.** It's Unreal's seamless travel: everyone stays connected and passes through an empty level, each loading the new map at their own pace. `SLobby` stays on screen, covers the level and says who is still loading (`ASweepSnipePlayerState::IsChangingMap`). Until they've all loaded it, the match can't start and the map can't change again.
+    - Everyone gets a new controller and player state on the new map. What a player keeps is in `ASweepSnipePlayerState::CopyProperties` (they have to get ready again), and what their game keeps, such as the lobby screen, in `ASweepSnipePlayerController::TakeOverFrom`. Bots don't come along: the new map gets its own.
+    - The engine still makes everyone reconnect in the editor's play mode, unless `net.AllowPIESeamlessTravel` is 1, and on a server that has been up for two days. The host stays host then too.
+    - Joining a match and leaving one do have a loading screen: they're a change of server, which can't be seamless.
 - **Keeping someone waiting** has a limit: once one player is ready, the other has 60 s (`DuelReadySeconds`) before they're removed. Someone alone with a bot can take as long as they like.
 - **Joining, getting ready and the start** play a sound, also in the background, and flash the window if it doesn't have the focus.
 - **Readiness** is on the player state (`ASweepSnipePlayerState::IsReady`), set through `ASweepSnipePlayerController::Server_SetReady`. `ASweepSnipeDuelGameMode` starts the match.

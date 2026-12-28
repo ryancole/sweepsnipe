@@ -20,9 +20,10 @@ It uses the engine's own voice chat: the voice interface of the *Null* online su
 - `FVoiceChat` (`Online/VoiceChat`) is the local player's end: it opens and closes the microphone. The engine only processes voice during an online session, so it makes one that exists only on that machine. Without a microphone you can still hear others.
 - **The server decides who hears whom.** It passes a packet on only to those in range (`ASweepSnipePlayerController::IsPlayerMuted`), so a modified client can't listen in from across the map. It never decodes the audio.
 - `UPlayerVoiceComponent`, on each player state, is the engine's `UVOIPTalker`: it places the voice at the head and sets how it fades.
+- **It stops while the map changes** (`ASweepSnipePlayerController::PreClientTravel`) and starts again on the new one. The voice engine's playback belongs to the old map, and the game crashes if any of it is left when that goes.
 - Speech is held back 0.15 s against late packets (`voice.JitterBufferDelay` in `DefaultEngine.ini`). How loud counts as speech is `voice.SilenceDetectionThreshold`, still the engine's default.
 
-`-LogCmds="LogSweepSnipePlayerVoice Verbose"` logs who is heard, and from where.
+`-LogCmds="LogSweepSnipePlayerVoice Verbose"` logs who is heard, and from where. To test without speaking, `-ExecCmds="voice.SilenceDetectionThreshold 0,voice.MicNoiseGateThreshold 0"` sends all the time. Do that whenever players, worlds or travel change: much of this only runs while someone talks.
 
 ## Before it goes on the internet
 

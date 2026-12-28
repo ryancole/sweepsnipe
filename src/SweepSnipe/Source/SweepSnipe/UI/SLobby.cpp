@@ -1,9 +1,13 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/SLobby.h"
+#include "Algo/AnyOf.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
+#include "HAL/PlatformTime.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/HudStyle.h"
@@ -26,8 +30,20 @@ void SLobby::Construct(const FArguments& InArgs)
 	const TSharedRef<SWidget> Settings = MakeSettings();
 	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? MapSetting.Pin() : nullptr; });
 	MenuStyle::LinkColumn(Settings, EUINavigation::Left, [this]() { return GetFirstFocus(); });
-	Build(InArgs._Travel, InArgs._OnLeave, InArgs._OnQuit,
+	// Whichever controller the player has by then.
+	auto Tell = [this](void (ASweepSnipePlayerController::*What)())
+	{
+		return FSimpleDelegate::CreateSPLambda(this, [this, What]()
+		{
+			if (PlayerController.IsValid())
+			{
+				(PlayerController.Get()->*What)();
+			}
+		});
+	};
+	Build(InArgs._Travel, Tell(&ASweepSnipePlayerController::Leave), Tell(&ASweepSnipePlayerController::Quit),
 		SNew(SOverlay)
+		+ SOverlay::Slot()[ SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity_Lambda([this]() { return GetCover(); }) ]
 		+ SOverlay::Slot()[ MenuStyle::SideFade() ]
 		+ SOverlay::Slot().VAlign(VAlign_Center).Padding(80.f, 0.f)
 		[
@@ -84,7 +100,7 @@ TSharedRef<SWidget> SLobby::MakePlayers() const
 TSharedRef<SWidget> SLobby::MakeSettings()
 {
 	const TSharedRef<SMenuButton> Map = MakeSetting(LOCTEXT("MapSetting", "Map"),
-		TAttribute<FText>::CreateSPLambda(this, [this]() { return GetState() ? USweepSnipeTravelSubsystem::GetMapTitle(GetState()->GetWorld()->GetOutermost()->GetName()) : FText::GetEmpty(); }),
+		TAttribute<FText>::CreateSPLambda(this, [this]() { return USweepSnipeTravelSubsystem::GetMapTitle(GetMap()); }),
 		FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps));
 	MapSetting = Map->GetFocusTarget();
 	return SNew(SVerticalBox)
@@ -146,7 +162,7 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 				.Text_Lambda([this, Slot]()
 				{
 					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-					return !Player ? FText::GetEmpty() : Player->IsReady() ? LOCTEXT("IsReady", "Ready") : LOCTEXT("NotReady", "Not ready");
+					return !Player ? FText::GetEmpty() : IsChangingMap() || Player->IsChangingMap() ? LOCTEXT("IsLoading", "Loading") : Player->IsReady() ? LOCTEXT("IsReady", "Ready") : LOCTEXT("NotReady", "Not ready");
 				})
 				.ColorAndOpacity_Lambda([this, Slot]()
 				{
@@ -177,7 +193,7 @@ void SLobby::AddMainRows()
 		FText::GetEmpty(),
 		FSimpleDelegate::CreateSPLambda(this, [this]()
 		{
-			if (PlayerController.IsValid() && GetMine())
+			if (PlayerController.IsValid() && !IsChangingMap())
 			{
 				PlayerController->Server_SetReady(!GetMine()->IsReady());
 			}
@@ -187,11 +203,8 @@ void SLobby::AddMainRows()
 FText SLobby::GetMatchText() const
 {
 	const ASweepSnipeGameState* State = GetState();
-	if (!State)
-	{
-		return FText::GetEmpty();
-	}
-	const FText Match = FText::Format(LOCTEXT("LobbyMatch", "{0}, duel to {1}"), USweepSnipeTravelSubsystem::GetMapTitle(State->GetWorld()->GetOutermost()->GetName()), State->GetKillsToWin());
+	const FText Map = USweepSnipeTravelSubsystem::GetMapTitle(GetMap());
+	const FText Match = State ? FText::Format(LOCTEXT("LobbyMatch", "{0}, duel to {1}"), Map, State->GetKillsToWin()) : Map;
 	const FString Code = Travel.IsValid() ? Travel->GetJoinCode() : FString();
 	return Code.IsEmpty() ? Match : FText::Format(LOCTEXT("LobbyMatchCode", "{0}. Join code {1}"), Match, FText::FromString(Code));
 }
@@ -215,16 +228,21 @@ void SLobby::ShowMaps()
 {
 	ShowPage(LOCTEXT("ChangeMap", "Change map"), [this]()
 	{
-		const FPlayableMap* Current = GetState() ? USweepSnipeSettings::Get().FindMap(GetState()->GetWorld()->GetOutermost()->GetName()) : nullptr;
+		const FPlayableMap* Current = USweepSnipeSettings::Get().FindMap(GetMap());
 		for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
 		{
 			AddButton(Map.DisplayName, &Map == Current ? LOCTEXT("CurrentMap", "You're here") : Map.Description, FSimpleDelegate::CreateSPLambda(this, [this, Path = Map.Map.GetLongPackageName()]()
 			{
-				if (PlayerController.IsValid())
+				ShowMain();
+				const ASweepSnipePlayerState* Players[] = { GetPlayer(0), GetPlayer(1) };
+				if (IsChangingMap() || Algo::AnyOf(Players, [](const ASweepSnipePlayerState* Player) { return Player && Player->IsChangingMap(); }))
+				{
+					SetNotice(LOCTEXT("StillLoading", "You can change the map again once everyone has loaded this one."));
+				}
+				else
 				{
 					PlayerController->Server_ChangeMap(Path); // Nothing happens for the current one.
 				}
-				ShowMain();
 			}));
 		}
 	});
@@ -248,6 +266,33 @@ const ASweepSnipeGameState* SLobby::GetState() const
 	return World ? World->GetGameState<ASweepSnipeGameState>() : nullptr;
 }
 
+bool SLobby::IsChangingMap() const
+{
+	return !GetState() || !GetMine() || PlayerController->GetWorld()->IsInSeamlessTravel();
+}
+
+FString SLobby::GetMap() const
+{
+	UWorld* World = PlayerController.IsValid() ? PlayerController->GetWorld() : nullptr;
+	if (!World)
+	{
+		return FString();
+	}
+	return World->IsInSeamlessTravel() ? GEngine->SeamlessTravelHandlerForWorld(World).GetDestinationMapName() : World->GetOutermost()->GetName();
+}
+
+FSlateColor SLobby::GetCover()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (IsChangingMap())
+	{
+		ChangingTime = Now;
+	}
+	const float FadeSeconds = USweepSnipeSettings::Get().LoadingScreenFadeSeconds;
+	const float Opacity = FadeSeconds > 0.f ? 1.f - FMath::Min(1.f, float((Now - ChangingTime) / FadeSeconds)) : float(ChangingTime == Now);
+	return MenuStyle::Background.CopyWithNewOpacity(Opacity);
+}
+
 const ASweepSnipePlayerState* SLobby::GetPlayer(int32 Slot) const
 {
 	if (const ASweepSnipeGameState* State = GetState())
@@ -261,6 +306,17 @@ const ASweepSnipePlayerState* SLobby::GetPlayer(int32 Slot) const
 			}
 		}
 	}
+	else if (PlayerController.IsValid())
+	{
+		// While the map changes the players are here without it.
+		for (TActorIterator<ASweepSnipePlayerState> It(PlayerController->GetWorld()); It; ++It)
+		{
+			if (It->GetDuelSlot() == Slot)
+			{
+				return *It;
+			}
+		}
+	}
 	return nullptr;
 }
 
@@ -271,7 +327,11 @@ const ASweepSnipePlayerState* SLobby::GetMine() const
 
 bool SLobby::IsHost() const
 {
-	return GetMine() && GetMine()->IsHost();
+	if (GetMine())
+	{
+		bWasHost = GetMine()->IsHost();
+	}
+	return bWasHost;
 }
 
 FText SLobby::GetLastResult() const
@@ -284,11 +344,19 @@ FText SLobby::GetLastResult() const
 
 FText SLobby::GetStatus() const
 {
+	if (IsChangingMap())
+	{
+		return FText::Format(LOCTEXT("LoadingMap", "Loading {0}"), USweepSnipeTravelSubsystem::GetMapTitle(GetMap()));
+	}
 	const ASweepSnipePlayerState* Mine = GetMine();
 	const ASweepSnipePlayerState* Other = GetPlayer(0) == Mine ? GetPlayer(1) : GetPlayer(0);
 	if (!Other)
 	{
 		return LOCTEXT("WaitingForOpponent", "Waiting for an opponent to join");
+	}
+	if (Other->IsChangingMap())
+	{
+		return FText::Format(LOCTEXT("TheyLoad", "{0} is still loading the map"), FText::FromString(Other->GetPlayerName()));
 	}
 	const bool bReady = Mine && Mine->IsReady();
 	const float Left = GetState()->GetPhaseTimeLeft();

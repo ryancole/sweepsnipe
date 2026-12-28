@@ -154,6 +154,11 @@ public:
 	/** Server only. */
 	void SetReady(bool bNewReady);
 
+	/** The match is moving to another map and they haven't loaded it yet. */
+	bool IsChangingMap() const { return bChangingMap; }
+	/** Server only. */
+	void SetChangingMap(bool bNewChangingMap);
+
 	/** The one who may change the match in the lobby: whoever has been here longest. Never a bot. */
 	bool IsHost() const { return bHost; }
 	/** Server only. */
@@ -181,6 +186,10 @@ public:
 	 */
 	static void CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers);
 
+protected:
+	/** To the player state they get on another map. Not whether they're ready, nor their score. */
+	virtual void CopyProperties(APlayerState* Other) override;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPlayerVoiceComponent> Voice;
@@ -201,6 +210,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bHost = false;
+
+	UPROPERTY(Replicated)
+	bool bChangingMap = false;
 
 	UPROPERTY(Replicated)
 	int32 Deaths = 0;

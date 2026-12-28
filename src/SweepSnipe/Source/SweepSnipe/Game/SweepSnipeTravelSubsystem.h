@@ -23,6 +23,9 @@ struct FWorldContext;
  * and the local player has a pawn or is in the lobby. While LoadMap blocks the game thread, the engine's movie player keeps the same screen
  * animating from its own thread; in the editor, which has no movie player, the screen just holds still.
  *
+ * When the host changes the map in the lobby, there's no loading screen: everyone stays connected while it loads (seamless
+ * travel), and SLobby stays up and covers it.
+ *
  * Matches only ever run on dedicated servers. Hosting one means asking the match service (FMatchService) to start a server
  * for it, then joining that like anyone else. If Steam is there, the host also gets a lobby (FSteamLobby) to invite friends.
  *
@@ -76,6 +79,7 @@ public:
 	static bool NormalizeAddress(const FString& Input, FString& OutAddress);
 
 private:
+	void HandleSeamlessTravel(UWorld* World, const FString& MapName);
 	void HandlePreLoadMap(const FWorldContext& Context, const FString& MapName);
 	void HandlePostLoadMap(UWorld* World);
 	void HandlePrepareMovie();

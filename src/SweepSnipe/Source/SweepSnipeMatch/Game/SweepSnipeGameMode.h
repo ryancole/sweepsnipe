@@ -44,6 +44,8 @@ public:
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
+	/** A player who came along from another map has loaded this one. They get a new controller and player state, and don't log in. */
+	virtual void HandleSeamlessTravelPlayer(AController*& Player) override;
 	/** Does nothing while MaySpawn says no. */
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	/** Null when every point has someone or something on it. */
@@ -62,7 +64,10 @@ public:
 	void SetBots(int32 Count, EBotDifficulty Difficulty);
 	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
 
-	/** Moves the server and everyone on it to another map, with the same bots and host. */
+	/**
+	 * Moves the server and everyone on it to another map, with the same bots and host. Players stay connected (seamless
+	 * travel), and each is ASweepSnipePlayerState::IsChangingMap until they have loaded it. Does nothing while someone still is.
+	 */
 	void ChangeMap(const FPlayableMap& Map);
 
 	/** The match service says how good whoever has this account is. */

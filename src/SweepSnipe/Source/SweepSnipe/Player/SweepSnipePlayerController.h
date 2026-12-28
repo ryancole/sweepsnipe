@@ -28,6 +28,9 @@ public:
 	/** The score screen's key is held. */
 	bool AreScoresShown() const { return bScoresShown; }
 
+	void Leave();
+	void Quit();
+
 	/** The view without a pawn. Between a dead pawn and its replacement, holds what the death camera last showed. */
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 
@@ -59,6 +62,9 @@ public:
 	/** Whether the microphone is open is the player's choice, not the server's. */
 	virtual void ClientEnableNetworkVoice_Implementation(bool bEnable) override {}
 
+	/** When the map changes with everyone connected, voice chat ends here, and the player's next controller starts it again. */
+	virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
+
 	/** The main menu says why. */
 	virtual void ClientWasKicked_Implementation(const FText& KickReason) override;
 
@@ -79,8 +85,8 @@ private:
 	void Alert(const FSoftObjectPath& Sound);
 	/** The match state, if this player may change the match now. */
 	ASweepSnipeGameState* GetStateToChange() const;
-	void Leave();
-	void Quit();
+	/** After a map change this controller replaces the player's old one, which the server only then removes: the lobby stays on screen, and the rest moves along. */
+	void TakeOverFrom(ASweepSnipePlayerController& Old);
 	/** The mouse and keyboard work a menu, or the game again. */
 	void FocusMenu(const TSharedRef<SWidget>& Widget);
 	void FocusGame();
@@ -96,9 +102,14 @@ private:
 	TSharedPtr<SPauseMenu> Menu;
 	TSharedPtr<SLobby> Lobby;
 	bool bScoresShown = false;
+	/** Another has taken over from this one, which still ticks until the server removes it. */
+	bool bReplaced = false;
+	/** On the way to another map, where another takes over. */
+	bool bLeavingMap = false;
 
-	/** The other humans in the lobby, and how many of them are ready. Negative before the first look. */
-	int32 OthersInLobby = -1;
+	/** The IDs of the other humans there have been in this lobby. Unset before the first look. */
+	TOptional<TSet<int32>> OthersInLobby;
+	/** How many of them are ready. */
 	int32 OthersReady = 0;
 	/** Set while the game is heard without the focus: what to go back to. */
 	TOptional<float> UnfocusedVolume;

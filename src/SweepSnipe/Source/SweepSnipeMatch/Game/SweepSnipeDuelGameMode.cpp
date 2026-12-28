@@ -88,8 +88,11 @@ void ASweepSnipeDuelGameMode::OnPlayerJoining(AController& Player)
 	// The slot picks the end they start at, so it's set before the pawn spawns.
 	if (ASweepSnipePlayerState* State = Player.GetPlayerState<ASweepSnipePlayerState>())
 	{
-		const bool bFirstTaken = GetDuelists().ContainsByPredicate([](const AController* Duelist) { return SlotOf(Duelist) == 0; });
-		State->SetDuelSlot(bFirstTaken ? 1 : 0);
+		if (State->GetDuelSlot() == INDEX_NONE) // From another map they come with one.
+		{
+			const bool bFirstTaken = GetDuelists().ContainsByPredicate([](const AController* Duelist) { return SlotOf(Duelist) == 0; });
+			State->SetDuelSlot(bFirstTaken ? 1 : 0);
+		}
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s joined as slot %d"), *State->GetPlayerName(), State->GetDuelSlot());
 		State->ResetScores();
 	}
@@ -105,7 +108,7 @@ void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 {
 	if (SlotOf(Exiting) != INDEX_NONE)
 	{
-		// When the map changes everyone reconnects, which isn't leaving.
+		// If everyone has to reconnect as the map changes, that isn't leaving.
 		if (LeftRecord && !Exiting->PlayerState->IsABot() && GetWorld()->NextURL.IsEmpty())
 		{
 			UE_LOG(LogSweepSnipeDuel, Log, TEXT("Both players are gone: the match doesn't count"));
@@ -144,6 +147,10 @@ bool ASweepSnipeDuelGameMode::IsEveryoneReady() const
 void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (GetWorld()->IsInSeamlessTravel())
+	{
+		return;
+	}
 	if (LeftRecord && GetWorld()->GetTimeSeconds() >= LeftRecordTime)
 	{
 		SendRecord(*LeftRecord);
@@ -184,6 +191,10 @@ void ASweepSnipeDuelGameMode::WatchIdlePlayers()
 	for (AController* Duelist : GetDuelists())
 	{
 		const ASweepSnipePlayerState* State = Duelist->GetPlayerState<ASweepSnipePlayerState>();
+		if (State->IsChangingMap())
+		{
+			continue; // Their time starts once they've loaded it.
+		}
 		if (!State->IsReady())
 		{
 			Idle = Cast<APlayerController>(Duelist);

@@ -52,6 +52,7 @@ bool USweepSnipeTravelSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void USweepSnipeTravelSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	FWorldDelegates::OnSeamlessTravelStart.AddUObject(this, &USweepSnipeTravelSubsystem::HandleSeamlessTravel);
 	FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this, &USweepSnipeTravelSubsystem::HandlePreLoadMap);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &USweepSnipeTravelSubsystem::HandlePostLoadMap);
 	GEngine->OnNetworkFailure().AddUObject(this, &USweepSnipeTravelSubsystem::HandleNetworkFailure);
@@ -70,6 +71,7 @@ void USweepSnipeTravelSubsystem::Deinitialize()
 	FTSTicker::RemoveTicker(TickHandle);
 	MatchService.Cancel();
 	Steam.Reset();
+	FWorldDelegates::OnSeamlessTravelStart.RemoveAll(this);
 	FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 	if (GEngine)
@@ -188,7 +190,7 @@ void USweepSnipeTravelSubsystem::ConnectTo(const FMatchInfo& Match)
 	UE_LOG(LogSweepSnipeTravel, Log, TEXT("Connecting to %s, join code %s"), *Match.Address, Match.Code.IsEmpty() ? TEXT("unknown") : *Match.Code);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
-		// The engine keeps the option when the server changes maps and everyone reconnects.
+		// The engine keeps the option for when the server changes maps and everyone has to reconnect.
 		PC->ClientTravel(Match.Pass.IsEmpty() ? Match.Address : Match.Address + TEXT("?Pass=") + Match.Pass, TRAVEL_Absolute);
 	}
 }
@@ -276,6 +278,21 @@ bool USweepSnipeTravelSubsystem::NormalizeAddress(const FString& Input, FString&
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Engine events
+
+void USweepSnipeTravelSubsystem::HandleSeamlessTravel(UWorld* World, const FString& MapName)
+{
+	if (!World || World->GetGameInstance() != GetGameInstance())
+	{
+		return;
+	}
+	const ASweepSnipeGameState* State = World->GetGameState<ASweepSnipeGameState>();
+	if (!bLoading && State && State->IsInLobby())
+	{
+		return; // SLobby covers it.
+	}
+	bAwaitingMap = true;
+	BeginLoading(GetMapTitle(MapName), LOCTEXT("Loading", "Loading"));
+}
 
 void USweepSnipeTravelSubsystem::HandlePreLoadMap(const FWorldContext& Context, const FString& MapName)
 {
