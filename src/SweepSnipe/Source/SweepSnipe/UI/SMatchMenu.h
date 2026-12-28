@@ -38,12 +38,10 @@ protected:
 	virtual void AddMainRows() = 0;
 
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked);
-	/** A row that shows a setting's value and changes it when clicked. */
-	TSharedRef<SMenuButton> AddSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked);
-	/** A small title and a line above the rows that follow. */
-	TSharedRef<SWidget> AddSection(const FText& Title);
-	/** Sets the rows that follow apart. */
-	TSharedRef<SWidget> AddSpace();
+	/** A row that shows a setting's value and changes it when clicked, to put in the layout. */
+	TSharedRef<SMenuButton> MakeSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked);
+	/** The first row of the page on screen. */
+	TSharedPtr<SWidget> GetFirstFocus() const { return FirstFocus.Pin(); }
 	bool IsOnMainPage() const { return PageTitle.IsEmpty(); }
 	void ShowMain();
 	/** Another page, with a way back and the rows AddRows adds. */

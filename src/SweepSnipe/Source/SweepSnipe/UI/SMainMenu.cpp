@@ -9,12 +9,10 @@
 #include "Online/VoiceChat.h"
 #include "Player/KeyBinds.h"
 #include "Settings/SweepSnipeSettings.h"
-#include "Types/NavigationMetaData.h"
 #include "UI/MenuStyle.h"
 #include "UI/StatsTable.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -40,7 +38,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).Visibility_Lambda([this]() { return Page == EPage::Settings ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			SNew(SBox).Visibility_Lambda([this]() { return SideRows->NumSlots() > 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
 				MenuStyle::SideFade()
 			]
@@ -82,13 +80,8 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		]
 	];
 
-	// Rows of the two columns aren't level, so the arrow keys wouldn't find the other one by themselves.
-	const TSharedRef<FNavigationMetaData> ToSettings = MakeShared<FNavigationMetaData>();
-	ToSettings->SetNavigationCustom(EUINavigation::Right, EUINavigationRule::Custom, FNavigationDelegate::CreateLambda([this](EUINavigation) { return Page == EPage::Settings ? FirstFocus.Pin() : nullptr; }));
-	Rows->AddMetadata(ToSettings);
-	const TSharedRef<FNavigationMetaData> FromSettings = MakeShared<FNavigationMetaData>();
-	FromSettings->SetNavigationCustom(EUINavigation::Left, EUINavigationRule::Custom, FNavigationDelegate::CreateLambda([this](EUINavigation) { return FirstButton.Pin(); }));
-	SideRows->AddMetadata(FromSettings);
+	MenuStyle::LinkColumn(Rows.ToSharedRef(), EUINavigation::Right, [this]() { return FirstSetting.Pin(); });
+	MenuStyle::LinkColumn(SideRows.ToSharedRef(), EUINavigation::Left, [this]() { return FirstButton.Pin(); });
 
 	ShowPage(EPage::Root);
 }
@@ -121,6 +114,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	AddressBox.Reset();
 	FirstFocus.Reset();
 	FirstButton.Reset();
+	FirstSetting.Reset();
 	Binding.Reset();
 
 	switch (Page)
@@ -138,6 +132,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		Heading = LOCTEXT("HostHeading", "Host a duel");
 		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
 		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map, { bBotWhileWaiting ? 1 : 0, BotDifficulty }); });
+		AddTo = SideRows;
 		AddSection(LOCTEXT("SettingsSection", "MATCH SETTINGS"));
 		AddSetting(
 			LOCTEXT("WhileWaiting", "While waiting"),
@@ -158,7 +153,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 			}),
 			[this]() { BotDifficulty = EBotDifficulty((int32(BotDifficulty) + 1) % (int32(EBotDifficulty::Hard) + 1)); })
 			->SetEnabled(TAttribute<bool>::CreateLambda([this]() { return bBotWhileWaiting; }));
-		Rows->AddSlot().AutoHeight()[ SNew(SSpacer).Size(FVector2D(0.f, 18.f)) ];
+		AddTo = Rows;
 		break;
 
 	case EPage::Join:
@@ -192,7 +187,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		Heading = LOCTEXT("StatsHeading", "Your stats");
 		if (Stats && Stats->Matches > 0)
 		{
-			Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 18.f)[ StatsTable::Make(*Stats) ];
+			SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ StatsTable::Make(*Stats) ];
 		}
 		else if (Stats || StatsService.IsBusy())
 		{
@@ -262,9 +257,10 @@ TSharedRef<SMenuButton> SMainMenu::AddRow(const TSharedRef<SMenuButton>& Row)
 	{
 		FirstFocus = Row->GetFocusTarget();
 	}
-	if (AddTo == Rows && !FirstButton.IsValid())
+	TWeakPtr<SWidget>& FirstInColumn = AddTo == Rows ? FirstButton : FirstSetting;
+	if (!FirstInColumn.IsValid())
 	{
-		FirstButton = Row->GetFocusTarget();
+		FirstInColumn = Row->GetFocusTarget();
 	}
 	return Row;
 }

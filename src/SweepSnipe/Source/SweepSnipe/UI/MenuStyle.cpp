@@ -4,6 +4,7 @@
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateTypes.h"
+#include "Types/NavigationMetaData.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
@@ -61,6 +62,13 @@ namespace
 TSharedRef<SWidget> MenuStyle::SideFade()
 {
 	return SNew(SSideFade);
+}
+
+void MenuStyle::LinkColumn(const TSharedRef<SWidget>& Column, EUINavigation Direction, TFunction<TSharedPtr<SWidget>()> GetTarget)
+{
+	const TSharedRef<FNavigationMetaData> Navigation = MakeShared<FNavigationMetaData>();
+	Navigation->SetNavigationCustom(Direction, EUINavigationRule::Custom, FNavigationDelegate::CreateLambda([GetTarget = MoveTemp(GetTarget)](EUINavigation) { return GetTarget(); }));
+	Column->AddMetadata(Navigation);
 }
 
 TSharedRef<SWidget> MenuStyle::Section(const FText& Title)

@@ -10,8 +10,8 @@ class ASweepSnipePlayerController;
 class ASweepSnipePlayerState;
 
 /**
- * Before and after a match: the match's settings and ways to leave in a column like the main menu's, and who is here and
- * ready at the right, level with its title, over a view of the map. The match starts once both are ready.
+ * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
+ * its title, who is here and the match's settings, for the host. It's all over a view of the map. The match starts once both are ready.
  */
 class SLobby : public SMatchMenu
 {
@@ -30,6 +30,8 @@ protected:
 
 private:
 	TSharedRef<SWidget> MakePlayers() const;
+	/** Only the host sees them. */
+	TSharedRef<SWidget> MakeSettings();
 	/** What the match is waiting for, and how the last one ended. */
 	TSharedRef<SWidget> MakeStatus() const;
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
@@ -37,6 +39,7 @@ private:
 	/** Null while that place is free. */
 	const ASweepSnipePlayerState* GetPlayer(int32 Slot) const;
 	const ASweepSnipePlayerState* GetMine() const;
+	bool IsHost() const;
 	/** The map, the score to reach and the join code, if there is one. */
 	FText GetMatchText() const;
 	/** "Easy" and so on, or that there's none. */
@@ -48,4 +51,6 @@ private:
 	FText GetStatus() const;
 
 	TWeakObjectPtr<ASweepSnipePlayerController> PlayerController;
+	/** Takes the focus when it comes over from the menu. */
+	TWeakPtr<SWidget> MapSetting;
 };

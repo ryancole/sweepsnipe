@@ -21,6 +21,10 @@ using namespace SweepSnipe;
 void SLobby::Construct(const FArguments& InArgs)
 {
 	PlayerController = InArgs._PlayerController;
+	const TSharedRef<SWidget> Menu = MakeRows();
+	const TSharedRef<SWidget> Settings = MakeSettings();
+	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? MapSetting.Pin() : nullptr; });
+	MenuStyle::LinkColumn(Settings, EUINavigation::Left, [this]() { return GetFirstFocus(); });
 	Build(InArgs._Travel, InArgs._OnLeave, InArgs._OnQuit,
 		SNew(SOverlay)
 		+ SOverlay::Slot()[ MenuStyle::SideFade() ]
@@ -47,7 +51,7 @@ void SLobby::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						MakeRows()
+						Menu
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
 					[
@@ -57,7 +61,12 @@ void SLobby::Construct(const FArguments& InArgs)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 16.f, 0.f, 0.f) // The title has room above its letters.
 			[
-				SNew(SBox).WidthOverride(460.f)[ MakePlayers() ]
+				SNew(SBox).WidthOverride(480.f) // Rows start with a mark, 20 wide, before the text.
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ MakePlayers() ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ Settings ]
+				]
 			]
 		]);
 }
@@ -68,6 +77,22 @@ TSharedRef<SWidget> SLobby::MakePlayers() const
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("PlayersSection", "PLAYERS")) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ MakePlayerRow(0) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ MakePlayerRow(1) ];
+}
+
+TSharedRef<SWidget> SLobby::MakeSettings()
+{
+	const TSharedRef<SMenuButton> Map = MakeSetting(LOCTEXT("MapSetting", "Map"),
+		TAttribute<FText>::CreateSPLambda(this, [this]() { return GetState() ? USweepSnipeTravelSubsystem::GetMapTitle(GetState()->GetWorld()->GetOutermost()->GetName()) : FText::GetEmpty(); }),
+		FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps));
+	MapSetting = Map->GetFocusTarget();
+	return SNew(SVerticalBox)
+		.Visibility_Lambda([this]() { return IsHost() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("SettingsSection", "MATCH SETTINGS")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Map ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeSetting(LOCTEXT("BotSetting", "Bot"), TAttribute<FText>::CreateSP(this, &SLobby::GetBotText), FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))
+		];
 }
 
 TSharedRef<SWidget> SLobby::MakeStatus() const
@@ -161,12 +186,6 @@ void SLobby::AddMainRows()
 				PlayerController->Server_SetReady(!GetMine()->IsReady());
 			}
 		}));
-	const TAttribute<EVisibility> ForHost = TAttribute<EVisibility>::CreateSPLambda(this, [this]() { return GetMine() && GetMine()->IsHost() ? EVisibility::Visible : EVisibility::Collapsed; });
-	AddSection(LOCTEXT("SettingsSection", "MATCH SETTINGS"))->SetVisibility(ForHost);
-	AddSetting(LOCTEXT("MapSetting", "Map"), GetState() ? USweepSnipeTravelSubsystem::GetMapTitle(GetState()->GetWorld()->GetOutermost()->GetName()) : FText::GetEmpty(),
-		FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps))->SetVisibility(ForHost);
-	AddSetting(LOCTEXT("BotSetting", "Bot"), TAttribute<FText>::CreateSP(this, &SLobby::GetBotText), FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))->SetVisibility(ForHost);
-	AddSpace()->SetVisibility(ForHost);
 }
 
 FText SLobby::GetMatchText() const
@@ -252,6 +271,11 @@ const ASweepSnipePlayerState* SLobby::GetPlayer(int32 Slot) const
 const ASweepSnipePlayerState* SLobby::GetMine() const
 {
 	return PlayerController.IsValid() ? PlayerController->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
+}
+
+bool SLobby::IsHost() const
+{
+	return GetMine() && GetMine()->IsHost();
 }
 
 FText SLobby::GetStatus() const

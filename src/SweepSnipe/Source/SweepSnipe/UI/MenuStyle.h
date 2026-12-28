@@ -9,7 +9,10 @@
 
 struct FSlateBrush;
 
-/** The look shared by the main menu, the lobby, the pause menu and the loading screen. */
+/**
+ * The look shared by the main menu, the lobby, the pause menu and the loading screen. Menus have their title and buttons in a
+ * column on the left, and what belongs to the page, such as its settings, in one on the right.
+ */
 namespace SweepSnipe::MenuStyle
 {
 	inline const FLinearColor Text(0.88f, 0.93f, 0.97f, 1.f);
@@ -25,6 +28,11 @@ namespace SweepSnipe::MenuStyle
 	TSharedRef<SWidget> Section(const FText& Title);
 	/** Goes behind a menu with a column at each side, over the level. */
 	TSharedRef<SWidget> SideFade();
+	/**
+	 * Where an arrow key goes from anywhere in Column, for one of two columns whose rows aren't level: Slate wouldn't find the
+	 * other by itself. It stays put when GetTarget gives nothing.
+	 */
+	void LinkColumn(const TSharedRef<SWidget>& Column, EUINavigation Direction, TFunction<TSharedPtr<SWidget>()> GetTarget);
 }
 
 /** A menu row: text that lights up when hovered or focused, with a mark beside it. Usable by mouse and keyboard. */

@@ -68,15 +68,16 @@ private:
 	TWeakObjectPtr<APlayerController> PlayerController;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
 	TSharedPtr<SVerticalBox> Rows;
-	/** At the right of the screen, for the settings. */
+	/** At the right of the screen, for a page's settings or stats. */
 	TSharedPtr<SVerticalBox> SideRows;
 	/** Which of the two new rows go in. */
 	TSharedPtr<SVerticalBox> AddTo;
 	TSharedPtr<SEditableTextBox> AddressBox;
 	/** Takes the focus when the menu gets it. */
 	TWeakPtr<SWidget> FirstFocus;
-	/** The left column's first row. */
+	/** The first row of each column. */
 	TWeakPtr<SWidget> FirstButton;
+	TWeakPtr<SWidget> FirstSetting;
 	FText Heading;
 	mutable FText Message;
 	EPage Page = EPage::Root;

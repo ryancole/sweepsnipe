@@ -12,7 +12,6 @@
 #include "UI/MenuStyle.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
-#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeMenu"
@@ -85,23 +84,9 @@ TSharedRef<SMenuButton> SMatchMenu::AddButton(const TAttribute<FText>& Label, co
 	return AddRow(SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(KeepingAlive(OnClicked)));
 }
 
-TSharedRef<SMenuButton> SMatchMenu::AddSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked)
+TSharedRef<SMenuButton> SMatchMenu::MakeSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked)
 {
-	return AddRow(SNew(SMenuButton).Label(Label).Value(Value).OnClicked(KeepingAlive(OnClicked)));
-}
-
-TSharedRef<SWidget> SMatchMenu::AddSection(const FText& Title)
-{
-	const TSharedRef<SWidget> Section = SweepSnipe::MenuStyle::Section(Title);
-	Rows->AddSlot().AutoHeight().Padding(20.f, 18.f, 0.f, 6.f)[ Section ]; // Lines up with the rows' text.
-	return Section;
-}
-
-TSharedRef<SWidget> SMatchMenu::AddSpace()
-{
-	const TSharedRef<SWidget> Space = SNew(SSpacer).Size(FVector2D(0.f, 14.f));
-	Rows->AddSlot().AutoHeight()[ Space ];
-	return Space;
+	return SNew(SMenuButton).Label(Label).Value(Value).OnClicked(KeepingAlive(OnClicked));
 }
 
 void SMatchMenu::ShowMain()
