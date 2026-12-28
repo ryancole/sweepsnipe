@@ -11,7 +11,7 @@ class ASweepSnipePlayerState;
 
 /**
  * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
- * its title, who is here and the match's settings, for the host. It's all over a view of the map. The match starts once both are ready.
+ * its title, who is here and the match's settings, for the host. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once both are ready.
  */
 class SLobby : public SMatchMenu
 {
@@ -32,8 +32,6 @@ private:
 	TSharedRef<SWidget> MakePlayers() const;
 	/** Only the host sees them. */
 	TSharedRef<SWidget> MakeSettings();
-	/** What the match is waiting for, and how the last one ended. */
-	TSharedRef<SWidget> MakeStatus() const;
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
 	const ASweepSnipeGameState* GetState() const;
 	/** Null while that place is free. */
@@ -47,6 +45,8 @@ private:
 	void ShowMaps();
 	/** From no bot through each difficulty and round again. */
 	void ChangeBot();
+	/** How the last match ended. Empty when there was none. */
+	FText GetLastResult() const;
 	/** What the match is waiting for. */
 	FText GetStatus() const;
 

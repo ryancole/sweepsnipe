@@ -11,7 +11,8 @@ struct FSlateBrush;
 
 /**
  * The look shared by the main menu, the lobby, the pause menu and the loading screen. Menus have their title and buttons in a
- * column on the left, and what belongs to the page, such as its settings, in one on the right.
+ * column on the left, and what belongs to the page, such as its settings, in one on the right. What they have to tell the
+ * player, such as what the match is waiting for, is at the bottom center.
  */
 namespace SweepSnipe::MenuStyle
 {
@@ -26,6 +27,13 @@ namespace SweepSnipe::MenuStyle
 	const FSlateBrush* White();
 	/** A small title with a line under it, above the rows that follow. */
 	TSharedRef<SWidget> Section(const FText& Title);
+	struct FInfoLine
+	{
+		TAttribute<FText> Text;
+		FLinearColor Color = MenuStyle::Text;
+	};
+	/** An overlay slot's content: lines at the bottom center of the screen, on a dark panel. Empty ones take no room. */
+	TSharedRef<SWidget> Info(const TArray<FInfoLine>& Lines);
 	/** Goes behind a menu with a column at each side, over the level. */
 	TSharedRef<SWidget> SideFade();
 	/** Goes behind a menu with only the left column, over the level. */

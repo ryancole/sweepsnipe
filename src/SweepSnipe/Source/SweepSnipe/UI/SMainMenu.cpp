@@ -70,10 +70,6 @@ void SMainMenu::Construct(const FArguments& InArgs)
 					[
 						SAssignNew(Rows, SVerticalBox)
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
-					[
-						SNew(STextBlock).Text(this, &SMainMenu::GetMessage).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Error).AutoWrapText(true)
-					]
 				]
 			]
 			// As in the lobby.
@@ -84,6 +80,13 @@ void SMainMenu::Construct(const FArguments& InArgs)
 					SAssignNew(SideRows, SVerticalBox)
 				]
 			]
+		]
+		+ SOverlay::Slot()
+		[
+			MenuStyle::Info({
+				{ TAttribute<FText>::CreateSPLambda(this, [this]() { return PageInfo; }) },
+				{ TAttribute<FText>::CreateSP(this, &SMainMenu::GetMessage), MenuStyle::Error },
+			})
 		]
 	];
 
@@ -111,6 +114,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 {
 	Page = NewPage;
 	Message = FText::GetEmpty();
+	PageInfo = FText::GetEmpty();
 	if (Page != EPage::Stats)
 	{
 		StatsService.Cancel();
@@ -198,11 +202,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else if (Stats || StatsService.IsBusy())
 		{
-			Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 18.f)
-			[
-				SNew(STextBlock).Text(Stats ? LOCTEXT("NoStats", "No matches yet. Finish a duel against another player and it shows up here. Bots don't count.") : LOCTEXT("LoadingStats", "Loading. This can take a minute."))
-				.Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
-			];
+			PageInfo = Stats ? LOCTEXT("NoStats", "No matches yet. Finish a duel against another player and it shows up here. Bots don't count.") : LOCTEXT("LoadingStats", "Loading. This can take a minute.");
 		}
 		else
 		{

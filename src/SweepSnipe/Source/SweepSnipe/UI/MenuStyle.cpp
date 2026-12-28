@@ -7,6 +7,7 @@
 #include "Types/NavigationMetaData.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SLeafWidget.h"
@@ -118,6 +119,33 @@ TSharedRef<SWidget> MenuStyle::Section(const FText& Title)
 			SNew(SBox).HeightOverride(2.f) // Thinner ones can vanish when the UI is scaled down.
 			[
 				SNew(SImage).Image(White()).ColorAndOpacity(Dim.CopyWithNewOpacity(0.5f))
+			]
+		];
+}
+
+TSharedRef<SWidget> MenuStyle::Info(const TArray<FInfoLine>& Lines)
+{
+	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	for (const FInfoLine& Line : Lines)
+	{
+		Box->AddSlot().AutoHeight().HAlign(HAlign_Center)
+		[
+			SNew(STextBlock).Text(Line.Text).Font(Font(16, false)).ColorAndOpacity(Line.Color)
+			.Justification(ETextJustify::Center)
+			.WrapTextAt(640.f) // Not AutoWrapText: the panel is as wide as its text.
+			.Margin(FMargin(0.f, 3.f))
+			.Visibility_Lambda([Text = Line.Text]() { return Text.Get().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+		];
+	}
+	return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 70.f).Visibility(EVisibility::HitTestInvisible)
+		[
+			SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Background.CopyWithNewOpacity(0.75f)).Padding(FMargin(20.f, 8.f))
+			.Visibility_Lambda([Lines]()
+			{
+				return Lines.ContainsByPredicate([](const FInfoLine& Line) { return !Line.Text.Get().IsEmpty(); }) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[
+				Box
 			]
 		];
 }

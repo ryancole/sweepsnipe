@@ -65,14 +65,14 @@ void SLoadingScreen::Construct(const FArguments& InArgs)
 			[
 				SNew(STextBlock).Text(InArgs._Title).Font(MenuStyle::Font(40)).ColorAndOpacity(MenuStyle::Text)
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 14.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 14.f, 0.f, 0.f)
 			[
 				SNew(SSweepBar)
 			]
-			+ SVerticalBox::Slot().AutoHeight()
-			[
-				SNew(STextBlock).Text(InArgs._Status).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Dim)
-			]
+		]
+		+ SOverlay::Slot()
+		[
+			MenuStyle::Info({ { InArgs._Status } })
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 80.f, 70.f)
 		[

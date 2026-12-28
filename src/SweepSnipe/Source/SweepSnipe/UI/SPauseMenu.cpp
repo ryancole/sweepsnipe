@@ -41,11 +41,11 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 				[
 					MakeRows()
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
-				[
-					SNew(STextBlock).Text_Lambda([this]() { return GetNotice(); }).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Dim).AutoWrapText(true)
-				]
 			]
+		]
+		+ SOverlay::Slot()
+		[
+			MenuStyle::Info({ { TAttribute<FText>::CreateSPLambda(this, [this]() { return GetNotice(); }) } })
 		]);
 }
 

@@ -79,6 +79,9 @@ private:
 	TWeakPtr<SWidget> FirstButton;
 	TWeakPtr<SWidget> FirstSetting;
 	FText Heading;
+	/** What the page has to say, at the bottom of the screen. */
+	FText PageInfo;
+	/** What went wrong, under it. */
 	mutable FText Message;
 	EPage Page = EPage::Root;
 	/** The action that waits for a key. */

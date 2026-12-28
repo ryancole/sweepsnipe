@@ -45,17 +45,9 @@ void SLobby::Construct(const FArguments& InArgs)
 					[
 						SNew(STextBlock).Text_Lambda([this]() { return GetTitle(GetMatchText()); }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 16.f)
-					[
-						MakeStatus()
-					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						Menu
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
-					[
-						SNew(STextBlock).Text_Lambda([this]() { return GetNotice(); }).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
 					]
 				]
 			]
@@ -68,6 +60,15 @@ void SLobby::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ Settings ]
 				]
 			]
+		]
+		+ SOverlay::Slot()
+		[
+			// The status is last, so it stays put as notices come and go.
+			MenuStyle::Info({
+				{ TAttribute<FText>::CreateSPLambda(this, [this]() { return GetNotice(); }), MenuStyle::Accent },
+				{ TAttribute<FText>::CreateSP(this, &SLobby::GetLastResult), MenuStyle::Dim },
+				{ TAttribute<FText>::CreateSP(this, &SLobby::GetStatus) },
+			})
 		]);
 }
 
@@ -92,25 +93,6 @@ TSharedRef<SWidget> SLobby::MakeSettings()
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			MakeSetting(LOCTEXT("BotSetting", "Bot"), TAttribute<FText>::CreateSP(this, &SLobby::GetBotText), FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))
-		];
-}
-
-TSharedRef<SWidget> SLobby::MakeStatus() const
-{
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(this, &SLobby::GetStatus).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
-		[
-			SNew(STextBlock).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Dim).AutoWrapText(true)
-			.Visibility_Lambda([this]() { return GetState() && GetState()->GetLastResult().IsSet() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			.Text_Lambda([this]()
-			{
-				const FDuelResult Result = GetState() ? GetState()->GetLastResult() : FDuelResult();
-				return FText::Format(LOCTEXT("LastResult", "Last match: {0} beat {1}, {2} to {3}"), FText::FromString(Result.Winner), FText::FromString(Result.Loser), Result.WinnerKills, Result.LoserKills);
-			})
 		];
 }
 
@@ -276,6 +258,14 @@ const ASweepSnipePlayerState* SLobby::GetMine() const
 bool SLobby::IsHost() const
 {
 	return GetMine() && GetMine()->IsHost();
+}
+
+FText SLobby::GetLastResult() const
+{
+	const FDuelResult Result = GetState() ? GetState()->GetLastResult() : FDuelResult();
+	return Result.IsSet()
+		? FText::Format(LOCTEXT("LastResult", "Last match: {0} beat {1}, {2} to {3}"), FText::FromString(Result.Winner), FText::FromString(Result.Loser), Result.WinnerKills, Result.LoserKills)
+		: FText::GetEmpty();
 }
 
 FText SLobby::GetStatus() const
