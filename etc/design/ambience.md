@@ -1,6 +1,6 @@
-# Ambience
+# Ambience and music in matches
 
-What a map sounds like when nobody does anything. Matches were silent between shots; there's still no music in them, only in the main menu and the lobby.
+What a map sounds like when nobody does anything. The menu's music plays only in the main menu and the lobby; matches have the short cues at the end of this page.
 
 ## Rules
 
@@ -34,4 +34,16 @@ The levels are initial values, to tune by play.
 
 ## Music in matches
 
-Left out for now. If matches still feel empty, start with short cues for what everyone knows anyway: the countdown, match point, and the result. Music that follows the fighting would hide footsteps, and most fights are over before it could react.
+Four short cues, at moments everyone knows about anyway. Each plays once in a match, on each client for itself. *Music* in the settings is their volume and the menu's.
+
+| Cue | When | |
+|---|---|---|
+| Countdown | The last 3 s before play | A drum on each second and the strings climbing; its last beat is the start of play |
+| Match point | The first time someone needs only one more kill. Not in a duel to 1 | Quiet, and it doesn't resolve |
+| Victory | The result, for the winner | The leap that opens the menu's chant, and home, in major |
+| Defeat | The result, for the loser | The same leap, low voices only, left open |
+
+- **They get out of the way.** Match point comes with a kill, so whoever died is away for 5 s: a footstep stands out of the cue as it does from the ambience from 4.5 s on. The countdown's is clear 2.5 s after play starts, with the players at opposite ends. `cut_match_cues.py` checks both.
+- **No music follows the fighting.** It would hide footsteps, and most fights are over before it could react.
+- They're made in monody, one after another in `etc/audio/MatchCues.monody.json`, which began as a copy of the menu's project: the same instruments, hall and 56 bpm. Render it, then run `scripts/audio/cut_match_cues.py` and `scripts/editor/import_match_cues.py`.
+- `UMatchMusicSubsystem` (`Game/`) plays them; `FMatchCues` is the part that decides when.

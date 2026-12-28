@@ -18,7 +18,7 @@ void UPlayerSettings::SetVolume(float New)
 
 void UPlayerSettings::SetMusicVolume(float New)
 {
-	MusicVolume = Clean(FMath::GridSnap(New, VolumeStep), 0.f, 1.f); // UMenuMusicSubsystem follows it.
+	MusicVolume = Clean(FMath::GridSnap(New, VolumeStep), 0.f, 1.f); // UMenuMusicSubsystem and UMatchMusicSubsystem follow it.
 }
 
 void UPlayerSettings::SetAmbienceVolume(float New)

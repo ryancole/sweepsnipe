@@ -1,0 +1,86 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Game/DuelPhase.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "MatchMusicSubsystem.generated.h"
+
+class UAudioComponent;
+class USoundBase;
+
+namespace SweepSnipe
+{
+	enum class EMatchCue : uint8
+	{
+		None,
+		Countdown,
+		MatchPoint,
+		Victory,
+		Defeat,
+	};
+
+	/** What a player knows about their match right now. */
+	struct FMatchMoment
+	{
+		EDuelPhase Phase = EDuelPhase::Lobby;
+		/** Seconds left in the countdown. */
+		float TimeLeft = 0.f;
+		int32 KillsToWin = 0;
+		/** Of whoever has the most. */
+		int32 MostKills = 0;
+		int32 Winner = INDEX_NONE;
+		int32 MySlot = INDEX_NONE;
+	};
+
+	/** Which cue it's time for. Each comes once in a match. */
+	class SWEEPSNIPE_API FMatchCues
+	{
+	public:
+		/** Call it often, with how long before play the countdown's cue starts. */
+		EMatchCue Update(const FMatchMoment& Now, float LeadSeconds);
+
+	private:
+		EDuelPhase Phase = EDuelPhase::Lobby;
+		/** The phase's cue has come, or its time has passed. */
+		bool bDone = false;
+	};
+}
+
+/**
+ * Plays a short piece of music at the countdown, at match point and at the result, on each client for itself. They're
+ * moments that everyone knows about, so it gives nothing away. Not created on a dedicated server.
+ */
+UCLASS()
+class SWEEPSNIPE_API UMatchMusicSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	/** The game's volume for it times the player's. */
+	static float GetVolume();
+	/** SkipSeconds: how much of its start to leave out. */
+	void Play(SweepSnipe::EMatchCue Cue, float SkipSeconds);
+	void Stop();
+
+	/** Loaded with the level, so none has to be while playing. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundBase>> Sounds;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> Music;
+
+	SweepSnipe::FMatchCues Cues;
+	/** For the log. */
+	SweepSnipe::EDuelPhase LastPhase = SweepSnipe::EDuelPhase::Lobby;
+	/** What it was last set to. */
+	float Volume = 0.f;
+};

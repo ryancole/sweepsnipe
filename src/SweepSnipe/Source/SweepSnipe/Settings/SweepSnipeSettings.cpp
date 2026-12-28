@@ -179,6 +179,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	LobbyJoinSound = Sound(TEXT("S_LobbyJoin"));
 	LobbyReadySound = Sound(TEXT("S_LobbyReady"));
 	MenuMusic = Sound(TEXT("S_MenuMusic"));
+	CountdownCue = Sound(TEXT("S_CueCountdown"));
+	MatchPointCue = Sound(TEXT("S_CueMatchPoint"));
+	VictoryCue = Sound(TEXT("S_CueVictory"));
+	DefeatCue = Sound(TEXT("S_CueDefeat"));
 
 	// Defaults fit the UE5 mannequin (Manny) skeleton, and the head fits SKM_Soldier's helmet. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
 	DamageSections = {

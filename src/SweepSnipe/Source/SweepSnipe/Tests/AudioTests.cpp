@@ -1,5 +1,6 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "Game/MatchMusicSubsystem.h"
 #include "Misc/AutomationTest.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundAttenuation.h"
@@ -90,6 +91,63 @@ bool FSweepSnipeAmbienceTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeMatchCuesTest, "SweepSnipe.Audio.MatchCues", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
+{
+	using namespace SweepSnipe;
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	for (const FSoftObjectPath& Path : { Settings.CountdownCue, Settings.MatchPointCue, Settings.VictoryCue, Settings.DefeatCue })
+	{
+		const USoundWave* Cue = Cast<USoundWave>(Path.TryLoad());
+		if (TestNotNull(*Path.GetAssetName(), Cue))
+		{
+			TestFalse(TEXT("It plays once"), bool(Cue->bLooping));
+			TestEqual(TEXT("It's in stereo"), Cue->NumChannels, 2);
+		}
+	}
+
+	FMatchCues Cues;
+	FMatchMoment Now;
+	Now.KillsToWin = 3;
+	Now.MySlot = 1;
+	auto Is = [&](const TCHAR* What, EMatchCue Expected) { TestTrue(What, Cues.Update(Now, 3.f) == Expected); };
+	Is(TEXT("Nothing in the lobby"), EMatchCue::None);
+	Now.Phase = EDuelPhase::Countdown;
+	Now.TimeLeft = 5.f;
+	Is(TEXT("A long countdown waits"), EMatchCue::None);
+	Now.TimeLeft = 2.98f;
+	Is(TEXT("The countdown"), EMatchCue::Countdown);
+	Is(TEXT("Once"), EMatchCue::None);
+	Now.Phase = EDuelPhase::Playing;
+	Is(TEXT("Nothing as play starts"), EMatchCue::None);
+	Now.MostKills = 1;
+	Is(TEXT("Nor at a kill"), EMatchCue::None);
+	Now.MostKills = 2;
+	Is(TEXT("Match point, whoever has it"), EMatchCue::MatchPoint);
+	Is(TEXT("Once too, also when the other gets there"), EMatchCue::None);
+	Now.MostKills = 3;
+	Is(TEXT("The winning kill can arrive before the result"), EMatchCue::None);
+	Now.Phase = EDuelPhase::MatchOver;
+	Is(TEXT("Not before the winner is known"), EMatchCue::None);
+	Now.Winner = 0;
+	Is(TEXT("Lost"), EMatchCue::Defeat);
+	Is(TEXT("Once as well"), EMatchCue::None);
+
+	Now = FMatchMoment();
+	Cues.Update(Now, 3.f);
+	Now.KillsToWin = 1;
+	Now.MySlot = 1;
+	Now.Phase = EDuelPhase::Countdown;
+	Now.TimeLeft = 1.f;
+	Is(TEXT("Too late to join the countdown"), EMatchCue::None);
+	Now.Phase = EDuelPhase::Playing;
+	Is(TEXT("No match point in a duel to 1"), EMatchCue::None);
+	Now.Phase = EDuelPhase::MatchOver;
+	Now.Winner = 1;
+	Is(TEXT("Won"), EMatchCue::Victory);
 	return true;
 }
 

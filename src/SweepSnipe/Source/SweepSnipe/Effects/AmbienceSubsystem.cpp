@@ -124,17 +124,17 @@ void UAmbienceSubsystem::Tick(float DeltaTime)
 void UAmbienceSubsystem::Start(const FPlayableMap& Map)
 {
 	Volume = GetVolume();
-	auto FadeIn = [this](UAudioComponent* Component)
+	auto FadeIn = [this](UAudioComponent* Component, float StartTime)
 	{
 		if (Component) // Null without an audio device.
 		{
-			Component->FadeIn(FadeInSeconds, Volume);
+			Component->FadeIn(FadeInSeconds, Volume, StartTime); // It starts over, so it has to be told where.
 			Playing.Add(Component);
 		}
 	};
 	if (USoundBase* Bed = Cast<USoundBase>(Map.AmbienceBed.ResolveObject()))
 	{
-		FadeIn(UGameplayStatics::SpawnSound2D(this, Bed));
+		FadeIn(UGameplayStatics::SpawnSound2D(this, Bed), 0.f);
 	}
 	Waits.Reset();
 	for (const FAmbientSource& Source : Map.Ambience)
@@ -149,7 +149,7 @@ void UAmbienceSubsystem::Start(const FPlayableMap& Map)
 		for (const FVector& Place : Source.Places)
 		{
 			// Each from somewhere else in the loop: together they would sound like one.
-			FadeIn(UGameplayStatics::SpawnSoundAtLocation(this, Sound, Place, FRotator::ZeroRotator, Source.Volume, 1.f, FMath::FRandRange(0.f, Sound->GetDuration())));
+			FadeIn(UGameplayStatics::SpawnSoundAtLocation(this, Sound, Place, FRotator::ZeroRotator, Source.Volume), FMath::FRandRange(0.f, Sound->GetDuration()));
 		}
 	}
 	UE_LOG(LogSweepSnipeAmbience, Log, TEXT("Ambience starts in %s: %d sounds all the time"), *GetWorldRef().GetMapName(), Playing.Num());

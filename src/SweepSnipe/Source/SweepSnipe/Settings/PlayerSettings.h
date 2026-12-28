@@ -33,7 +33,7 @@ public:
 	float GetVolume() const { return Clean(Volume, 0.f, 1.f); }
 	void SetVolume(float New);
 
-	/** Of the menu's music, on top of the volume. 0 to 1. */
+	/** Of the music, in the menu and in matches, on top of the volume. 0 to 1. */
 	float GetMusicVolume() const { return Clean(MusicVolume, 0.f, 1.f); }
 	void SetMusicVolume(float New);
 

@@ -1065,6 +1065,30 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
 	float MenuMusicVolume = 0.7f;
 
+	// Short pieces of music at moments of a match that everyone knows about anyway (UMatchMusicSubsystem). Made in monody; see scripts/audio/cut_match_cues.py.
+
+	/** Its last beat, CountdownCueLeadSeconds in, is the start of play. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath CountdownCue;
+
+	/** How long before play the countdown's cue starts. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
+	float CountdownCueLeadSeconds = 3.f;
+
+	/** The first time in a match that someone needs only one more kill. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath MatchPointCue;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath VictoryCue;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath DefeatCue;
+
+	/** Of all of them. 0 turns them off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float MatchMusicVolume = 1.f;
+
 	/** Of every map's ambience. What there is to hear is in Maps. The sounds are made so that footsteps stand out at 1 (scripts/audio/make_ambience.py). 0 turns it off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
 	float AmbienceVolume = 1.f;

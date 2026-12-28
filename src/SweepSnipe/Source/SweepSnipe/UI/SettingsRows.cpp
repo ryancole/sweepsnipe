@@ -56,7 +56,7 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Sound()
 {
 	return {
 		MakeSlider(LOCTEXT("Volume", "Volume"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetVolume, &UPlayerSettings::SetVolume, &ToPercent),
-		MakeSlider(LOCTEXT("MusicVolume", "Menu music"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetMusicVolume, &UPlayerSettings::SetMusicVolume, &ToPercent),
+		MakeSlider(LOCTEXT("MusicVolume", "Music"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetMusicVolume, &UPlayerSettings::SetMusicVolume, &ToPercent),
 		MakeSlider(LOCTEXT("AmbienceVolume", "Ambience"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetAmbienceVolume, &UPlayerSettings::SetAmbienceVolume, &ToPercent),
 		SNew(SMenuButton).Label(LOCTEXT("VoiceChat", "Voice chat")).Detail(LOCTEXT("VoiceChatDetail", "In every lobby and match"))
 			.Value_Static(&UVoiceChatSettings::GetModeText)
