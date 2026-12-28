@@ -28,6 +28,8 @@ namespace SweepSnipe::MenuStyle
 	TSharedRef<SWidget> Section(const FText& Title);
 	/** Goes behind a menu with a column at each side, over the level. */
 	TSharedRef<SWidget> SideFade();
+	/** Goes behind a menu with only the left column, over the level. */
+	TSharedRef<SWidget> LeftFade();
 	/**
 	 * Where an arrow key goes from anywhere in Column, for one of two columns whose rows aren't level: Slate wouldn't find the
 	 * other by itself. It stays put when GetTarget gives nothing.

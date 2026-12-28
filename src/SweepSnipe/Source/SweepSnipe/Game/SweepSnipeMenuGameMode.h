@@ -6,7 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "SweepSnipeMenuGameMode.generated.h"
 
-/** The main menu level: no pawn, no HUD, just ASweepSnipeMenuPlayerController's menu over the level's camera. */
+/** The main menu level: no pawn, no HUD, just ASweepSnipeMenuPlayerController's menu over AMenuSkirmish. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipeMenuGameMode : public AGameModeBase
 {

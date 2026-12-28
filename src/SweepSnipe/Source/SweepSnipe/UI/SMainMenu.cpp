@@ -38,6 +38,13 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
+			SNew(SBox).Visibility_Lambda([this]() { return SideRows->NumSlots() > 0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			[
+				MenuStyle::LeftFade()
+			]
+		]
+		+ SOverlay::Slot()
+		[
 			SNew(SBox).Visibility_Lambda([this]() { return SideRows->NumSlots() > 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
 				MenuStyle::SideFade()

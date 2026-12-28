@@ -4,6 +4,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
+#include "Game/SweepSnipeMenuGameMode.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -27,9 +28,10 @@ namespace
 		return Entry.Get();
 	}
 
+	/** The main menu's fight is silent: it would never stop. */
 	bool CanPlay(const UWorld* World)
 	{
-		return World && World->GetNetMode() != NM_DedicatedServer;
+		return World && World->GetNetMode() != NM_DedicatedServer && !World->GetAuthGameMode<ASweepSnipeMenuGameMode>();
 	}
 
 	const FSoftObjectPath& HitSound(SweepSnipe::EHitCue Cue)

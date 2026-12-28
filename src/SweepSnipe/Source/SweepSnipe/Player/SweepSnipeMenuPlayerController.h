@@ -8,7 +8,7 @@
 
 class SMainMenu;
 
-/** Puts the main menu on screen. The view is the menu level's camera, which activates itself for player 0. */
+/** Puts the main menu on screen. The view behind it is AMenuSkirmish's. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipeMenuPlayerController : public APlayerController
 {

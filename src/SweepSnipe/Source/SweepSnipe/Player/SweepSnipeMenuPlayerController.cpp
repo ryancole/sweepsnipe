@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Game/MenuSkirmish.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "UI/SMainMenu.h"
 
@@ -17,6 +18,9 @@ void ASweepSnipeMenuPlayerController::BeginPlay()
 	{
 		return;
 	}
+	// The fight behind the menu. It has the camera.
+	GetWorld()->SpawnActor<AMenuSkirmish>()->Start(*this);
+
 	Menu = SNew(SMainMenu).PlayerController(this).Travel(Travel);
 	Viewport->AddViewportWidgetContent(Menu.ToSharedRef(), 10);
 	SetShowMouseCursor(true);

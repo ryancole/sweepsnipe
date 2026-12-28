@@ -65,6 +65,8 @@ public:
 	UWeaponSlotsComponent* GetWeaponSlots() const { return WeaponSlots; }
 	/** Whichever of the two is in the hands. */
 	UGunComponent* GetHeldGun() const;
+	/** The rifle in the body's hands, as others see it. */
+	UStaticMeshComponent* GetWorldRifle() const { return WorldRifle; }
 	UGrenadeComponent* GetGrenades() const { return Grenades; }
 	UMeleeComponent* GetMelee() const { return Melee; }
 	UVitalsComponent* GetVitals() const { return Vitals; }

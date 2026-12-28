@@ -59,6 +59,41 @@ namespace
 	};
 }
 
+namespace
+{
+	/** Dark at the left only, behind the main menu's buttons, clearing by the middle. */
+	class SLeftFade : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SLeftFade) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs) { SetVisibility(EVisibility::HitTestInvisible); }
+
+		virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override { return FVector2D::ZeroVector; }
+
+		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
+			FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& WidgetStyle, bool bParentEnabled) const override
+		{
+			const FVector2f Size(Geometry.GetLocalSize());
+			const FLinearColor Color = MenuStyle::Background * WidgetStyle.GetColorAndOpacityTint();
+			FSlateDrawElement::MakeGradient(Out, LayerId, Geometry.ToPaintGeometry(),
+				{
+					FSlateGradientStop(FVector2f::ZeroVector, Color.CopyWithNewOpacity(0.85f * Color.A)),
+					FSlateGradientStop(FVector2f(0.2f * Size.X, 0.f), Color.CopyWithNewOpacity(0.68f * Color.A)),
+					FSlateGradientStop(FVector2f(0.5f * Size.X, 0.f), Color.CopyWithNewOpacity(0.f)),
+					FSlateGradientStop(FVector2f(Size.X, 0.f), Color.CopyWithNewOpacity(0.f)),
+				}, Orient_Vertical);
+			return LayerId;
+		}
+	};
+}
+
+TSharedRef<SWidget> MenuStyle::LeftFade()
+{
+	return SNew(SLeftFade);
+}
+
 TSharedRef<SWidget> MenuStyle::SideFade()
 {
 	return SNew(SSideFade);
