@@ -54,7 +54,7 @@ bool FSweepSnipeBloodTest::RunTest(const FString& Parameters)
 	Vitals->ApplyMelee(1.f, false, nullptr, Chest, FVector::ForwardVector, false);
 	TestEqual(TEXT("A melee attack draws blood"), All<ABloodSpray>(Test.World).Num(), 1);
 
-	Vitals->ApplyBlast(0.f, true, nullptr, FVector(-300, 0, 0), FVector::ForwardVector);
+	Vitals->ApplyBlast(0.f, true, nullptr, FVector(-300, 0, 0), FVector::ForwardVector, EWeaponKind::Grenade);
 	Sprays = All<ABloodSpray>(Test.World);
 	TestEqual(TEXT("So does a grenade"), Sprays.Num(), 2);
 	TestTrue(TEXT("From the victim, not the explosion"), !Sprays.ContainsByPredicate([](const ABloodSpray* Spray) { return Spray->GetActorLocation().X < -100.0; }));

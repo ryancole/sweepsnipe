@@ -355,7 +355,7 @@ bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Back, and left alone by a full player"), Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 2);
 
 	Settings.MaxGrenades = 3;
-	VitalsOf(Player)->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector);
+	VitalsOf(Player)->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector, EWeaponKind::Grenade);
 	Test.Run(0.3f);
 	TestTrue(TEXT("The dead take nothing"), Pickup->IsAvailable());
 	VitalsOf(Player)->ResetVitals();

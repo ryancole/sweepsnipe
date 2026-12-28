@@ -2,6 +2,7 @@
 
 #include "Weapons/Rocket.h"
 #include "Combat/Explosion.h"
+#include "Combat/VitalsComponent.h"
 #include "Combat/Knock.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Components/AudioComponent.h"
@@ -206,7 +207,7 @@ void ARocket::Explode()
 	State.bExploded = true;
 	Publish();
 	const Explosions::FResult Result = Explosions::Damage(World, Body.Position, Params.BlastRadius,
-		[&Params](float Distance) { return BlastAt(Distance, Params); }, ShooterController.Get());
+		[&Params](float Distance) { return BlastAt(Distance, Params); }, ShooterController.Get(), EWeaponKind::Rocket);
 	const APawn* ShooterPawn = ShooterController.IsValid() ? ShooterController->GetPawn() : nullptr;
 	URocketLauncherComponent* Launcher = ShooterPawn ? ShooterPawn->FindComponentByClass<URocketLauncherComponent>() : nullptr;
 	if (Result.bHitOther && Launcher)

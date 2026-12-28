@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Game/DuelRules.h"
+#include "Game/MatchRecord.h"
 #include "Game/SweepSnipeGameMode.h"
 #include "SweepSnipeDuelGameMode.generated.h"
 
@@ -22,10 +23,16 @@ public:
 	virtual void InitGameState() override;
 	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	virtual void Logout(AController* Exiting) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnPlayerKilled(ASweepSnipeCharacter* Victim, AController* Killer) override;
 
+	/** A match that counts has ended. The match service is told too. */
+	TMulticastDelegate<void(const SweepSnipe::FMatchRecord&)> OnMatchRecorded;
+
 protected:
+	/** Listens for the new pawn's shots. */
+	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
 	virtual void OnPlayerJoining(AController& Player) override;
 	virtual void OnPlayerJoined(AController& Player) override;
 	virtual int32 GetMaxPlayers(int32 Humans) const override { return 2; }
@@ -50,5 +57,16 @@ private:
 	void ClearLevel();
 	void PublishState();
 
+	/** Play begins: count what everyone does. */
+	void BeginRecord();
+	/** Ends the record, if there is one, before the scores are reset. Leaver is who made the match end, or null. */
+	void EndRecord(const AController* Leaver);
+	void SendRecord(const SweepSnipe::FMatchRecord& Finished) const;
+
 	SweepSnipe::FDuelRules Rules;
+	/** The match being played, until its result is final. */
+	TOptional<SweepSnipe::FMatchRecord> Record;
+	/** A match someone left, for as long as the other may turn out to have lost their connection too, and when that's over. */
+	TOptional<SweepSnipe::FMatchRecord> LeftRecord;
+	double LeftRecordTime = 0.0;
 };

@@ -1,15 +1,18 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Game/SweepSnipeDuelGameMode.h"
+#include "Bot/SweepSnipeBotController.h"
 #include "Combat/VitalsComponent.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/ItemPickup.h"
 #include "Weapons/Rocket.h"
+#include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeGame"
@@ -20,6 +23,12 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeDuel, Log, All);
 
 namespace
 {
+	/**
+	 * Both players dropping out within this many seconds is more likely our network than them. Short, as someone whose
+	 * opponent has left may well leave next, which mustn't undo their win.
+	 */
+	constexpr double BothLeftSeconds = 2.0;
+
 	const TCHAR* PhaseName(EDuelPhase Phase)
 	{
 		switch (Phase)
@@ -95,6 +104,16 @@ void ASweepSnipeDuelGameMode::OnPlayerJoined(AController& Player)
 
 void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 {
+	if (SlotOf(Exiting) != INDEX_NONE)
+	{
+		// When the map changes everyone reconnects, which isn't leaving.
+		if (LeftRecord && !Exiting->PlayerState->IsABot() && GetWorld()->NextURL.IsEmpty())
+		{
+			UE_LOG(LogSweepSnipeDuel, Log, TEXT("Both players are gone: the match doesn't count"));
+			LeftRecord.Reset();
+		}
+		EndRecord(Exiting);
+	}
 	if (ASweepSnipePlayerState* State = Exiting ? Exiting->GetPlayerState<ASweepSnipePlayerState>() : nullptr)
 	{
 		State->SetDuelSlot(INDEX_NONE);
@@ -126,6 +145,11 @@ bool ASweepSnipeDuelGameMode::IsEveryoneReady() const
 void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (LeftRecord && GetWorld()->GetTimeSeconds() >= LeftRecordTime)
+	{
+		SendRecord(*LeftRecord);
+		LeftRecord.Reset();
+	}
 	const EDuelPhase Before = Rules.GetPhase();
 	Rules.Tick(DeltaSeconds);
 	if (Before == EDuelPhase::Lobby)
@@ -139,8 +163,13 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 			WatchIdlePlayers();
 		}
 	}
+	else if (Before == EDuelPhase::Countdown && Rules.GetPhase() == EDuelPhase::Playing)
+	{
+		BeginRecord();
+	}
 	else if (Rules.GetPhase() == EDuelPhase::Lobby)
 	{
+		EndRecord(nullptr); // Only now is a win final: until the result has shown, a blow that crossed the last one can undo it.
 		EnterLobby();
 	}
 	if (Rules.GetPhase() != Before)
@@ -195,10 +224,103 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 	if (Rules.OnKill(KillerSlot, VictimSlot, bAnswer))
 	{
 		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
+		if (Record)
+		{
+			const FDeathBlow& Blow = Victim->GetVitals()->GetDeathBlow();
+			Record->OnKill(KillerSlot, VictimSlot, Blow.Weapon, Blow.Section == EDamageSection::Head);
+			Record->Winner = Rules.GetWinner();
+		}
 		UE_LOG(LogSweepSnipeDuel, Log, TEXT("Slot %d killed slot %d: %d - %d"), KillerSlot, VictimSlot, Rules.GetScore(0), Rules.GetScore(1));
 		PublishState();
 	}
 	// Outside play (a bullet still flying after the match ended) nothing counts.
+}
+
+void ASweepSnipeDuelGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation)
+{
+	Super::FinishRestartPlayer(NewPlayer, StartRotation);
+	const APawn* Pawn = NewPlayer ? NewPlayer->GetPawn() : nullptr;
+	if (USniperRifleComponent* Rifle = Pawn ? Pawn->FindComponentByClass<USniperRifleComponent>() : nullptr)
+	{
+		Rifle->OnShotAccepted.RemoveAll(this); // It may be a pawn they already had.
+		Rifle->OnShotHit.RemoveAll(this);
+		Rifle->OnShotAccepted.AddWeakLambda(this, [this, Slot = SlotOf(NewPlayer)](int32 ShotId)
+		{
+			if (Record && Rules.GetPhase() == EDuelPhase::Playing)
+			{
+				Record->OnShotFired(Slot, ShotId);
+			}
+		});
+		Rifle->OnShotHit.AddWeakLambda(this, [this, Slot = SlotOf(NewPlayer)](int32 ShotId)
+		{
+			if (Record)
+			{
+				Record->OnShotHit(Slot, ShotId);
+			}
+		});
+	}
+}
+
+void ASweepSnipeDuelGameMode::BeginRecord()
+{
+	Record.Emplace();
+	Record->Id = FGuid::NewGuid();
+	Record->Map = UWorld::RemovePIEPrefix(GetWorld()->GetMapName());
+	Record->KillsToWin = Rules.GetParams().KillsToWin;
+	for (const AController* Duelist : GetDuelists())
+	{
+		FMatchRecord::FPlayer& Player = Record->Players[SlotOf(Duelist)];
+		Player.AccountId = Duelist->GetPlayerState<ASweepSnipePlayerState>()->GetAccountId();
+		if (const ASweepSnipeBotController* Bot = Cast<ASweepSnipeBotController>(Duelist))
+		{
+			Player.Bot = Bot->GetDifficulty();
+		}
+	}
+}
+
+void ASweepSnipeDuelGameMode::EndRecord(const AController* Leaver)
+{
+	if (!Record)
+	{
+		return;
+	}
+	FMatchRecord Result = MoveTemp(*Record);
+	Record.Reset();
+	const ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>();
+	Result.Seconds = State ? FMath::RoundToInt(State->GetMatchSeconds()) : 0;
+	if (Result.Winner != INDEX_NONE)
+	{
+		Result.EndedBy = EEndedBy::Score; // Whoever leaves now, it was won.
+		SendRecord(Result);
+	}
+	else if (Leaver && !Leaver->PlayerState->IsABot()) // A bot only leaves to make room.
+	{
+		Result.EndedBy = EEndedBy::Leaving;
+		Result.Winner = 1 - SlotOf(Leaver);
+		LeftRecord = MoveTemp(Result);
+		LeftRecordTime = GetWorld()->GetTimeSeconds() + BothLeftSeconds;
+	}
+}
+
+void ASweepSnipeDuelGameMode::SendRecord(const FMatchRecord& Finished) const
+{
+	OnMatchRecorded.Broadcast(Finished);
+	const UGameInstance* GameInstance = GetGameInstance();
+	UResultReporterSubsystem* Reporter = GameInstance ? GameInstance->GetSubsystem<UResultReporterSubsystem>() : nullptr;
+	if (Reporter && Finished.HasAccount())
+	{
+		Reporter->Add(Finished.ToJson());
+	}
+}
+
+void ASweepSnipeDuelGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (LeftRecord)
+	{
+		SendRecord(*LeftRecord);
+		LeftRecord.Reset();
+	}
+	Super::EndPlay(Reason);
 }
 
 void ASweepSnipeDuelGameMode::StartDuelists()

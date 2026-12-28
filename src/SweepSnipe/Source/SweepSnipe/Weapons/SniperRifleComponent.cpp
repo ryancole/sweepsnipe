@@ -120,6 +120,7 @@ void USniperRifleComponent::Server_Fire_Implementation(const FShotRequest& Reque
 	{
 		return;
 	}
+	OnShotAccepted.Broadcast(Request.ShotId);
 	if (USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>())
 	{
 		Sim->FireAuthoritativeShot(this, Request.ShotId, BuildSurface(Request, IsScoped()), Sim->GetRewindSeconds(*CastChecked<APawn>(GetOwner()), Request.ClientServerTime));
@@ -183,6 +184,10 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 		}
 	}
 
+	if (!Result.Hits.IsEmpty())
+	{
+		OnShotHit.Broadcast(ShotId);
+	}
 	Client_ShotResult(Result);
 
 	// Everyone else draws the shot from the server's hitscan path, then flies the rest cosmetically.

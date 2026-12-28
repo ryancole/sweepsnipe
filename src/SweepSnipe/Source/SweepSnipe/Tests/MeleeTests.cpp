@@ -37,7 +37,7 @@ namespace SweepSnipeMeleeTests
 
 	void DropShield(const AActor* Actor)
 	{
-		VitalsOf(Actor)->ApplyBlast(USweepSnipeSettings::Get().MaxShield, false, nullptr, Actor->GetActorLocation(), FVector::UpVector);
+		VitalsOf(Actor)->ApplyBlast(USweepSnipeSettings::Get().MaxShield, false, nullptr, Actor->GetActorLocation(), FVector::UpVector, EWeaponKind::Grenade);
 	}
 }
 

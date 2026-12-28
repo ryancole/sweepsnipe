@@ -22,6 +22,8 @@ public class DockerOptions
 	public int StartTimeoutSeconds { get; set; } = 60;
 	/// <summary>A server without players ends after this long.</summary>
 	public int EmptyExitSeconds { get; set; } = 120;
+	/// <summary>This service, as servers reach it to report results. Empty: they don't.</summary>
+	public string ServiceUrl { get; set; } = "";
 }
 
 /// <summary>Runs each server as a container on this machine, through the Docker Engine's API on its local socket.</summary>
@@ -140,6 +142,8 @@ public sealed class DockerServerHost(DockerOptions options, PassSigner passes, I
 				$"BOT_DIFFICULTY={request.BotDifficulty}",
 				$"EMPTY_EXIT_SECONDS={options.EmptyExitSeconds}",
 				whoMayJoin,
+				$"{ReportVariables.Code}={code}",
+				$"{ReportVariables.Url}={options.ServiceUrl}",
 			},
 			Labels = new Dictionary<string, string> { [CodeLabel] = code },
 			ExposedPorts = new Dictionary<string, object> { [GamePort] = new { } },

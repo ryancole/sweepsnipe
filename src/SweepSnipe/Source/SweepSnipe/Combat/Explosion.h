@@ -7,6 +7,7 @@
 
 class AController;
 class UDamageSectionsComponent;
+enum class EWeaponKind : uint8;
 
 /** What the grenade's and the rocket's explosions share. */
 namespace SweepSnipe::Explosions
@@ -26,8 +27,8 @@ namespace SweepSnipe::Explosions
 
 	/**
 	 * Server: hurt everyone within Radius of Center whom the world doesn't shield from it, by how far their nearest body
-	 * part is. Whoever is StuckTo always dies.
+	 * part is. Whoever is StuckTo always dies. Weapon is for the death blow.
 	 */
 	SWEEPSNIPE_API FResult Damage(UWorld& World, const FVector& Center, float Radius, TFunctionRef<Grenades::FBlast(float Distance)> BlastAt,
-		AController* Cause, const UDamageSectionsComponent* StuckTo = nullptr);
+		AController* Cause, EWeaponKind Weapon, const UDamageSectionsComponent* StuckTo = nullptr);
 }

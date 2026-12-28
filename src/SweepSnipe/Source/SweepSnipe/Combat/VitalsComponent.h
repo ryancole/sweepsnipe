@@ -13,6 +13,16 @@ class APawn;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnVitalsDeath, AController* /*Killer*/);
 
+/** What someone was killed with. */
+enum class EWeaponKind : uint8
+{
+	None,
+	Rifle,
+	Grenade,
+	Rocket,
+	Melee,
+};
+
 /** The hit that killed someone, so clients can knock the ragdoll the right way and show the victim their killer. */
 USTRUCT()
 struct FDeathBlow
@@ -31,6 +41,9 @@ struct FDeathBlow
 
 	/** Server: from someone its victim had just killed, their blows having crossed (see UMeleeComponent). */
 	bool bAnswer = false;
+
+	/** Server: what with. */
+	EWeaponKind Weapon = EWeaponKind::None;
 
 	/** Who fired, threw or swung it; null if they have no pawn any more. */
 	UPROPERTY()
@@ -56,7 +69,7 @@ public:
 	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction);
 
 	/** Server: apply an explosion at Center that throws this target along Direction. Lethal ones ignore Damage and any shield. */
-	SweepSnipe::FHitOutcome ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction);
+	SweepSnipe::FHitOutcome ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction, EWeaponKind Weapon);
 
 	/** Server: apply a melee attack. From behind it kills through any shield. bAnswer is for the death blow. */
 	SweepSnipe::FHitOutcome ApplyMelee(float Damage, bool bFromBehind, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer);
@@ -92,7 +105,7 @@ private:
 	void PushReplicated();
 	/** Replicate what a hit did, play its cue, bleed at BloodLocation and report a death. */
 	void FinishHit(const SweepSnipe::FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& BloodLocation,
-		const FVector& Direction, bool bAnswer = false);
+		const FVector& Direction, EWeaponKind Weapon, bool bAnswer = false);
 
 	UFUNCTION()
 	void OnRep_Dead();

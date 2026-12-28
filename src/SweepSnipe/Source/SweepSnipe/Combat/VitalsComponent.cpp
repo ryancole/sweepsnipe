@@ -115,15 +115,15 @@ FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
-	FinishHit(Outcome, Section, Instigator, Location, Location, Direction);
+	FinishHit(Outcome, Section, Instigator, Location, Location, Direction, EWeaponKind::Rifle);
 	return Outcome;
 }
 
-FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction)
+FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction, EWeaponKind Weapon)
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = bLethal ? State.Kill() : State.ApplyDamage(Damage, GetParams());
-	FinishHit(Outcome, EDamageSection::Body, Instigator, Center, GetOwner()->GetActorLocation(), Direction);
+	FinishHit(Outcome, EDamageSection::Body, Instigator, Center, GetOwner()->GetActorLocation(), Direction, Weapon);
 	return Outcome;
 }
 
@@ -131,12 +131,12 @@ FHitOutcome UVitalsComponent::ApplyMelee(float Damage, bool bFromBehind, AContro
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = bFromBehind ? State.Kill() : State.ApplyDamage(Damage, GetParams());
-	FinishHit(Outcome, EDamageSection::Body, Instigator, Location, Location, Direction, bAnswer);
+	FinishHit(Outcome, EDamageSection::Body, Instigator, Location, Location, Direction, EWeaponKind::Melee, bAnswer);
 	return Outcome;
 }
 
 void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& BloodLocation,
-	const FVector& Direction, bool bAnswer)
+	const FVector& Direction, EWeaponKind Weapon, bool bAnswer)
 {
 	const bool bDamaged = Outcome.ShieldDamage + Outcome.HealthDamage > 0.f;
 	if (Instigator && bDamaged)
@@ -149,6 +149,7 @@ void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Sect
 		DeathBlow.Direction = Direction;
 		DeathBlow.Section = Section;
 		DeathBlow.bAnswer = bAnswer;
+		DeathBlow.Weapon = Weapon;
 		DeathBlow.Killer = Instigator ? Instigator->GetPawn() : nullptr;
 	}
 	PushReplicated();

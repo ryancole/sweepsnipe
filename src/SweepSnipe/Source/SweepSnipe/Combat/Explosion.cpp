@@ -46,7 +46,7 @@ namespace SweepSnipe::Explosions
 	}
 
 	FResult Damage(UWorld& World, const FVector& Center, float Radius, TFunctionRef<Grenades::FBlast(float Distance)> BlastAt,
-		AController* Cause, const UDamageSectionsComponent* StuckTo)
+		AController* Cause, EWeaponKind Weapon, const UDamageSectionsComponent* StuckTo)
 	{
 		struct FVictim
 		{
@@ -105,7 +105,7 @@ namespace SweepSnipe::Explosions
 				continue;
 			}
 			const FVector Direction = (Victim.Location - Center).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-			const FHitOutcome Outcome = Vitals->ApplyBlast(Victim.Blast.Damage, Victim.Blast.bLethal, Cause, Center, Direction);
+			const FHitOutcome Outcome = Vitals->ApplyBlast(Victim.Blast.Damage, Victim.Blast.bLethal, Cause, Center, Direction, Weapon);
 			if (!Victim.bCause)
 			{
 				Result.bHitOther = true;

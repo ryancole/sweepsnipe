@@ -11,8 +11,13 @@ public class SweepSnipeMatch : ModuleRules
 
 		PublicIncludePaths.Add(ModuleDirectory);
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "CoreOnline", "Engine", "DeveloperSettings", "AIModule", "NavigationSystem", "SweepSnipe" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "CoreOnline", "Engine", "DeveloperSettings", "AIModule", "NavigationSystem", "HTTP", "SweepSnipe" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "NetCore", "PhysicsCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "NetCore", "PhysicsCore", "Json" });
+
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("HTTPServer"); // Tests stand in for the match service with it.
+		}
 	}
 }

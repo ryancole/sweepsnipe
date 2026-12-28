@@ -1,0 +1,396 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Bot/SweepSnipeBotController.h"
+#include "Combat/VitalsComponent.h"
+#include "Engine/Player.h"
+#include "Game/MatchRecord.h"
+#include "Game/SweepSnipeDuelGameMode.h"
+#include "Game/SweepSnipeGameState.h"
+#include "GameFramework/PlayerStart.h"
+#include "Misc/AutomationTest.h"
+#include "Online/ResultReporter.h"
+#include "Player/SweepSnipeCharacter.h"
+#include "Player/SweepSnipePlayerController.h"
+#include "Settings/SweepSnipeMatchSettings.h"
+#include "Tests/TestWorld.h"
+#include "Weapons/SniperRifleComponent.h"
+
+#if WITH_EDITOR
+#include "HttpPath.h"
+#include "HttpServerModule.h"
+#include "HttpServerRequest.h"
+#include "HttpServerResponse.h"
+#include "IHttpRouter.h"
+#endif
+
+using namespace SweepSnipe;
+
+namespace SweepSnipeResultTests
+{
+	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+
+	/** The match service's tests read the same result and check the same signature, with the same key (StatsTests.cs). */
+	const TCHAR* Key = TEXT("B3E083823F51170DC52D221D03D6C12C84EFAB9810C3C25F853753C6F7CAD3F2");
+	const TCHAR* Json = TEXT("{\"id\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"mode\":\"Duel\",\"map\":\"Drydock\",\"seconds\":312,\"killsToWin\":2,\"endedBy\":\"score\",\"players\":[")
+		TEXT("{\"slot\":0,\"account\":\"76561198000000001\",\"won\":true,\"kills\":2,\"deaths\":1,\"rifleKills\":1,\"headshotKills\":1,\"grenadeKills\":0,\"rocketKills\":0,\"meleeKills\":1,\"shotsFired\":3,\"shotsHit\":1},")
+		TEXT("{\"slot\":1,\"botDifficulty\":\"hard\",\"won\":false,\"kills\":1,\"deaths\":2,\"rifleKills\":0,\"headshotKills\":0,\"grenadeKills\":0,\"rocketKills\":1,\"meleeKills\":0,\"shotsFired\":0,\"shotsHit\":0}]}");
+	const TCHAR* Signature = TEXT("4765EFABC69BB414A81E920CA68A603975C0F66D");
+
+	/** A duel between two people with accounts, or one and a bot in slot 0. */
+	struct FDuel
+	{
+		SweepSnipeTests::FTestWorld Test{ ASweepSnipeDuelGameMode::StaticClass() };
+		ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+		const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+		AController* Players[2] = {};
+		TArray<FMatchRecord> Records;
+		int32 NextShot = 1;
+
+		explicit FDuel(bool bBot = false)
+		{
+			GameMode->OnMatchRecorded.AddLambda([this](const FMatchRecord& Record) { Records.Add(Record); });
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				APlayerStart* Start = Test.World->SpawnActor<APlayerStart>(FVector(Index * 2000.0 - 1000.0, 0.0, 100.0), FRotator::ZeroRotator);
+				Start->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Index));
+			}
+			if (bBot)
+			{
+				// Without a way to find its way around, the game mode wouldn't add one itself.
+				GameMode->SetBots(1, EBotDifficulty::Hard);
+				ASweepSnipeBotController* Bot = Test.World->SpawnActor<ASweepSnipeBotController>();
+				Bot->SetDifficulty(EBotDifficulty::Hard);
+				Bot->GetPlayerState<ASweepSnipePlayerState>()->SetDuelSlot(0);
+				Players[0] = Bot;
+			}
+			for (int32 Index = bBot ? 1 : 0; Index < 2; ++Index)
+			{
+				Players[Index] = Join();
+				StateOf(Index)->SetAccountId(FString::Printf(TEXT("7656119800000000%d"), Index + 1));
+			}
+		}
+
+		ASweepSnipePlayerController* Join()
+		{
+			ASweepSnipePlayerController* Player = Test.World->SpawnActor<ASweepSnipePlayerController>();
+			Player->Player = NewObject<UPlayer>(Player);
+			GameMode->PostLogin(Player);
+			return Player;
+		}
+
+		ASweepSnipePlayerState* StateOf(int32 Player) const { return Players[Player]->GetPlayerState<ASweepSnipePlayerState>(); }
+		USniperRifleComponent* RifleOf(int32 Player) const { return Players[Player]->GetPawn()->FindComponentByClass<USniperRifleComponent>(); }
+
+		/** Both get ready, and it runs until play begins. */
+		bool Start()
+		{
+			for (AController* Player : Players)
+			{
+				if (ASweepSnipePlayerController* Human = Cast<ASweepSnipePlayerController>(Player))
+				{
+					Human->Server_SetReady(true);
+				}
+			}
+			Test.Run(0.1f);
+			return RunUntil(EDuelPhase::Playing);
+		}
+
+		bool RunUntil(EDuelPhase Phase)
+		{
+			for (float Time = 0.f; Time < 30.f && State->GetDuelPhase() != Phase; Time += 0.1f)
+			{
+				Test.Run(0.1f);
+			}
+			return State->GetDuelPhase() == Phase;
+		}
+
+		/** Once they're alive. The order of things is that of a real shot: accepted, damage, hit. */
+		void Kill(int32 Victim, EWeaponKind Weapon)
+		{
+			for (float Time = 0.f; Time < 30.f && !IsAlive(Victim); Time += 0.1f)
+			{
+				Test.Run(0.1f);
+			}
+			AController* Killer = Players[1 - Victim];
+			UVitalsComponent* Vitals = CastChecked<ASweepSnipeCharacter>(Players[Victim]->GetPawn())->GetVitals();
+			if (Weapon == EWeaponKind::Rifle)
+			{
+				const int32 Shot = NextShot++;
+				RifleOf(1 - Victim)->OnShotAccepted.Broadcast(Shot);
+				Vitals->ApplyHit(EDamageSection::Head, 1.f, Killer, FVector::ZeroVector, FVector::ForwardVector);
+				RifleOf(1 - Victim)->OnShotHit.Broadcast(Shot);
+			}
+			else if (Weapon == EWeaponKind::Melee)
+			{
+				Vitals->ApplyMelee(0.f, true, Killer, FVector::ZeroVector, FVector::ForwardVector, false);
+			}
+			else
+			{
+				Vitals->ApplyBlast(0.f, true, Killer, FVector::ZeroVector, FVector::ForwardVector, Weapon);
+			}
+		}
+
+		bool IsAlive(int32 Player) const
+		{
+			const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Players[Player]->GetPawn());
+			return Character && !Character->GetVitals()->IsDead();
+		}
+	};
+}
+
+using namespace SweepSnipeResultTests;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchRecordTest, "SweepSnipe.Game.Results.Record", TestFlags)
+bool FMatchRecordTest::RunTest(const FString& Parameters)
+{
+	FMatchRecord Record;
+	FGuid::Parse(TEXT("0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11"), Record.Id);
+	Record.Map = TEXT("Drydock");
+	Record.Seconds = 312;
+	Record.KillsToWin = 2;
+	Record.Players[0].AccountId = TEXT("76561198000000001");
+	Record.Players[1].Bot = EBotDifficulty::Hard;
+
+	Record.OnShotFired(0, 1);
+	Record.OnShotFired(0, 2);
+	Record.OnShotFired(0, 3);
+	Record.OnShotHit(0, 2);
+	Record.OnShotHit(0, 2); // It went through someone and hit another.
+	Record.OnShotHit(0, 9); // From before play began.
+	Record.OnShotFired(INDEX_NONE, 1);
+	Record.OnKill(0, 1, EWeaponKind::Rifle, true);
+	Record.OnKill(1, 0, EWeaponKind::Rocket, false);
+	Record.OnKill(0, 1, EWeaponKind::Melee, false);
+	Record.Winner = 0;
+	TestEqual(TEXT("What the match service takes"), Record.ToJson(), FString(Json));
+	TestEqual(TEXT("Signed as it expects"), FResultReporter::Sign(Json, Key), FString(Signature));
+
+	Record.OnKill(INDEX_NONE, 1, EWeaponKind::Grenade, false);
+	Record.OnKill(1, 1, EWeaponKind::Grenade, false);
+	TestTrue(TEXT("Your own doing is only a death"), Record.Players[1].Deaths == 4 && Record.Players[1].Kills == 1 && Record.Players[1].GrenadeKills == 0);
+	TestTrue(TEXT("Has someone to record it for"), Record.HasAccount());
+	TestFalse(TEXT("Has nobody"), FMatchRecord().HasAccount());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWonMatchTest, "SweepSnipe.Game.Results.Won", TestFlags)
+bool FWonMatchTest::RunTest(const FString& Parameters)
+{
+	FDuel Duel;
+	Duel.StateOf(0)->SetReady(true);
+	if (!TestTrue(TEXT("Starts"), Duel.Start()))
+	{
+		return false;
+	}
+	const int32 KillsToWin = USweepSnipeMatchSettings::Get().DuelKillsToWin;
+	Duel.RifleOf(1)->OnShotAccepted.Broadcast(1000);
+	Duel.Kill(0, EWeaponKind::Rocket);
+	Duel.Kill(1, EWeaponKind::Grenade);
+	for (int32 Kills = 1; Kills < KillsToWin; ++Kills)
+	{
+		Duel.Kill(1, EWeaponKind::Rifle);
+	}
+	TestTrue(TEXT("Won"), Duel.State->GetDuelPhase() == EDuelPhase::MatchOver);
+	Duel.RifleOf(0)->OnShotAccepted.Broadcast(1001);
+	TestTrue(TEXT("Not final while the result shows"), Duel.Records.IsEmpty());
+	Duel.RunUntil(EDuelPhase::Lobby);
+	Duel.Test.Run(5.f);
+	if (!TestEqual(TEXT("Recorded once"), Duel.Records.Num(), 1))
+	{
+		return false;
+	}
+	const FMatchRecord& Record = Duel.Records[0];
+	const FMatchRecord::FPlayer& Winner = Record.Players[0];
+	const FMatchRecord::FPlayer& Loser = Record.Players[1];
+	TestTrue(TEXT("By score"), Record.EndedBy == EEndedBy::Score && Record.Winner == 0 && Record.KillsToWin == KillsToWin && Record.Id.IsValid());
+	TestTrue(TEXT("Took a while"), Record.Seconds > 0);
+	TestEqual(TEXT("Accounts"), Winner.AccountId + Loser.AccountId, FString(TEXT("7656119800000000176561198000000002")));
+	TestTrue(TEXT("Winner's kills"), Winner.Kills == KillsToWin && Winner.GrenadeKills == 1 && Winner.RifleKills == KillsToWin - 1 && Winner.HeadshotKills == KillsToWin - 1 && Winner.Deaths == 1);
+	TestTrue(TEXT("Shots, the winning one included and later ones not"), Winner.ShotsFired == KillsToWin - 1 && Winner.ShotsHit == KillsToWin - 1);
+	TestTrue(TEXT("Loser"), Loser.Kills == 1 && Loser.RocketKills == 1 && Loser.Deaths == KillsToWin && Loser.ShotsFired == 1 && Loser.ShotsHit == 0);
+
+	TestTrue(TEXT("Another match"), Duel.Start());
+	Duel.Kill(1, EWeaponKind::Melee);
+	Duel.Players[1]->Destroy();
+	Duel.Test.Run(3.f);
+	TestTrue(TEXT("Has a record of its own"), Duel.Records.Num() == 2 && Duel.Records[1].Id != Duel.Records[0].Id && Duel.Records[1].Players[0].Kills == 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeftMatchTest, "SweepSnipe.Game.Results.Leaving", TestFlags)
+bool FLeftMatchTest::RunTest(const FString& Parameters)
+{
+	{
+		FDuel Duel;
+		Duel.Start();
+		Duel.Kill(0, EWeaponKind::Melee);
+		Duel.Players[1]->Destroy();
+		TestTrue(TEXT("Waits for the other"), Duel.Records.IsEmpty());
+		Duel.Test.Run(3.f);
+		TestTrue(TEXT("Whoever leaves loses, even if they were ahead"), Duel.Records.Num() == 1 && Duel.Records[0].EndedBy == EEndedBy::Leaving && Duel.Records[0].Winner == 0
+			&& Duel.Records[0].Players[1].Kills == 1);
+		Duel.Players[0]->Destroy();
+		Duel.Test.Run(3.f);
+		TestEqual(TEXT("Leaving later changes nothing"), Duel.Records.Num(), 1);
+	}
+	{
+		FDuel Duel;
+		Duel.Start();
+		Duel.Players[0]->Destroy();
+		Duel.Test.Run(0.5f);
+		Duel.Players[1]->Destroy();
+		Duel.Test.Run(3.f);
+		TestTrue(TEXT("Both dropping out doesn't count"), Duel.Records.IsEmpty());
+	}
+	{
+		TArray<FMatchRecord> Records;
+		{
+			FDuel Duel;
+			Duel.GameMode->OnMatchRecorded.AddLambda([&Records](const FMatchRecord& Record) { Records.Add(Record); });
+			Duel.Start();
+			Duel.Players[0]->Destroy();
+		}
+		TestEqual(TEXT("Isn't lost with the map"), Records.Num(), 1);
+	}
+	{
+		FDuel Duel;
+		Duel.StateOf(0)->SetReady(true);
+		Duel.StateOf(1)->SetReady(true);
+		Duel.Test.Run(0.1f);
+		TestTrue(TEXT("Counting down"), Duel.State->GetDuelPhase() == EDuelPhase::Countdown);
+		Duel.Players[0]->Destroy();
+		Duel.Test.Run(3.f);
+		TestTrue(TEXT("Leaving before play doesn't count"), Duel.Records.IsEmpty());
+	}
+	{
+		FDuel Duel;
+		Duel.Start();
+		for (int32 Kills = 0; Kills < USweepSnipeMatchSettings::Get().DuelKillsToWin; ++Kills)
+		{
+			Duel.Kill(1, EWeaponKind::Melee);
+		}
+		Duel.Players[0]->Destroy();
+		TestTrue(TEXT("The winner may leave while the result shows"), Duel.Records.Num() == 1 && Duel.Records[0].EndedBy == EEndedBy::Score && Duel.Records[0].Winner == 0);
+		Duel.Test.Run(3.f);
+		TestEqual(TEXT("Still once"), Duel.Records.Num(), 1);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBotMatchTest, "SweepSnipe.Game.Results.Bots", TestFlags)
+bool FBotMatchTest::RunTest(const FString& Parameters)
+{
+	{
+		FDuel Duel(true);
+		if (!TestTrue(TEXT("Starts"), Duel.Start()))
+		{
+			return false;
+		}
+		Duel.Players[1]->Destroy();
+		Duel.Test.Run(3.f);
+		TestTrue(TEXT("Leaving a bot is a loss too"), Duel.Records.Num() == 1 && Duel.Records[0].Winner == 0 && Duel.Records[0].Players[0].Bot == EBotDifficulty::Hard
+			&& Duel.Records[0].Players[0].AccountId.IsEmpty() && !Duel.Records[0].Players[1].Bot);
+	}
+	{
+		FDuel Duel(true);
+		Duel.Start();
+		Duel.Join();
+		Duel.Test.Run(3.f);
+		TestTrue(TEXT("Taking the bot's place ends it without a result"), Duel.State->IsInLobby() && Duel.Records.IsEmpty());
+	}
+	return true;
+}
+
+#if WITH_EDITOR
+
+namespace SweepSnipeResultTests
+{
+	/** Sends two results to a stand-in for the match service, which gives these answers in turn. */
+	struct FSending
+	{
+		TArray<int32> Answers;
+		TArray<FString> Bodies;
+		TArray<FString> Signatures;
+		TSharedPtr<IHttpRouter> Router;
+		FHttpRouteHandle Route;
+		TUniquePtr<FResultReporter> Reporter;
+		double Deadline = FPlatformTime::Seconds() + 20.0;
+
+		FSending(TArray<int32> InAnswers, double GiveUpSeconds) : Answers(MoveTemp(InAnswers))
+		{
+			constexpr uint32 Port = 18094;
+			Router = FHttpServerModule::Get().GetHttpRouter(Port, true);
+			Route = Router->BindRoute(FHttpPath(TEXT("/matches/AAAA-2222/results")), EHttpServerRequestVerbs::VERB_POST,
+				FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)
+			{
+				const FUTF8ToTCHAR Body(reinterpret_cast<const ANSICHAR*>(Request.Body.GetData()), Request.Body.Num());
+				Bodies.Add(FString::ConstructFromPtrSize(Body.Get(), Body.Length()));
+				for (const TPair<FString, TArray<FString>>& Header : Request.Headers)
+				{
+					if (Header.Key.Equals(TEXT("X-SweepSnipe-Signature"), ESearchCase::IgnoreCase) && !Header.Value.IsEmpty())
+					{
+						Signatures.Add(Header.Value[0]);
+					}
+				}
+				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(FString(TEXT("{}")), TEXT("application/json"));
+				Response->Code = EHttpServerResponseCodes(Answers[FMath::Min(Bodies.Num(), Answers.Num()) - 1]);
+				OnComplete(MoveTemp(Response));
+				return true;
+			}));
+			FHttpServerModule::Get().StartAllListeners();
+			Reporter = MakeUnique<FResultReporter>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, GiveUpSeconds });
+			Reporter->Add(Json);
+			Reporter->Add(TEXT("{}"));
+		}
+
+		~FSending()
+		{
+			Reporter.Reset();
+			Router->UnbindRoute(Route);
+		}
+	};
+
+	/** Expects this many requests before the reporter is done, the last of them with the second result if bSecond. */
+	void ExpectSent(FAutomationTestBase* Test, TArray<int32> Answers, double GiveUpSeconds, int32 AtLeast, int32 AtMost, bool bSecond)
+	{
+		const TSharedPtr<TUniquePtr<FSending>> Holder = MakeShared<TUniquePtr<FSending>>();
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Holder, Answers, GiveUpSeconds, AtLeast, AtMost, bSecond]()
+		{
+			if (!*Holder)
+			{
+				*Holder = MakeUnique<FSending>(Answers, GiveUpSeconds);
+			}
+			FSending& Sending = **Holder;
+			if (Sending.Reporter->IsBusy() && FPlatformTime::Seconds() < Sending.Deadline)
+			{
+				return false;
+			}
+			Test->TestFalse(TEXT("Done"), Sending.Reporter->IsBusy());
+			Test->TestTrue(FString::Printf(TEXT("Requests: %d"), Sending.Bodies.Num()), Sending.Bodies.Num() >= AtLeast && Sending.Bodies.Num() <= AtMost);
+			Test->TestTrue(TEXT("The first, signed"), !Sending.Bodies.IsEmpty() && Sending.Bodies[0] == Json && Sending.Signatures.Num() == Sending.Bodies.Num() && Sending.Signatures[0] == Signature);
+			Test->TestEqual(TEXT("The second"), !Sending.Bodies.IsEmpty() && Sending.Bodies.Last() == TEXT("{}"), bSecond);
+			Holder->Reset();
+			return true;
+		}));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FResultReporterTest, "SweepSnipe.Game.Results.Sending", TestFlags)
+bool FResultReporterTest::RunTest(const FString& Parameters)
+{
+	ExpectSent(this, { 204 }, 10.0, 2, 2, true);
+	ExpectSent(this, { 503, 429, 204 }, 10.0, 4, 4, true); // Tries again.
+	ExpectSent(this, { 400, 204 }, 10.0, 2, 2, true); // Doesn't.
+	ExpectSent(this, { 503 }, 1.0, 2, 8, false); // Not forever.
+
+	FResultReporter Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), Key });
+	Nowhere.Add(Json);
+	TestFalse(TEXT("Without a service there's nothing to do"), Nowhere.IsBusy());
+	return true;
+}
+
+#endif
+
+#endif // WITH_DEV_AUTOMATION_TESTS

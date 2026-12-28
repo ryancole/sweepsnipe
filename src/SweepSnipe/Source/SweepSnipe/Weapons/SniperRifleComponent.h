@@ -10,6 +10,7 @@
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnHitConfirmed, const FConfirmedHit&);
 DECLARE_MULTICAST_DELEGATE(FOnActionCycled);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnServerShot, int32 /*ShotId*/);
 
 /**
  * The sniper rifle: hitscan that sweeps, then a projectile, with spread and recoil.
@@ -37,6 +38,10 @@ public:
 	FOnHitConfirmed OnHitConfirmed;
 	/** The bolt opened after a shot, on every client that saw it: time for the spent casing to come out. */
 	FOnActionCycled OnActionCycled;
+	/** Server: a shot was accepted. Before it's simulated, so before anything it does. */
+	FOnServerShot OnShotAccepted;
+	/** Server: a shot hit someone. Again for each tick in which it does, and after the damage, which may have ended the match. */
+	FOnServerShot OnShotHit;
 
 protected:
 	virtual void BeginPlay() override;

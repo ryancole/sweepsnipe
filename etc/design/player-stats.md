@@ -1,6 +1,6 @@
 # Player stats
 
-**Designed in December 2026. The match service's part is built, but not deployed. Next: the server's part, [step 3](#building-it).** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
+**Designed in December 2026. The match service's and the server's parts are built, but not deployed. Next: Azure, [step 4](#building-it).** How results of matches are recorded under a player's [account](match-service.md#accounts), and read back. Once it's built, rewrite this as how it works.
 
 Steam proves who a player is, but it can't hold a history of matches, and we can't define stats on Valve's test app (480). So stats are in a database of our own. With our own app id, Steam's achievements and leaderboards can be fed from it.
 
@@ -19,11 +19,12 @@ Playing never depends on any of this. If the service or the database is down, ma
 |---|---|
 | Someone reaching the kills to win | A win and a loss |
 | A person leaving during play, whatever the score | A loss for them, a win for the other |
-| Both people dropping out within 10 s | Nothing: more likely our server or network than them |
+| Both people dropping out within 2 s | Nothing: more likely our server or network than them |
 | Someone leaving during the countdown | Nothing |
 | A person taking the bot's place | Nothing |
 | The server crashing or reaching its four hours | Nothing |
 
+- **The 2 s are short on purpose** (`BothLeftSeconds`). Someone whose opponent has left may well leave next, and that mustn't undo their win.
 - **Leaving and losing the connection look the same** to the server, so both are a loss. Otherwise pulling the plug would save a losing player's record.
 - **Matches with a bot are stored but kept apart** from those between people, and never count towards a ranking.
 - **Players without an account aren't recorded,** so neither is anything on a server that lets anyone in.
@@ -40,7 +41,7 @@ For each player, only while the match is in play:
 | Kills by weapon | Rifle, grenade, rocket, melee. They add up to the kills |
 | Headshot kills | Rifle kills to the head |
 | Shots fired | Rifle shots the server accepted |
-| Shots hit | Rifle shots that hit at least one player. Hitting two is still one |
+| Shots hit | Rifle shots that hit at least one player. Hitting two is still one. The winning shot counts, though it hits just after the match is won |
 
 Accuracy, kills per death and win rate are calculated, never stored. Assists are left out: a duel can't have any.
 
@@ -142,22 +143,23 @@ There's no new server: stats are two more endpoints on the match service, which 
 
 **On the server** (`SweepSnipeMatch`)
 - `Game/MatchRecord`: what's counted and how a match ended, as plain logic with unit tests, like `FDuelRules`.
-- `ASweepSnipeDuelGameMode` feeds it kills, the start and end of play, and who leaves.
-- `Online/ResultReporter`: the game instance subsystem with the queue. The module needs `HTTP` and `Json`.
+- `ASweepSnipeDuelGameMode` feeds it kills and shots, begins it when play does, and ends it when a result is final or someone leaves.
+- `Online/ResultReporter`: the queue, and the game instance subsystem that holds it. Only a dedicated server has one. A Shipping server prints what became of each result: `SWEEPSNIPE RESULT sent`, or `lost` or `refused` with the result itself.
 
 **Shared** (`SweepSnipe`), which can't know about the above:
-- `FDeathBlow` says which weapon it was, on the server only. Today a blast doesn't know if it was a grenade or a rocket.
+- `FDeathBlow` says which weapon it was (`EWeaponKind`), on the server only.
 - `USniperRifleComponent` announces shots accepted and shots that hit. The game mode listens, as it does to `UVitalsComponent::OnDeath`.
 
-**In the game:** `FMatchService` gets the stats, and the main menu has a page for them.
+**In the game, not built yet:** `FMatchService` gets the stats, and the main menu has a page for them.
 
 **In the match service**
 - `ResultStore`: the database, using `Microsoft.Data.SqlClient` and no ORM, for two inserts and a query. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
 - `MatchResult` reads results and refuses those that can't have happened.
 - `PassSigner` also checks results.
-- **Not built yet:** both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE` and `SWEEPSNIPE_SERVICE_URL`. Without them or a key, a server reports nothing.
+- Both hosts give servers two more variables: `SWEEPSNIPE_MATCH_CODE`, and `SWEEPSNIPE_SERVICE_URL` from the setting `ServiceUrl` of `Docker` or `Azure`. Without them or a key, a server reports nothing.
 
-**In Azure** (`resources.bicep`, `deploy.ps1`)
+**In Azure, not built yet** (`resources.bicep`, `deploy.ps1`)
+- The service gets `Azure__ServiceUrl`, its own address, and `Stats__ConnectionString`.
 - A SQL server that takes only Microsoft Entra sign-ins, and the free database.
 - The service's identity gets `SELECT` and `INSERT` on the two tables, nothing else. That takes SQL, not Bicep, so `deploy.ps1` does it as whoever deploys.
 - Changes to the tables are numbered scripts in `scripts/server/sql/`, which `deploy.ps1` applies before the new service. It runs all of them each time, so each must leave alone what's already there.
@@ -178,7 +180,7 @@ There's no new server: stats are two more endpoints on the match service, which 
 
 1. The checks above. The two that are left need Azure, so they come with step 4.
 2. ~~The service: results, `ResultStore`, `GET /stats`, with tests. Then the local database.~~ Done.
-3. The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.
+3. ~~The server: the two variables, `MatchRecord`, weapons and shots, `ResultReporter`, with tests.~~ Done. A Shipping server recorded two matches against a bot in a local database: one lost, one left.
 4. Bicep and `deploy.ps1`. Deploy the service before the servers, as servers send to it.
 5. The page in the menu.
 

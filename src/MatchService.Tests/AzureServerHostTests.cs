@@ -10,7 +10,7 @@ public class AzureServerHostTests
 	readonly Clock clock = new();
 	readonly AzureOptions options = new()
 	{
-		SubscriptionId = "sub", Location = "westus2", Registry = "reg.azurecr.io", Image = "sweepsnipe-server:abc", ServerIdentity = "/id/server", MaxServers = 2,
+		SubscriptionId = "sub", Location = "westus2", Registry = "reg.azurecr.io", Image = "sweepsnipe-server:abc", ServerIdentity = "/id/server", MaxServers = 2, ServiceUrl = "https://service",
 	};
 	AzureServerHost host;
 
@@ -42,7 +42,7 @@ public class AzureServerHostTests
 		Assert.Equal(new Dictionary<string, string>
 		{
 			["MAP"] = "/Game/Maps/Drydock", ["BOTS"] = "1", ["BOT_DIFFICULTY"] = "Hard", ["PORT"] = "7777",
-			["EMPTY_EXIT_SECONDS"] = "120", ["MAX_LIFE_SECONDS"] = "14400",
+			["EMPTY_EXIT_SECONDS"] = "120", ["MAX_LIFE_SECONDS"] = "14400", ["SWEEPSNIPE_MATCH_CODE"] = A, ["SWEEPSNIPE_SERVICE_URL"] = "https://service",
 		}, env);
 	}
 

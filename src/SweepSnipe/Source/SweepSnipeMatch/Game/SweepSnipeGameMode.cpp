@@ -16,6 +16,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Misc/CommandLine.h"
@@ -258,9 +259,11 @@ void ASweepSnipeGameMode::ExitWhenEmpty(float DeltaSeconds)
 	{
 		return;
 	}
-	// Counts connections too, so someone still loading the level keeps the server up.
+	// Counts connections too, so someone still loading the level keeps the server up. So does a result that's still to be
+	// sent: the service may delete an empty server at once.
+	const UResultReporterSubsystem* Reporter = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>();
 	const UNetDriver* Driver = GetWorld()->GetNetDriver();
-	EmptySeconds = GetNumPlayers() > 0 || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
+	EmptySeconds = GetNumPlayers() > 0 || (Reporter && Reporter->IsBusy()) || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
 	// While it's empty, the service may end it to start another for the same host. Not at once: everyone reconnects after a map change.
 	const bool bEmpty = EmptySeconds >= SayEmptySeconds;
 	if ((bEmpty || EmptySeconds == 0.f) && SaidEmpty != bEmpty)

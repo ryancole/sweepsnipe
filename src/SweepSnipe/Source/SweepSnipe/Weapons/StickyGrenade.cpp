@@ -385,7 +385,7 @@ void AStickyGrenade::DamageTargets()
 {
 	const FGrenadeParams Params = FGrenadeParams::FromSettings(USweepSnipeSettings::Get());
 	const Explosions::FResult Result = Explosions::Damage(*GetWorld(), Body.Position, Params.DamageRadius,
-		[&Params](float Distance) { return BlastAt(Distance, Params); }, ThrowerController.Get(), StuckSections.Get());
+		[&Params](float Distance) { return BlastAt(Distance, Params); }, ThrowerController.Get(), EWeaponKind::Grenade, StuckSections.Get());
 	const APawn* ThrowerPawn = ThrowerController.IsValid() ? ThrowerController->GetPawn() : nullptr;
 	UGrenadeComponent* Grenades = ThrowerPawn ? ThrowerPawn->FindComponentByClass<UGrenadeComponent>() : nullptr;
 	if (Result.bHitOther && Grenades)

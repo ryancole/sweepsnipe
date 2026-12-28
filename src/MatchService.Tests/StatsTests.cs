@@ -81,6 +81,17 @@ public class MatchResultTests
 		Assert.False(Sample.Parsed().HasBots);
 	}
 
+	/// <summary>The game's tests make the same result and sign it with the same key (ResultTests.cpp).</summary>
+	[Fact]
+	public void ReadsAndChecksWhatTheGameMakes()
+	{
+		var json = """
+			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","players":[{"slot":0,"account":"76561198000000001","won":true,"kills":2,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"botDifficulty":"hard","won":false,"kills":1,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
+			"""u8;
+		Assert.Equal((2, BotDifficulty.Hard), (MatchResult.Parse(json, out _)!.Players[0].Kills, MatchResult.Parse(json, out _)!.Players[1].BotDifficulty));
+		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "4765EFABC69BB414A81E920CA68A603975C0F66D"));
+	}
+
 	[Fact]
 	public void WhoeverIsLeftWinsWithAnyScore()
 	{

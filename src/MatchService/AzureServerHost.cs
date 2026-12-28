@@ -31,6 +31,8 @@ public class AzureOptions
 	public int StartTimeoutSeconds { get; set; } = 300;
 	/// <summary>A server without players ends after this long.</summary>
 	public int EmptyExitSeconds { get; set; } = 120;
+	/// <summary>This service, as servers reach it to report results. Empty: they don't.</summary>
+	public string ServiceUrl { get; set; } = "";
 	/// <summary>A server ends after this long, whoever is playing.</summary>
 	public int MaxLifeSeconds { get; set; } = 4 * 60 * 60;
 
@@ -418,6 +420,8 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 							Variable("PORT", GamePort),
 							Variable("EMPTY_EXIT_SECONDS", options.EmptyExitSeconds),
 							Variable("MAX_LIFE_SECONDS", options.MaxLifeSeconds),
+							Variable(ReportVariables.Code, code),
+							Variable(ReportVariables.Url, options.ServiceUrl),
 							Secret(PassSigner.KeyVariable, passes.KeyFor(code))),
 					},
 				}),

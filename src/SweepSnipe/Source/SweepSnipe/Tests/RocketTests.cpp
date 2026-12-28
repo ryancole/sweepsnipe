@@ -313,7 +313,7 @@ bool FSweepSnipeLauncherPickupTest::RunTest(const FString& Parameters)
 	Test.Run(0.1f);
 	Taker->GetLauncher()->PressTrigger();
 	Test.Run(0.2f);
-	Taker->GetVitals()->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector);
+	Taker->GetVitals()->ApplyBlast(0.f, true, nullptr, FVector::ZeroVector, FVector::UpVector, EWeaponKind::Grenade);
 	Test.Run(1.f);
 	ALauncherPickup* Dropped = nullptr;
 	for (TActorIterator<ALauncherPickup> It(Test.World); It; ++It)

@@ -94,7 +94,8 @@ if ($Stats) {
         if ($LASTEXITCODE -ne 0) { throw "$($Script.Name) failed: $Output" }
     }
     $Password = docker exec $SqlName printenv MSSQL_SA_PASSWORD
-    $StatsArguments = '--network', $Network, '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', 'Steam__ApiUrl=https://api.steampowered.com'
+    $StatsArguments = '--network', $Network, '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', 'Steam__ApiUrl=https://api.steampowered.com',
+        '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port"
 }
 
 dotnet publish (Join-Path $PSScriptRoot '..\..\src\MatchService') --nologo --verbosity quiet --os linux --arch x64 /t:PublishContainer

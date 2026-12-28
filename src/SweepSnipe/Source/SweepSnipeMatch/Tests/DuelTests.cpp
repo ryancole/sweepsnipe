@@ -306,7 +306,7 @@ bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 	};
 	auto Kill = [&Players](int32 Victim)
 	{
-		CastChecked<ASweepSnipeCharacter>(Players[Victim]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1 - Victim], FVector::ZeroVector, FVector::ForwardVector);
+		CastChecked<ASweepSnipeCharacter>(Players[Victim]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1 - Victim], FVector::ZeroVector, FVector::ForwardVector, EWeaponKind::Grenade);
 	};
 	auto RunUntil = [&Test, State](EDuelPhase Phase)
 	{
@@ -475,7 +475,7 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		VitalsOf(Victim)->ApplyHit(EDamageSection::Limb, 1.f, Players[1 - Victim], FVector::ZeroVector, FVector::ForwardVector);
-		VitalsOf(Victim)->ApplyBlast(0.f, true, Players[Killer], FVector::ZeroVector, FVector::ForwardVector);
+		VitalsOf(Victim)->ApplyBlast(0.f, true, Players[Killer], FVector::ZeroVector, FVector::ForwardVector, EWeaponKind::Grenade);
 		return true;
 	};
 
@@ -559,7 +559,7 @@ bool FSweepSnipeVoiceWhileDeadTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Alive and close, both hear"), Hears(0) && Hears(1));
 
 	const UVitalsComponent* Vitals = CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals();
-	CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1], FVector::ZeroVector, FVector::ForwardVector);
+	CastChecked<ASweepSnipeCharacter>(Players[0]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[1], FVector::ZeroVector, FVector::ForwardVector, EWeaponKind::Grenade);
 	const float RespawnSeconds = USweepSnipeSettings::Get().RespawnSeconds;
 	TestTrue(TEXT("Dead"), Vitals->IsDead());
 	TestTrue(TEXT("The dead hear, and are heard"), Hears(0) && Hears(1));

@@ -12,6 +12,14 @@ public enum MatchStatus { Starting, Ready, Failed }
 /// <param name="Address">"host:port" to connect the game to, once it's ready.</param>
 public record Match(string Code, MatchStatus Status, string? Address = null);
 
+/// <summary>The environment variables a server needs to report results (UResultReporter). PassSigner has its key.</summary>
+public static class ReportVariables
+{
+	public const string Code = "SWEEPSNIPE_MATCH_CODE";
+	/// <summary>This service, as the server reaches it.</summary>
+	public const string Url = "SWEEPSNIPE_SERVICE_URL";
+}
+
 /// <summary>Every server allowed is already running.</summary>
 public class NoRoomException : Exception;
 
