@@ -8,6 +8,7 @@
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
+#include "Player/KeyBinds.h"
 #include "Player/PlayerVoiceComponent.h"
 #include "Player/SweepSnipePlayerController.h"
 
@@ -35,7 +36,7 @@ FText UVoiceChatSettings::GetModeText()
 {
 	switch (GetMode())
 	{
-	case EVoiceMode::PushToTalk: return LOCTEXT("PushToTalk", "Hold V to talk");
+	case EVoiceMode::PushToTalk: return FText::Format(LOCTEXT("PushToTalk", "Hold {0} to talk"), UKeyBinds::Get().GetKeyText(EKeyBind::Talk));
 	case EVoiceMode::Off: return LOCTEXT("Off", "Off");
 	default: return LOCTEXT("OpenMic", "Open mic");
 	}

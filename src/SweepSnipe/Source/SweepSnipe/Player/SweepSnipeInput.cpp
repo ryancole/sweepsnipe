@@ -4,6 +4,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Player/KeyBinds.h"
 
 namespace
 {
@@ -22,8 +23,6 @@ namespace
 		return Modifier;
 	}
 }
-
-const FKey USweepSnipeInput::TalkKey = EKeys::V;
 
 void USweepSnipeInput::Build()
 {
@@ -44,32 +43,42 @@ void USweepSnipeInput::Build()
 	UInputMappingContext* Context = NewObject<UInputMappingContext>(this, TEXT("IMC_MouseAndKeyboard"));
 	MouseAndKeyboard = Context;
 
-	// Move: W/S on Y, A/D on X.
-	AddModifier<UInputModifierSwizzleAxis>(Context, Context->MapKey(Move, EKeys::W));
+	auto Bind = [Context](const UInputAction* Action, EKeyBind Keys, bool bSwizzle = false, bool bNegate = false)
 	{
-		FEnhancedActionKeyMapping& S = Context->MapKey(Move, EKeys::S);
-		AddModifier<UInputModifierSwizzleAxis>(Context, S);
-		AddModifier<UInputModifierNegate>(Context, S);
-	}
-	Context->MapKey(Move, EKeys::D);
-	AddModifier<UInputModifierNegate>(Context, Context->MapKey(Move, EKeys::A));
+		for (const FKey& Key : UKeyBinds::Get().GetKeys(Keys))
+		{
+			FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
+			if (bSwizzle)
+			{
+				AddModifier<UInputModifierSwizzleAxis>(Context, Mapping);
+			}
+			if (bNegate)
+			{
+				AddModifier<UInputModifierNegate>(Context, Mapping);
+			}
+		}
+	};
+
+	// Move: forward and back on Y, left and right on X.
+	Bind(Move, EKeyBind::MoveForward, true);
+	Bind(Move, EKeyBind::MoveBack, true, true);
+	Bind(Move, EKeyBind::MoveRight);
+	Bind(Move, EKeyBind::MoveLeft, false, true);
 
 	// Look: raw mouse counts; sensitivity is applied by the character.
 	Context->MapKey(Look, EKeys::Mouse2D);
 
-	Context->MapKey(Jump, EKeys::SpaceBar);
-	Context->MapKey(Crouch, EKeys::LeftControl);
-	Context->MapKey(Crouch, EKeys::C);
-	Context->MapKey(Fire, EKeys::LeftMouseButton);
-	Context->MapKey(Zoom, EKeys::RightMouseButton);
-	Context->MapKey(Reload, EKeys::R);
-	Context->MapKey(SwitchWeapon, EKeys::Q);
-	Context->MapKey(SwitchWeapon, EKeys::MouseScrollUp);
-	Context->MapKey(SwitchWeapon, EKeys::MouseScrollDown);
-	Context->MapKey(Grenade, EKeys::E);
-	Context->MapKey(Melee, EKeys::F);
+	Bind(Jump, EKeyBind::Jump);
+	Bind(Crouch, EKeyBind::Crouch);
+	Bind(Fire, EKeyBind::Fire);
+	Bind(Zoom, EKeyBind::Zoom);
+	Bind(Reload, EKeyBind::Reload);
+	Bind(SwitchWeapon, EKeyBind::SwitchWeapon);
+	Bind(Grenade, EKeyBind::Grenade);
+	Bind(Melee, EKeyBind::Melee);
+	Bind(Scores, EKeyBind::Scores);
+	Bind(Talk, EKeyBind::Talk);
+	// Always these, so there's a way out whatever the player binds.
 	Context->MapKey(Menu, EKeys::Escape);
 	Context->MapKey(Menu, EKeys::F10); // Escape ends Play In Editor.
-	Context->MapKey(Scores, EKeys::Tab);
-	Context->MapKey(Talk, TalkKey);
 }

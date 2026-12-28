@@ -23,6 +23,8 @@ namespace SweepSnipe::MenuStyle
 	const FSlateBrush* White();
 	/** A small title with a line under it, above the rows that follow. */
 	TSharedRef<SWidget> Section(const FText& Title);
+	/** Goes behind a menu with a column at each side, over the level. */
+	TSharedRef<SWidget> SideFade();
 }
 
 /** A menu row: text that lights up when hovered or focused, with a mark beside it. Usable by mouse and keyboard. */

@@ -7,8 +7,7 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "Layout/WidgetPath.h"
 #include "Online/SteamLobby.h"
-#include "Online/VoiceChat.h"
-#include "Player/SweepSnipeInput.h"
+#include "Player/KeyBinds.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "UI/MenuStyle.h"
 #include "Widgets/Layout/SBox.h"
@@ -125,12 +124,6 @@ void SMatchMenu::ShowMain()
 			}
 		}));
 	}
-	AddButton(TAttribute<FText>::CreateLambda([]() { return FText::Format(LOCTEXT("VoiceChat", "Voice chat: {0}"), UVoiceChatSettings::GetModeText()); }), FText::GetEmpty(),
-		FSimpleDelegate::CreateLambda([]()
-		{
-			const EVoiceMode Mode = UVoiceChatSettings::GetMode();
-			UVoiceChatSettings::SetMode(Mode == EVoiceMode::OpenMic ? EVoiceMode::PushToTalk : Mode == EVoiceMode::PushToTalk ? EVoiceMode::Off : EVoiceMode::OpenMic);
-		}));
 	AddButton(LOCTEXT("Leave", "Leave to main menu"), FText::GetEmpty(), OnLeave);
 	AddButton(LOCTEXT("QuitGame", "Quit game"), FText::GetEmpty(), OnQuit);
 	FocusFirst();
@@ -181,7 +174,7 @@ FReply SMatchMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKey
 		ShowMain();
 		return FReply::Handled();
 	}
-	if (InKeyEvent.GetKey() == USweepSnipeInput::TalkKey)
+	if (IsTalkKey(InKeyEvent.GetKey()))
 	{
 		SetTalkKey(true);
 		return FReply::Handled();
@@ -191,12 +184,43 @@ FReply SMatchMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKey
 
 FReply SMatchMenu::OnKeyUp(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == USweepSnipeInput::TalkKey)
+	if (IsTalkKey(InKeyEvent.GetKey()))
 	{
 		SetTalkKey(false);
 		return FReply::Handled();
 	}
 	return SCompoundWidget::OnKeyUp(MyGeometry, InKeyEvent);
+}
+
+FReply SMatchMenu::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (IsTalkKey(MouseEvent.GetEffectingButton()))
+	{
+		SetTalkKey(true);
+		return FReply::Handled().CaptureMouse(AsShared()); // To see it go up wherever that is.
+	}
+	return SCompoundWidget::OnMouseButtonDown(MyGeometry, MouseEvent);
+}
+
+FReply SMatchMenu::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (IsTalkKey(MouseEvent.GetEffectingButton()))
+	{
+		SetTalkKey(false);
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	return SCompoundWidget::OnMouseButtonUp(MyGeometry, MouseEvent);
+}
+
+void SMatchMenu::OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent)
+{
+	SCompoundWidget::OnMouseCaptureLost(CaptureLostEvent);
+	SetTalkKey(false);
+}
+
+bool SMatchMenu::IsTalkKey(const FKey& Key)
+{
+	return UKeyBinds::Get().GetKeys(EKeyBind::Talk).Contains(Key);
 }
 
 void SMatchMenu::OnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent)

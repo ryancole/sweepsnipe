@@ -19,6 +19,9 @@ public:
 	/** Escape goes back to the main page. */
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply OnKeyUp(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent) override;
 	virtual void OnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent) override;
 
 protected:
@@ -55,6 +58,7 @@ private:
 	void ShowFriends();
 	/** Push to talk: the game doesn't get keys while a menu is up. */
 	void SetTalkKey(bool bDown) const;
+	static bool IsTalkKey(const FKey& Key);
 	void ClearPage();
 	void FocusFirst();
 

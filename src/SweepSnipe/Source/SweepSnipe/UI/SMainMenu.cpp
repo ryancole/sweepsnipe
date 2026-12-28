@@ -6,7 +6,10 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Online/VoiceChat.h"
+#include "Player/KeyBinds.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Types/NavigationMetaData.h"
 #include "UI/MenuStyle.h"
 #include "UI/StatsTable.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -35,30 +38,57 @@ void SMainMenu::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(80.f, 0.f)
+		+ SOverlay::Slot()
 		[
-			SNew(SBox).WidthOverride(460.f)
+			SNew(SBox).Visibility_Lambda([this]() { return Page == EPage::Settings ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
+				MenuStyle::SideFade()
+			]
+		]
+		+ SOverlay::Slot().VAlign(VAlign_Center).Padding(80.f, 0.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(460.f)
 				[
-					SNew(STextBlock).Text(LOCTEXT("Title", "SWEEP SNIPE")).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(LOCTEXT("Title", "SWEEP SNIPE")).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
+					[
+						SNew(STextBlock).Text_Lambda([this]() { return Heading; }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SAssignNew(Rows, SVerticalBox)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
+					[
+						SNew(STextBlock).Text(this, &SMainMenu::GetMessage).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Error).AutoWrapText(true)
+					]
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
+			]
+			// As in the lobby.
+			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 16.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(460.f)
 				[
-					SNew(STextBlock).Text_Lambda([this]() { return Heading; }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SAssignNew(Rows, SVerticalBox)
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
-				[
-					SNew(STextBlock).Text(this, &SMainMenu::GetMessage).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Error).AutoWrapText(true)
+					SAssignNew(SideRows, SVerticalBox)
 				]
 			]
 		]
 	];
+
+	// Rows of the two columns aren't level, so the arrow keys wouldn't find the other one by themselves.
+	const TSharedRef<FNavigationMetaData> ToSettings = MakeShared<FNavigationMetaData>();
+	ToSettings->SetNavigationCustom(EUINavigation::Right, EUINavigationRule::Custom, FNavigationDelegate::CreateLambda([this](EUINavigation) { return Page == EPage::Settings ? FirstFocus.Pin() : nullptr; }));
+	Rows->AddMetadata(ToSettings);
+	const TSharedRef<FNavigationMetaData> FromSettings = MakeShared<FNavigationMetaData>();
+	FromSettings->SetNavigationCustom(EUINavigation::Left, EUINavigationRule::Custom, FNavigationDelegate::CreateLambda([this](EUINavigation) { return FirstButton.Pin(); }));
+	SideRows->AddMetadata(FromSettings);
 
 	ShowPage(EPage::Root);
 }
@@ -86,8 +116,12 @@ void SMainMenu::ShowPage(EPage NewPage)
 		StatsService.Cancel();
 	}
 	Rows->ClearChildren();
+	SideRows->ClearChildren();
+	AddTo = Rows;
 	AddressBox.Reset();
 	FirstFocus.Reset();
+	FirstButton.Reset();
+	Binding.Reset();
 
 	switch (Page)
 	{
@@ -96,6 +130,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
+		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Voice chat and key binds"), [this]() { ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
@@ -172,6 +207,31 @@ void SMainMenu::ShowPage(EPage NewPage)
 			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadStats(); });
 		}
 		break;
+
+	case EPage::Settings:
+		Heading = LOCTEXT("SettingsHeading", "Settings");
+		AddTo = SideRows;
+		AddSection(LOCTEXT("VoiceSection", "VOICE"));
+		AddSetting(
+			LOCTEXT("VoiceChat", "Voice chat"),
+			LOCTEXT("VoiceChatDetail", "In every lobby and match"),
+			TAttribute<FText>::CreateStatic(&UVoiceChatSettings::GetModeText),
+			[]()
+			{
+				const EVoiceMode Mode = UVoiceChatSettings::GetMode();
+				UVoiceChatSettings::SetMode(Mode == EVoiceMode::OpenMic ? EVoiceMode::PushToTalk : Mode == EVoiceMode::PushToTalk ? EVoiceMode::Off : EVoiceMode::OpenMic);
+			});
+		AddSection(LOCTEXT("KeyBindsSection", "KEY BINDS"));
+		AddKeyBinds();
+		AddTo = Rows;
+		AddButton(LOCTEXT("ResetKeys", "Reset key binds"), FText::GetEmpty(), [this]()
+		{
+			Binding.Reset();
+			Message = FText::GetEmpty();
+			UKeyBinds::Get().ResetToDefaults();
+			UKeyBinds::Get().SaveConfig();
+		});
+		break;
 	}
 
 	if (Page != EPage::Root)
@@ -197,10 +257,14 @@ TSharedRef<SMenuButton> SMainMenu::AddSetting(const FText& Label, const TAttribu
 
 TSharedRef<SMenuButton> SMainMenu::AddRow(const TSharedRef<SMenuButton>& Row)
 {
-	Rows->AddSlot().AutoHeight()[ Row ];
+	AddTo->AddSlot().AutoHeight()[ Row ];
 	if (!FirstFocus.IsValid())
 	{
 		FirstFocus = Row->GetFocusTarget();
+	}
+	if (AddTo == Rows && !FirstButton.IsValid())
+	{
+		FirstButton = Row->GetFocusTarget();
 	}
 	return Row;
 }
@@ -222,7 +286,7 @@ FSimpleDelegate SMainMenu::WhenIdle(TFunction<void()> Action)
 void SMainMenu::AddSection(const FText& Title)
 {
 	// Lines up with the rows' text; the first section follows the page heading closely.
-	Rows->AddSlot().AutoHeight().Padding(20.f, Rows->NumSlots() > 0 ? 26.f : 0.f, 0.f, 6.f)
+	AddTo->AddSlot().AutoHeight().Padding(20.f, AddTo->NumSlots() > 0 ? 26.f : 0.f, 0.f, 6.f)
 	[
 		MenuStyle::Section(Title)
 	];
@@ -234,6 +298,43 @@ void SMainMenu::AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action)
 	{
 		AddButton(Map.DisplayName, Map.Description, [Action, Path = Map.Map]() { Action(Path); });
 	}
+}
+
+void SMainMenu::AddKeyBinds()
+{
+	for (int32 Index = 0; Index < int32(EKeyBind::Count); ++Index)
+	{
+		const EKeyBind Action = EKeyBind(Index);
+		AddSetting(
+			UKeyBinds::GetLabel(Action),
+			FText::GetEmpty(),
+			TAttribute<FText>::CreateLambda([this, Action]() { return Binding == Action ? LOCTEXT("PressKey", "Press a key") : UKeyBinds::Get().GetKeysText(Action); }),
+			[this, Action]()
+			{
+				Binding = Action;
+				Message = FText::GetEmpty();
+			});
+	}
+}
+
+void SMainMenu::BindKey(const FKey& Key)
+{
+	if (Key == EKeys::Escape)
+	{
+		Message = FText::GetEmpty();
+	}
+	else if (UKeyBinds::CanBind(Key))
+	{
+		Message = FText::GetEmpty();
+		UKeyBinds::Get().SetKey(*Binding, Key);
+		UKeyBinds::Get().SaveConfig();
+	}
+	else
+	{
+		Message = FText::Format(LOCTEXT("CantBind", "{0} can't be used. Press another key, or Escape to keep the old one."), Key.GetDisplayName());
+		return;
+	}
+	Binding.Reset();
 }
 
 void SMainMenu::JoinTyped()
@@ -291,12 +392,46 @@ FReply SMainMenu::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 		}
 		return FReply::Handled();
 	}
+	if (Binding)
+	{
+		if (!InKeyEvent.IsRepeat())
+		{
+			BindKey(InKeyEvent.GetKey());
+			LastBound = InKeyEvent.GetKey();
+		}
+		return FReply::Handled();
+	}
+	if (InKeyEvent.IsRepeat() && InKeyEvent.GetKey() == LastBound)
+	{
+		return FReply::Handled(); // Still held from binding it; it would work the menu.
+	}
+	LastBound = EKeys::Invalid;
 	if (InKeyEvent.GetKey() == EKeys::Escape && Page != EPage::Root)
 	{
 		ShowPage(EPage::Root);
 		return FReply::Handled();
 	}
 	return SCompoundWidget::OnPreviewKeyDown(MyGeometry, InKeyEvent);
+}
+
+FReply SMainMenu::OnPreviewMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (Binding)
+	{
+		BindKey(MouseEvent.GetEffectingButton());
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnPreviewMouseButtonDown(MyGeometry, MouseEvent);
+}
+
+FReply SMainMenu::OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (Binding && MouseEvent.GetWheelDelta() != 0.f)
+	{
+		BindKey(MouseEvent.GetWheelDelta() > 0.f ? EKeys::MouseScrollUp : EKeys::MouseScrollDown);
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnMouseWheel(MyGeometry, MouseEvent);
 }
 
 #undef LOCTEXT_NAMESPACE

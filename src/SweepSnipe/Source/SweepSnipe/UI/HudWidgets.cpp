@@ -3,6 +3,7 @@
 #include "UI/HudWidgets.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
+#include "Player/KeyBinds.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Styling/CoreStyle.h"
 #include "UI/HudState.h"
@@ -509,7 +510,7 @@ void SHudWeapon::Construct(const FArguments& InArgs)
 			.Visibility_Lambda([State]() { return State->bLauncherCarried && !State->IsInScope() ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)
 			[
-				MakeText(14, NSLOCTEXT("SweepSnipeHud", "SwitchKey", "Q"), FSlateColor(HudStyle::Main))
+				MakeText(14, UKeyBinds::Get().GetKeyText(EKeyBind::SwitchWeapon), FSlateColor(HudStyle::Main))
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[

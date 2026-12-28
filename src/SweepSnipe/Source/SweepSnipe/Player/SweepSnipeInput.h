@@ -3,7 +3,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "InputCoreTypes.h"
 #include "UObject/Object.h"
 #include "SweepSnipeInput.generated.h"
 
@@ -12,7 +11,7 @@ class UInputMappingContext;
 
 /**
  * Enhanced Input actions and the mouse-and-keyboard mapping, built in C++ at runtime so there are no binary input
- * assets to review. Gamepad comes later with its own tuning.
+ * assets to review. The keys are the player's (UKeyBinds). Gamepad comes later with its own tuning.
  */
 UCLASS(Transient)
 class SWEEPSNIPE_API USweepSnipeInput : public UObject
@@ -20,7 +19,7 @@ class SWEEPSNIPE_API USweepSnipeInput : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Build the actions and the mapping context. */
+	/** Build the actions and the mapping context, with the keys as they are now. */
 	void Build();
 
 	UPROPERTY() TObjectPtr<UInputAction> Move;
@@ -40,7 +39,6 @@ public:
 
 	/** Talks while held, with push to talk. Also bound by the player controller; the menus look for the key themselves. */
 	UPROPERTY() TObjectPtr<UInputAction> Talk;
-	static const FKey TalkKey;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> MouseAndKeyboard;
 };

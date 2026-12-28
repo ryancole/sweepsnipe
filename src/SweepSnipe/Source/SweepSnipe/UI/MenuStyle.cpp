@@ -1,12 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/MenuStyle.h"
+#include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateTypes.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SLeafWidget.h"
 #include "Widgets/Text/STextBlock.h"
 
 using namespace SweepSnipe;
@@ -19,6 +21,46 @@ FSlateFontInfo MenuStyle::Font(int32 Size, bool bBold)
 const FSlateBrush* MenuStyle::White()
 {
 	return FCoreStyle::Get().GetBrush(TEXT("GenericWhiteBox"));
+}
+
+namespace
+{
+	/** Dark at the sides, behind the text, and clear in the middle, where the map shows. */
+	class SSideFade : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SSideFade) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs) { SetVisibility(EVisibility::HitTestInvisible); }
+
+		virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override { return FVector2D::ZeroVector; }
+
+		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
+			FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle& WidgetStyle, bool bParentEnabled) const override
+		{
+			const FVector2f Size(Geometry.GetLocalSize());
+			const FLinearColor Color = MenuStyle::Background * WidgetStyle.GetColorAndOpacityTint();
+			// Stops across a vertical line run along the box. The text at each side is 540 wide with its margin.
+			const float ClearFrom = 0.53f * Size.X;
+			const float ClearTo = 0.57f * Size.X;
+			FSlateDrawElement::MakeGradient(Out, LayerId, Geometry.ToPaintGeometry(),
+				{
+					FSlateGradientStop(FVector2f::ZeroVector, Color.CopyWithNewOpacity(0.94f * Color.A)),
+					FSlateGradientStop(FVector2f(FMath::Min(540.f, ClearFrom), 0.f), Color.CopyWithNewOpacity(0.9f * Color.A)),
+					FSlateGradientStop(FVector2f(ClearFrom, 0.f), Color.CopyWithNewOpacity(0.2f * Color.A)),
+					FSlateGradientStop(FVector2f(ClearTo, 0.f), Color.CopyWithNewOpacity(0.2f * Color.A)),
+					FSlateGradientStop(FVector2f(FMath::Max(Size.X - 540.f, ClearTo), 0.f), Color.CopyWithNewOpacity(0.72f * Color.A)),
+					FSlateGradientStop(FVector2f(Size.X, 0.f), Color.CopyWithNewOpacity(0.85f * Color.A)),
+				}, Orient_Vertical);
+			return LayerId;
+		}
+	};
+}
+
+TSharedRef<SWidget> MenuStyle::SideFade()
+{
+	return SNew(SSideFade);
 }
 
 TSharedRef<SWidget> MenuStyle::Section(const FText& Title)

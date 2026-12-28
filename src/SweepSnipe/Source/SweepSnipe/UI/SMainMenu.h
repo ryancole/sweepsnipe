@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Online/StatsService.h"
+#include "Player/KeyBinds.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UObject/WeakObjectPtr.h"
 #include "Widgets/SCompoundWidget.h"
@@ -14,7 +15,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: host a duel, join one, see your stats, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: host a duel, join one, see your stats, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -29,6 +30,9 @@ public:
 	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
 	/** Before the address box, which has its own use for Escape. */
 	virtual FReply OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	/** Before the rows, when it's the key the player chose. */
+	virtual FReply OnPreviewMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 private:
 	enum class EPage : uint8
@@ -37,6 +41,7 @@ private:
 		Host,
 		Join,
 		Stats,
+		Settings,
 	};
 
 	void ShowPage(EPage NewPage);
@@ -50,6 +55,10 @@ private:
 	void AddSection(const FText& Title);
 	/** Runs Action on a click, unless a travel is under way. */
 	FSimpleDelegate WhenIdle(TFunction<void()> Action);
+	/** A row for each action, that waits for its new key once clicked. */
+	void AddKeyBinds();
+	/** The key pressed for Binding. Escape leaves it as it was. */
+	void BindKey(const FKey& Key);
 	void JoinTyped();
 	/** Goes to the stats page and asks for them. */
 	void LoadStats();
@@ -59,12 +68,22 @@ private:
 	TWeakObjectPtr<APlayerController> PlayerController;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
 	TSharedPtr<SVerticalBox> Rows;
+	/** At the right of the screen, for the settings. */
+	TSharedPtr<SVerticalBox> SideRows;
+	/** Which of the two new rows go in. */
+	TSharedPtr<SVerticalBox> AddTo;
 	TSharedPtr<SEditableTextBox> AddressBox;
 	/** Takes the focus when the menu gets it. */
 	TWeakPtr<SWidget> FirstFocus;
+	/** The left column's first row. */
+	TWeakPtr<SWidget> FirstButton;
 	FText Heading;
 	mutable FText Message;
 	EPage Page = EPage::Root;
+	/** The action that waits for a key. */
+	TOptional<EKeyBind> Binding;
+	/** Until it's released, or another key is pressed. */
+	FKey LastBound;
 	FStatsService StatsService;
 	/** Once they're here. */
 	TOptional<FPlayerStats> Stats;
