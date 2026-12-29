@@ -1,0 +1,59 @@
+"""Imports the sound effects picked from monody's versions, over the placeholders of the same name in /Game/SweepSnipe/Audio.
+Rerunning replaces them.
+
+They're made in monody out of the recordings scripts/audio/make_effect_candidates.py makes, and synths. Make their files first, from
+monody's render, in src/SweepSnipe/Saved:
+    uv run --script scripts/audio/cut_effects.py <render.wav> src/SweepSnipe/Saved/EffectMonody
+"""
+import os
+import shutil
+
+import unreal
+
+PACKAGE = "/Game/SweepSnipe/Audio"
+SAVED = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
+SOURCE = os.path.join(SAVED, "EffectMonody")
+PICKED = os.path.join(SOURCE, "Picked")
+
+# By sound: the version picked, and how far it carries. create_placeholder_audio.py makes the attenuations, and leaves these sounds alone.
+PICKS = {
+    "S_ShieldBreak": (1, "SA_Impact"),
+    "S_Headshot": (1, "SA_Impact"),
+    "S_RifleReload": (1, "SA_Footstep"),
+    "S_ShieldHit": (1, "SA_Impact"),
+    "S_BodyHit": (1, "SA_Impact"),
+    "S_ShieldRecharge": (1, "SA_Impact"),
+    "S_LowShieldBeep": (1, "SA_Impact"),
+    "S_RifleCycle": (1, "SA_Impact"),
+}
+
+os.makedirs(PICKED, exist_ok=True)
+tasks = []
+for name, (version, _) in PICKS.items():
+    # An asset remembers the file it came from, so give it one with its own name.
+    path = shutil.copyfile(os.path.join(SOURCE, f"{name}_{version}.wav"), os.path.join(PICKED, f"{name}.wav"))
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", path)
+    task.set_editor_property("destination_path", PACKAGE)
+    task.set_editor_property("destination_name", name)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("save", False)
+    tasks.append(task)
+unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+
+for task in tasks:
+    name = task.get_editor_property("destination_name")
+    imported = list(task.get_editor_property("imported_object_paths"))
+    sound = unreal.load_asset(imported[0]) if imported else None
+    attenuation = unreal.load_asset(f"{PACKAGE}/{PICKS[name][1]}")
+    if sound is None or attenuation is None:
+        raise RuntimeError(f"Couldn't import {name}")
+    sound.set_editor_property("attenuation_settings", attenuation)
+    sound.set_editor_property("looping", False)
+    # As for the placeholders: in memory and uncompressed, so the first play has nothing to load or decode.
+    sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
+    sound.set_editor_property("sound_asset_compression_type", unreal.SoundAssetCompressionType.PCM)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(sound, only_if_is_dirty=False):
+        raise RuntimeError(f"Couldn't save {PACKAGE}/{name}")
+    unreal.log(f"EFFECT READY: {name}, {sound.get_editor_property('duration'):.2f} s, {attenuation.get_name()}")

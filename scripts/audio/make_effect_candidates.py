@@ -1,0 +1,74 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = ["moss-soundeffect-v2", "torch==2.9.0", "torchaudio==2.9.0", "torchvision==0.24.0", "soundfile"]
+#
+# [tool.uv.sources]
+# moss-soundeffect-v2 = { git = "https://github.com/OpenMOSS/MOSS-TTS", subdirectory = "moss_soundeffect_v2", rev = "6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0" }
+# torch = { index = "pytorch" }
+# torchaudio = { index = "pytorch" }
+# torchvision = { index = "pytorch" }
+#
+# [[tool.uv.index]]
+# name = "pytorch"
+# url = "https://download.pytorch.org/whl/cu128"
+# explicit = true
+# ///
+"""Has MOSS-SoundEffect make raw material for sound effects, to build them from in monody (cut_effects.py) or in mix_effects.py.
+
+    uv run --script scripts/audio/make_effect_candidates.py <folder> [--count 16] [ShieldShatter ...]
+
+MOSS-SoundEffect v2.0 (Apache 2.0) makes sounds from a description, on this machine's GPU. The first run downloads it: 11 GB,
+kept in Hugging Face's cache. Writes <folder>/<layer>_<seed>.wav, 48 kHz, and skips those that are there already. With names,
+it makes only those layers'.
+"""
+import argparse
+import os
+import time
+
+# The model compiles itself for speed otherwise, which needs a C++ compiler on Windows.
+os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
+
+import soundfile
+import torch
+from moss_soundeffect_v2 import MossSoundEffectPipeline
+
+MODEL = "OpenMOSS-Team/MOSS-SoundEffect-v2.0"
+
+# By layer: seconds, and what to make.
+LAYERS = {
+    "ShieldShatter": (3, "A thin glass-like energy barrier shattering in one sharp burst, bright crystalline shards scattering, close up, dry studio recording."),
+    "ShieldArc": (3, "A single powerful high-voltage electrical discharge, one sharp snap followed by brief crackling sparks, close up."),
+    "ShieldCollapse": (3, "A science fiction force field collapsing, an energy burst and then an electric hum quickly powering down, falling in pitch."),
+    "HeadCrack": (2, "A single bullet striking a hard armored helmet, one sharp loud crack, close up, dry studio recording, no echo."),
+    "HeadMetal": (2, "A single hard hammer blow on a thick steel plate, one short bright metallic clank, close up, dry."),
+    "HeadThump": (2, "A single heavy punch hitting a body, one deep short thud, close up, dry studio recording."),
+    "BoltOpen": (2, "A bolt-action rifle bolt being lifted and pulled back sharply, one metallic click and slide, close up, dry studio recording."),
+    "MagazineOut": (2, "A rifle magazine being released and pulled out of a gun, a click and a short metallic slide, close up, dry studio recording."),
+    "MagazineIn": (2, "A loaded metal rifle magazine being pushed into a gun and locking with a solid clack, close up, dry studio recording."),
+    "BoltClose": (2, "A rifle bolt being slammed forward and locked shut, one heavy metallic clack, close up, dry studio recording."),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder")
+    parser.add_argument("layers", nargs="*")
+    parser.add_argument("--count", type=int, default=16)
+    options = parser.parse_args()
+    os.makedirs(options.folder, exist_ok=True)
+
+    pipe = MossSoundEffectPipeline.from_pretrained(MODEL, torch_dtype=torch.bfloat16, device="cuda")
+    for layer in options.layers or LAYERS:
+        seconds, prompt = LAYERS[layer]
+        started = time.time()
+        for seed in range(options.count):
+            path = os.path.join(options.folder, f"{layer}_{seed:02d}.wav")
+            if os.path.exists(path):
+                continue
+            sound = pipe(prompt=prompt, seconds=seconds, num_inference_steps=100, cfg_scale=4.0, seed=seed, progress_bar_cmd=lambda steps: steps)
+            soundfile.write(path, sound[0, 0].float().cpu().numpy(), pipe.sample_rate, subtype="FLOAT")
+        print(f"{layer}: {time.time() - started:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    main()

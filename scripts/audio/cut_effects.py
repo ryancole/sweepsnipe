@@ -1,0 +1,62 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["numpy", "scipy", "soundfile"]
+# ///
+"""Cuts monody's render of the sound effects into one file each, for scripts/editor/import_effects.py.
+
+    uv run --script scripts/audio/cut_effects.py <render.wav> <folder>
+
+The effects are made in monody (a DAW), at 60 bpm, so a beat is a second, one after another in one project, after the raw
+recordings (make_effect_candidates.py). Each is made about as loud as the first placeholder it replaces, where that's found in
+src/SweepSnipe/Saved/PlaceholderAudio. Writes <folder>/<sound>_<version>.wav: 48 kHz, mono.
+"""
+import os
+import sys
+
+import numpy as np
+import soundfile
+
+from mix_effects import OLD, PEAK, RATE, loudness
+
+# By sound: where each version starts in the render, in seconds, and the most it may last.
+SOUNDS = {
+    "S_ShieldBreak": ((20, 24), 1.6),
+    "S_Headshot": ((28, 32), 0.6),
+    "S_RifleReload": ((36, 40), 2.5),
+    "S_ShieldHit": ((46, 48), 0.6),
+    "S_BodyHit": ((50, 52), 0.6),
+    "S_ShieldRecharge": ((54, 57), 2.0),
+    "S_LowShieldBeep": ((60, 62), 0.4),
+    "S_RifleCycle": ((64, 66), 0.7),
+}
+
+
+def main():
+    render, rate = soundfile.read(sys.argv[1], always_2d=True)
+    assert rate == RATE
+    render = render.mean(axis=1)
+    folder = sys.argv[2]
+    os.makedirs(folder, exist_ok=True)
+    for name, (starts, longest) in SOUNDS.items():
+        old = os.path.join(OLD, f"{name}.wav")
+        target = loudness(*soundfile.read(old)) if os.path.exists(old) else None
+        for version, start in enumerate(starts, 1):
+            # Their first hits begin 2 ms early.
+            first = int((start - 0.002) * RATE)
+            sound = render[first:first + int(longest * RATE)].copy()
+            # To where it has died away.
+            sound = sound[:np.flatnonzero(np.abs(sound) > 10 ** (-60 / 20) * np.abs(sound).max())[-1] + 1]
+            fade = min(len(sound) // 4, int(0.03 * RATE))
+            sound[-fade:] *= np.linspace(1, 0, fade)
+            sound *= PEAK / np.abs(sound).max()
+            if target:
+                sound *= min(target / loudness(sound), 10 ** (6 / 20))
+            over = np.abs(sound) > 0.6
+            sound[over] = np.sign(sound[over]) * (0.6 + (PEAK - 0.6) * np.tanh((np.abs(sound[over]) - 0.6) / (PEAK - 0.6)))
+            soundfile.write(os.path.join(folder, f"{name}_{version}.wav"), sound, RATE, subtype="PCM_16")
+            against = f", {20 * np.log10(loudness(sound) / target):+.1f} dB against the old" if target else ""
+            print(f"{name}_{version}: {len(sound) / RATE:.2f} s, peak {np.abs(sound).max():.2f}{against}")
+
+
+if __name__ == "__main__":
+    main()
