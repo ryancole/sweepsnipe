@@ -7,6 +7,7 @@
 #include "Game/SweepSnipeMenuGameMode.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -170,8 +171,7 @@ namespace ShotAudio
 		PlayAt(World, Sound, Location);
 
 		// The shooter is usually too far away to hear it at the target, so they get it 2D as confirmation.
-		const APlayerController* LocalPlayer = World->GetFirstPlayerController();
-		if (Shooter && LocalPlayer && LocalPlayer->GetPawn() == Shooter)
+		if (Shooter && SweepSnipe::IsFirstPerson(Shooter))
 		{
 			Play2D(World, Sound, USweepSnipeSettings::Get().ShooterHitSoundVolume);
 		}
@@ -184,7 +184,8 @@ namespace ShotAudio
 			return;
 		}
 		const APlayerController* LocalPlayer = World->GetFirstPlayerController();
-		if (!LocalPlayer || !LocalPlayer->GetPawn() || LocalPlayer->GetPawn() == Shooter || !LocalPlayer->PlayerCameraManager)
+		// Whoever flies through a replay hears them too, but not those of the player they look through.
+		if (!LocalPlayer || (!LocalPlayer->GetPawn() && !World->IsPlayingReplay()) || SweepSnipe::IsFirstPerson(Shooter) || !LocalPlayer->PlayerCameraManager)
 		{
 			return;
 		}

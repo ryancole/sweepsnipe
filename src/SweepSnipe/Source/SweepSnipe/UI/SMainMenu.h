@@ -13,9 +13,10 @@ class APlayerController;
 class SEditableTextBox;
 class SMenuButton;
 class SVerticalBox;
+class UReplayDownloads;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: find a duel, host one, join one by code, see your stats and the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: find a duel, host one, join one by code, see your stats, past matches and the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -41,6 +42,7 @@ private:
 		Host,
 		Join,
 		Stats,
+		History,
 		Leaderboard,
 		Settings,
 	};
@@ -76,6 +78,12 @@ private:
 	void LoadStats();
 	/** The same for the leaderboard. */
 	void LoadLeaderboard();
+	/** The same for past matches. */
+	void LoadHistory();
+	/** A row for each past match, that plays its replay. */
+	void AddMatches();
+	void Watch(const FPastMatch& Match);
+	UReplayDownloads* GetReplays() const;
 	/** How the search for an opponent is going. Empty when there's none. */
 	FText GetSearchText() const;
 	void Quit();
@@ -109,4 +117,5 @@ private:
 	/** Once they're here. */
 	TOptional<FPlayerStats> Stats;
 	TOptional<FLeaderboard> Leaderboard;
+	TOptional<FMatchHistory> History;
 };

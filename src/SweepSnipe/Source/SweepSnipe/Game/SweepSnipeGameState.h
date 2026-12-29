@@ -48,6 +48,9 @@ class SWEEPSNIPE_API ASweepSnipeGameState : public AGameStateBase
 
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void PreReplicationForReplay(IRepChangedPropertyTracker& ChangedPropertyTracker) override;
+	/** In a replay, by where it is: the engine's estimate takes a while to be right after a jump in time. */
+	virtual double GetServerWorldTimeSeconds() const override;
 
 	/** Whether players may fire right now. Always true without scoring; in a duel, only in play. */
 	bool IsCombatAllowed() const;
@@ -122,6 +125,10 @@ private:
 
 	UPROPERTY(Replicated)
 	FDuelResult LastResult;
+
+	/** Only replays get this: the server's world time as the replay begins. 0 until then. */
+	UPROPERTY(Replicated)
+	double ReplayStartServerTime = 0.0;
 };
 
 /** A player's duel slot (0 or 1, which also picks the end they start at), whether they're ready, and their kills, deaths and assists. APlayerState's score is the kills. */

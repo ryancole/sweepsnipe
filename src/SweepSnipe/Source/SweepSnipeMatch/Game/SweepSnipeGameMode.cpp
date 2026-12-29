@@ -17,11 +17,13 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/ReplayUploader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
@@ -114,6 +116,7 @@ ASweepSnipeGameMode::ASweepSnipeGameMode()
 	HUDClass = ASweepSnipeHUD::StaticClass();
 	GameStateClass = ASweepSnipeGameState::StaticClass();
 	PlayerStateClass = ASweepSnipePlayerState::StaticClass();
+	ReplaySpectatorPlayerControllerClass = ASweepSnipeReplayController::StaticClass();
 }
 
 void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -357,11 +360,12 @@ void ASweepSnipeGameMode::ExitWhenEmpty(float DeltaSeconds)
 	{
 		return;
 	}
-	// Counts connections too, so someone still loading the level keeps the server up. So does a result that's still to be
+	// Counts connections too, so someone still loading the level keeps the server up. So does a result or replay that's still to be
 	// sent: the service may delete an empty server at once.
 	const UResultReporterSubsystem* Reporter = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>();
+	const UReplayUploaderSubsystem* Uploader = GetGameInstance()->GetSubsystem<UReplayUploaderSubsystem>();
 	const UNetDriver* Driver = GetWorld()->GetNetDriver();
-	EmptySeconds = GetNumPlayers() > 0 || (Reporter && Reporter->IsBusy()) || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
+	EmptySeconds = GetNumPlayers() > 0 || (Reporter && Reporter->IsBusy()) || (Uploader && Uploader->IsBusy()) || (Driver && !Driver->ClientConnections.IsEmpty()) ? 0.f : EmptySeconds + DeltaSeconds;
 	// While it's empty, the service may end it to start another for the same host. Not at once: everyone may have to reconnect after a map change.
 	const bool bEmpty = EmptySeconds >= SayEmptySeconds;
 	if ((bEmpty || EmptySeconds == 0.f) && SaidEmpty != bEmpty)
@@ -420,13 +424,13 @@ void ASweepSnipeGameMode::CountKill(const ASweepSnipeCharacter& Victim, const AC
 	ASweepSnipePlayerState::CountKill(Victim.GetController(), Killer, Victim.GetVitals()->GetAttackers());
 }
 
-void ASweepSnipeGameMode::AnnounceKill(const ASweepSnipeCharacter& Victim, AController* Killer, bool bWonMatch)
+TOptional<EAnnouncement> ASweepSnipeGameMode::AnnounceKill(const ASweepSnipeCharacter& Victim, AController* Killer, bool bWonMatch)
 {
 	const AController* VictimController = Victim.GetController();
 	Streaks.Remove(VictimController);
 	if (!Killer || Killer == VictimController)
 	{
-		return;
+		return {};
 	}
 	const FDeathBlow& Blow = Victim.GetVitals()->GetDeathBlow();
 	SweepSnipe::FKillFacts Kill;
@@ -444,6 +448,7 @@ void ASweepSnipeGameMode::AnnounceKill(const ASweepSnipeCharacter& Victim, ACont
 		UE_LOG(LogSweepSnipeGame, Log, TEXT("Announcer to %s: %s"), *GetNameSafe(Player->PlayerState), *UEnum::GetValueAsString(*What));
 		Player->Client_Announce(*What);
 	}
+	return What;
 }
 
 void ASweepSnipeGameMode::ResetScores()

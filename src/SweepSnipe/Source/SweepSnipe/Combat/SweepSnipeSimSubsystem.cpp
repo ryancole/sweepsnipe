@@ -335,6 +335,7 @@ void USweepSnipeSimSubsystem::FireAuthoritativeShot(USniperRifleComponent* Rifle
 
 	ARocket::ShootDownAlong(*GetWorld(), Active.Record.Path, &Surface, RewindSeconds);
 	Knock::PushAlongPath(*GetWorld(), Active.Record.Path);
+	Rifle->RecordShot(Surface, Active.Record, Env.Capsules, RewindSeconds);
 	Rifle->HandleAuthoritativeShotProgress(ShotId, Active.Record, Active.Bullet, 0, 0, Env.Capsules);
 	if (Active.Bullet.bAlive)
 	{

@@ -7,13 +7,16 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Player/KeyBinds.h"
+#include "Replay/ReplayDownloads.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/LeaderboardTable.h"
+#include "UI/MatchHistory.h"
 #include "UI/MenuStyle.h"
 #include "UI/SettingsRows.h"
 #include "UI/StatsTable.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -95,7 +98,19 @@ void SMainMenu::Construct(const FArguments& InArgs)
 	MenuStyle::LinkColumn(Rows.ToSharedRef(), EUINavigation::Right, [this]() { return FirstSetting.Pin(); });
 	MenuStyle::LinkColumn(SideRows.ToSharedRef(), EUINavigation::Left, [this]() { return FirstButton.Pin(); });
 
-	ShowPage(EPage::Root);
+	if (GetReplays() && GetReplays()->TakeReturning())
+	{
+		LoadHistory();
+	}
+	else
+	{
+		ShowPage(EPage::Root);
+	}
+}
+
+UReplayDownloads* SMainMenu::GetReplays() const
+{
+	return Travel.IsValid() ? Travel->GetGameInstance()->GetSubsystem<UReplayDownloads>() : nullptr;
 }
 
 FText SMainMenu::GetMessage() const
@@ -117,9 +132,13 @@ void SMainMenu::ShowPage(EPage NewPage)
 	Page = NewPage;
 	Message = FText::GetEmpty();
 	PageInfo = FText::GetEmpty();
-	if (Page != EPage::Stats && Page != EPage::Leaderboard)
+	if (Page != EPage::Stats && Page != EPage::Leaderboard && Page != EPage::History)
 	{
 		StatsService.Cancel();
+	}
+	if (GetReplays())
+	{
+		GetReplays()->Cancel();
 	}
 	Rows->ClearChildren();
 	SideRows->ClearChildren();
@@ -152,6 +171,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Unrated. Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
+		AddButton(LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last duels again"), [this]() { LoadHistory(); });
 		AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
 		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
@@ -203,6 +223,22 @@ void SMainMenu::ShowPage(EPage NewPage)
 		else
 		{
 			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadStats(); });
+		}
+		break;
+
+	case EPage::History:
+		Heading = LOCTEXT("HistoryHeading", "Past matches");
+		if (History && !History->Matches.IsEmpty())
+		{
+			AddMatches();
+		}
+		else if (History || StatsService.IsBusy())
+		{
+			PageInfo = History ? LOCTEXT("NoHistory", "No matches yet. Finish a duel against another player and it shows up here.") : LOCTEXT("LoadingHistory", "Loading. This can take a minute.");
+		}
+		else
+		{
+			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadHistory(); });
 		}
 		break;
 
@@ -423,6 +459,66 @@ void SMainMenu::LoadLeaderboard()
 		Message = Error;
 	});
 	ShowPage(EPage::Leaderboard);
+}
+
+void SMainMenu::LoadHistory()
+{
+	History.Reset();
+	StatsService.GetHistory([this](const FText& Error, const FMatchHistory& NewHistory)
+	{
+		if (Error.IsEmpty())
+		{
+			History = NewHistory;
+		}
+		ShowPage(EPage::History);
+		Message = Error;
+	});
+	ShowPage(EPage::History);
+}
+
+void SMainMenu::AddMatches()
+{
+	TSharedPtr<SVerticalBox> List;
+	SideRows->AddSlot().AutoHeight()
+	[
+		SNew(SBox).MaxDesiredHeight(560.f)
+		[
+			// Moving the focus with the keyboard scrolls along.
+			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+			+ SScrollBox::Slot().Padding(0.f, 0.f, 12.f, 0.f)
+			[
+				SAssignNew(List, SVerticalBox)
+			]
+		]
+	];
+	AddTo = List;
+	const FDateTime Now = FDateTime::UtcNow();
+	for (const FPastMatch& Match : History->Matches)
+	{
+		AddSetting(MatchHistory::Title(Match), MatchHistory::Detail(Match, Now), MatchHistory::Replay(Match), [this, Match]() { Watch(Match); });
+	}
+	AddTo = Rows;
+}
+
+void SMainMenu::Watch(const FPastMatch& Match)
+{
+	Message = MatchHistory::WhyNot(Match);
+	UReplayDownloads* Replays = GetReplays();
+	if (!Message.IsEmpty() || !Replays)
+	{
+		return;
+	}
+	Travel->StopSearch(); // An opponent mustn't cut the replay short.
+	PageInfo = LOCTEXT("Opening", "Getting the replay.");
+	Replays->Open(Match.Id, [WeakThis = TWeakPtr<SMainMenu>(SharedThis(this))](const FText& Error)
+	{
+		const TSharedPtr<SMainMenu> This = WeakThis.Pin();
+		if (This && !Error.IsEmpty())
+		{
+			This->PageInfo = FText::GetEmpty();
+			This->Message = Error;
+		}
+	});
 }
 
 FText SMainMenu::GetSearchText() const

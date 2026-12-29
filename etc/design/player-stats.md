@@ -114,11 +114,12 @@ The match's server takes the difference between the rating it knew and the one i
 
 ## The database
 
-Three tables. There is none of totals such as wins and kills: adding up one player's rows is quick with the index, however many others there are. But **deleting matches takes them out of those totals**. Before doing that, store the totals in `Players` as well.
+Four tables. There is none of totals such as wins and kills: adding up one player's rows is quick with the index, however many others there are. But **deleting matches takes them out of those totals**. Before doing that, store the totals in `Players` as well.
 
 - **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
 - **`MatchPlayers`**, two rows per match: the account, who won, [what's counted](#whats-counted), and the change to their [rating](#rating).
 - **`Players`**, one row for each player who has played a rated match: their account, rating and number of rated matches. Anyone else is at 1200.
+- **`Replays`**, one row for each match whose [replay](replays.md) was stored.
 
 The columns are in [`StatsDb`](../../src/MatchService/StatsDb.cs).
 
@@ -137,7 +138,7 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 
 - **A Steam ID fits `bigint`:** individual accounts are 17 digits starting 7656, below its limit.
 - **Names aren't stored.** They change, and Steam has the current one.
-- **Deleting a player's data** clears `AccountId` in their rows of `MatchPlayers` and deletes their row of `Players`. The other player's history stays whole.
+- **Deleting a player's data** clears `AccountId` in their rows of `MatchPlayers` and deletes their row of `Players`. The other player's history stays whole, but for the replays of their matches together, [which go too](replays.md#privacy).
 
 ### Where it runs
 
@@ -225,6 +226,8 @@ There's no new server: stats are four more endpoints on the match service, which
 | `POST /matches/<code>/results` and `/ratings` | By anyone | Only that match's server, which has the key. Players never get it |
 | The database | Its address only | The service, and whoever administers it |
 
+[Past matches and replays](replays.md#the-service) add four more, with the same two kinds of callers.
+
 - **Results stay public.** Servers need a public address for players, and as far as we know an Azure container instance can't have one and be on a private network too.
 - **The database could be made private,** as only the service needs it. That costs extra and probably means a new Container Apps environment, which changes [the address games already sent out use](azure-matches.md#in-the-game). So decide before release.
 
@@ -286,4 +289,4 @@ A Steam ID and a history of matches are personal data. We'll need a privacy poli
 
 ## Not included
 
-Achievements, other players' stats, places around your own, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.
+Achievements, other players' stats, places around your own, and stats per map or weapon. The tables have what stats per map or weapon need. Past matches and [replays](replays.md) have a design of their own.

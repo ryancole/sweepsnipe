@@ -36,4 +36,4 @@ A level with fewer player starts than players starts bots on open ground, 40 m o
 
 ## For code that plays sounds or draws for "the local player"
 
-On the server `IsLocallyControlled()` is true of every bot. Use `SweepSnipe::IsLocalHuman()` for anything only the person at this machine should see or hear.
+On the server `IsLocallyControlled()` is true of every bot. Use `SweepSnipe::IsLocalHuman()` for anything only the person at this machine should see or hear. Or `IsFirstPerson()`, which is also true of the player whose eyes a [replay](replays.md#the-viewer) is watched through, unless it's something they see or hear before the server knows of it.

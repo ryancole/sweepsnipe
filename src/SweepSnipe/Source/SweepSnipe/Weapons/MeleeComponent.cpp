@@ -175,7 +175,7 @@ void UMeleeComponent::StartSwing()
 		}
 	}
 	const FSoftObjectPath& Sound = USweepSnipeSettings::Get().MeleeSwingSound;
-	if (IsLocalHuman(GetOwner()))
+	if (IsFirstPerson(GetOwner()))
 	{
 		ShotAudio::Play2D(GetWorld(), Sound);
 	}

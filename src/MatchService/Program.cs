@@ -10,6 +10,12 @@
 //     400 it makes no sense, 401 wrong signature, 503 the database is waking up or down: send it again
 //   POST /matches/7K3M-Q2XP/ratings {"account": "..."}  ->  200 {"rating": 1234}, a player's, to show their rank. From the
 //     match's server, as above. 404 if there's no database
+//   POST /matches/7K3M-Q2XP/replays {"match": "<id>", "version": 1}  ->  200 {"url": "..."}, where to PUT the replay of a match whose
+//     result is stored. From the match's server, as above. 404 there's no storage for them, 409 the match isn't stored, 410 it has a
+//     replay or was too long ago
+//   POST /matches/7K3M-Q2XP/replays/done, the same  ->  204. It's there. 409 it isn't, 413 it was too large and is gone
+//   GET /history  ->  200 {"matches": [...]}, the player's own last ones: see History. Like /stats
+//   GET /replays/<match id>  ->  200 {"url": "..."}, where to get the replay of one of those. Like /stats. 404 if there's none
 //   GET /stats  ->  200 {"matches": 41, "wins": 23, ...}, the player's own. Needs a ticket, as below.
 //     404 if there's no database, 503 as above
 //   GET /leaderboard  ->  200 {"players": 230, "place": 14, "rating": 1234, "top": [{"place": 1, "name": "Ann", "rating": 1500,
@@ -90,6 +96,14 @@ if (stats.ConnectionString.Length > 0)
 		var time = services.GetRequiredService<TimeProvider>();
 		return new CachedResultStore(new SqlResultStore(stats, time), time);
 	});
+	var replays = builder.Configuration.GetSection("Replays").Get<ReplayOptions>() ?? new ReplayOptions();
+	if (replays.IsEnabled) // They belong to stored matches.
+	{
+		var identity = builder.Configuration["Azure:ServiceIdentityClientId"];
+		builder.Services.AddSingleton<IReplayStore>(services => new BlobReplayStore(replays,
+			identity is { Length: > 0 } ? new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(identity)) : new AzureCliCredential(),
+			services.GetRequiredService<TimeProvider>()));
+	}
 }
 builder.Services.AddSingleton(steam);
 builder.Services.AddSingleton(passes);
@@ -262,15 +276,75 @@ app.MapPost("/matches/{code}/ratings", async (string code, HttpRequest http, ISe
 	}
 }).RequireRateLimiting(ResultLimit);
 
+app.MapPost("/matches/{code}/replays", (string code, HttpRequest http, IServiceProvider services, TimeProvider time, ILogger<Program> log, CancellationToken cancel) =>
+	HandleReplayAsync(code, http, services, passes, log, async (request, store, files) =>
+	{
+		if (await store.FindMatchAsync(request.Match, cancel) is not { } match)
+		{
+			return Results.Problem("There's no such match.", statusCode: 409);
+		}
+		// Match IDs aren't secret from its players, so this also keeps old replays from being replaced.
+		return match.HasReplay || time.GetUtcNow() - match.EndedAt > Replays.UploadWindow
+			? Results.Problem("It's too late for this match's replay.", statusCode: 410)
+			: Results.Ok(new { url = (await files.GetUploadLinkAsync(request.Match, cancel)).AbsoluteUri });
+	}, cancel)).RequireRateLimiting(ResultLimit);
+
+app.MapPost("/matches/{code}/replays/done", (string code, HttpRequest http, IServiceProvider services, TimeProvider time, ILogger<Program> log, CancellationToken cancel) =>
+	HandleReplayAsync(code, http, services, passes, log, async (request, store, files) =>
+	{
+		if (await store.FindMatchAsync(request.Match, cancel) is not { } match)
+		{
+			return Results.Problem("There's no such match.", statusCode: 409);
+		}
+		if (match.HasReplay)
+		{
+			return Results.NoContent(); // Said before, and the answer got lost.
+		}
+		if (time.GetUtcNow() - match.EndedAt > Replays.UploadWindow)
+		{
+			return Results.Problem("It's too late for this match's replay.", statusCode: 410);
+		}
+		if (await files.GetSizeAsync(request.Match, cancel) is not { } bytes)
+		{
+			return Results.Problem("There's no file.", statusCode: 409);
+		}
+		if (bytes is 0 or > Replays.MaxBytes)
+		{
+			await files.DeleteAsync(request.Match, cancel);
+			log.LogWarning("Deleted a replay of {Match}: it had {Bytes} bytes", request.Match, bytes);
+			return Results.Problem("A replay can't be that large, or empty.", statusCode: 413);
+		}
+		await store.AddReplayAsync(request.Match, request.Version, (int)bytes, cancel);
+		log.LogInformation("Stored the replay of match {Id}, {Bytes} bytes", request.Match, bytes);
+		return Results.NoContent();
+	}, cancel)).RequireRateLimiting(ResultLimit);
+
+app.MapGet("/history", (HttpRequest http, IServiceProvider services, SteamAuth auth, SteamNames names, TimeProvider time, ILogger<Program> log, CancellationToken cancel) =>
+	ReadStatsAsync(http, services, auth, log, async (store, account) =>
+	{
+		var matches = await store.GetHistoryAsync(account, cancel);
+		var opponents = matches.Select(match => match.Opponent).OfType<long>().Distinct().ToList();
+		return Results.Ok(History.For(matches, await names.GetAsync(opponents, cancel), services.GetService<IReplayStore>() is not null, time.GetUtcNow()));
+	}, cancel)).RequireRateLimiting(StatsLimit);
+
+// Only to those who played: it's looked for among their own matches.
+app.MapGet("/replays/{match:guid}", (Guid match, HttpRequest http, IServiceProvider services, SteamAuth auth, TimeProvider time, ILogger<Program> log, CancellationToken cancel) =>
+	ReadStatsAsync(http, services, auth, log, async (store, account) =>
+	{
+		var own = (await store.GetHistoryAsync(account, cancel)).FirstOrDefault(past => past.Id == match);
+		return own is not null && own.HasReplay(time.GetUtcNow()) && services.GetService<IReplayStore>() is { } files
+			? Results.Ok(new { url = (await files.GetDownloadLinkAsync(match, cancel)).AbsoluteUri }) : Results.NotFound();
+	}, cancel)).RequireRateLimiting(StatsLimit);
+
 app.MapGet("/stats", (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
-	ReadStatsAsync(http, services, auth, log, (store, account) => store.GetStatsAsync(account, cancel), cancel)).RequireRateLimiting(StatsLimit);
+	ReadStatsAsync(http, services, auth, log, async (store, account) => Results.Ok(await store.GetStatsAsync(account, cancel)), cancel)).RequireRateLimiting(StatsLimit);
 
 app.MapGet("/leaderboard", (HttpRequest http, IServiceProvider services, SteamAuth auth, SteamNames names, ILogger<Program> log, CancellationToken cancel) =>
 	ReadStatsAsync(http, services, auth, log, async (store, account) =>
 	{
 		var ranking = await store.GetRankingAsync(cancel);
 		var top = ranking.Take(Leaderboard.TopPlayers).Select(player => player.AccountId).ToList();
-		return Leaderboard.For(ranking, account, await names.GetAsync(top, cancel));
+		return Results.Ok(Leaderboard.For(ranking, account, await names.GetAsync(top, cancel)));
 	}, cancel)).RequireRateLimiting(StatsLimit);
 
 app.MapPost("/search", async (HttpRequest http, Matchmaker matchmaker, SteamAuth auth, [FromKeyedServices(SearchStarts)] StartLimiter starts, ILogger<Program> log,
@@ -341,8 +415,8 @@ static async Task<(string? Player, IResult? Refused)> IdentifyAsync(HttpRequest 
 }
 
 // Answers a player with something from the database.
-static async Task<IResult> ReadStatsAsync<T>(HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger log,
-	Func<IResultStore, long, Task<T>> read, CancellationToken cancel)
+static async Task<IResult> ReadStatsAsync(HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger log,
+	Func<IResultStore, long, Task<IResult>> read, CancellationToken cancel)
 {
 	if (services.GetService<IResultStore>() is not { } store)
 	{
@@ -359,7 +433,35 @@ static async Task<IResult> ReadStatsAsync<T>(HttpRequest http, IServiceProvider 
 	}
 	try
 	{
-		return Results.Ok(await read(store, account));
+		return await read(store, account);
+	}
+	catch (StoreUnavailableException error)
+	{
+		return Unavailable(error, log);
+	}
+}
+
+// Answers a match's server about its replay.
+static async Task<IResult> HandleReplayAsync(string code, HttpRequest http, IServiceProvider services, PassSigner passes, ILogger log,
+	Func<ReplayRequest, IResultStore, IReplayStore, Task<IResult>> handle, CancellationToken cancel)
+{
+	if (!JoinCode.IsValid(code) || services.GetService<IResultStore>() is not { } store || services.GetService<IReplayStore>() is not { } files)
+	{
+		return Results.NotFound();
+	}
+	using var body = new MemoryStream();
+	await http.Body.CopyToAsync(body, cancel);
+	if (!passes.IsSigned(code, body.ToArray(), http.Headers[SignatureHeader]))
+	{
+		return Results.Problem("Not signed by this match's server.", statusCode: 401);
+	}
+	if (ReplayRequest.Parse(body.ToArray()) is not { } request)
+	{
+		return Results.Problem("Not a match and a version.", statusCode: 400);
+	}
+	try
+	{
+		return await handle(request, store, files);
 	}
 	catch (StoreUnavailableException error)
 	{
@@ -369,8 +471,8 @@ static async Task<IResult> ReadStatsAsync<T>(HttpRequest http, IServiceProvider 
 
 static IResult Unavailable(StoreUnavailableException error, ILogger log)
 {
-	log.LogWarning(error.InnerException, "The database isn't available");
-	return Results.Problem("The database isn't available. Try again soon.", statusCode: 503);
+	log.LogWarning(error.InnerException, "The database or the storage isn't available");
+	return Results.Problem("The database or the storage isn't available. Try again soon.", statusCode: 503);
 }
 
 static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute)

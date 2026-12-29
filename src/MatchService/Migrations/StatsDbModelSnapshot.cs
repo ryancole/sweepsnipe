@@ -16,7 +16,7 @@ partial class StatsDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229013125_Players";
+    public override string LastMigrationId => "20261229221426_Replays";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -138,6 +138,26 @@ partial class StatsDbModelSnapshot : ModelSnapshot
                 b.ToTable("MatchPlayers");
             });
 
+        modelBuilder.Entity("MatchService.StoredReplay", b =>
+            {
+                b.Property<Guid>("MatchId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Bytes")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("StoredAt")
+                    .HasPrecision(0)
+                    .HasColumnType("datetime2(0)");
+
+                b.Property<int>("Version")
+                    .HasColumnType("int");
+
+                b.HasKey("MatchId");
+
+                b.ToTable("Replays");
+            });
+
         modelBuilder.Entity("MatchService.StoredPlayer", b =>
             {
                 b.HasOne("MatchService.StoredMatch", "Match")
@@ -149,9 +169,20 @@ partial class StatsDbModelSnapshot : ModelSnapshot
                 b.Navigation("Match");
             });
 
+        modelBuilder.Entity("MatchService.StoredReplay", b =>
+            {
+                b.HasOne("MatchService.StoredMatch", null)
+                    .WithOne("Replay")
+                    .HasForeignKey("MatchService.StoredReplay", "MatchId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("MatchService.StoredMatch", b =>
             {
                 b.Navigation("Players");
+
+                b.Navigation("Replay");
             });
 #pragma warning restore 612, 618
     }

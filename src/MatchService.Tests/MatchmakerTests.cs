@@ -43,6 +43,9 @@ public class MatchmakerTests
 		public Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel) => IsDown
 			? Task.FromException<PlayerStats>(new StoreUnavailableException(new Exception()))
 			: Task.FromResult(PlayerStats.None with { Rating = Known.GetValueOrDefault($"{account}", Rating.Start) });
+		public Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel) => throw new NotSupportedException();
+		public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => throw new NotSupportedException();
+		public Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel) => throw new NotSupportedException();
 	}
 
 	readonly FakeHost host = new();

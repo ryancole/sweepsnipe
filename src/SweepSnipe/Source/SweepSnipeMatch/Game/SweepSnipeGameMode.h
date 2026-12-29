@@ -84,7 +84,7 @@ protected:
 	/** For the score screen: the victim's death, the killer's kill and the assists of anyone else who had hurt them. */
 	static void CountKill(const ASweepSnipeCharacter& Victim, const AController* Killer);
 	/** Counts kills in a row, and has the announcer tell the killer, and nobody else, what was special about this one. Not a kill that won the match: the result has music of its own. */
-	void AnnounceKill(const ASweepSnipeCharacter& Victim, AController* Killer, bool bWonMatch = false);
+	TOptional<EAnnouncement> AnnounceKill(const ASweepSnipeCharacter& Victim, AController* Killer, bool bWonMatch = false);
 	/** Everyone back to no kills, deaths or assists. */
 	void ResetScores();
 	void RespawnAfterDelay(ASweepSnipeCharacter& Victim);

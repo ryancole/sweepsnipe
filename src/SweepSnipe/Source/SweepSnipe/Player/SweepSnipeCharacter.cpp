@@ -14,6 +14,7 @@
 #include "Effects/FootstepComponent.h"
 #include "Effects/ShellCasing.h"
 #include "Effects/ShotAudio.h"
+#include "Engine/DemoNetDriver.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
@@ -21,6 +22,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
 #include "Player/BodyAnimationComponent.h"
 #include "Player/BodyMeshComponent.h"
 #include "Player/LauncherAnimation.h"
@@ -438,12 +440,16 @@ UGunComponent* ASweepSnipeCharacter::GetHeldGun() const
 void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (GetWorld()->IsPlayingReplay())
+	{
+		RecordedViews.Add(RecordedView);
+	}
 	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
 	UpdateDuck(DeltaSeconds);
 	UpdateShownGun();
 	UpdateCarried();
-	if (SweepSnipe::IsLocalHuman(this))
+	if (SweepSnipe::IsFirstPerson(this))
 	{
 		UpdateCamera(DeltaSeconds);
 	}
@@ -487,10 +493,37 @@ FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 void ASweepSnipeCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
-	if (Vitals->IsDead() && SweepSnipe::IsLocalHuman(this))
+	if (Vitals->IsDead() && SweepSnipe::IsFirstPerson(this))
 	{
 		DeathCamera.Update(*GetWorld(), DeltaTime, OutResult.Location, OutResult.Rotation);
 	}
+}
+
+void ASweepSnipeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ASweepSnipeCharacter, RecordedView, COND_ReplayOnly);
+}
+
+void ASweepSnipeCharacter::PreReplicationForReplay(IRepChangedPropertyTracker& ChangedPropertyTracker)
+{
+	Super::PreReplicationForReplay(ChangedPropertyTracker);
+	if (const AController* Looking = HasAuthority() ? GetController() : nullptr)
+	{
+		const FRotator Aim = Looking->GetControlRotation();
+		const UDemoNetDriver* Recording = GetWorld()->GetDemoNetDriver();
+		RecordedView.Time = Recording ? Recording->GetDemoCurrentTime() : 0.f;
+		RecordedView.Eye = GetPawnViewLocation();
+		RecordedView.Yaw = FRotator::CompressAxisToShort(Aim.Yaw);
+		RecordedView.Pitch = FRotator::CompressAxisToShort(Aim.Pitch);
+		SetRemoteViewPitch(Aim.Pitch); // The engine only does it when a client gets this pawn.
+	}
+}
+
+bool ASweepSnipeCharacter::GetRecordedView(FVector& OutEye, FRotator& OutAim) const
+{
+	const UDemoNetDriver* Replay = GetWorld()->GetDemoNetDriver();
+	return Replay && RecordedViews.At(Replay->GetDemoCurrentTime() - SweepSnipe::Replay::FViewHistory::DelaySeconds, OutEye, OutAim);
 }
 
 void ASweepSnipeCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
@@ -512,6 +545,21 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 {
 	// The camera sits exactly at the view origin the rifle fires from.
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset - EyeDuck));
+	FVector Eye;
+	FRotator Aim;
+	if (SweepSnipe::IsWatched(this) && GetRecordedView(Eye, Aim))
+	{
+		Camera->SetWorldLocationAndRotation(Eye, Aim);
+		// The body is where the engine has it, a little ahead: the legs would run off from under the view.
+		OwnerBody->SetRelativeLocation(FVector(0.f, -OwnerBodyBackOffset, 0.f));
+		OwnerBody->AddWorldOffset(FVector(Eye.X - GetActorLocation().X, Eye.Y - GetActorLocation().Y, 0.0));
+		if (const int32 Zoom = GetHeldGun()->GetZoomIndex(); Zoom != LastZoomIndex)
+		{
+			const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+			ShotAudio::Play2D(GetWorld(), Zoom > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);
+		}
+	}
+	LastZoomIndex = GetHeldGun()->GetZoomIndex();
 
 	// Dying drops you out of the scope.
 	const bool bDead = Vitals->IsDead();
@@ -665,7 +713,7 @@ void ASweepSnipeCharacter::UpdateRifle()
 		WorldBolt->SetRelativeTransform(Pose.Bolt);
 		WorldMagazine->SetRelativeTransform(Pose.Magazine);
 	}
-	if (SweepSnipe::IsLocalHuman(this))
+	if (SweepSnipe::IsFirstPerson(this))
 	{
 		UpdateViewRifle(Pose);
 	}
@@ -758,7 +806,7 @@ void ASweepSnipeCharacter::EjectCasing()
 		return;
 	}
 	FTransform Port;
-	if (SweepSnipe::IsLocalHuman(this) && !Rifle->IsScoped())
+	if (SweepSnipe::IsFirstPerson(this) && !Rifle->IsScoped())
 	{
 		// The view rifle is drawn with its own field of view and scale. Start the casing, an ordinary object in the world,
 		// where the port appears on screen.
@@ -808,9 +856,9 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 				Corpse->Wear(*Grenade);
 			}
 		}
-		if (SweepSnipe::IsLocalHuman(this))
+		if (SweepSnipe::IsLocalHuman(this) || GetWorld()->IsPlayingReplay()) // Where whoever watches may only later look through these eyes.
 		{
-			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.bFell);
+			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetViewRotation(), Corpse, Blow.bFell);
 		}
 	}
 	GetMesh()->SetVisibility(!bDead, true);

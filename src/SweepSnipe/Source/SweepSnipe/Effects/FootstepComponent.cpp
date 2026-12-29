@@ -112,7 +112,7 @@ void UFootstepComponent::PlayStep(const FVector& Location, float Volume)
 		return;
 	}
 	LastStepTime = Now;
-	if (SweepSnipe::IsLocalHuman(GetOwner()))
+	if (SweepSnipe::IsFirstPerson(GetOwner()))
 	{
 		Volume *= Settings.FootstepOwnVolume;
 	}

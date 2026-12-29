@@ -3,10 +3,12 @@
 #include "UI/SSweepSnipeHud.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Styling/StyleDefaults.h"
 #include "UI/HudStyle.h"
 #include "UI/HudWidgets.h"
 #include "UI/MenuStyle.h"
+#include "UI/SReplayViewer.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
@@ -58,14 +60,15 @@ void SSweepSnipeHud::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SOverlay).Visibility_Lambda([S]() { return S->bInLobby ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
+		SNew(SOverlay).Visibility_Lambda([S]() { return S->bInLobby || S->bHidden ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
 		+ SOverlay::Slot()
 		[
 			SNew(SHudReticle).State(S)
 		]
 		+ SOverlay::Slot()
 		[
-			SNew(SSafeZone)
+			// A replay has its timeline at the bottom.
+			SNew(SSafeZone).Padding(FMargin(0.f, 0.f, 0.f, PlayerController.IsValid() && PlayerController->IsA<ASweepSnipeReplayController>() ? SReplayViewer::Height : 0.f))
 			[
 				SNew(SOverlay)
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 32.f, 0.f, 0.f)

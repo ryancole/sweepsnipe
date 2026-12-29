@@ -40,8 +40,8 @@ UGunComponent::UGunComponent()
 void UGunComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION(UGunComponent, MagazineAmmo, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(UGunComponent, ReserveAmmo, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UGunComponent, MagazineAmmo, COND_ReplayOrOwner);
+	DOREPLIFETIME_CONDITION(UGunComponent, ReserveAmmo, COND_ReplayOrOwner);
 	DOREPLIFETIME(UGunComponent, bReloading);
 	DOREPLIFETIME_CONDITION(UGunComponent, ZoomIndex, COND_SkipOwner);
 }
@@ -78,7 +78,7 @@ bool UGunComponent::IsLocallyControlled() const
 
 void UGunComponent::PlayOwnSound(const FSoftObjectPath& Sound) const
 {
-	if (SweepSnipe::IsLocalHuman(GetOwner()))
+	if (SweepSnipe::IsFirstPerson(GetOwner()))
 	{
 		ShotAudio::Play2D(GetWorld(), Sound);
 	}

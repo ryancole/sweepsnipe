@@ -20,17 +20,23 @@ namespace
 	constexpr float TimeoutSeconds = 40.f;
 	constexpr double TicketSeconds = 10.0;
 
-	FText ErrorFor(int32 Status, bool bSentTicket)
+	const TCHAR* ReplaysPath = TEXT("/replays/");
+
+	FText ErrorFor(int32 Status, bool bSentTicket, const FString& Path)
 	{
+		if (Status == 404 && Path.StartsWith(ReplaysPath))
+		{
+			return LOCTEXT("NoReplay", "This replay isn't kept any more.");
+		}
 		switch (Status)
 		{
 		case 0: return LOCTEXT("Unreachable", "The match service isn't answering.");
 		case 401: return bSentTicket ? LOCTEXT("BadTicket", "Steam couldn't confirm who you are. Restart Steam and the game, then try again.")
-			: LOCTEXT("NeedsSteam", "You need to be signed in to Steam to see stats. Sign in, then restart the game.");
+			: LOCTEXT("NeedsSteam", "You need to be signed in to Steam to see this. Sign in, then restart the game.");
 		case 404: return LOCTEXT("NotKept", "Stats aren't being recorded yet.");
 		case 429: return LOCTEXT("TooMany", "Too many tries. Wait a while, then try again.");
 		case 502: return LOCTEXT("SteamDown", "Steam isn't answering. Try again in a few minutes.");
-		default: return LOCTEXT("Failed", "Stats aren't available right now. Try again in a few minutes.");
+		default: return LOCTEXT("Failed", "This isn't available right now. Try again in a few minutes.");
 		}
 	}
 }
@@ -41,7 +47,7 @@ FStatsService::~FStatsService()
 }
 
 template <typename T>
-void FStatsService::Start(const TCHAR* InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone)
+void FStatsService::Start(const FString& InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone)
 {
 	Cancel();
 	Path = InPath;
@@ -60,6 +66,16 @@ void FStatsService::Get(FOnStats InOnDone)
 void FStatsService::GetLeaderboard(FOnLeaderboard InOnDone)
 {
 	Start<FLeaderboard>(TEXT("/leaderboard"), MoveTemp(InOnDone));
+}
+
+void FStatsService::GetHistory(FOnHistory InOnDone)
+{
+	Start<FMatchHistory>(TEXT("/history"), MoveTemp(InOnDone));
+}
+
+void FStatsService::GetReplayLink(const FGuid& Match, FOnLink InOnDone)
+{
+	Start<FString>(ReplaysPath + Match.ToString(EGuidFormats::DigitsWithHyphensLower), MoveTemp(InOnDone));
 }
 
 void FStatsService::Cancel()
@@ -152,7 +168,7 @@ void FStatsService::HandleAnswer(int32 Status, const FString& Content)
 	}
 	else
 	{
-		Finish(ErrorFor(Status, bSentTicket));
+		Finish(ErrorFor(Status, bSentTicket, Path));
 	}
 }
 
@@ -206,6 +222,45 @@ bool FStatsService::Parse(const FString& Json, FLeaderboard& OutLeaderboard)
 		(*Row)->TryGetStringField(TEXT("name"), Entry.Name);
 	}
 	return true;
+}
+
+bool FStatsService::Parse(const FString& Json, FMatchHistory& OutHistory)
+{
+	OutHistory = FMatchHistory();
+	TSharedPtr<FJsonObject> Object;
+	const TArray<TSharedPtr<FJsonValue>>* Matches = nullptr;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid() || !Object->TryGetArrayField(TEXT("matches"), Matches))
+	{
+		return false;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Matches)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FString Id, EndedAt, EndedBy;
+		FPastMatch& Match = OutHistory.Matches.AddDefaulted_GetRef();
+		if (!Value->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"), Id) || !FGuid::Parse(Id, Match.Id) || !(*Row)->TryGetStringField(TEXT("endedAt"), EndedAt)
+			|| !FDateTime::ParseIso8601(*EndedAt, Match.EndedAt) || !(*Row)->TryGetStringField(TEXT("endedBy"), EndedBy) || !(*Row)->TryGetStringField(TEXT("map"), Match.Map)
+			|| !(*Row)->TryGetBoolField(TEXT("won"), Match.bWon) || !(*Row)->TryGetNumberField(TEXT("kills"), Match.Kills)
+			|| !(*Row)->TryGetNumberField(TEXT("opponentKills"), Match.OpponentKills))
+		{
+			return false;
+		}
+		Match.bLeft = EndedBy == TEXT("leaving");
+		(*Row)->TryGetStringField(TEXT("opponent"), Match.Opponent);
+		(*Row)->TryGetNumberField(TEXT("replay"), Match.ReplayVersion);
+		if (int32 Change = 0; (*Row)->TryGetNumberField(TEXT("ratingChange"), Change))
+		{
+			Match.RatingChange = Change;
+		}
+	}
+	return true;
+}
+
+bool FStatsService::Parse(const FString& Json, FString& OutLink)
+{
+	TSharedPtr<FJsonObject> Object;
+	return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) && Object.IsValid() && Object->TryGetStringField(TEXT("url"), OutLink)
+		&& (OutLink.StartsWith(TEXT("https://")) || OutLink.StartsWith(TEXT("http://")));
 }
 
 #undef LOCTEXT_NAMESPACE

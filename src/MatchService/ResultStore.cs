@@ -31,6 +31,15 @@ public interface IResultStore
 
 	/// <summary>Everyone who has played a rated match, best first.</summary>
 	Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel);
+
+	/// <summary>A player's last History.MaxMatches matches, the latest first.</summary>
+	Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel);
+
+	/// <returns>When this match's result came, and whether it has a replay. Null if there's no such match.</returns>
+	Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel);
+
+	/// <summary>A match's replay is in the storage. Does nothing if that's known.</summary>
+	Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel);
 }
 
 public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultStore
@@ -152,6 +161,32 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		await db.Players.OrderByDescending(player => player.Rating).ThenBy(player => player.AccountId)
 			.Select(player => new RankedPlayer(player.AccountId, player.Rating)).ToListAsync(cancel), cancel);
 
+	public Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel) => UseAsync<IReadOnlyList<PastMatch>>(async db =>
+		await (from player in db.MatchPlayers
+			where player.AccountId == account
+			orderby player.Match.EndedAt descending, player.MatchId
+			let opponent = player.Match.Players.First(other => other.Slot != player.Slot)
+			select new PastMatch(player.MatchId, player.Match.EndedAt, player.Match.Mode, player.Match.Map, player.Match.Seconds, player.Match.EndedBy, player.Won, player.Kills,
+				opponent.Kills, opponent.AccountId, player.RatingChange, player.Match.Replay == null ? null : player.Match.Replay.Version))
+			.Take(History.MaxMatches).ToListAsync(cancel), cancel);
+
+	public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => UseAsync<(DateTimeOffset, bool)?>(async db =>
+		await db.Matches.Where(stored => stored.Id == match).Select(stored => new { stored.EndedAt, HasReplay = stored.Replay != null }).SingleOrDefaultAsync(cancel) is { } found
+			? (new DateTimeOffset(DateTime.SpecifyKind(found.EndedAt, DateTimeKind.Utc)), found.HasReplay) : null, cancel);
+
+	public Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel) => UseAsync(async db =>
+	{
+		db.Replays.Add(new StoredReplay { MatchId = match, Version = version, Bytes = bytes, StoredAt = time.GetUtcNow().UtcDateTime });
+		try
+		{
+			return await db.SaveChangesAsync(cancel);
+		}
+		catch (DbUpdateException error) when (error.InnerException is SqlException { Number: DuplicateKey })
+		{
+			return 0;
+		}
+	}, cancel);
+
 	async Task<T> UseAsync<T>(Func<StatsDb, Task<T>> use, CancellationToken cancel)
 	{
 		try
@@ -167,19 +202,23 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 }
 
 /// <summary>
-/// Remembers stats until the player's next result, and the ranking until anyone's rated one, so that looking at them again and again doesn't wake the database or keep
+/// Remembers stats and past matches until the player's next result, and the ranking until anyone's rated one, so that looking at them again and again doesn't wake the database or keep
 /// it awake. That's right only as long as one copy of the service runs and nothing else writes to the database; whatever is
 /// changed by hand shows after a day at most.
 /// </summary>
 public class CachedResultStore(IResultStore store, TimeProvider time) : IResultStore
 {
 	const int MaxPlayers = 10_000;
+	/// <summary>Fewer, as each is up to 50 matches.</summary>
+	const int MaxHistories = 1000;
 	static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
 	readonly Dictionary<long, (PlayerStats Stats, DateTimeOffset At)> known = [];
+	/// <summary>Locked with known.</summary>
+	readonly Dictionary<long, (IReadOnlyList<PastMatch> Matches, DateTimeOffset At)> histories = [];
 	/// <summary>All of it, as one reading of the database then serves every player until the next rated result.</summary>
 	(IReadOnlyList<RankedPlayer> Players, DateTimeOffset At)? ranking;
-	/// <summary>Counts results, to notice one that came while stats were being read.</summary>
+	/// <summary>Counts results and replays, to notice one that came while something was being read.</summary>
 	long results;
 
 	public async Task AddAsync(MatchResult result, CancellationToken cancel)
@@ -203,6 +242,7 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 					if (player.AccountId is { } account)
 					{
 						known.Remove(account);
+						histories.Remove(account);
 					}
 				}
 			}
@@ -255,5 +295,53 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 			}
 		}
 		return players;
+	}
+
+	public async Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel)
+	{
+		long before;
+		lock (known)
+		{
+			if (histories.TryGetValue(account, out var found) && time.GetUtcNow() - found.At < MaxAge)
+			{
+				return found.Matches;
+			}
+			before = results;
+		}
+		var matches = await store.GetHistoryAsync(account, cancel);
+		lock (known)
+		{
+			if (results == before)
+			{
+				if (histories.Count >= MaxHistories)
+				{
+					histories.Clear();
+				}
+				histories[account] = (matches, time.GetUtcNow());
+			}
+		}
+		return matches;
+	}
+
+	/// <summary>Not remembered: only a match's server asks, while the database is awake from its result.</summary>
+	public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => store.FindMatchAsync(match, cancel);
+
+	public async Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel)
+	{
+		try
+		{
+			await store.AddReplayAsync(match, version, bytes, cancel);
+		}
+		finally
+		{
+			lock (known)
+			{
+				++results;
+				foreach (var account in histories.Where(history => history.Value.Matches.Any(past => past.Id == match)).Select(history => history.Key).ToList())
+				{
+					histories.Remove(account);
+				}
+			}
+		}
 	}
 }

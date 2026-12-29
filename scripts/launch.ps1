@@ -28,6 +28,10 @@
     .\scripts\launch.ps1 -Menu
     The game as a player starts it: one client at the main menu and no server. -Clients 2 opens two, to host and join.
     Hosting needs the match service: scripts\server\run-service.ps1.
+
+.EXAMPLE
+    .\scripts\launch.ps1 -Duel -Map Drydock -Bots 1 -RecordReplays
+    Records the duel. A match is complete once everyone is back in the lobby. Then watch it: .\scripts\launch.ps1 -Replay latest
 #>
 [CmdletBinding()]
 param(
@@ -57,6 +61,12 @@ param(
     [ValidateSet('Easy', 'Normal', 'Hard')]
     [string] $BotDifficulty = 'Normal',
 
+    # Have the server record each match into src\SweepSnipe\Saved\Demos, bots or not. Watch one with -Replay.
+    [switch] $RecordReplays,
+
+    # Watch a recorded match instead: its name, or 'latest'. No server.
+    [string] $Replay,
+
     # Start clients at the main menu, with no server.
     [switch] $Menu,
 
@@ -73,6 +83,13 @@ $ErrorActionPreference = 'Stop'
 
 if ($Duel) {
     if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = if ($Bots -gt 0) { 1 } else { 2 } }
+}
+if ($Replay) {
+    $Menu = $true
+    $Clients = 1
+    $Demos = Get-ChildItem (Join-Path $PSScriptRoot '..\src\SweepSnipe\Saved\Demos') -Filter *.replay -ErrorAction SilentlyContinue | Where-Object Length -gt 0 | Sort-Object LastWriteTime
+    if ($Replay -eq 'latest' -and $Demos) { $Replay = $Demos[-1].BaseName }
+    if ($Replay -notin $Demos.BaseName) { throw "There's no replay '$Replay'. Replays: $($Demos.BaseName -join ', ')" }
 }
 if (-not $Menu) {
     $MapsDir = Join-Path $PSScriptRoot '..\src\SweepSnipe\Content\Maps'
@@ -130,14 +147,16 @@ $NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.
 # Joining by address doesn't need Steam. From the menu it's left on, for invites.
 $SteamArgs = if ($Menu) { @() } else { @('-nosteam') }
 $ServiceArgs = if ($MatchService) { @("-MatchService=$MatchService") } else { @() }
+$RecordArgs = if ($RecordReplays) { @('-RecordReplays') } else { @() }
+$ReplayArgs = if ($Replay) { @("-Replay=$Replay") } else { @() }
 
 Write-Host "Engine:  $EngineDir"
 $Server = $null
 if (-not $Menu) {
     Write-Host "Server:  $Map on port $Port"
-    $Server = Start-Process -FilePath $Editor -PassThru -ArgumentList @(
+    $Server = Start-Process -FilePath $Editor -PassThru -ArgumentList (@(
         "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer, '-nosteam'
-    )
+    ) + $RecordArgs)
 
     # Give the server a head start so clients don't time out while it loads the map.
     Start-Sleep -Seconds 5
@@ -153,7 +172,7 @@ for ($Index = 0; $Index -lt $Clients; $Index++) {
     $ClientProcesses += Start-Process -FilePath $Editor -PassThru -ArgumentList (@(
         "`"$ProjectFile`"", $Target, '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
         "-WinX=$WinX", "-WinY=$WinY", '-log', "LOG=Client$($Index + 1).log", '-NoSplash', $NoMcpServer
-    ) + $SteamArgs + $ServiceArgs)
+    ) + $SteamArgs + $ServiceArgs + $ReplayArgs)
 }
 
 Write-Host ""

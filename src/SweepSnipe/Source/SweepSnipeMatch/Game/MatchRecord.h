@@ -44,6 +44,8 @@ namespace SweepSnipe
 
 		/** Made up when play begins, so that the service knows a result it's sent twice. */
 		FGuid Id;
+		/** The name of its replay on this server. Empty if there's none. */
+		FString Replay;
 		FString Map;
 		int32 KillsToWin = 0;
 		/** Whether it changes ratings: only matchmade ones do. */

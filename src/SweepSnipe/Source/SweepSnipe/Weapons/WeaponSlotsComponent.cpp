@@ -145,7 +145,7 @@ void UWeaponSlotsComponent::StartSwitch(EHeldWeapon Weapon)
 	Held = Weapon;
 	SwitchStartTime = GetWorld()->GetTimeSeconds();
 	const FSoftObjectPath& Sound = USweepSnipeSettings::Get().WeaponSwitchSound;
-	if (SweepSnipe::IsLocalHuman(GetOwner()))
+	if (SweepSnipe::IsFirstPerson(GetOwner()))
 	{
 		ShotAudio::Play2D(GetWorld(), Sound);
 	}

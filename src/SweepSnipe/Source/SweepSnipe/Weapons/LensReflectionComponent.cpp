@@ -36,7 +36,7 @@ void ULensReflectionComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	if (!SweepSnipe::IsLocalHuman(GetOwner()) || GetNetMode() == NM_DedicatedServer)
+	if (!SweepSnipe::IsFirstPerson(GetOwner()) || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}

@@ -7,9 +7,12 @@
 #include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
+#include "Engine/DemoNetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
 
@@ -215,8 +218,60 @@ void USniperRifleComponent::HandleAuthoritativeShotProgress(int32 ShotId, const 
 	}
 }
 
+void USniperRifleComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(USniperRifleComponent, RecordedShot, COND_ReplayOnly);
+}
+
+void USniperRifleComponent::RecordShot(const FSweepSurface& Surface, const FShotRecord& Record, TConstArrayView<FSectionCapsule> Capsules, double RewindSeconds)
+{
+	const UDemoNetDriver* Recording = GetWorld()->GetDemoNetDriver();
+	if (!Recording || !Recording->IsRecording())
+	{
+		return;
+	}
+	FRecordedShot Shot;
+	Shot.Time = Recording->GetDemoCurrentTime();
+	Shot.PrevOrigin = Surface.Prev.Origin;
+	Shot.PrevDirection = Surface.Prev.Direction;
+	Shot.CurOrigin = Surface.Cur.Origin;
+	Shot.CurDirection = Surface.Cur.Direction;
+	Shot.RewindSeconds = float(RewindSeconds);
+	for (const FVector& Point : Record.Path)
+	{
+		Shot.Path.Add(Point);
+	}
+	for (const FSectionCapsule& Capsule : Capsules)
+	{
+		FRecordedSection& Section = Shot.Sections.AddDefaulted_GetRef();
+		Section.A = Capsule.A;
+		Section.B = Capsule.B;
+		Section.Radius = Capsule.Radius;
+	}
+	for (const FShotEvent& Event : Record.Events)
+	{
+		if (Event.Type == EShotEventType::SectionHit)
+		{
+			Shot.bHit = true;
+			Shot.bHeadshot |= Event.Section == EDamageSection::Head;
+			Shot.bKilled |= Event.bKilled;
+			if (Shot.Sections.IsValidIndex(Event.CapsuleIndex))
+			{
+				Shot.Sections[Event.CapsuleIndex].bHit = true;
+			}
+		}
+	}
+	RecordedShot = MoveTemp(Shot);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Clients
+
+void USniperRifleComponent::OnRep_RecordedShot()
+{
+	ASweepSnipeReplayController::NoteShot(*GetWorld(), Cast<APawn>(GetOwner()), RecordedShot);
+}
 
 void USniperRifleComponent::Client_ShotResult_Implementation(const FShotResult& Result)
 {
@@ -279,7 +334,15 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 		Path.Add(Point);
 	}
 	ShotEffects::SpawnTrail(World, Path, true);
-	ShotAudio::PlayAt(World, NextFireSound(), Start);
+	const FSoftObjectPath Report = NextFireSound();
+	if (SweepSnipe::IsWatched(GetOwner()))
+	{
+		PlayOwnSound(Report);
+	}
+	else
+	{
+		ShotAudio::PlayAt(World, Report, Start);
+	}
 	StartActionCycle();
 	ShotAudio::PlayNearMiss(World, Path, GetOwner());
 	ACorpse::PushAlongPath(World, Path);

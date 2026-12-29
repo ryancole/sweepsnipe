@@ -86,6 +86,6 @@ If a match won't start or a client is dropped, look at `docker logs sweepsnipe-m
 
 Enter in the script's tab stops everything it started, and so does closing the tab (`stop_terminal_tab` with `close: true`). Check with the list from step 2, and stop by id anything you started that's left.
 
-If you started the match service, stop it with `docker rm -f sweepsnipe-match-service`. Match servers run in containers of their own, which end by themselves after two minutes with nobody connected.
+If you started the match service, stop it with `docker rm -f sweepsnipe-match-service` (with `-Stats` also `sweepsnipe-storage`, which keeps replays in a volume). Match servers run in containers of their own, which end by themselves after two minutes with nobody connected.
 
 Never stop the process listed as `editor` as part of this: it's the user's Unreal Editor, with the same process name.

@@ -24,6 +24,8 @@ var containerInstancesContributor = role('5d977122-f97e-4b4d-a52f-6b43003ddb4d')
 var managedIdentityOperator = role('f1a07417-d97a-45cb-824c-7a7467783830')
 var keyVaultSecretsUser = role('4633458b-17de-408a-b874-0445c86b69e6')
 var keyVaultSecretsOfficer = role('b86a8fe4-44ce-4948-aee5-eccb2c155cd7')
+var storageBlobDataContributor = role('ba92f5b4-2d11-453d-a403-e96b0029c9fe')
+var storageBlobDelegator = role('db58b8e5-c6ad-4a2a-8342-4190687cbf4a')
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   // Registry names can't have hyphens.
@@ -167,6 +169,82 @@ resource statsDatabase 'Microsoft.Sql/servers/databases@2023-08-01' = {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Replays of matches: etc/design/replays.md. Servers and games reach a file only with a link from the service.
+
+resource storage 'Microsoft.Storage/storageAccounts@2025-01-01' = {
+  // At most 24 characters, without hyphens.
+  name: take('${workload}st${suffix}', 24)
+  location: location
+  kind: 'StorageV2'
+  sku: { name: 'Standard_LRS' }
+  properties: {
+    accessTier: 'Hot'
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+    allowBlobPublicAccess: false
+    // No keys to look after: the service signs in as its identity.
+    allowSharedKeyAccess: false
+  }
+}
+
+resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2025-01-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    // A player's data must be gone when it's deleted.
+    deleteRetentionPolicy: { enabled: false }
+  }
+}
+
+resource replays 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {
+  parent: blobs
+  name: 'replays'
+  properties: { publicAccess: 'None' }
+}
+
+resource replaysExpire 'Microsoft.Storage/storageAccounts/managementPolicies@2025-01-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'delete-old-replays'
+          type: 'Lifecycle'
+          enabled: true
+          definition: {
+            filters: { blobTypes: ['blockBlob'], prefixMatch: ['${replays.name}/recent/'] }
+            // As the service has it: Replays.Kept.
+            actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 30 } } }
+          }
+        }
+      ]
+    }
+  }
+}
+
+resource serviceMayUseReplays 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(replays.id, serviceIdentity.id, storageBlobDataContributor)
+  scope: replays
+  properties: {
+    principalId: serviceIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: storageBlobDataContributor
+  }
+}
+
+// To sign links with.
+resource serviceMayMakeLinks 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, serviceIdentity.id, storageBlobDelegator)
+  scope: storage
+  properties: {
+    principalId: serviceIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: storageBlobDelegator
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The match service
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2025-07-01' = {
@@ -197,7 +275,7 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
 resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceImage)) {
   name: serviceName
   location: location
-  dependsOn: [serviceMayPull, serviceMayReadKey, serviceMayRunServers, serviceMayAssign, serverMayPull]
+  dependsOn: [serviceMayPull, serviceMayReadKey, serviceMayRunServers, serviceMayAssign, serverMayPull, serviceMayUseReplays, serviceMayMakeLinks]
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: { '${serviceIdentity.id}': {} }
@@ -248,6 +326,7 @@ resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceIm
             { name: 'Azure__ServiceUrl', value: 'https://${serviceName}.${environment.properties.defaultDomain}' }
             // Not a secret: it signs in as its identity.
             { name: 'Stats__ConnectionString', value: 'Server=${sqlServer.properties.fullyQualifiedDomainName};Database=${statsDatabase.name};Authentication=Active Directory Managed Identity;User Id=${serviceIdentity.properties.clientId};Connect Timeout=30' }
+            { name: 'Replays__AccountUrl', value: storage.properties.primaryEndpoints.blob }
             { name: 'Steam__ApiKey', secretRef: steamKeySecret }
             { name: 'Steam__AppId', value: string(steamAppId) }
             { name: 'Steam__AllowedHosts', value: allowedHosts }

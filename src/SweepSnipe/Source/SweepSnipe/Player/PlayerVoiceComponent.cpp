@@ -48,7 +48,7 @@ UPlayerVoiceComponent::UPlayerVoiceComponent(const FObjectInitializer& ObjectIni
 void UPlayerVoiceComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	if (GetNetMode() == NM_DedicatedServer)
+	if (GetNetMode() == NM_DedicatedServer || GetWorld()->IsPlayingReplay()) // Replays have no voices.
 	{
 		SetComponentTickEnabled(false);
 		return;

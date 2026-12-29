@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 
 using namespace SweepSnipe;
@@ -97,7 +98,7 @@ void UVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 
 void UVitalsComponent::TickShieldCues(float DeltaTime)
 {
-	if (!IsLocalHuman(GetOwner()))
+	if (!IsFirstPerson(GetOwner()))
 	{
 		return;
 	}
@@ -192,7 +193,7 @@ void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, FDeathBlow Blow, AC
 		DeathBlow = Blow;
 	}
 	PushReplicated();
-	Multicast_HitCue(uint8(HitCueFor(Outcome)), Blow.Location, Instigator ? Instigator->GetPawn() : nullptr);
+	Multicast_HitCue(uint8(HitCueFor(Outcome)), Blow.Location, Instigator ? Instigator->GetPawn() : nullptr, Outcome.bKilled);
 	if (bDamaged)
 	{
 		Multicast_Blood(BloodLocation, Blow.Direction);
@@ -219,8 +220,12 @@ void UVitalsComponent::OnRep_Dead()
 	OnDeadChanged.Broadcast();
 }
 
-void UVitalsComponent::Multicast_HitCue_Implementation(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter)
+void UVitalsComponent::Multicast_HitCue_Implementation(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter, bool bKilled)
 {
+	if (Shooter != GetOwner() && GetWorld()->IsPlayingReplay())
+	{
+		ASweepSnipeReplayController::NoteHit(*GetWorld(), Shooter, bKilled, static_cast<EHitCue>(Cue) == EHitCue::Headshot);
+	}
 	ShotAudio::PlayHit(GetWorld(), static_cast<EHitCue>(Cue), Location, Shooter);
 }
 

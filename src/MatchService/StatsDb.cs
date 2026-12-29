@@ -17,6 +17,19 @@ public class StoredMatch
 	public byte KillsToWin { get; set; }
 	public EndedBy EndedBy { get; set; }
 	public List<StoredPlayer> Players { get; set; } = [];
+	/// <summary>Null if none came.</summary>
+	public StoredReplay? Replay { get; set; }
+}
+
+/// <summary>That a match's replay is in the storage (IReplayStore), or was: see Replays.Kept.</summary>
+public class StoredReplay
+{
+	public Guid MatchId { get; set; }
+	/// <summary>Of the game's replays: a game only plays its own.</summary>
+	public int Version { get; set; }
+	public int Bytes { get; set; }
+	/// <summary>UTC.</summary>
+	public DateTime StoredAt { get; set; }
 }
 
 /// <summary>What a player did in one.</summary>
@@ -61,6 +74,7 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 	public DbSet<StoredMatch> Matches => Set<StoredMatch>();
 	public DbSet<StoredPlayer> MatchPlayers => Set<StoredPlayer>();
 	public DbSet<RatedPlayer> Players => Set<RatedPlayer>();
+	public DbSet<StoredReplay> Replays => Set<StoredReplay>();
 
 	protected override void OnModelCreating(ModelBuilder model)
 	{
@@ -85,6 +99,12 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 		{
 			player.HasKey(p => p.AccountId);
 			player.Property(p => p.AccountId).ValueGeneratedNever();
+		});
+		model.Entity<StoredReplay>(replay =>
+		{
+			replay.HasKey(r => r.MatchId);
+			replay.HasOne<StoredMatch>().WithOne(m => m.Replay).HasForeignKey<StoredReplay>(r => r.MatchId).OnDelete(DeleteBehavior.Restrict);
+			replay.Property(r => r.StoredAt).HasPrecision(0);
 		});
 	}
 }

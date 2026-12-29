@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Combat/BallisticsMath.h"
 #include "Combat/ShotSimulation.h"
+#include "Replay/MatchReplay.h"
 #include "Weapons/GunComponent.h"
 #include "SniperRifleComponent.generated.h"
 
@@ -35,6 +36,11 @@ public:
 	void HandleAuthoritativeShotProgress(int32 ShotId, const SweepSnipe::Ballistics::FShotRecord& Record, const SweepSnipe::Ballistics::FBulletState& Bullet,
 		int32 FirstPathPoint, int32 FirstEvent, TConstArrayView<SweepSnipe::Ballistics::FSectionCapsule> Capsules);
 
+	/** Server: a shot's first tick is done, with everyone's sections as they were judged. For the replay, if there is one. */
+	void RecordShot(const SweepSnipe::Ballistics::FSweepSurface& Surface, const SweepSnipe::Ballistics::FShotRecord& Record,
+		TConstArrayView<SweepSnipe::Ballistics::FSectionCapsule> Capsules, double RewindSeconds);
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 	FOnHitConfirmed OnHitConfirmed;
 	/** The bolt opened after a shot, on every client that saw it: time for the spent casing to come out. */
 	FOnActionCycled OnActionCycled;
@@ -64,6 +70,13 @@ private:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_ShotCosmetic(const FShotCosmetic& Cosmetic);
+
+	UFUNCTION()
+	void OnRep_RecordedShot();
+
+	/** The last shot, as the server judged it. Only replays get it. */
+	UPROPERTY(ReplicatedUsing = OnRep_RecordedShot)
+	FRecordedShot RecordedShot;
 
 	/** The report for this rifle's next shot, stepping through FireSounds. Each machine keeps its own place. */
 	FSoftObjectPath NextFireSound();

@@ -1,0 +1,225 @@
+# Replays and clips
+
+**Designed in December 2026. Recording, the viewer, storage and *Past matches* are built, but not on Azure yet: see [trying it](#trying-it). Clips and video aren't built.** How players watch their past matches, moving around in them freely, and make clips of their best moments. What has been tried, and what it showed, is under [what was checked](#what-was-checked).
+
+- **A replay is a recording of the game's data, not a video.** The engine's replay system records what the server replicates, and the game plays it back in the real map. So the viewer can look from anywhere.
+- **A clip is a stretch of a replay,** with a camera. It's a few numbers, not a file.
+- **A video is made from a clip,** on the player's own machine, for people without the game.
+
+## What happens
+
+1. The match's server starts recording when the countdown does, to a file on its own disk, if the match [can count](#whats-recorded).
+2. When the result is final, it stops, and sends the result as it [does now](player-stats.md#reporting-a-result).
+3. Once the result is stored, it asks the match service where to put the replay, gets a link that allows writing that one file, and uploads it to Azure Blob Storage.
+4. *Past matches* in the main menu lists the player's matches. Choosing one downloads its replay with a link of the same kind, for reading, and opens it. Leaving the replay goes back to the list.
+5. In the viewer, the player marks a start and an end, and saves that as a clip or exports it as a video.
+
+Playing never depends on any of this. If recording or uploading fails, the match and its result are as they'd be without it.
+
+## What's recorded
+
+**Only matches that [count in the stats](player-stats.md#what-counts),** so between two people with accounts. A replay belongs to a row in `Matches`. Those with a bot are never uploaded, but a developer can record one locally with `-RecordReplays`.
+
+One file per match. The lobby isn't in it, nor a change of map. A match both players dropped out of is recorded too, but deleted when the server begins the next.
+
+### What the engine doesn't record by itself
+
+It records what clients other than the owner get, and multicasts. That leaves gaps:
+
+| Missing | Why | Instead |
+|---|---|---|
+| Every tick | It records 8 frames a second by default (`demo.RecordHz`). A sweep is over in one [30 Hz tick](sweep-sniping.md#our-model-sweep-sniping-emerges-from-the-simulation-tick) | `demo.RecordHz` is 60. The server only has 30 ticks a second, but at 30 one in ten was missed, as they aren't evenly spaced |
+| Where a player looks | The engine smooths the yaw when playing, and only updates the pitch while a client gets the pawn too | `FRecordedView`, each tick's eye and aim |
+| The sweep of each shot | Others only get the bullet's path (`FShotCosmetic`) | `FRecordedShot`: both aims, and where the targets were for the shot |
+| Ammo | Only the owner gets it | `COND_ReplayOrOwner` |
+| Hit markers | They're client RPCs | From `Multicast_HitCue`, which says who shot |
+| Announcements | The same | [Kills](#highlights), as events in the replay |
+| The match's clock | The engine's estimate of the server's time is wrong for a while after a jump | `ReplayStartServerTime` on the game state |
+
+What only replays need has the condition `COND_ReplayOnly`, so players never get it.
+
+Voices are left out on purpose. People don't expect their talk to be kept.
+
+### Hits that look like misses
+
+The server [judges a shot against where the shooter saw the target](sweep-sniping.md#hit-detection-from-the-hit-detection-handoffs), up to 300 ms ago. A replay shows where everyone was on the server. So with a slow connection, a clean headshot can look as if it went past the head, exactly when players look closest.
+
+That's why a shot is recorded with the targets' positions as they were judged. When the sweep is shown, the viewer draws a ghost of the target there. Without that, replays would seem to prove that hit detection is broken.
+
+## The viewer
+
+| | |
+|---|---|
+| Cameras | Free; behind a player; through a player's eyes, with their gun, scope, HUD and sounds |
+| Time | Play, pause, 1/8 to 4x speed, skip 5 s either way, go to the last or next kill, click or drag along the timeline |
+| Timeline | Marks each kill in its killer's colour, [highlights](#highlights) taller. The pointer over one names it |
+| Show sweeps | Draws what each shot swept, its path, and a ghost of the target with what was hit in red. Says how wide the sweep was. Off by default |
+| HUD | Scores and clock; through a player's eyes also theirs. **H** hides everything |
+
+*Show sweeps* is the part that is ours alone: it shows players why a shot hit, and teaches the mechanic. It's seen best from the side, as through the shooter's own eyes the area is edge-on.
+
+- **The player the camera is with is blue,** as in their own game, and the other one red.
+- **Every button has a key,** which it names (`ASweepSnipeReplayController::SetupInputComponent`). The pointer stays on screen for the timeline, so the free camera turns while the right button is held.
+- **`SweepSnipe::IsFirstPerson`** is what makes the view through a player's eyes: whether what's on screen is what this pawn sees. In a match that's `IsLocalHuman`. Use it for anything only the player sees or hears, or replays won't have it. `IsLocalHuman` is for what they see or hear early because they pressed the key: a replay gets that from the server, like other players. The engine shows what's marked `SetOnlyOwnerSee` by itself, as the pawn is the view target.
+- **The view is a tick late** (`FViewHistory`). It moves evenly between recorded views, which come 30 times a second, and so needs the next one.
+- **Jumping in time** loads the engine's nearest checkpoint and runs on from there, without effects. Corpses, blood and bullet marks are cleared, as they'd be from another moment, so those from before are missing.
+- **What each client simulates for itself,** such as casings, corpses and [dropped weapons](knocking.md), may land differently from in the match.
+- **Left out:** the sounds of picking something up, the announcer and the match's music.
+- **The viewer's controller is in the recording.** The engine makes it on the server when recording starts, from the game mode's `ReplaySpectatorPlayerControllerClass`. So its class, `ASweepSnipeReplayController`, has to be in `SweepSnipe`, as the game doesn't have the [match's module](match-service.md). It has no player state: with one, the server took it for a third player and ended the match.
+- **Leaving waits for the end of the frame.** Loading the menu while the replay's world ticks crashes the engine.
+
+## Highlights
+
+The server already knows what's special about a kill: `PickAnnouncement`, for the [announcer](announcer.md). It adds an event to the replay for every kill that counts (`Replay::FKill`), with the killer, victim, weapon and that announcement, also for the winning kill, which the announcer passes over.
+
+They mark the timeline. Later, *Past matches* is to offer each player their own best few as ready-made clips, from 5 s before to 3 s after. Kills close together become one clip.
+
+## Clips
+
+A clip has a match, a start and end, a camera and who made it. It lasts at most 60 s.
+
+- **The camera** is a player's eyes, the view behind them, or a path: points the player sets with the free camera, which the viewer moves smoothly between.
+- **It has no title,** only what's in it, such as *No scope, Drydock*. Text that players write for others needs moderating.
+- **A clip keeps its replay** beyond the [usual 30 days](#how-long-theyre-kept).
+
+### Video
+
+*Export video* plays the clip and writes an MP4 (H.264 and AAC, 1080p at 60 frames a second) to the player's *Videos* folder.
+
+- **On the player's machine.** Doing it on ours would need servers with graphics cards, which cost far more than everything else here.
+- **It plays in real time,** so a 20 s clip takes 20 s. Rendering frame by frame would be smoother on slow machines, but the sound would have to be made separately.
+- **We write it with Windows' Media Foundation,** as the engine's own MP4 writer for Movie Render Queue does. The engine's `GameplayMediaEncoder` and `AVEncoder` have been deprecated since 5.4, and the `AVCodecs` plugins that replace them are experimental.
+- **Uploading it is left to the player.** They have places for videos already, and we'd have to moderate ours.
+
+## Updates break replays
+
+A replay holds what the game replicated, not what it looked like. After an update that changes the replicated classes, a map or a weapon, an old one may not open, or worse, show something that didn't happen.
+
+- **Replays have a version of our own,** a number in the code (`Replay::Version`), stored with each. The game only opens those with its own number. The others still show in *Past matches*, as *Other version*.
+- **Raise it only when old replays would be wrong,** so that most updates don't cost players theirs.
+- **Not built: a test that plays a small recorded match** and compares its kills. When it fails, raise the number and record it anew. It won't notice a wall that has moved: whoever changes a map has to think of it.
+- **Clips break with their replay.** Only videos last, and the clip page says so.
+
+## Storage
+
+A new storage account, `sweepsnipest<suffix>` (cut to 24 characters), with one private container, `replays`. Nothing in it can be read without a link from the service.
+
+- **Files never go through the service.** It's small, and takes requests of at most 4 KB. It hands out links to a single file (user delegation SAS), good for 10 minutes: to a match's server for writing, to a player for reading.
+- **Servers get no rights in Azure,** [as now](azure-matches.md#azure-resources). Someone who took one over could upload rubbish for its own matches, and nothing else.
+- **The service's identity** gets Storage Blob Data Contributor on that container, and Storage Blob Delegator on the account, to make links. The account takes no keys (`allowSharedKeyAccess: false`).
+
+### How long they're kept
+
+| | Kept |
+|---|---|
+| `recent/<match id>` | 30 days. The storage account deletes them itself (a lifecycle rule), and the service stops offering them (`Replays.Kept`): change both together |
+| `kept/<match id>`, with clips | Until the last clip of it is deleted. Saving the first copies the file here |
+
+At most 50 clips per player, so that `kept` has a limit.
+
+### Cost
+
+A match takes about 260 KB a minute, so 0.5 MB for one of two minutes and 1.3 MB for one of five. At that, 10,000 matches a month are 13 GB, about $0.25 a month, and some cents for storing and reading them. The first 100 GB a month sent out of Azure are free, then $0.087 each (South Central US list prices, December 2026). The larger risk is the [database's free time](player-stats.md#where-it-runs), as *Past matches* reads it. The service remembers each player's list until their next match, as it does their stats.
+
+## The service
+
+| | Who | Does |
+|---|---|---|
+| `POST /matches/<code>/replays` | The match's server, signed as results are | Gives the link to upload to. 409 if the match isn't stored, 410 if it has a replay or ended more than 15 minutes ago |
+| `POST /matches/<code>/replays/done` | The same | Checks that the file is there and at most 50 MB, or deletes it. Then adds a row to `Replays` |
+| `GET /history` | A Steam ticket | The player's last 50 matches, and which have a replay |
+| `GET /replays/<match id>` | A Steam ticket, and only someone who played in it | Gives the link to download |
+| `GET`, `POST /clips`, `DELETE /clips/<id>` | A Steam ticket, for their own | Not built |
+
+The first two take `{"match": "<id>", "version": 1}`. A server can name any match, not only its own, as `Matches` doesn't say which server a match was on. But match IDs are random, only that match's players can see one, and the 410 leaves a few seconds to use it in.
+
+`GET /history` can name the opponent as the [leaderboard](player-stats.md#the-leaderboard) does (`SteamNames`), and never gives a Steam ID.
+
+New tables, with a [migration](player-stats.md#changing-it) and the rights for them:
+
+- **`Replays`**: match, replay version, size, when it was stored. With clips also whether it's kept.
+- **`Clips`**, not built: ID, match, account, start and end in ms, camera, when it was made.
+
+## Privacy
+
+- **Only the two players can open a replay,** as it shows all the other did.
+- **The file holds names, but no Steam IDs.** The engine replicates an ID with each player, so `ASweepSnipePlayerState` keeps it out of replays (`COND_SkipReplay`). Do the same with anything else that names an account.
+- **Deleting a player's data** has to delete the replays of their matches (`recent/<match id>`, and the rows of `Replays`), and with them the opponent's clips of those. A name can't be taken out of a file afterwards.
+- **Players' machines keep** a replay they've watched for 7 days, in `Saved/Demos`. Then the next one they watch deletes it.
+- **An exported video is out of our hands,** and shows the opponent's name. *Hide names* in the export, on by default, shows *Opponent* instead.
+
+## The pieces
+
+**On the server** (`SweepSnipeMatch`)
+- `Game/ReplayRecorder`: starts and stops the engine's recording (`UReplaySubsystem`) for `ASweepSnipeDuelGameMode`. It ends a recording on the next tick: the engine crashes if that's while a connection is being closed, as when a player leaves.
+- `Online/ReplayUploader`: a queue in a game instance subsystem, as `ResultReporter` is, so it outlives the map. It waits for the result to be sent and the engine to finish the file. A server with a replay to send isn't empty yet. It tries for 3 minutes, then gives up. Either way it deletes the file. A Shipping server prints what became of it: `SWEEPSNIPE REPLAY sent`, `lost` or `refused`.
+
+**In the game** (`SweepSnipe`)
+- `Replay/ReplayDownloads`: gets a match's replay and plays it. One the engine can't read is deleted, so that trying again downloads it anew.
+- `Replay/SweepSnipeReplayController`: cameras, time and keys. Built.
+- `Replay/MatchReplay`: what's recorded, and the plain logic for playing it back, with unit tests. Built.
+- `Replay/ReplayShot`: draws a sweep. Built. Its material, `M_ReplayShot`, is made by `scripts/editor/create_replay_material.py`. The engine's debug drawing isn't in Shipping builds.
+- `Replay/VideoWriter`: the MP4.
+- `UI/SReplayViewer`: the timeline and buttons. Built.
+- `UI/MatchHistory`: what the rows of *Past matches* say (`SMainMenu`).
+- `Online/StatsService`: asks the service for past matches and links, as for stats.
+
+**In the match service:** `ReplayStore` (`IReplayStore`, and `BlobReplayStore` for Azure), and `History`. The setting is `Replays:AccountUrl`. Locally the same store uses Azurite, Microsoft's stand-in for the storage, which `run-service.ps1 -Stats` starts. Without storage there are no replays, and nothing else changes. Its tests with Azurite are skipped unless `SWEEPSNIPE_TEST_STORAGE` is a connection string to one.
+
+The engine's local file streamer does for both ends: the server writes one file, and the game plays the one it downloaded. Its HTTP streamer sends a match in pieces while it's played, which only [watching live](ideas.md#spectating) needs.
+
+## What was checked
+
+On 29 December 2026, with duels between two *Hard* bots on Drydock, of about two minutes each. The server was the Shipping one, in a container limited to one processor of a developer's machine.
+
+| Question | Result |
+|---|---|
+| What does recording cost the server? | Little. A tick took 0.7 ms on average with it (3 matches) and 0.65 ms without (2 matches), of the 33 ms there are. 99% took under 1.8 ms. The longest was 22 ms with it and 17 ms without. A match with views and sweeps recorded as well, later that day, took 1.2 ms, and 99% under 2.4 ms: how much of that is the recording wasn't measured |
+| How big is a file? | 330 to 395 KB for 1:45 to 2:05, and with views and sweeps about 440 KB for 1:50 |
+| Does a Shipping game play what a Shipping server recorded? | Yes, though the match's game mode isn't in the game |
+| Does a flick survive? | Yes. The played aim was within 0.01° of the server's in 95% of ticks, also counting only those in which it turned more than 3°. A few were off by more, one by 26°. Why isn't known |
+| Can one jump in time? | Yes, 95 s ahead and 80 s back, each in well under 0.1 s |
+
+On the same day, storage: two clients on a local server, then on a Shipping one in a container, with the real service but for Steam, a local database and Azurite. When one left, the replay was in the storage within a second of the result, and *Past matches* played it. A missing file and a damaged one gave a message.
+
+Not checked:
+
+- **Azure's storage.** Links are made another way there than for Azurite, which only a test with a made-up answer covers.
+- **Real Steam accounts** in *Past matches*.
+- **Two people playing.** The viewer was also tried on matches between a bot and a scripted stand-in for a person, on a client of its own on the same machine: their view plays back smoothly, and files are a third larger. Real mice and networks are still to come.
+- **An Azure server,** whose processor is slower.
+- **Whether a Shipping game can write an MP4** with sound, while keeping its frame rate. That can wait for step 4 below.
+
+To measure again, give a server `-MeasureTicks`: after each match it prints `SWEEPSNIPE TICKS`.
+
+## Trying it
+
+```powershell
+.\scripts\launch.ps1 -Duel -Map Drydock -Bots 1 -RecordReplays
+.\scripts\launch.ps1 -Replay latest
+```
+
+Bots are recorded too this way. A match is complete once everyone is back in the lobby. The files are in `src/SweepSnipe/Saved/Demos`, and `-Replay` also takes a name.
+
+For *Past matches* on a developer's machine: `run-service.ps1 -Stats`, with a server image of the same code, and a duel between two Steam accounts.
+
+## Building it
+
+1. ~~The checks.~~ Done, but for those above.
+2. ~~The viewer.~~ Done.
+3. ~~Storage: the service, uploads, *Past matches*.~~ Done, but for deploying it. Players have replays from then on.
+4. **Clips,** suggested ones, and video.
+
+Raise `Replay::Version` freely until step 3 is deployed. After that, it costs players their replays.
+
+## To decide
+
+| Question | Suggestion |
+|---|---|
+| Should matches against bots have replays? | Not at first: they have no row in `Matches`. With few players around, many matches are against bots, so perhaps later, kept only on the player's machine |
+| May a player share a clip that opens in the game? | Not at first. Whoever gets it gets the whole replay, and the opponent hasn't agreed. Videos do for sharing |
+| Is 30 days right? | Start there. It's one number, and storage is cheap |
+
+## Not included
+
+Watching live, a website for clips, editing several clips into one, replays as evidence against cheaters, and a replay of your death during the match. The last would show where the killer was, which the [death camera](spawning.md) never does.

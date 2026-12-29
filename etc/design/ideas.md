@@ -23,7 +23,7 @@ Worth knowing when starting:
 Two ways, for different audiences. Start with the first.
 
 - **A few invited spectators: the engine's own networking,** over UDP. They join the match's server as players do, and the match service only gives them a pass.
-- **A larger audience: the engine's replay system over HTTP.** The server records the match once and uploads it in chunks, which viewers get from a separate service, some seconds behind. The number of viewers doesn't affect the match, and it gives us saved replays. Check the state of the engine's HTTP replay streamer in 5.9 first.
+- **A larger audience: the engine's replay system over HTTP.** The server records the match once and uploads it in chunks, which viewers get from a separate service, some seconds behind. The number of viewers doesn't affect the match, and it could share the recording with [replays](replays.md). Check the state of the engine's HTTP replay streamer in 5.9 first.
 - **For people without the game,** stream video on Twitch or YouTube.
 
 Worth knowing when starting:

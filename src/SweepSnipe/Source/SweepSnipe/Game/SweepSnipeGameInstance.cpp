@@ -6,6 +6,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/PackageName.h"
+#include "Replay/SweepSnipeReplayController.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeStart, Log, All);
 
@@ -38,4 +39,10 @@ void USweepSnipeGameInstance::StartGameInstance()
 		return;
 	}
 	Super::StartGameInstance();
+#if UE_BUILD_SHIPPING // Others do this themselves.
+	if (FString Replay; FParse::Value(FCommandLine::Get(), TEXT("Replay="), Replay))
+	{
+		ASweepSnipeReplayController::Play(*this, Replay);
+	}
+#endif
 }

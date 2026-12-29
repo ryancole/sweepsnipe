@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Game/SweepSnipeGameState.h"
+#include "Engine/DemoNetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "Net/UnrealNetwork.h"
@@ -24,6 +25,24 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(ASweepSnipeGameState, KillsToWin);
 	DOREPLIFETIME(ASweepSnipeGameState, WinnerSlot);
 	DOREPLIFETIME(ASweepSnipeGameState, LastResult);
+	DOREPLIFETIME_CONDITION(ASweepSnipeGameState, ReplayStartServerTime, COND_ReplayOnly);
+}
+
+void ASweepSnipeGameState::PreReplicationForReplay(IRepChangedPropertyTracker& ChangedPropertyTracker)
+{
+	Super::PreReplicationForReplay(ChangedPropertyTracker);
+	const UDemoNetDriver* Recording = GetWorld()->GetDemoNetDriver();
+	const double Start = Recording ? GetWorld()->GetTimeSeconds() - Recording->GetDemoCurrentTime() : 0.0;
+	if (FMath::Abs(Start - ReplayStartServerTime) > 0.05) // Another replay, rather than rounding.
+	{
+		ReplayStartServerTime = Start;
+	}
+}
+
+double ASweepSnipeGameState::GetServerWorldTimeSeconds() const
+{
+	const UDemoNetDriver* Replay = ReplayStartServerTime > 0.0 && GetWorld()->IsPlayingReplay() ? GetWorld()->GetDemoNetDriver() : nullptr;
+	return Replay ? ReplayStartServerTime + Replay->GetDemoCurrentTime() : Super::GetServerWorldTimeSeconds();
 }
 
 bool ASweepSnipeGameState::IsCombatAllowed() const
@@ -99,6 +118,11 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(ASweepSnipePlayerState, bChangingMap);
 	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
 	DOREPLIFETIME(ASweepSnipePlayerState, Assists);
+	// Their Steam ID isn't for whoever watches a replay.
+	FDoRepLifetimeParams NotInReplays;
+	NotInReplays.Condition = COND_SkipReplay;
+	NotInReplays.bIsPushBased = true; // As APlayerState has it.
+	ResetReplicatedLifetimeProperty(StaticClass(), APlayerState::StaticClass(), TEXT("UniqueId"), NotInReplays, OutLifetimeProps);
 }
 
 void ASweepSnipePlayerState::SetReady(bool bNewReady)

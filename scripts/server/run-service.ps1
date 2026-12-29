@@ -14,9 +14,11 @@
     It also needs a Steam Web API key, as stats belong to Steam accounts: https://steamcommunity.com/dev/apikey while the
     game uses Valve's test app, and a publisher's key once it has its own (etc\design\steam.md).
     It asks for one, or takes it from the environment variable STEAM_WEB_API_KEY. Hosting and joining then need Steam.
+    Replays of those matches are kept in Azurite, Microsoft's stand-in for Azure's storage: the container
+    sweepsnipe-storage, with a volume of the same name, on port 10000. It gets a new key each time.
 
     See what it does:  docker logs -f sweepsnipe-match-service
-    Stop it:           docker rm -f sweepsnipe-match-service
+    Stop it:           docker rm -f sweepsnipe-match-service sweepsnipe-storage
 
 .EXAMPLE
     .\scripts\server\run-service.ps1
@@ -51,6 +53,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Name = 'sweepsnipe-match-service'
+$StorageName = 'sweepsnipe-storage'
+# The usual one: with another, Azure's library misreads its address.
+$StoragePort = 10000
 docker image inspect $ServerImage --format '{{.Id}}' | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "There's no image $ServerImage. Run scripts\server\build.ps1 first."
@@ -106,9 +111,11 @@ IF USER_ID('$Login') IS NULL CREATE USER [$Login] FOR LOGIN [$Login];
 GRANT SELECT, INSERT ON dbo.Matches TO [$Login];
 GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Login];
 GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Login];
+GRANT SELECT, INSERT ON dbo.Replays TO [$Login];
 "@ | Out-Null
     $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', "Steam__AppId=$(& (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1'))",
-        '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port"
+        '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port",
+        '--env', 'Replays__ConnectionString', '--env', "Replays__PlayerUrl=http://${PublicHost}:$StoragePort"
 }
 
 dotnet publish (Join-Path $PSScriptRoot '..\..\src\MatchService') --nologo --verbosity quiet --os linux --arch x64 /t:PublishContainer
@@ -120,11 +127,27 @@ if (docker ps --all --quiet --filter "name=^$Name$") {
     docker rm --force $Name | Out-Null
 }
 $Bind = if ($PublicHost -in '127.0.0.1', 'localhost') { '127.0.0.1' } else { '0.0.0.0' }
+if ($Stats) {
+    # Servers and players use it too, with links the service gives them.
+    if (docker ps --all --quiet --filter "name=^$StorageName$") {
+        docker rm --force $StorageName | Out-Null
+    }
+    $StorageKey = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+    $env:AZURITE_ACCOUNTS = "sweepsnipe:$StorageKey"
+    docker run --detach --name $StorageName --publish "${Bind}:${StoragePort}:10000" --volume "${StorageName}:/data" --env AZURITE_ACCOUNTS `
+        mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --location /data --silent | Out-Null
+    $Failed = $LASTEXITCODE
+    $env:AZURITE_ACCOUNTS = $null
+    if ($Failed -ne 0) {
+        throw "Starting the storage for replays failed (exit code $Failed)."
+    }
+}
 # Root in its container, to use Docker's socket. That amounts to full control of Docker, so keep the service private.
 if ($Stats) {
     # Through the environment, as other programs can see a command line.
     $env:Stats__ConnectionString = "Server=host.docker.internal,$SqlPort;Database=$Database;User Id=$Login;Password=$Password;TrustServerCertificate=true"
     $env:Steam__ApiKey = $SteamKey
+    $env:Replays__ConnectionString = "DefaultEndpointsProtocol=http;AccountName=sweepsnipe;AccountKey=$StorageKey;BlobEndpoint=http://host.docker.internal:$StoragePort/sweepsnipe"
 }
 docker run --detach --name $Name --user root --publish "${Bind}:${Port}:8080" @StatsArguments `
     --volume /var/run/docker.sock:/var/run/docker.sock `
@@ -132,7 +155,7 @@ docker run --detach --name $Name --user root --publish "${Bind}:${Port}:8080" @S
     --env "Docker__MaxServers=$MaxServers" --env "Docker__EmptyExitSeconds=$EmptyExitSeconds" $Name | Out-Null
 $Failed = $LASTEXITCODE
 if ($Stats) {
-    $env:Stats__ConnectionString = $env:Steam__ApiKey = $null
+    $env:Stats__ConnectionString = $env:Steam__ApiKey = $env:Replays__ConnectionString = $null
 }
 if ($Failed -ne 0) {
     throw "Starting the match service failed (exit code $Failed)."

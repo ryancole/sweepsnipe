@@ -13,7 +13,7 @@ public class SweepSnipeMatch : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "CoreOnline", "Engine", "DeveloperSettings", "AIModule", "NavigationSystem", "HTTP", "SweepSnipe" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "NetCore", "PhysicsCore", "Json" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "NetCore", "PhysicsCore", "Json", "LocalFileNetworkReplayStreaming" });
 
 		if (Target.bBuildEditor)
 		{

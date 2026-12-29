@@ -193,6 +193,7 @@ IF USER_ID('$Name') IS NULL CREATE USER [$Name] WITH SID = $Sid, TYPE = E;
 GRANT SELECT, INSERT ON dbo.Matches TO [$Name];
 GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Name];
 GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Name];
+GRANT SELECT, INSERT ON dbo.Replays TO [$Name];
 "@
         Invoke-StatsSql $Azure ((Get-Content $File -Raw) + $Access) {
             param($Address)

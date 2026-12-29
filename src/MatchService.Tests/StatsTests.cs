@@ -80,6 +80,38 @@ class FakeStore : IResultStore
 		await (WhileReading?.Invoke() ?? Task.CompletedTask);
 		return ranking;
 	}
+
+	public DateTime EndedAt { get; set; } = DateTime.UtcNow;
+	/// <summary>Their versions, by match.</summary>
+	public Dictionary<Guid, int> Replays { get; } = [];
+
+	public async Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel)
+	{
+		++Reads;
+		if (IsDown)
+		{
+			throw new StoreUnavailableException(new Exception());
+		}
+		var matches = Added.Where(result => result.Players.Any(player => player.AccountId == account)).Select(result =>
+		{
+			var own = result.Players.Single(player => player.AccountId == account);
+			var opponent = result.Players.Single(player => player.AccountId != account);
+			return new PastMatch(result.Id, EndedAt, result.Mode, result.Map, result.Seconds, result.EndedBy, own.Won, own.Kills, opponent.Kills, opponent.AccountId, own.Won ? 20 : -20,
+				Replays.TryGetValue(result.Id, out var version) ? version : null);
+		}).ToList();
+		await (WhileReading?.Invoke() ?? Task.CompletedTask);
+		return matches;
+	}
+
+	public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => IsDown
+		? Task.FromException<(DateTimeOffset, bool)?>(new StoreUnavailableException(new Exception()))
+		: Task.FromResult<(DateTimeOffset, bool)?>(Added.Any(result => result.Id == match) ? (new DateTimeOffset(EndedAt), Replays.ContainsKey(match)) : null);
+
+	public Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel)
+	{
+		Replays[match] = version;
+		return Task.CompletedTask;
+	}
 }
 
 public class MatchResultTests

@@ -481,7 +481,7 @@ void AStickyGrenade::HandleState()
 	if (State.Phase == EGrenadePhase::Stuck && Before != EGrenadePhase::Stuck)
 	{
 		// The two players it matters to hear it wherever it is.
-		if (IsLocalPlayer(State.Target) || IsLocalPlayer(GetInstigator()))
+		if (SweepSnipe::IsFirstPerson(State.Target) || SweepSnipe::IsFirstPerson(GetInstigator()))
 		{
 			ShotAudio::Play2D(World, Settings.GrenadeStickSound);
 		}
@@ -566,7 +566,7 @@ void AStickyGrenade::Tick(float DeltaSeconds)
 
 	// Stuck to your own head it would fill the view; you still see its light and hear it.
 	const TArray<FDamageSectionDef>& Sections = USweepSnipeSettings::Get().DamageSections;
-	const bool bOnOwnHead = State.Phase == EGrenadePhase::Stuck && IsLocalPlayer(State.Target)
+	const bool bOnOwnHead = State.Phase == EGrenadePhase::Stuck && SweepSnipe::IsFirstPerson(State.Target)
 		&& Sections.IsValidIndex(State.SectionIndex) && Sections[State.SectionIndex].Type == EDamageSection::Head;
 	Mesh->SetVisibility(!bOnOwnHead);
 	if (!bOnOwnHead)

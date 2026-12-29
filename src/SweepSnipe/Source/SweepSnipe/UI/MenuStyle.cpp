@@ -225,6 +225,7 @@ void SMenuButton::Construct(const FArguments& InArgs)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(bSmall ? 16 : 22)).ColorAndOpacity(MarkedColor(FLinearColor::White, MenuStyle::Text, false))
+			.OverflowPolicy(ETextOverflowPolicy::Ellipsis) // Names of players can be long.
 		];
 	if (InArgs._Detail.IsBound() || !InArgs._Detail.Get().IsEmpty())
 	{

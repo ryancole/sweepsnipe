@@ -10,12 +10,17 @@
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
+#include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Online/RatingReader.h"
+#include "Online/ReplayUploader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Replay/MatchReplay.h"
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Tests/TestWorld.h"
 #include "Weapons/SniperRifleComponent.h"
@@ -486,6 +491,131 @@ bool FResultReporterTest::RunTest(const FString& Parameters)
 	FResultReporter Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), Key });
 	Nowhere.Add(Json);
 	TestFalse(TEXT("Without a service there's nothing to do"), Nowhere.IsBusy());
+	return true;
+}
+
+namespace SweepSnipeResultTests
+{
+	/** Sends a replay to a stand-in for the match service and the storage. Each gives its answers in turn. */
+	struct FUploading
+	{
+		/** To asking for a link, sending the file and saying that it's there. */
+		TArray<int32> Answers[3];
+		int32 Asked[3] = {};
+		TArray<uint8> Sent;
+		bool bSigned = true;
+		bool bAsBlob = true;
+		bool bReady = false;
+		TSharedPtr<IHttpRouter> Router;
+		TArray<FHttpRouteHandle> Routes;
+		FString File = FPaths::ConvertRelativePathToFull(FPaths::AutomationTransientDir() / TEXT("Upload.replay"));
+		TUniquePtr<FReplayUploader> Uploader;
+		double Deadline = FPlatformTime::Seconds() + 20.0;
+
+		FUploading(TArray<int32> Links, TArray<int32> Files, TArray<int32> Dones, double GiveUpSeconds) : Answers{ MoveTemp(Links), MoveTemp(Files), MoveTemp(Dones) }
+		{
+			Router = FHttpServerModule::Get().GetHttpRouter(18094, true);
+			Bind(0, TEXT("/matches/AAAA-2222/replays"), EHttpServerRequestVerbs::VERB_POST);
+			Bind(1, TEXT("/storage"), EHttpServerRequestVerbs::VERB_PUT);
+			Bind(2, TEXT("/matches/AAAA-2222/replays/done"), EHttpServerRequestVerbs::VERB_POST);
+			FHttpServerModule::Get().StartAllListeners();
+			FFileHelper::SaveArrayToFile(TArray<uint8>{ 1, 0, 255, 7 }, *File);
+			Uploader = MakeUnique<FReplayUploader>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, GiveUpSeconds });
+			Uploader->IsReady = [this](const FString&) { return bReady; };
+			Uploader->Add(FGuid(TEXT("0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11")), File);
+		}
+
+		~FUploading()
+		{
+			Uploader.Reset();
+			for (const FHttpRouteHandle& Route : Routes)
+			{
+				Router->UnbindRoute(Route);
+			}
+			IFileManager::Get().Delete(*File, false, false, true);
+		}
+
+		void Bind(int32 Step, const TCHAR* Path, EHttpServerRequestVerbs Verb)
+		{
+			Routes.Add(Router->BindRoute(FHttpPath(Path), Verb, FHttpRequestHandler::CreateLambda([this, Step](const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)
+			{
+				const auto Has = [&Request](const TCHAR* Name, const FString& Value)
+				{
+					return Request.Headers.Array().ContainsByPredicate([&](const TPair<FString, TArray<FString>>& Header) { return Header.Key.Equals(Name, ESearchCase::IgnoreCase) && Header.Value.Contains(Value); });
+				};
+				if (Step == 1)
+				{
+					Sent = Request.Body;
+					bAsBlob &= Has(TEXT("x-ms-blob-type"), TEXT("BlockBlob")) && Request.QueryParams.Array().Contains(TPair<FString, FString>(TEXT("sig"), TEXT("a+b")));
+				}
+				else
+				{
+					const FUTF8ToTCHAR Body(reinterpret_cast<const ANSICHAR*>(Request.Body.GetData()), Request.Body.Num());
+					// The service's tests read the same (ReplayTests.cs).
+					const FString Expected = TEXT("{\"match\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"version\":") + FString::FromInt(Replay::Version) + TEXT("}");
+					bSigned &= FString::ConstructFromPtrSize(Body.Get(), Body.Length()) == Expected && Has(TEXT("X-SweepSnipe-Signature"), FResultReporter::Sign(Expected, Key));
+				}
+				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(FString(TEXT("{\"url\":\"http://127.0.0.1:18094/storage?sig=a%2Bb\"}")), TEXT("application/json"));
+				Response->Code = EHttpServerResponseCodes(Answers[Step][FMath::Min(Asked[Step]++, Answers[Step].Num() - 1)]);
+				OnComplete(MoveTemp(Response));
+				return true;
+			})));
+		}
+	};
+
+	/** Expects this many requests of each kind, or at least that many if it never succeeds. */
+	void ExpectUpload(FAutomationTestBase* Test, const FString& What, TArray<int32> Links, TArray<int32> Files, TArray<int32> Dones, double GiveUpSeconds, TArray<int32> Asked, bool bAtLeast = false)
+	{
+		const TSharedPtr<TUniquePtr<FUploading>> Holder = MakeShared<TUniquePtr<FUploading>>();
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Holder, Links, Files, Dones, GiveUpSeconds]()
+		{
+			*Holder = MakeUnique<FUploading>(Links, Files, Dones, GiveUpSeconds);
+			return true;
+		}));
+		ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([Test, Holder, What]()
+		{
+			Test->TestTrue(What + TEXT(": waits until it's ready"), (*Holder)->Uploader->IsBusy() && (*Holder)->Asked[0] == 0);
+			(*Holder)->bReady = true;
+		}, 0.3f));
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Holder, What, Asked, bAtLeast]()
+		{
+			FUploading& Uploading = **Holder;
+			if (Uploading.Uploader->IsBusy() && FPlatformTime::Seconds() < Uploading.Deadline)
+			{
+				return false;
+			}
+			Test->TestFalse(What + TEXT(": done"), Uploading.Uploader->IsBusy());
+			for (int32 Step = 0; Step < 3; ++Step)
+			{
+				Test->TestTrue(FString::Printf(TEXT("%s: requests %d: %d"), *What, Step, Uploading.Asked[Step]), Uploading.Asked[Step] == Asked[Step] || (bAtLeast && Uploading.Asked[Step] > Asked[Step]));
+			}
+			Test->TestTrue(What + TEXT(": signed, and sent as the storage wants it"), Uploading.bSigned && Uploading.bAsBlob);
+			Test->TestTrue(What + TEXT(": the whole file"), Asked[1] == 0 || Uploading.Sent == TArray<uint8>{ 1, 0, 255, 7 });
+			Test->TestFalse(What + TEXT(": deletes it here"), FPaths::FileExists(Uploading.File));
+			Holder->Reset();
+			return true;
+		}));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReplayUploaderTest, "SweepSnipe.Replay.Uploading", TestFlags)
+bool FReplayUploaderTest::RunTest(const FString& Parameters)
+{
+	ExpectUpload(this, TEXT("Sent"), { 200 }, { 201 }, { 204 }, 10.0, { 1, 1, 1 });
+	ExpectUpload(this, TEXT("Tries again"), { 503, 200 }, { 403, 201 }, { 503, 204 }, 10.0, { 4, 3, 2 });
+	ExpectUpload(this, TEXT("Refused"), { 404 }, { 201 }, { 204 }, 10.0, { 1, 0, 0 });
+	ExpectUpload(this, TEXT("Refused in the end"), { 200 }, { 201 }, { 413 }, 10.0, { 1, 1, 1 });
+	ExpectUpload(this, TEXT("Not forever"), { 200 }, { 500 }, { 204 }, 1.0, { 2, 2, 0 }, true);
+
+	FReplayUploader Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), Key });
+	Nowhere.Add(FGuid::NewGuid(), TEXT("Nothing.replay"));
+	TestFalse(TEXT("Without a service there's nothing to do"), Nowhere.IsBusy() || Nowhere.IsEnabled());
+
+	FReplayUploader Waiting(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, 0.0 });
+	Waiting.IsReady = [](const FString&) { return false; };
+	Waiting.Add(FGuid::NewGuid(), TEXT("Nothing.replay"));
+	FTSTicker::GetCoreTicker().Tick(0.2f);
+	TestFalse(TEXT("One that never gets ready doesn't keep the server up"), Waiting.IsBusy());
 	return true;
 }
 

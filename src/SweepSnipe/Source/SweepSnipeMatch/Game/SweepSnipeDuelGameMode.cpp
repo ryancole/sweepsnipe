@@ -6,8 +6,10 @@
 #include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Online/ReplayUploader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Replay/MatchReplay.h"
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/ItemPickup.h"
 #include "Weapons/Rocket.h"
@@ -147,6 +149,7 @@ bool ASweepSnipeDuelGameMode::IsEveryoneReady() const
 void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Recorder.Tick(*GetWorld());
 	if (GetWorld()->IsInSeamlessTravel())
 	{
 		return;
@@ -249,7 +252,13 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 	if (Rules.OnKill(KillerSlot, VictimSlot, bAnswer))
 	{
 		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
-		AnnounceKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr, Rules.GetWinner() != INDEX_NONE);
+		const TOptional<EAnnouncement> Special = AnnounceKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr, Rules.GetWinner() != INDEX_NONE);
+		SweepSnipe::Replay::FKill Kill;
+		Kill.Killer = KillerSlot;
+		Kill.Victim = VictimSlot;
+		Kill.Weapon = Victim->GetVitals()->GetDeathBlow().Weapon;
+		Kill.Highlight = Special;
+		Recorder.AddKill(*GetWorld(), Kill);
 		if (Record)
 		{
 			const FDeathBlow& Blow = Victim->GetVitals()->GetDeathBlow();
@@ -296,6 +305,7 @@ void ASweepSnipeDuelGameMode::BeginRecord()
 	}
 	Record.Emplace();
 	Record->Id = FGuid::NewGuid();
+	Record->Replay = Recorder.GetName();
 	Record->Map = UWorld::RemovePIEPrefix(GetWorld()->GetMapName());
 	Record->bRated = IsMatchmade();
 	Record->KillsToWin = Rules.GetParams().KillsToWin;
@@ -342,10 +352,16 @@ void ASweepSnipeDuelGameMode::SendRecord(const FMatchRecord& Finished) const
 	{
 		Reporter->Add(Finished.ToJson());
 	}
+	UReplayUploaderSubsystem* Uploader = GameInstance ? GameInstance->GetSubsystem<UReplayUploaderSubsystem>() : nullptr;
+	if (Uploader && Uploader->IsEnabled() && Finished.HasAccounts() && !Finished.Replay.IsEmpty())
+	{
+		Uploader->Add(Finished.Id, Finished.Replay);
+	}
 }
 
 void ASweepSnipeDuelGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
+	Recorder.Finish(*GetWorld());
 	if (LeftRecord)
 	{
 		SendRecord(*LeftRecord);
@@ -364,10 +380,23 @@ void ASweepSnipeDuelGameMode::StartDuelists()
 		Controller->GetPlayerState<ASweepSnipePlayerState>()->ClearRatingChange(); // They've seen it.
 		RestartPlayer(Controller);
 	}
+	StartReplay();
+}
+
+void ASweepSnipeDuelGameMode::StartReplay()
+{
+	const UGameInstance* GameInstance = GetGameInstance();
+	UReplayUploaderSubsystem* Uploader = GameInstance ? GameInstance->GetSubsystem<UReplayUploaderSubsystem>() : nullptr;
+	const bool bCounts = Uploader && Uploader->IsEnabled() && !GetDuelists().ContainsByPredicate([](const AController* Duelist)
+	{
+		return Duelist->PlayerState->IsABot() || Duelist->GetPlayerState<ASweepSnipePlayerState>()->GetAccountId().IsEmpty();
+	});
+	Recorder.Start(*GetWorld(), bCounts ? Uploader->BeginReplay() : FString());
 }
 
 void ASweepSnipeDuelGameMode::EnterLobby()
 {
+	Recorder.Stop(*GetWorld());
 	ClearLevel();
 	ResetScores();
 	for (const AController* Duelist : GetDuelists())

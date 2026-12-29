@@ -56,8 +56,35 @@ struct FLeaderboard
 	TArray<FLeaderboardEntry> Top;
 };
 
+/** One of this player's matches. */
+struct FPastMatch
+{
+	FGuid Id;
+	/** UTC. */
+	FDateTime EndedAt;
+	/** Its name, as in Drydock. */
+	FString Map;
+	bool bWon = false;
+	/** Someone left, and so lost. */
+	bool bLeft = false;
+	int32 Kills = 0;
+	int32 OpponentKills = 0;
+	/** Their name on Steam. Empty if Steam didn't say. */
+	FString Opponent;
+	/** Unless it wasn't rated. */
+	TOptional<int32> RatingChange;
+	/** SweepSnipe::Replay::Version of its replay, or 0 if there's none. */
+	int32 ReplayVersion = 0;
+};
+
+/** The latest first. */
+struct FMatchHistory
+{
+	TArray<FPastMatch> Matches;
+};
+
 /**
- * Asks the match service for this player's own stats or the leaderboard, proving who they are with a Steam ticket. The service's database
+ * Asks the match service for this player's own stats and matches or the leaderboard, proving who they are with a Steam ticket. The service's database
  * sleeps when nobody uses it and takes about a minute to wake up, so this keeps asking for a while. Game thread only.
  */
 class SWEEPSNIPE_API FStatsService
@@ -66,6 +93,8 @@ public:
 	/** An empty Error means success. */
 	using FOnStats = TFunction<void(const FText& Error, const FPlayerStats& Stats)>;
 	using FOnLeaderboard = TFunction<void(const FText& Error, const FLeaderboard& Leaderboard)>;
+	using FOnHistory = TFunction<void(const FText& Error, const FMatchHistory& History)>;
+	using FOnLink = TFunction<void(const FText& Error, const FString& Link)>;
 
 	FStatsService() = default;
 	~FStatsService();
@@ -75,6 +104,10 @@ public:
 	void Get(FOnStats OnDone);
 	/** The same for the leaderboard. */
 	void GetLeaderboard(FOnLeaderboard OnDone);
+	/** The same for this player's last matches. */
+	void GetHistory(FOnHistory OnDone);
+	/** The same for where the replay of one of them is. The link works for a few minutes, for anyone: don't log it. */
+	void GetReplayLink(const FGuid& Match, FOnLink OnDone);
 	/** Forget the request under way, if any; its OnDone won't be called. */
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
@@ -82,6 +115,9 @@ public:
 	/** Reads the service's answer. False if anything is missing. */
 	static bool Parse(const FString& Json, FPlayerStats& OutStats);
 	static bool Parse(const FString& Json, FLeaderboard& OutLeaderboard);
+	static bool Parse(const FString& Json, FMatchHistory& OutHistory);
+	/** The link to a replay. */
+	static bool Parse(const FString& Json, FString& OutLink);
 
 	/** Between questions while the database wakes. The service takes 30 a minute. */
 	double RetrySeconds = 5.0;
@@ -91,7 +127,7 @@ public:
 private:
 	/** Asks for what's at Path, reads it with Parse and passes it on. */
 	template <typename T>
-	void Start(const TCHAR* InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone);
+	void Start(const FString& InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone);
 	/** With a new ticket each time. */
 	void Ask();
 	void Send();
@@ -103,7 +139,7 @@ private:
 	TFunction<void(const FText& Error)> OnDone;
 	/** Reads and keeps the service's answer for OnDone. False if it makes no sense. */
 	TFunction<bool(const FString& Json)> Read;
-	const TCHAR* Path = nullptr;
+	FString Path;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request;
 	TSharedPtr<FSteamTicket> Ticket;
 	/** Waiting for the ticket, or to ask again. */

@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/HudStyle.h"
 #include "Weapons/GrenadeComponent.h"
@@ -66,14 +67,35 @@ namespace
 	}
 }
 
+FHudState::FSubject::FSubject(const APlayerController& PC)
+	: Replay(Cast<ASweepSnipeReplayController>(&PC))
+{
+	if (!Replay)
+	{
+		Character = Cast<ASweepSnipeCharacter>(PC.GetPawn());
+		Player = PC.GetPlayerState<ASweepSnipePlayerState>();
+		Aim = PC.GetControlRotation();
+		return;
+	}
+	Character = Replay->GetWatched();
+	Player = Replay->GetPlayer(Replay->GetFollowed());
+	FVector Eye;
+	if (Character && !Character->GetRecordedView(Eye, Aim))
+	{
+		Aim = Character->GetViewRotation();
+	}
+}
+
 void FHudState::Update(const APlayerController& PC)
 {
+	const FSubject Subject(PC);
+	bHidden = Subject.Replay && !Subject.Replay->IsUIShown();
 	const UWorld* World = PC.GetWorld();
 	Time = World->GetTimeSeconds();
 	Message = Detail = MeleeKill = FText::GetEmpty();
 	MessageColor = HudStyle::Text;
 
-	const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(PC.GetPawn());
+	const ASweepSnipeCharacter* Character = Subject.Character;
 	const bool bHasCharacter = Character && Character->GetRifle() && Character->GetGrenades() && Character->GetMelee() && Character->GetVitals();
 	const bool bWasDead = bDead;
 	bDead = bHasCharacter && Character->GetVitals()->IsDead();
@@ -114,17 +136,34 @@ void FHudState::Update(const APlayerController& PC)
 			MeleeKill = Melee.WasLastHitFromBehind() ? LOCTEXT("MeleeKillBehind", "BACKSTAB") : LOCTEXT("MeleeKill", "KNOCKDOWN");
 		}
 	}
+	if (Subject.Replay)
+	{
+		UpdateReplayHit(Subject);
+	}
 	if (bAlive)
 	{
-		UpdateCharacter(PC, *Character);
+		UpdateCharacter(Subject, *Character);
 	}
 	UpdateNotices(PC);
 	UpdateVoices(PC);
-	UpdateDuel(PC);
+	UpdateDuel(PC, Subject);
 	UpdateScoreLines(PC);
 }
 
-void FHudState::UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character)
+void FHudState::UpdateReplayHit(const FSubject& Subject)
+{
+	const ASweepSnipeReplayController::FHit& Hit = Subject.Replay->GetLastHit();
+	HitTime = Hit.Time;
+	bHitKilled = Hit.bKilled;
+	bHitHeadshot = Hit.bHeadshot;
+	const Replay::FKill* Kill = Subject.Replay->GetRecentKill();
+	if (Subject.Character && Kill && Kill->Weapon == EWeaponKind::Melee && Kill->Killer == Subject.Replay->GetFollowed() && Subject.Replay->GetTime() - Kill->Time < MeleeKillSeconds)
+	{
+		MeleeKill = Kill->Highlight == EAnnouncement::Backstab ? LOCTEXT("MeleeKillBehind", "BACKSTAB") : LOCTEXT("MeleeKill", "KNOCKDOWN");
+	}
+}
+
+void FHudState::UpdateCharacter(const FSubject& Subject, const ASweepSnipeCharacter& Character)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	ShieldFraction = Character.GetVitals()->GetShieldFraction();
@@ -144,11 +183,11 @@ void FHudState::UpdateCharacter(const APlayerController& PC, const ASweepSnipeCh
 	GrenadeCount = Character.GetGrenades()->GetCount();
 
 	// The scope reads the range to anything a bullet could reach; the crosshair only cares about hitscan range.
-	const FRotator Aim = PC.GetControlRotation();
+	const FRotator Aim = Subject.Aim;
 	AimPitch = Aim.Pitch;
 	bool bPlayer = false;
 	const float Reach = bScoped ? Settings.MaxRangeCm() : Settings.HitscanRangeCm();
-	AimDistance = FindAimDistance(*PC.GetWorld(), Character, Aim.Vector(), Reach, bScoped, bPlayer);
+	AimDistance = FindAimDistance(*Character.GetWorld(), Character, Aim.Vector(), Reach, bScoped, bPlayer);
 	bOnTarget = bPlayer && AimDistance <= Settings.HitscanRangeCm();
 }
 
@@ -189,10 +228,10 @@ void FHudState::UpdateVoices(const APlayerController& PC)
 	}
 }
 
-void FHudState::UpdateDuel(const APlayerController& PC)
+void FHudState::UpdateDuel(const APlayerController& PC, const FSubject& Subject)
 {
 	const ASweepSnipeGameState* State = PC.GetWorld()->GetGameState<ASweepSnipeGameState>();
-	const ASweepSnipePlayerState* Mine = PC.GetPlayerState<ASweepSnipePlayerState>();
+	const ASweepSnipePlayerState* Mine = Subject.Player;
 	bInLobby = State && State->IsInLobby();
 	bDuel = State && State->IsDuel() && Mine;
 	if (!bDuel)
@@ -237,6 +276,13 @@ void FHudState::UpdateDuel(const APlayerController& PC)
 	case EDuelPhase::MatchOver:
 	{
 		const bool bWon = State->GetWinnerSlot() == MySlot;
+		if (Subject.Replay)
+		{
+			const ASweepSnipePlayerState* Winner = Subject.Replay->GetPlayer(State->GetWinnerSlot());
+			Message = Winner ? FText::Format(LOCTEXT("Winner", "{0} WINS"), FText::FromString(Winner->GetPlayerName())) : FText::GetEmpty();
+			MessageColor = bWon ? HudStyle::Good : HudStyle::Foe;
+			break;
+		}
 		Message = bWon ? LOCTEXT("Win", "YOU WIN") : LOCTEXT("Lose", "YOU LOSE");
 		MessageColor = bWon ? HudStyle::Good : HudStyle::Foe;
 		Detail = FText::Format(LOCTEXT("BackToLobby", "Back to the lobby in {0}"), Seconds);

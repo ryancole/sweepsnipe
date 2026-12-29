@@ -7,6 +7,8 @@
 
 class APlayerController;
 class ASweepSnipeCharacter;
+class ASweepSnipePlayerState;
+class ASweepSnipeReplayController;
 
 /** Everything the HUD shows, read from the game once a frame. The HUD's widgets only ever look at this. */
 struct SWEEPSNIPE_API FHudState
@@ -97,11 +99,28 @@ struct SWEEPSNIPE_API FHudState
 	/** Everyone in the match, your team first. Only kept up to date while shown. */
 	TArray<SweepSnipe::FScoreLine> ScoreLines;
 
+	/** The HUD is hidden in a replay. */
+	bool bHidden = false;
+
 private:
-	void UpdateCharacter(const APlayerController& PC, const ASweepSnipeCharacter& Character);
+	/** Whose HUD it is: the local player's, or in a replay that of whoever the viewer looks through or is with. */
+	struct FSubject
+	{
+		explicit FSubject(const APlayerController& PC);
+
+		const ASweepSnipeReplayController* Replay = nullptr;
+		/** Null unless we see through their eyes. */
+		const ASweepSnipeCharacter* Character = nullptr;
+		const ASweepSnipePlayerState* Player = nullptr;
+		FRotator Aim = FRotator::ZeroRotator;
+	};
+
+	void UpdateCharacter(const FSubject& Subject, const ASweepSnipeCharacter& Character);
+	/** The hits of a player in a replay, whose own machine was told of them. */
+	void UpdateReplayHit(const FSubject& Subject);
 	void UpdateNotices(const APlayerController& PC);
 	void UpdateVoices(const APlayerController& PC);
-	void UpdateDuel(const APlayerController& PC);
+	void UpdateDuel(const APlayerController& PC, const FSubject& Subject);
 	void UpdateScoreLines(const APlayerController& PC);
 
 	TWeakObjectPtr<const ASweepSnipeCharacter> LastCharacter;

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Player/DeathCamera.h"
+#include "Replay/MatchReplay.h"
 #include "SweepSnipeCharacter.generated.h"
 
 class UCameraComponent;
@@ -56,6 +57,14 @@ public:
 	virtual FVector GetPawnViewLocation() const override;
 	/** The eye's view while alive, the death camera's once dead. */
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+
+	/**
+	 * In a replay: what they saw at this moment, a tick late. The pawn's own view has the yaw smoothed, which blunts a flick.
+	 * False without a recording of it.
+	 */
+	bool GetRecordedView(FVector& OutEye, FRotator& OutAim) const;
+	virtual void PreReplicationForReplay(IRepChangedPropertyTracker& ChangedPropertyTracker) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
@@ -323,4 +332,14 @@ private:
 	TObjectPtr<UObject> CasingAsset;
 
 	FDeathCamera DeathCamera;
+
+	/** Only replays get this. See GetRecordedView. */
+	UPROPERTY(Replicated)
+	FRecordedView RecordedView;
+
+	/** In a replay: the latest of them. */
+	SweepSnipe::Replay::FViewHistory RecordedViews;
+
+	/** The gun's zoom when the camera was last updated, to hear it change when watching through these eyes. */
+	int32 LastZoomIndex = 0;
 };

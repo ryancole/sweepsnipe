@@ -16,4 +16,13 @@ namespace SweepSnipe
 		const APawn* Pawn = Cast<APawn>(Actor);
 		return Pawn && Pawn->IsLocallyControlled() && Cast<APlayerController>(Pawn->GetController());
 	}
+
+	/** Whether someone is watching a replay through this pawn's eyes. */
+	SWEEPSNIPE_API bool IsWatched(const AActor* Actor);
+
+	/** Whether what's on screen, and heard, is what this pawn sees and hears: in a match the same as IsLocalHuman. What a player hears or sees early, for having pressed the key, needs that instead. */
+	inline bool IsFirstPerson(const AActor* Actor)
+	{
+		return IsLocalHuman(Actor) || IsWatched(Actor);
+	}
 }

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Game/DuelRules.h"
 #include "Game/MatchRecord.h"
+#include "Game/ReplayRecorder.h"
 #include "Game/SweepSnipeGameMode.h"
 #include "SweepSnipeDuelGameMode.generated.h"
 
@@ -64,6 +65,8 @@ private:
 	/** Ends the record, if there is one, before the scores are reset. Leaver is who made the match end, or null. */
 	void EndRecord(const AController* Leaver);
 	void SendRecord(const SweepSnipe::FMatchRecord& Finished) const;
+	/** Records the match that starts, if it's one that can count or a developer wants it. */
+	void StartReplay();
 
 	SweepSnipe::FDuelRules Rules;
 	/** The match being played, until its result is final. */
@@ -71,6 +74,7 @@ private:
 	/** A match someone left, for as long as the other may turn out to have lost their connection too, and when that's over. */
 	TOptional<SweepSnipe::FMatchRecord> LeftRecord;
 	double LeftRecordTime = 0.0;
+	FReplayRecorder Recorder;
 	/** How long someone has been alone in the lobby of a matchmade match. */
 	float AloneSeconds = 0.f;
 };
