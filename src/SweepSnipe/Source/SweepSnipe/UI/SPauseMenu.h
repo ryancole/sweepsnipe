@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "UI/SMatchMenu.h"
 
-/** The in-match menu: resume, leave, quit and ways to get an opponent in. The match goes on behind it. Escape goes back. */
+/** The in-match menu: resume, leave and ways to get an opponent in. The match goes on behind it. Escape goes back. */
 class SPauseMenu : public SMatchMenu
 {
 public:
@@ -13,7 +13,6 @@ public:
 		SLATE_ARGUMENT(TWeakObjectPtr<USweepSnipeTravelSubsystem>, Travel)
 		SLATE_EVENT(FSimpleDelegate, OnResume)
 		SLATE_EVENT(FSimpleDelegate, OnLeave)
-		SLATE_EVENT(FSimpleDelegate, OnQuit)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);

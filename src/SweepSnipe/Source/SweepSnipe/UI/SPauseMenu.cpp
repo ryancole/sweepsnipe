@@ -17,7 +17,7 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 {
 	OnResume = InArgs._OnResume;
 	const FString Code = InArgs._Travel.IsValid() ? InArgs._Travel->GetJoinCode() : FString();
-	Build(InArgs._Travel, InArgs._OnLeave, InArgs._OnQuit,
+	Build(InArgs._Travel, InArgs._OnLeave,
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[

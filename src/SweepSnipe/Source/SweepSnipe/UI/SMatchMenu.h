@@ -26,7 +26,7 @@ public:
 
 protected:
 	/** Call from Construct, with a Layout that has MakeRows() in it. */
-	void Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, FSimpleDelegate InOnQuit, const TSharedRef<SWidget>& Layout);
+	void Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, const TSharedRef<SWidget>& Layout);
 	TSharedRef<SWidget> MakeRows();
 
 	/** Heading for the page on screen. */
@@ -64,7 +64,6 @@ private:
 	void FocusFirst();
 
 	FSimpleDelegate OnLeave;
-	FSimpleDelegate OnQuit;
 	TSharedPtr<SVerticalBox> Rows;
 	TWeakPtr<SWidget> FirstFocus;
 	FText Notice;

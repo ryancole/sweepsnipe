@@ -57,7 +57,8 @@ private:
 	FText GetMatchText() const;
 	/** "Easy" and so on, or that there's none. */
 	FText GetBotText() const;
-	void ShowMaps();
+	/** The host picked it from the list. */
+	void ChangeMap(const FString& Map);
 	/** From no bot through each difficulty and round again. */
 	void ChangeBot();
 	/** How the last match ended. Empty when there was none. */
@@ -71,7 +72,7 @@ private:
 	/** What to go by while the player state is being replaced. */
 	mutable bool bWasHost = false;
 	/** Takes the focus when it comes over from the menu. */
-	TWeakPtr<SWidget> MapSetting;
+	TWeakPtr<SWidget> FirstMap;
 	/** What the last match did to this player's rating and rank, in the middle of the screen. */
 	TSharedPtr<SRatingChange> RatingChange;
 };

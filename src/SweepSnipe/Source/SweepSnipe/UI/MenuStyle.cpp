@@ -210,11 +210,21 @@ void SMenuButton::Construct(const FArguments& InArgs)
 	};
 
 	const bool bSetting = InArgs._Value.IsSet();
+	const bool bSmall = bSetting || InArgs._IsCurrent.IsSet();
+	// What's in use has its own color; hovering it still lights up its text.
+	auto MarkedColor = [this, IsCurrent = InArgs._IsCurrent](const FLinearColor& Lit, const FLinearColor& Unlit, bool bCurrentFirst)
+	{
+		return TAttribute<FSlateColor>::CreateLambda([this, IsCurrent, Lit, Unlit, bCurrentFirst]()
+		{
+			const bool bCurrent = IsCurrent.Get(false);
+			return FSlateColor(bCurrent && (bCurrentFirst || !IsLit()) ? MenuStyle::Current : IsLit() ? Lit : Unlit);
+		});
+	};
 	const bool bSlider = InArgs._SliderValue.IsSet();
 	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(bSetting ? 16 : 22)).ColorAndOpacity(LitColor(FLinearColor::White, MenuStyle::Text))
+			SNew(STextBlock).Text(InArgs._Label).Font(MenuStyle::Font(bSmall ? 16 : 22)).ColorAndOpacity(MarkedColor(FLinearColor::White, MenuStyle::Text, false))
 		];
 	if (InArgs._Detail.IsBound() || !InArgs._Detail.Get().IsEmpty())
 	{
@@ -229,7 +239,7 @@ void SMenuButton::Construct(const FArguments& InArgs)
 		[
 			SNew(SBox).WidthOverride(4.f)
 			[
-				SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(LitColor(MenuStyle::Accent, FLinearColor::Transparent))
+				SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(MarkedColor(MenuStyle::Accent, FLinearColor::Transparent, true))
 			]
 		]
 		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(16.f, 2.f, 0.f, 2.f)

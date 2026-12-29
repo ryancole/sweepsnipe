@@ -17,11 +17,10 @@
 
 #define LOCTEXT_NAMESPACE "SweepSnipeMenu"
 
-void SMatchMenu::Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, FSimpleDelegate InOnQuit, const TSharedRef<SWidget>& Layout)
+void SMatchMenu::Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, const TSharedRef<SWidget>& Layout)
 {
 	Travel = InTravel;
 	OnLeave = InOnLeave;
-	OnQuit = InOnQuit;
 	ChildSlot[ Layout ];
 	ShowMain();
 }
@@ -112,7 +111,6 @@ void SMatchMenu::ShowMain()
 	}
 	AddButton(LOCTEXT("Settings", "Settings"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowSettings));
 	AddButton(LOCTEXT("Leave", "Leave to main menu"), FText::GetEmpty(), OnLeave);
-	AddButton(LOCTEXT("QuitGame", "Quit game"), FText::GetEmpty(), OnQuit);
 	FocusFirst();
 }
 

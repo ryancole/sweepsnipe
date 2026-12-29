@@ -29,7 +29,6 @@ public:
 	bool AreScoresShown() const { return bScoresShown; }
 
 	void Leave();
-	void Quit();
 
 	/** The view without a pawn. Between a dead pawn and its replacement, holds what the death camera last showed. */
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;

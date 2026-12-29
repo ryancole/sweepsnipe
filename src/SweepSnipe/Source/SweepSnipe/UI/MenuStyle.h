@@ -23,6 +23,8 @@ namespace SweepSnipe::MenuStyle
 	inline const FLinearColor Text(0.88f, 0.93f, 0.97f, 1.f);
 	inline const FLinearColor Dim(0.42f, 0.5f, 0.57f, 1.f);
 	inline const FLinearColor Accent(0.3f, 0.75f, 1.f, 1.f);
+	/** The one in use, of rows to pick from. Not Accent, which marks the row that's hovered or focused. */
+	inline const FLinearColor Current(1.f, 0.6f, 0.12f, 1.f);
 	inline const FLinearColor Error(1.f, 0.4f, 0.35f, 1.f);
 	inline const FLinearColor Background(0.004f, 0.006f, 0.009f, 1.f);
 
@@ -59,6 +61,8 @@ public:
 		SLATE_ATTRIBUTE(FText, Detail)
 		/** Makes the row a setting: a smaller label, with this at the right, that a click changes. */
 		SLATE_ATTRIBUTE(FText, Value)
+		/** Makes the row one of several to pick from, sized like a setting: whether it's the one in use, which keeps its mark in a color of its own. */
+		SLATE_ATTRIBUTE(bool, IsCurrent)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
 		/** For a setting that goes both ways: the left and right arrow keys, and unless it has a slider, clicks with either button. */
 		SLATE_EVENT(FOnMenuStep, OnStep)

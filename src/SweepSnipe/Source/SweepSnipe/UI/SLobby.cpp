@@ -41,7 +41,7 @@ void SLobby::Construct(const FArguments& InArgs)
 	PlayerController = InArgs._PlayerController;
 	const TSharedRef<SWidget> Menu = MakeRows();
 	const TSharedRef<SWidget> Settings = MakeSettings();
-	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? MapSetting.Pin() : nullptr; });
+	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? FirstMap.Pin() : nullptr; });
 	MenuStyle::LinkColumn(Settings, EUINavigation::Left, [this]() { return GetFirstFocus(); });
 	SAssignNew(RatingChange, SRatingChange)
 		.Rating_Lambda([this]() { return GetMine() ? GetMine()->GetRating().Get(0) : 0; })
@@ -57,7 +57,7 @@ void SLobby::Construct(const FArguments& InArgs)
 			}
 		});
 	};
-	Build(InArgs._Travel, Tell(&ASweepSnipePlayerController::Leave), Tell(&ASweepSnipePlayerController::Quit),
+	Build(InArgs._Travel, Tell(&ASweepSnipePlayerController::Leave),
 		SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity_Lambda([this]() { return GetCover(); }) ]
 		+ SOverlay::Slot()[ MenuStyle::SideFade() ]
@@ -116,14 +116,24 @@ TSharedRef<SWidget> SLobby::MakePlayers() const
 
 TSharedRef<SWidget> SLobby::MakeSettings()
 {
-	const TSharedRef<SMenuButton> Map = MakeSetting(LOCTEXT("MapSetting", "Map"),
-		TAttribute<FText>::CreateSPLambda(this, [this]() { return USweepSnipeTravelSubsystem::GetMapTitle(GetMap()); }),
-		FSimpleDelegate::CreateSP(this, &SLobby::ShowMaps));
-	MapSetting = Map->GetFocusTarget();
+	const TSharedRef<SVerticalBox> Maps = SNew(SVerticalBox);
+	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
+	{
+		const FString Path = Map.Map.GetLongPackageName();
+		const TSharedRef<SMenuButton> Row = SNew(SMenuButton).Label(Map.DisplayName).Detail(Map.Description)
+			.IsCurrent_Lambda([this, Path]() { return GetMap() == Path; })
+			.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this, Path]() { ChangeMap(Path); }));
+		Maps->AddSlot().AutoHeight()[ Row ];
+		if (!FirstMap.IsValid())
+		{
+			FirstMap = Row->GetFocusTarget();
+		}
+	}
 	return SNew(SVerticalBox)
 		.Visibility_Lambda([this]() { return IsHost() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("SettingsSection", "MATCH SETTINGS")) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Map ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("MapsSection", "MAP")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Maps ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 20.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("SettingsSection", "MATCH SETTINGS")) ]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			MakeSetting(LOCTEXT("BotSetting", "Bot"), TAttribute<FText>::CreateSP(this, &SLobby::GetBotText), FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))
@@ -308,28 +318,20 @@ FText SLobby::GetBotText() const
 	}
 }
 
-void SLobby::ShowMaps()
+void SLobby::ChangeMap(const FString& Map)
 {
-	ShowPage(LOCTEXT("ChangeMap", "Change map"), [this]()
+	SetNotice(FText::GetEmpty());
+	if (Map == GetMap())
 	{
-		const FPlayableMap* Current = USweepSnipeSettings::Get().FindMap(GetMap());
-		for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
-		{
-			AddButton(Map.DisplayName, &Map == Current ? LOCTEXT("CurrentMap", "You're here") : Map.Description, FSimpleDelegate::CreateSPLambda(this, [this, Path = Map.Map.GetLongPackageName()]()
-			{
-				ShowMain();
-				const ASweepSnipePlayerState* Players[] = { GetPlayer(0), GetPlayer(1) };
-				if (IsChangingMap() || Algo::AnyOf(Players, [](const ASweepSnipePlayerState* Player) { return Player && Player->IsChangingMap(); }))
-				{
-					SetNotice(LOCTEXT("StillLoading", "You can change the map again once everyone has loaded this one."));
-				}
-				else
-				{
-					PlayerController->Server_ChangeMap(Path); // Nothing happens for the current one.
-				}
-			}));
-		}
-	});
+		return;
+	}
+	const ASweepSnipePlayerState* Players[] = { GetPlayer(0), GetPlayer(1) };
+	if (IsChangingMap() || Algo::AnyOf(Players, [](const ASweepSnipePlayerState* Player) { return Player && Player->IsChangingMap(); }))
+	{
+		SetNotice(LOCTEXT("StillLoading", "You can change the map again once everyone has loaded this one."));
+		return;
+	}
+	PlayerController->Server_ChangeMap(Map);
 }
 
 void SLobby::ChangeBot()

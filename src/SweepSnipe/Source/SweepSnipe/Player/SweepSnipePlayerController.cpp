@@ -12,7 +12,6 @@
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "HAL/IConsoleManager.h"
-#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "Player/PlayerVoiceComponent.h"
 #include "Player/SweepSnipeCameraManager.h"
@@ -129,8 +128,7 @@ void ASweepSnipePlayerController::OpenMenu()
 	Menu = SNew(SPauseMenu)
 		.Travel(Travel)
 		.OnResume(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::CloseMenu))
-		.OnLeave(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Leave))
-		.OnQuit(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Quit));
+		.OnLeave(FSimpleDelegate::CreateUObject(this, &ASweepSnipePlayerController::Leave));
 	Viewport->AddViewportWidgetContent(Menu.ToSharedRef(), 20); // Over the HUD, under the loading screen.
 
 	FocusMenu(Menu.ToSharedRef());
@@ -395,11 +393,6 @@ void ASweepSnipePlayerController::Leave()
 {
 	CloseMenu();
 	UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance())->ReturnToMainMenu();
-}
-
-void ASweepSnipePlayerController::Quit()
-{
-	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 
 void ASweepSnipePlayerController::FocusMenu(const TSharedRef<SWidget>& Widget)
