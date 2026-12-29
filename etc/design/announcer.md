@@ -66,6 +66,6 @@ Describe or clone only invented voices, never a real person's.
 
 ## Open questions
 
-- **Steam wants AI-generated voices disclosed** in its content survey, going by press reports. Check the form before a release.
+- **Steam wants AI-generated voices disclosed** in its content survey, going by press reports. The choir in the menu's music is one too (`scripts/audio/make_chant.py`). Check the form before a release.
 - **Open microphones.** A line from someone's speakers could set off their voice chat, and the opponent would hear it. Not tried yet.
 - **Is `Headshot` too much?** Most kills may be one.

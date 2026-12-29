@@ -6,9 +6,9 @@
 
     uv run --script scripts/audio/loop_menu_music.py <render.wav> [out.wav]
 
-The music is made in monody (a DAW): 42 bars of 4/4 at 56 bpm. The project is etc/audio/MenuMusic.monody.json, exported
-from monody with its audio inside; export it again after changing it. Its last clip runs on past the end, so the render
-holds what still rings then. That is added to the start, so the loop has no seam.
+The music is made in monody (a DAW): 70 bars of 4/4 at 56 bpm. The project is etc/audio/MenuMusic.monody.json, exported
+from monody with its audio inside; export it again after changing it. Its choir is recordings, made by make_chant.py. They
+run on past the end, so the render holds what still rings then. That is added to the start, so the loop has no seam.
 Without a second path it writes src/SweepSnipe/Saved/Music/S_MenuMusic.wav.
 """
 import os
@@ -17,7 +17,7 @@ import sys
 import numpy as np
 from scipy.io import wavfile
 
-SECONDS = 42 * 4 * 60.0 / 56.0
+SECONDS = 70 * 4 * 60.0 / 56.0
 CEILING = 10.0 ** (-2.0 / 20.0)
 
 

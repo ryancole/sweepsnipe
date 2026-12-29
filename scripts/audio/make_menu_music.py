@@ -6,7 +6,8 @@
 
     uv run --script scripts/audio/make_menu_music.py [out.wav] [--stems]
 
-The game now plays these same notes as made in monody (loop_menu_music.py); this is where they were written.
+The game now plays these same notes as made in monody (loop_menu_music.py), with 28 more bars before the end. Its chant is sung
+by a choir (make_chant.py), which reads its notes from here.
 Everything is synthesized here, from the notes below, so no outside audio is used and the tune is our own. Without a path
 it writes src/SweepSnipe/Saved/Music/MenuMusicSketch.wav.
 --stems also writes each instrument on its own, next to it.
