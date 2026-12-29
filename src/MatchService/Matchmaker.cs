@@ -5,7 +5,7 @@ namespace MatchService;
 public class MatchmakingOptions
 {
 	/// <summary>Levels' names. Each match gets one at random.</summary>
-	public string[] Maps { get; set; } = ["Drydock", "Farfield"];
+	public string[] Maps { get; set; } = ["Drydock", "Farfield", "Ropeway"];
 	/// <summary>How far apart ratings can be at first, and by how much that grows for each second waited.</summary>
 	public double RatingGap { get; set; } = 100;
 	public double RatingGapPerSecond { get; set; } = 10;

@@ -214,6 +214,32 @@ def drydock_chain(rng):
     return finish(hall(out, 2.8, 1500, 0.9, rng), 0.25)
 
 
+# ---- Ropeway: a cableway above the clouds ----
+
+def ropeway_bed():
+    """Thin, high wind with nothing under it but air: less body than the valley's, and long gusts."""
+    rng, seconds = np.random.default_rng(401), 67.0
+    low = stereo(rng, seconds, band(60, 170), 0.6) * drift(rng, seconds, -10, 0, 8)[:, None]
+    middle = stereo(rng, seconds, band(300, 620), 0.8) * drift(rng, seconds, -21, -9, 6)[:, None]
+    thin = stereo(rng, seconds, band(1300, 2600), 0.9) * drift(rng, seconds, -34, -20, 4)[:, None]
+    return low + middle + thin
+
+
+def ropeway_rope():
+    """A steel rope running over rollers: a steady whirr, with each splice in it a slow swell."""
+    rng, seconds = np.random.default_rng(402), 19.0
+    turn = sum(gain * loop_tone(seconds, hz) for hz, gain in ((74, 1.0), (111, 0.45), (148, 0.35), (223, 0.15)))
+    whirr = circular_noise(rng, seconds, peak(340, 45)) + 0.5 * circular_noise(rng, seconds, peak(610, 60))
+    return turn * drift(rng, seconds, -4, 0, 3) + 0.6 * whirr * drift(rng, seconds, -10, 0, 1.5)
+
+
+def ropeway_wheel():
+    """The winding engine idling under the floor."""
+    rng, seconds = np.random.default_rng(403), 16.0
+    beat = 0.75 + 0.25 * loop_tone(seconds, 0.75)
+    return (loop_tone(seconds, 50) + 0.5 * loop_tone(seconds, 100) + 0.2 * loop_tone(seconds, 151)) * beat + 0.3 * circular_noise(rng, seconds, band(180, 420)) * drift(rng, seconds, -6, 0, 4)
+
+
 # ---- What there is ----
 
 def make():
@@ -228,6 +254,9 @@ def make():
         "S_DrydockBed": (drydock_bed(), -35.0),
         "S_DrydockWater": (drydock_water(), -47.0),
         "S_DrydockLamp": (drydock_lamp(), -46.0),
+        "S_RopewayBed": (ropeway_bed(), -40.0),
+        "S_RopewayRope": (ropeway_rope(), -47.0),
+        "S_RopewayWheel": (ropeway_wheel(), -46.0),
     }
     for index, partials in enumerate(metal):
         sounds[f"S_FarfieldGroan{index + 1}"] = (finish(hall(groan(rng, (3.4, 4.2, 2.8)[index], (92, 71, 118)[index], partials), 1.4, 900, 0.5, rng), 0.3), None)
@@ -237,6 +266,11 @@ def make():
         sounds[f"S_FarfieldWire{index + 1}"] = (farfield_wire(rng, pitch), None)
     for index, pitch in enumerate((820, 1010, 1240, 690)):
         sounds[f"S_DrydockDrip{index + 1}"] = (drydock_drip(rng, pitch), None)
+    rng = np.random.default_rng(400)  # Its own, so the other maps' sounds stay as they are.
+    for index, partials in enumerate(metal):
+        sounds[f"S_RopewayGroan{index + 1}"] = (finish(hall(groan(rng, (4.6, 3.6, 5.2)[index], (58, 77, 49)[index], partials), 1.8, 800, 0.6, rng), 0.3), None)
+    for index, pitch in enumerate((310, 385)):
+        sounds[f"S_RopewayWire{index + 1}"] = (farfield_wire(rng, pitch), None)
     return {name: (sound if level is None else sound * 10 ** (level / 20) / np.sqrt(np.mean(sound ** 2)), level) for name, (sound, level) in sounds.items()}
 
 
@@ -259,7 +293,7 @@ def check(sounds, steps):
     good = True
     heard = np.array([[db(loudness(step, rate, hz).max() * STEP_GAIN) for hz in OCTAVES] for rate, step in steps])
     print(f"\nFootstep at {FAR_STEP:.0f} m, dB per octave {OCTAVES}: {np.round(heard.mean(axis=0)).astype(int)}")
-    for place in ("Farfield", "Drydock"):
+    for place in ("Farfield", "Drydock", "Ropeway"):
         bed = np.array([np.percentile(loudness(sounds[f"S_{place}Bed"][0], RATE, hz), 95) for hz in OCTAVES])
         for name, (sound, level) in sounds.items():
             if level is None or not name.startswith(f"S_{place}"):

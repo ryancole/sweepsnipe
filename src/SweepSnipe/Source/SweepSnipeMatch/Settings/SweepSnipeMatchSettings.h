@@ -148,7 +148,7 @@ public:
 	// ---- Announcer ----
 	// Initial values, to tune by play.
 
-	/** A rifle kill from at least this far is a long shot. The maps are 112 m (Drydock) and 174 m (Farfield) from end to end. */
+	/** A rifle kill from at least this far is a long shot. The maps are 112 m (Drydock), 116 m (Ropeway) and 174 m (Farfield) from end to end. */
 	UPROPERTY(Config, EditAnywhere, Category = "Announcer", meta = (ClampMin = "0", Units = "m"))
 	float LongShotMetres = 80.f;
 

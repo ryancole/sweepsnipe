@@ -17,7 +17,7 @@ def pair(x, y, z=0.0):
 
 
 def rotated(points):
-    """Points and their copies rotated 180 degrees about the centre (the Drydock and Farfield maps' symmetry)."""
+    """Points and their copies rotated 180 degrees about the centre (every map's symmetry)."""
     return points + [(-x, -y, z) for x, y, z in points]
 
 
@@ -27,12 +27,15 @@ GRENADES = {
     "/Game/Maps/Drydock": (rotated([(-33.3, 21.6, 0), (-33.3, 22.2, 0), (-52, -24, 6), (-6, 0, -2.5), (-2.6, -11, 4.8)]), -1.0),
     # A pair inside each station; contested: in each gallery, on each bench, in the dish and in the cabin over it.
     "/Game/Maps/Farfield": (rotated(pair(-69, -4, 4.06) + [(-32.5, 36, 0.06), (-36, -31, 7.07), (-2.5, 0, -3.42), (0, 1.2, 3.42)]), -1.0),
+    # A pair inside each winding house; contested: on each house's roof, on each ledge, half-way over each footbridge.
+    "/Game/Maps/Ropeway": (rotated(pair(-44, 5.5, 0.15) + [(-37, 2, 3.85), (-21, 9.5, -5.0), (0, 22, 1.58)]), -1.0),
 }
 
 # One launcher each, in the middle, where whoever goes for it can be seen from the most places. (x, y, z, yaw).
 LAUNCHERS = {
     "/Game/Maps/Drydock": [(0, 0, -2.5, 90)],  # In the slip, right under the keel.
     "/Game/Maps/Farfield": [(0, 0, 3.42, 0)],  # In the cabin half-way along the bridge, between its grenades.
+    "/Game/Maps/Ropeway": [(0, 0, -4.45, 90)],  # On the Stack, the rock in the middle of the chasm.
 }
 
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

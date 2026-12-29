@@ -1,6 +1,6 @@
 """Imports the maps' ambience into /Game/SweepSnipe/Audio. Rerunning replaces it.
 
-Make the files first: scripts/audio/make_ambience.py
+Make the files first: scripts/audio/make_ambience.py. To import some only, set ONLY to a pattern such as S_Ropeway*.
 """
 import glob
 import os
@@ -11,7 +11,7 @@ PACKAGE = "/Game/SweepSnipe/Audio"
 SOURCE = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "Ambience")
 M = 100.0
 
-files = sorted(glob.glob(os.path.join(SOURCE, "S_*.wav")))
+files = sorted(glob.glob(os.path.join(SOURCE, globals().get("ONLY", "S_*") + ".wav")))
 if not files:
     raise RuntimeError(f"Nothing in {SOURCE}. Run scripts/audio/make_ambience.py first")
 
@@ -39,7 +39,7 @@ def make_attenuation(name, inner_radius, falloff_distance, far_hz):
 near = make_attenuation("SA_AmbienceNear", 3 * M, 25 * M, 4000.0)
 far = make_attenuation("SA_AmbienceFar", 6 * M, 80 * M, 2000.0)
 
-LOOPS = ("Bed", "Larch", "Dish", "Hum", "Water", "Lamp")
+LOOPS = ("Bed", "Larch", "Dish", "Hum", "Water", "Lamp", "Rope", "Wheel")
 
 tasks = []
 for path in files:

@@ -39,12 +39,12 @@ Reread [the writeup](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) first:
 - **Your own flag on its post** adds 700 to points within 3 to 3.5 tiles. Areas can also be active only while the flag is home, or only while it's away.
 - **A captured territory** adds 300 to the points in it for the team that holds it.
 - **Free-for-all** uses only the neutral area.
-- **More points for more players** (minimum / best): 2v2 10 / 25, 3v3 25 / 40, 4v4 Slayer 40 / 55-60, 4v4 objective 50 / 70, 8v8 75-80 / 90-100. Our maps have 22 and 24.
+- **More points for more players** (minimum / best): 2v2 10 / 25, 3v3 25 / 40, 4v4 Slayer 40 / 55-60, 4v4 objective 50 / 70, 8v8 75-80 / 90-100. Our maps have 22 to 24.
 - **One starting point per team** is enough in Halo 3, whose other players then spawn around the first. Ours takes one player each, so a team needs several.
 
 ## Maps
 
-`scripts/editor/place_respawn_points.py` holds every map's respawn points and places them: 22 on Drydock, 24 on Farfield, the same for both sides. Run it again after rebuilding a map. A point is a `PlayerStart` tagged `Respawn`; any other `PlayerStart` is a starting point. A map without respawn points uses its starting points.
+`scripts/editor/place_respawn_points.py` holds every map's respawn points and places them: 22 on Drydock, 24 on Farfield, 24 on Ropeway, the same for both sides. Run it again after rebuilding a map. A point is a `PlayerStart` tagged `Respawn`; any other `PlayerStart` is a starting point. A map without respawn points uses its starting points.
 
 From the writeup: many points (10 to 25 for the smallest games), spread evenly, facing the middle, not looking at a wall, not out in the open.
 

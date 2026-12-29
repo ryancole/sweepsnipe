@@ -324,6 +324,47 @@ bool FSweepSnipeKillCountTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeFallTest, "SweepSnipe.Game.FallOffMap", TestFlags)
+bool FSweepSnipeFallTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test;
+	Test.World->GetWorldSettings()->KillZ = -2500.f;
+	auto Spawn = [&Test](double X)
+	{
+		ASweepSnipeCharacter* Character = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(X, 0.0, 100.0), FRotator::ZeroRotator);
+		Test.World->SpawnActor<ASweepSnipePlayerController>()->Possess(Character);
+		return Character;
+	};
+	ASweepSnipeCharacter* Faller = Spawn(0.0);
+	ASweepSnipeCharacter* Shooter = Spawn(500.0);
+	UVitalsComponent* Vitals = Faller->GetVitals();
+	int32 Deaths = 0;
+	AController* Killer = nullptr;
+	Vitals->OnDeath.AddLambda([&](AController* By) { ++Deaths; Killer = By; });
+	auto Fall = [&]()
+	{
+		Faller->SetActorLocation(FVector(0.0, 0.0, -2600.0));
+		Faller->CheckStillInWorld();
+		Faller->CheckStillInWorld();
+	};
+
+	Fall();
+	TestTrue(TEXT("Falling off kills, and leaves the player there to respawn"), IsValid(Faller) && Vitals->IsDead());
+	TestEqual(TEXT("Once"), Deaths, 1);
+	TestNull(TEXT("Nobody's kill"), Killer);
+
+	Vitals->ResetVitals();
+	Vitals->ApplyHit(EDamageSection::Body, 1.f, Shooter->GetController(), FVector::ZeroVector, FVector::ForwardVector);
+	Fall();
+	TestTrue(TEXT("Hurt first, it's whoever did it"), Killer == Shooter->GetController());
+	TestTrue(TEXT("With what they did it with"), Vitals->GetDeathBlow().Weapon == EWeaponKind::Rifle);
+
+	Vitals->ResetVitals();
+	Fall();
+	TestNull(TEXT("Not after recovering"), Killer);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeDuelSpawnTest, "SweepSnipe.Game.DuelSpawns", TestFlags)
 bool FSweepSnipeDuelSpawnTest::RunTest(const FString& Parameters)
 {

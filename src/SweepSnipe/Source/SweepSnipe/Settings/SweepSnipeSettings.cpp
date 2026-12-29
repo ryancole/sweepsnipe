@@ -82,6 +82,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 			FVector(-3400.0, -2900.0, 1000.0), FRotator(-8.0, 24.0, 0.0)),
 		MakeMap(TEXT("/Game/Maps/Farfield.Farfield"), NSLOCTEXT("SweepSnipeMaps", "Farfield", "Farfield"), NSLOCTEXT("SweepSnipeMaps", "FarfieldDetail", "An open valley around a derelict radio dish"),
 			FVector(-3800.0, -4000.0, 1600.0), FRotator(-12.0, 31.0, 0.0)),
+		MakeMap(TEXT("/Game/Maps/Ropeway.Ropeway"), NSLOCTEXT("SweepSnipeMaps", "Ropeway", "Ropeway"), NSLOCTEXT("SweepSnipeMaps", "RopewayDetail", "An old cableway over a sea of cloud. Don't fall"),
+			FVector(-5400.0, -4600.0, 1900.0), FRotator(-14.0, 33.0, 0.0)),
 	};
 
 	// Where things are comes from etc/art/<map>/<Map>.json, whose +Y is Unreal's -Y.
@@ -111,6 +113,19 @@ USweepSnipeSettings::USweepSnipeSettings()
 		MakeOccasional(TEXT("S_FarfieldGroan"), 3, 0.3f, 30.f, 90.f, { FVector(0.0, 0.0, -300.0), FVector(-6700.0, 2300.0, 900.0), FVector(6700.0, -2300.0, 900.0) }),
 		// The small masts.
 		MakeOccasional(TEXT("S_FarfieldWire"), 2, 0.12f, 20.f, 60.f, { FVector(-4400.0, 1300.0, 500.0), FVector(4400.0, -1300.0, 500.0), FVector(-3800.0, -900.0, 450.0), FVector(3800.0, 900.0, 450.0) }),
+	};
+
+	FPlayableMap& Ropeway = Maps[2];
+	Ropeway.AmbienceBed = AudioPath(TEXT("S_RopewayBed"));
+	Ropeway.Ambience = {
+		// The rope running over the towers' rollers, beside each footbridge.
+		MakeLoop(TEXT("S_RopewayRope"), 1.f, { FVector(-1200.0, 2650.0, 1200.0), FVector(1200.0, 2650.0, 1200.0) }),
+		// The great wheels in the winding houses, still turning over somewhere below.
+		MakeLoop(TEXT("S_RopewayWheel"), 1.f, { FVector(-4270.0, 200.0, 185.0) }),
+		// The towers in the wind.
+		MakeOccasional(TEXT("S_RopewayGroan"), 3, 0.3f, 30.f, 90.f, { FVector(-1200.0, 2700.0, 0.0), FVector(1200.0, -2700.0, 0.0), FVector(1200.0, 2700.0, 0.0), FVector(-1200.0, -2700.0, 0.0) }),
+		// The ropes.
+		MakeOccasional(TEXT("S_RopewayWire"), 2, 0.12f, 20.f, 60.f, { FVector(-1200.0, 0.0, 300.0), FVector(1200.0, 0.0, 300.0) }),
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));

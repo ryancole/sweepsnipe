@@ -18,6 +18,9 @@ namespace
 	/** How quickly the focus follows the body (higher is tighter); smooths out the ragdoll's jitter. */
 	constexpr float FocusInterpSpeed = 12.f;
 
+	/** The same for a body falling off the map, which would leave the picture otherwise. */
+	constexpr float FallInterpSpeed = 60.f;
+
 	/** Turns away from the player's own view direction to try, in order, when a wall is in the way. */
 	constexpr float YawOffsets[] = { 0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f, 180.f };
 
@@ -69,7 +72,7 @@ namespace
 	}
 }
 
-void FDeathCamera::Start(const UWorld& World, const FVector& InEyeLocation, const FRotator& InEyeRotation, const ACorpse* InCorpse, const APawn* InKiller)
+void FDeathCamera::Start(const UWorld& World, const FVector& InEyeLocation, const FRotator& InEyeRotation, const ACorpse* InCorpse, const APawn* InKiller, bool bInFell)
 {
 	Corpse = InCorpse;
 	Killer = InKiller;
@@ -79,6 +82,7 @@ void FDeathCamera::Start(const UWorld& World, const FVector& InEyeLocation, cons
 	Angle = ChooseAngle(World, Focus, InEyeRotation.Yaw);
 	Elapsed = 0.f;
 	bOnKiller = false;
+	bFell = bInFell;
 }
 
 bool FDeathCamera::Update(const UWorld& World, float DeltaSeconds, bool bMayShowKiller, FVector& OutLocation, FRotator& OutRotation)
@@ -105,7 +109,7 @@ bool FDeathCamera::Update(const UWorld& World, float DeltaSeconds, bool bMayShow
 	}
 	else if (const ACorpse* Body = Corpse.Get())
 	{
-		Focus = FMath::VInterpTo(Focus, CorpseFocus(*Body), DeltaSeconds, FocusInterpSpeed);
+		Focus = FMath::VInterpTo(Focus, CorpseFocus(*Body), DeltaSeconds, bFell ? FallInterpSpeed : FocusInterpSpeed);
 	}
 
 	OutLocation = Focus - Angle.Vector() * Settings.DeathCameraDistance;

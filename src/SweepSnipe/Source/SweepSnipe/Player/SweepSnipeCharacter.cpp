@@ -787,6 +787,14 @@ void ASweepSnipeCharacter::EjectCasing()
 	AShellCasing::Eject(GetWorld(), Port, GetPawnViewLocation(), GetVelocity());
 }
 
+void ASweepSnipeCharacter::FellOutOfWorld(const UDamageType& DamageType)
+{
+	if (HasAuthority())
+	{
+		Vitals->ApplyFall();
+	}
+}
+
 void ASweepSnipeCharacter::HandleDeadChanged()
 {
 	const bool bDead = Vitals->IsDead();
@@ -813,7 +821,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 		}
 		if (SweepSnipe::IsLocalHuman(this))
 		{
-			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.Killer != this ? Blow.Killer.Get() : nullptr);
+			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.Killer != this ? Blow.Killer.Get() : nullptr, Blow.bFell);
 		}
 	}
 	GetMesh()->SetVisibility(!bDead, true);

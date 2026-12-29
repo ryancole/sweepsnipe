@@ -12,11 +12,11 @@ What a map sounds like when nobody does anything. The menu's music plays only in
 
 ## What there is
 
-| | Drydock | Farfield |
-|---|---|---|
-| Everywhere (stereo) | The air of a large hall, wind on its roof, plant behind the wall | Wind over the valley |
-| From places, always | Water in the slip, the workshops' lamps | Larches, the wind across the great dish, hum in the stations and galleries |
-| Now and then | Drips in the slip, the crane's chain, the hull creaking | The dish and big antennas groaning, wires singing on the small masts |
+| | Drydock | Farfield | Ropeway |
+|---|---|---|---|
+| Everywhere (stereo) | The air of a large hall, wind on its roof, plant behind the wall | Wind over the valley | Thin, high wind |
+| From places, always | Water in the slip, the workshops' lamps | Larches, the wind across the great dish, hum in the stations and galleries | The rope over the towers' rollers, the engines in the winding houses |
+| Now and then | Drips in the slip, the crane's chain, the hull creaking | The dish and big antennas groaning, wires singing on the small masts | The towers groaning, the ropes singing |
 
 The levels are initial values, to tune by play.
 

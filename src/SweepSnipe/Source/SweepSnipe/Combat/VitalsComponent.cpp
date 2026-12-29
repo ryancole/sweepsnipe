@@ -52,6 +52,7 @@ void UVitalsComponent::ResetVitals()
 {
 	State = FVitals::Full(GetParams());
 	Attackers.Reset();
+	LastAttacker.Reset();
 	PushReplicated();
 }
 
@@ -86,6 +87,7 @@ void UVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 			if (State.Shield >= Params.MaxShield && State.Health >= Params.MaxHealth)
 			{
 				Attackers.Reset();
+				LastAttacker.Reset();
 			}
 			PushReplicated();
 		}
@@ -154,12 +156,35 @@ FHitOutcome UVitalsComponent::ApplyMelee(float Damage, bool bFromBehind, AContro
 	return Outcome;
 }
 
+void UVitalsComponent::ApplyFall()
+{
+	check(GetOwner()->HasAuthority());
+	if (State.IsDead())
+	{
+		return;
+	}
+	State.Kill();
+	AController* Attacker = LastAttacker.Get();
+	FDeathBlow Blow;
+	Blow.Location = GetOwner()->GetActorLocation();
+	Blow.Direction = FVector::DownVector;
+	Blow.bFell = true;
+	Blow.Section = EDamageSection::Body;
+	Blow.Weapon = Attacker ? LastWeapon : EWeaponKind::None;
+	Blow.Killer = Attacker ? Attacker->GetPawn() : nullptr;
+	DeathBlow = Blow;
+	PushReplicated(); // No blood or hit sound: nothing hit them.
+	OnDeath.Broadcast(Attacker);
+}
+
 void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, FDeathBlow Blow, AController* Instigator, const FVector& BloodLocation)
 {
 	const bool bDamaged = Outcome.ShieldDamage + Outcome.HealthDamage > 0.f;
 	if (Instigator && bDamaged)
 	{
 		Attackers.AddUnique(Instigator);
+		LastAttacker = Instigator;
+		LastWeapon = Blow.Weapon;
 	}
 	if (Outcome.bKilled)
 	{

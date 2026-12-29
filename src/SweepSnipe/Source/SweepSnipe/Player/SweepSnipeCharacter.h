@@ -49,6 +49,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
+	/** Below the map's Kill Z: dies like anyone else, instead of being removed. */
+	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
 
 	/** The eye, eased between standing and crouched height; the camera sits here and the rifle fires from here. */
 	virtual FVector GetPawnViewLocation() const override;

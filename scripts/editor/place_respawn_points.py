@@ -33,6 +33,14 @@ MAPS = {
         (-62, -38, None), (-41, -33, None), (-26, -36.5, None),  # Along the bench.
         (-52, -20, None),  # Under it.
     ],
+    # North is -y here. In the open they're given a height under any roof or bridge that's near.
+    "/Game/Maps/Ropeway": [
+        (-54, -14.5, 2.5), (-46.5, -19.5, 2.5), (-39, -20.5, 5),  # Behind the shoulder and on its slope.
+        (-28.5, -24, 5), (-24, -14.5, 5),  # In the shelter, and before it.
+        (-42.5, 5.8, 2.5), (-44.5, -7, 6),  # In the winding house, and on its roof.
+        (-54.5, 5, 2.5), (-48, 15.5, 2.5), (-41, 24, 2.5), (-29.5, 23.5, 2.5),  # Behind the house and along the south.
+        (-22.2, 12, -2),  # The ledge's far end.
+    ],
 }
 
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

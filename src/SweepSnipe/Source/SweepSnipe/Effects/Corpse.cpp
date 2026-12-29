@@ -13,6 +13,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"
 #include "Effects/ShotAudio.h"
 #include "EngineUtils.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
@@ -57,6 +58,9 @@ namespace
 	constexpr double ThudLandingSeconds = 0.1;
 	constexpr double ThudContactGapSeconds = 0.2;
 
+	/** A corpse this far under the Kill Z is out of anyone's sight (cm). */
+	constexpr double FallenDepth = 10000.0;
+
 	/** The bone the head damage section sits on. */
 	FName HeadBone()
 	{
@@ -93,6 +97,14 @@ ACorpse::ACorpse()
 	Material->Friction = GroundFriction;
 	Material->bOverrideFrictionCombineMode = true;
 	Material->FrictionCombineMode = EFrictionCombineMode::Max;
+}
+
+void ACorpse::FellOutOfWorld(const UDamageType& DamageType)
+{
+	if (GetActorLocation().Z < GetWorld()->GetWorldSettings()->KillZ - FallenDepth)
+	{
+		Super::FellOutOfWorld(DamageType);
+	}
 }
 
 ACorpse* ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow)
@@ -134,6 +146,10 @@ void ACorpse::OnHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrim
 	if (Other != ECC_WorldStatic && Other != ECC_WorldDynamic)
 	{
 		return;
+	}
+	if (OtherComponent && !OtherComponent->IsQueryCollisionEnabled())
+	{
+		return; // Only there for bodies to come to rest in, like Ropeway's cloud: soft.
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	FContact& Contact = Contacts.FindOrAdd(Hit.MyBoneName);
@@ -217,6 +233,13 @@ void ACorpse::CopyPose(const USkeletalMeshComponent& Source)
 
 void ACorpse::Push(const FVector& Velocity, const FDeathBlow& Blow)
 {
+	if (Blow.bFell)
+	{
+		Mesh->SetAllUseCCD(true); // Fast enough by the end to go through what it lands on.
+		Mesh->SetAllPhysicsLinearVelocity(Velocity); // Nothing hit them: they just go on falling.
+		Mesh->WakeAllRigidBodies();
+		return;
+	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const FVector Direction = FVector(Blow.Direction).GetSafeNormal();
 	Mesh->SetAllPhysicsLinearVelocity(Velocity + Direction * Settings.CorpsePushSpeed + FVector::UpVector * Settings.CorpseLiftSpeed);

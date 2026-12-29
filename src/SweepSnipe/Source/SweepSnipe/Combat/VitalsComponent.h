@@ -39,6 +39,10 @@ struct FDeathBlow
 	UPROPERTY()
 	EDamageSection Section = EDamageSection::None;
 
+	/** They fell off the map: nothing hit them just now. */
+	UPROPERTY()
+	bool bFell = false;
+
 	/** Server: from someone its victim had just killed, their blows having crossed (see UMeleeComponent). */
 	bool bAnswer = false;
 
@@ -82,6 +86,12 @@ public:
 
 	/** Server: apply a melee attack. From behind it kills through any shield. bAnswer is for the death blow. */
 	SweepSnipe::FHitOutcome ApplyMelee(float Damage, bool bFromBehind, AController* Instigator, const FVector& Location, const FVector& Direction, bool bAnswer);
+
+	/**
+	 * Server: dead from falling off the map. Whoever last hurt them gets the kill, with what they did it with, unless
+	 * they've recovered since: jumping doesn't deny it.
+	 */
+	void ApplyFall();
 
 	/** Server: back to full shield and health. */
 	void ResetVitals();
@@ -131,6 +141,11 @@ private:
 
 	SweepSnipe::FVitals State;
 	TArray<TWeakObjectPtr<AController>> Attackers;
+
+	/** Who did damage last, and what with, for ApplyFall. */
+	TWeakObjectPtr<AController> LastAttacker;
+	EWeaponKind LastWeapon = EWeaponKind::None;
+
 	SweepSnipe::FShieldCueTracker ShieldCues;
 
 	UPROPERTY(Replicated)
