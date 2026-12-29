@@ -37,7 +37,7 @@ public class StoredPlayer
 	public short MeleeKills { get; set; }
 	public int ShotsFired { get; set; }
 	public int ShotsHit { get; set; }
-	/// <summary>What the match did to their rating, for the record: the rating itself is in RatedPlayer. Null if it wasn't rated: only matchmade ones are.</summary>
+	/// <summary>What the match did to their rating, for the record: the rating itself is in RatedPlayer. Null if it wasn't rated: only matchmade ones are, and only so many between the same two players (Rating.Share).</summary>
 	public short? RatingChange { get; set; }
 }
 
@@ -47,7 +47,7 @@ public class RatedPlayer
 	/// <summary>Their Steam ID.</summary>
 	public long AccountId { get; set; }
 	public int Rating { get; set; }
-	/// <summary>How many rated matches made it.</summary>
+	/// <summary>How many rated matches made it, without those that didn't count (Rating.Share).</summary>
 	public int RatedMatches { get; set; }
 }
 

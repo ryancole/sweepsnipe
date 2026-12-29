@@ -26,11 +26,11 @@ namespace
 		{
 		case 0: return LOCTEXT("Unreachable", "The match service isn't answering.");
 		case 401: return bSentTicket ? LOCTEXT("BadTicket", "Steam couldn't confirm who you are. Restart Steam and the game, then try again.")
-			: LOCTEXT("NeedsSteam", "You need to be signed in to Steam to see your stats. Sign in, then restart the game.");
+			: LOCTEXT("NeedsSteam", "You need to be signed in to Steam to see stats. Sign in, then restart the game.");
 		case 404: return LOCTEXT("NotKept", "Stats aren't being recorded yet.");
 		case 429: return LOCTEXT("TooMany", "Too many tries. Wait a while, then try again.");
 		case 502: return LOCTEXT("SteamDown", "Steam isn't answering. Try again in a few minutes.");
-		default: return LOCTEXT("Failed", "Your stats aren't available right now. Try again in a few minutes.");
+		default: return LOCTEXT("Failed", "Stats aren't available right now. Try again in a few minutes.");
 		}
 	}
 }
@@ -40,12 +40,26 @@ FStatsService::~FStatsService()
 	Cancel();
 }
 
-void FStatsService::Get(FOnStats InOnDone)
+template <typename T>
+void FStatsService::Start(const TCHAR* InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone)
 {
 	Cancel();
-	OnDone = MoveTemp(InOnDone);
+	Path = InPath;
+	const TSharedRef<T> Answer = MakeShared<T>();
+	Read = [Answer](const FString& Json) { return Parse(Json, *Answer); };
+	OnDone = [Answer, InOnDone = MoveTemp(InOnDone)](const FText& Error) { InOnDone(Error, Error.IsEmpty() ? *Answer : T()); };
 	GiveUpTime = FPlatformTime::Seconds() + GiveUpSeconds;
 	Ask();
+}
+
+void FStatsService::Get(FOnStats InOnDone)
+{
+	Start<FPlayerStats>(TEXT("/stats"), MoveTemp(InOnDone));
+}
+
+void FStatsService::GetLeaderboard(FOnLeaderboard InOnDone)
+{
+	Start<FLeaderboard>(TEXT("/leaderboard"), MoveTemp(InOnDone));
 }
 
 void FStatsService::Cancel()
@@ -56,6 +70,7 @@ void FStatsService::Cancel()
 void FStatsService::Reset()
 {
 	OnDone.Reset();
+	Read.Reset();
 	FTSTicker::RemoveTicker(WaitHandle);
 	WaitHandle.Reset();
 	if (Request.IsValid())
@@ -68,11 +83,11 @@ void FStatsService::Reset()
 	Ticket.Reset();
 }
 
-void FStatsService::Finish(const FText& Error, const FPlayerStats& Stats)
+void FStatsService::Finish(const FText& Error)
 {
-	const FOnStats Done = MoveTemp(OnDone); // Outlives the request, and lets it start another.
+	const TFunction<void(const FText&)> Done = MoveTemp(OnDone); // Outlives the request, and lets it start another.
 	Reset();
-	Done(Error, Stats);
+	Done(Error);
 }
 
 void FStatsService::Ask()
@@ -100,7 +115,7 @@ void FStatsService::Send()
 {
 	Request = FHttpModule::Get().CreateRequest().ToSharedPtr();
 	Request->SetVerb(TEXT("GET"));
-	Request->SetURL(FMatchService::GetUrl() + TEXT("/stats"));
+	Request->SetURL(FMatchService::GetUrl() + Path);
 	Request->SetTimeout(TimeoutSeconds);
 	Request->SetActivityTimeout(TimeoutSeconds);
 	if (Ticket && !Ticket->GetHex().IsEmpty())
@@ -121,10 +136,9 @@ void FStatsService::Send()
 void FStatsService::HandleAnswer(int32 Status, const FString& Content)
 {
 	const bool bSentTicket = Ticket && !Ticket->GetHex().IsEmpty();
-	FPlayerStats Stats;
-	if (Status == 200 && Parse(Content, Stats))
+	if (Status == 200 && Read(Content))
 	{
-		Finish(FText::GetEmpty(), Stats);
+		Finish(FText::GetEmpty());
 	}
 	else if (Status == 503 && FPlatformTime::Seconds() + RetrySeconds < GiveUpTime)
 	{
@@ -161,6 +175,35 @@ bool FStatsService::Parse(const FString& Json, FPlayerStats& OutStats)
 		{
 			return false;
 		}
+	}
+	return true;
+}
+
+bool FStatsService::Parse(const FString& Json, FLeaderboard& OutLeaderboard)
+{
+	OutLeaderboard = FLeaderboard();
+	TSharedPtr<FJsonObject> Object;
+	const TArray<TSharedPtr<FJsonValue>>* Top = nullptr;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid()
+		|| !Object->TryGetNumberField(TEXT("players"), OutLeaderboard.Players) || !Object->TryGetArrayField(TEXT("top"), Top))
+	{
+		return false;
+	}
+	FLeaderboard::FOwn Own;
+	if (Object->TryGetNumberField(TEXT("place"), Own.Place) && Object->TryGetNumberField(TEXT("rating"), Own.Rating))
+	{
+		OutLeaderboard.Own = Own;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Top)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FLeaderboardEntry& Entry = OutLeaderboard.Top.AddDefaulted_GetRef();
+		if (!Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("place"), Entry.Place) || !(*Row)->TryGetNumberField(TEXT("rating"), Entry.Rating)
+			|| !(*Row)->TryGetBoolField(TEXT("you"), Entry.bYou))
+		{
+			return false;
+		}
+		(*Row)->TryGetStringField(TEXT("name"), Entry.Name);
 	}
 	return true;
 }

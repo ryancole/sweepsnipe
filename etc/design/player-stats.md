@@ -29,7 +29,7 @@ Playing never depends on any of this. If the service or the database is down, ma
 - **Only matches between people count.** The server doesn't count those with a bot, and the service refuses a result without two accounts.
 - **Players without an account aren't recorded,** so neither is anything on a server that lets anyone in.
 - **Only [matchmade](matchmaking.md) matches change ratings.** People choose their opponents by code or invite, so two friends could trade wins. Those matches still count in all other stats.
-- **Kills, wins and so on aren't fit for a public ranking,** as they include matches between friends. The rating may be: see [matchmaking's weak spots](matchmaking.md#weak-spots).
+- **Kills, wins and so on aren't fit for a public ranking,** as they include matches between friends. So the [leaderboard](#the-leaderboard) goes by rating, which is harder to fake but not impossible: see [matchmaking's weak spots](matchmaking.md#weak-spots).
 
 ## What's counted
 
@@ -56,10 +56,11 @@ Every recorded [matchmade](matchmaking.md) match changes both players' rating, b
 - **A match changes a rating by `K * (result - chance)`,** rounded, where the result is 1 for a win and 0 for a loss. Between equals that's half of K.
 - **K is 40 in a player's first 30 rated matches, then 20,** so new players soon get near where they belong. When only one of the two is new, one gains more than the other loses, as in chess.
 - **Only who won counts,** not the score. Leaving is a loss like any other.
+- **Only so many matches with the same opponent count,** or two friends could trade wins. Of those within 24 hours the first 3 count fully, the next 3 by half, and more not at all, whoever wins (`Rating.Share`). A match that doesn't count changes nobody's rating and isn't one of the 30, but is in all other stats. Once a counted one is a day old, there's room for another. The numbers are guesses: with few players around, honest ones meet often too.
 - **A rating is stored,** in [`Players`](#the-database), with how many rated matches made it. So it's one row to look up, as for a website, and old matches can be deleted without changing it.
 - **It changes in the same transaction that stores the match,** so a result sent twice can't count twice. The player's row is locked meanwhile, so two results at once can't lose a change either.
 - **Each match also keeps its change** (`RatingChange`), as a record. The rating isn't worked out from it.
-- **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
+- **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, those beyond the limit for one opponent, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
 - **Players see their own rating** in *Your stats*, and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
 - **After a match the lobby shows what it did:** `+20` or `-20` under each player's rating, and for your own an animation with the icon of your rank. See [below](#showing-changes).
 
@@ -99,8 +100,17 @@ The match's server takes the difference between the rating it knew and the one i
 
 - **It comes a moment after the lobby does,** as a win is only final, and sent, [once the result screen ends](#not-losing-results). It takes longer if the database has to wake.
 - **It stays until the next match starts,** also when the opponent leaves.
-- **Nothing shows** if the rating from before the match never arrived, or if it didn't change: beating someone more than 600 points worse can round to 0.
+- **Nothing shows** if the rating from before the match never arrived, or if it didn't change: beating someone more than 600 points worse can round to 0, and [only so many matches with one opponent count](#rating).
 - **Whoever leaves before it comes** doesn't see it, nor does someone who loses by leaving. *Your stats* has their new rating.
+
+### The leaderboard
+
+*Leaderboard* in the main menu shows a player's own place, such as #14 of 230, with their rank, and the 10 best players by name.
+
+- **Everyone who has finished a rated match has a place,** however few. Players with the same rating share the better one.
+- **It's public to players:** anyone with a Steam ticket sees the names and ratings of the best 10. The answer never holds a Steam ID, and nobody else's place.
+- **Names come from Steam** (`SteamNames` in the service, with its Web API key), as they aren't stored, and are remembered for an hour. If Steam doesn't answer, the page shows the ratings without names.
+- **Trading wins to climb it** is [limited](#rating), but not impossible: see [matchmaking's weak spots](matchmaking.md#weak-spots).
 
 ## The database
 
@@ -191,18 +201,27 @@ If losing results in an outage becomes a problem, the service can put them in a 
 {"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ..., "rating": 1264}
 ```
 
-- **Only your own for now,** but for the [rating](#rating), which the lobby shows. Showing others' is a decision about privacy, not only a feature.
+- **Only your own for now,** but for the [rating](#rating), which the lobby and the [leaderboard](#the-leaderboard) show. Showing others' is a decision about privacy, not only a feature.
 - **503 while the database wakes.** The game shows that it's loading and asks again.
 - **The service remembers a player's stats** until their next result (`CachedResultStore`). Otherwise anyone could keep the database awake, and use up its free time, just by asking. That's right only while one copy of the service runs, as it must anyway. Changes made by hand can take a day to show.
 - **Limited per IP address** too.
 
+`GET /leaderboard` works the same way, and shares that limit:
+
+```json
+{"players": 230, "place": 14, "rating": 1234, "top": [{"place": 1, "name": "Ann", "rating": 1500, "you": false}, ...]}
+```
+
+`place` and `rating` are the player's own, and left out if they have none. The service reads all ratings at once and remembers them until the next rated result, so any number of players looking costs one reading.
+
 ## What faces the internet
 
-There's no new server: stats are three more endpoints on the match service, which is public already.
+There's no new server: stats are four more endpoints on the match service, which is public already.
 
 | | Reachable | Who can use it |
 |---|---|---|
 | `GET /stats` | By anyone: games call it | Whoever has a valid Steam ticket, for their own stats |
+| `GET /leaderboard` | By anyone: games call it | Whoever has a valid Steam ticket |
 | `POST /matches/<code>/results` and `/ratings` | By anyone | Only that match's server, which has the key. Players never get it |
 | The database | Its address only | The service, and whoever administers it |
 
@@ -222,12 +241,13 @@ There's no new server: stats are three more endpoints on the match service, whic
 - `USniperRifleComponent` announces shots accepted and shots that hit. The game mode listens, as it does to `UVitalsComponent::OnDeath`.
 
 **In the game**
-- `Online/StatsService` (`FStatsService`) asks for the stats, with a new Steam ticket each time. While the service answers 503 it asks again every 5 s, for up to 2 minutes.
+- `Online/StatsService` (`FStatsService`) asks for the stats or the leaderboard, with a new Steam ticket each time. While the service answers 503 it asks again every 5 s, for up to 2 minutes.
 - `UI/PlayerRank` has the [ranks](#ranks). The stats page and the lobby show them.
-- `UI/StatsTable` is the page's table, with the rates. *Your stats* in the main menu (`SMainMenu`) shows it.
+- `UI/StatsTable` is the page's table, with the rates. *Your stats* in the main menu (`SMainMenu`) shows it. `UI/LeaderboardTable` is the same for *Leaderboard*.
 
 **In the match service**
-- `StatsDb`: the tables, for Entity Framework Core. `ResultStore`: what the service does with them. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` gets a 404. With one, the service needs a Steam key to start.
+- `StatsDb`: the tables, for Entity Framework Core. `ResultStore`: what the service does with them. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` and `GET /leaderboard` get a 404. With one, the service needs a Steam key to start.
+- `Leaderboard` works out places from everyone's ratings, and `SteamNames` asks Steam for names.
 - `Rating` says what a match does to a [rating](#rating).
 - `MatchResult` reads results and refuses those that can't have happened.
 - `PassSigner` also checks results.
@@ -266,4 +286,4 @@ A Steam ID and a history of matches are personal data. We'll need a privacy poli
 
 ## Not included
 
-Public rankings, achievements, other players' stats, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.
+Achievements, other players' stats, places around your own, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.

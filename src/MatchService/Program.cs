@@ -12,6 +12,8 @@
 //     match's server, as above. 404 if there's no database
 //   GET /stats  ->  200 {"matches": 41, "wins": 23, ...}, the player's own. Needs a ticket, as below.
 //     404 if there's no database, 503 as above
+//   GET /leaderboard  ->  200 {"players": 230, "place": 14, "rating": 1234, "top": [{"place": 1, "name": "Ann", "rating": 1500,
+//     "you": false}, ...]}, the best players and the player's own place, which is left out if they have none. Otherwise like /stats
 //   POST /search  ->  200 {"id": "...", "status": "searching"}: look for an opponent. Needs a ticket, as below. See Matchmaker
 //   GET /search/<id>  ->  200, the same. Its status becomes "starting" or "full", then "ready", with a match's code and address, or
 //     "failed". The game must keep asking, or the search ends. 404 if there's no such search
@@ -92,6 +94,8 @@ if (stats.ConnectionString.Length > 0)
 builder.Services.AddSingleton(steam);
 builder.Services.AddSingleton(passes);
 builder.Services.AddSingleton(new SteamAuth(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
+builder.Services.AddSingleton(services => new SteamNames(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(5) },
+	services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<SteamNames>>()));
 builder.Services.AddSingleton(services => new StartLimiter(limits.StartsPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
 builder.Services.AddKeyedSingleton(SearchStarts, (services, _) => new StartLimiter(limits.SearchesPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(builder.Configuration.GetSection("Matchmaking").Get<MatchmakingOptions>() ?? new MatchmakingOptions());
@@ -258,30 +262,16 @@ app.MapPost("/matches/{code}/ratings", async (string code, HttpRequest http, ISe
 	}
 }).RequireRateLimiting(ResultLimit);
 
-app.MapGet("/stats", async (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
-{
-	if (services.GetService<IResultStore>() is not { } store)
+app.MapGet("/stats", (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
+	ReadStatsAsync(http, services, auth, log, (store, account) => store.GetStatsAsync(account, cancel), cancel)).RequireRateLimiting(StatsLimit);
+
+app.MapGet("/leaderboard", (HttpRequest http, IServiceProvider services, SteamAuth auth, SteamNames names, ILogger<Program> log, CancellationToken cancel) =>
+	ReadStatsAsync(http, services, auth, log, async (store, account) =>
 	{
-		return Results.NotFound();
-	}
-	var (player, refused) = await IdentifyAsync(http, auth, log, cancel);
-	if (player is null)
-	{
-		return refused!;
-	}
-	if (PlayerResult.ParseAccount(player) is not { } account)
-	{
-		return Results.Problem("Not a player's Steam ID.", statusCode: 401);
-	}
-	try
-	{
-		return Results.Ok(await store.GetStatsAsync(account, cancel));
-	}
-	catch (StoreUnavailableException error)
-	{
-		return Unavailable(error, log);
-	}
-}).RequireRateLimiting(StatsLimit);
+		var ranking = await store.GetRankingAsync(cancel);
+		var top = ranking.Take(Leaderboard.TopPlayers).Select(player => player.AccountId).ToList();
+		return Leaderboard.For(ranking, account, await names.GetAsync(top, cancel));
+	}, cancel)).RequireRateLimiting(StatsLimit);
 
 app.MapPost("/search", async (HttpRequest http, Matchmaker matchmaker, SteamAuth auth, [FromKeyedServices(SearchStarts)] StartLimiter starts, ILogger<Program> log,
 	CancellationToken cancel) =>
@@ -347,6 +337,33 @@ static async Task<(string? Player, IResult? Refused)> IdentifyAsync(HttpRequest 
 	{
 		log.LogError(error, "Couldn't check a Steam ticket");
 		return (null, Results.Problem("Steam isn't answering.", statusCode: 502));
+	}
+}
+
+// Answers a player with something from the database.
+static async Task<IResult> ReadStatsAsync<T>(HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger log,
+	Func<IResultStore, long, Task<T>> read, CancellationToken cancel)
+{
+	if (services.GetService<IResultStore>() is not { } store)
+	{
+		return Results.NotFound();
+	}
+	var (player, refused) = await IdentifyAsync(http, auth, log, cancel);
+	if (player is null)
+	{
+		return refused!;
+	}
+	if (PlayerResult.ParseAccount(player) is not { } account)
+	{
+		return Results.Problem("Not a player's Steam ID.", statusCode: 401);
+	}
+	try
+	{
+		return Results.Ok(await read(store, account));
+	}
+	catch (StoreUnavailableException error)
+	{
+		return Unavailable(error, log);
 	}
 }
 

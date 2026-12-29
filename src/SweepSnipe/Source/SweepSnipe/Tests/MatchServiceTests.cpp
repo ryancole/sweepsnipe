@@ -13,6 +13,7 @@
 #include "Online/MatchService.h"
 #include "Online/StatsService.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "UI/LeaderboardTable.h"
 #include "UI/PlayerRank.h"
 #include "UI/SRatingChange.h"
 #include "UI/StatsTable.h"
@@ -244,6 +245,9 @@ namespace SweepSnipeMatchServiceTests
 {
 	/** As the match service answers, with each stat different (StatsTests.cs has the same names). */
 	constexpr const TCHAR* StatsJson = TEXT("{\"matches\":8,\"wins\":6,\"seconds\":4980,\"kills\":36,\"deaths\":24,\"rifleKills\":20,\"headshotKills\":15,\"grenadeKills\":7,\"rocketKills\":5,\"meleeKills\":4,\"shotsFired\":1200,\"shotsHit\":300,\"rating\":1234}");
+
+	/** As the match service answers someone in second place (StatsTests.cs has the same). */
+	constexpr const TCHAR* LeaderboardJson = TEXT("{\"players\":2,\"place\":2,\"rating\":1180,\"top\":[{\"place\":1,\"name\":\"Ann\",\"rating\":1220,\"you\":false},{\"place\":2,\"rating\":1180,\"you\":true}]}");
 
 	/** Asks a stand-in for the match service, which gives these answers in turn, for stats. */
 	struct FStatsRun
@@ -481,6 +485,76 @@ bool FStatsTableTest::RunTest(const FString& Parameters)
 		FString(TEXT("Rifle 20; Rifle, to the head 15; Sticky grenade 7; Rocket launcher 5; Melee 4")));
 	const TArray<SweepSnipe::StatsTable::FLine> Empty = SweepSnipe::StatsTable::Overall(FPlayerStats());
 	TestTrue(TEXT("No rates without anything to work them out from"), Empty[2].Value.ToString() == TEXT("-") && Empty[6].Value.ToString() == TEXT("-") && Empty[7].Value.ToString() == TEXT("-"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeaderboardTest, "SweepSnipe.Game.MatchService.Leaderboard", TestFlags)
+bool FLeaderboardTest::RunTest(const FString& Parameters)
+{
+	FLeaderboard Board;
+	if (!TestTrue(TEXT("Reads the service's answer"), FStatsService::Parse(LeaderboardJson, Board)) || !TestEqual(TEXT("Rows"), Board.Top.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Own place"), Board.Own && Board.Own->Place == 2 && Board.Own->Rating == 1180);
+	TestEqual(TEXT("Shows it"), SweepSnipe::LeaderboardTable::OwnPlace(Board).ToString(), FString(TEXT("#2 of 2")));
+	TestTrue(TEXT("First"), Board.Top[0].Place == 1 && Board.Top[0].Name == TEXT("Ann") && Board.Top[0].Rating == 1220 && !Board.Top[0].bYou);
+	TestTrue(TEXT("Second, without a name"), Board.Top[1].Place == 2 && Board.Top[1].Name.IsEmpty() && Board.Top[1].bYou);
+	TestTrue(TEXT("Nobody has a place"), FStatsService::Parse(TEXT("{\"players\":0,\"top\":[]}"), Board) && !Board.Own && Board.Top.IsEmpty());
+	for (const TCHAR* Nonsense : { TEXT(""), TEXT("{}"), TEXT("{\"players\":1}"), TEXT("{\"players\":1,\"top\":[1]}"), TEXT("{\"players\":1,\"top\":[{\"place\":1}]}") })
+	{
+		TestFalse(FString::Printf(TEXT("Refuses %s"), Nonsense), FStatsService::Parse(Nonsense, Board));
+	}
+
+	// Asks for it where the service has it.
+	struct FAsk
+	{
+		TSharedPtr<IHttpRouter> Router = FHttpServerModule::Get().GetHttpRouter(Port, true);
+		FHttpRouteHandle Route;
+		FString OldUrl = USweepSnipeSettings::Get().EditorMatchServiceUrl;
+		FStatsService Service;
+		bool bDone = false;
+		int32 Players = 0;
+		double Deadline = FPlatformTime::Seconds() + TimeoutSeconds;
+
+		FAsk()
+		{
+			Route = Router->BindRoute(FHttpPath(TEXT("/leaderboard")), EHttpServerRequestVerbs::VERB_GET, FHttpRequestHandler::CreateLambda([](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
+			{
+				OnComplete(FHttpServerResponse::Create(FString(LeaderboardJson), TEXT("application/json")));
+				return true;
+			}));
+			FHttpServerModule::Get().StartAllListeners();
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = FString::Printf(TEXT("http://127.0.0.1:%u"), Port);
+			Service.GetLeaderboard([this](const FText& Error, const FLeaderboard& Answer)
+			{
+				bDone = Error.IsEmpty();
+				Players = Answer.Players;
+			});
+		}
+
+		~FAsk()
+		{
+			Service.Cancel();
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = OldUrl;
+			Router->UnbindRoute(Route);
+		}
+	};
+	const TSharedRef<TUniquePtr<FAsk>> Holder = MakeShared<TUniquePtr<FAsk>>();
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Holder]()
+	{
+		if (!*Holder)
+		{
+			*Holder = MakeUnique<FAsk>();
+		}
+		if ((*Holder)->Service.IsBusy() && FPlatformTime::Seconds() < (*Holder)->Deadline)
+		{
+			return false;
+		}
+		TestTrue(TEXT("Gets it from the service"), (*Holder)->bDone && (*Holder)->Players == 2);
+		Holder->Reset();
+		return true;
+	}));
 	return true;
 }
 

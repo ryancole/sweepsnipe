@@ -15,7 +15,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: find a duel, host one, join one by code, see your stats, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: find a duel, host one, join one by code, see your stats and the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -41,6 +41,7 @@ private:
 		Host,
 		Join,
 		Stats,
+		Leaderboard,
 		Settings,
 	};
 
@@ -73,6 +74,8 @@ private:
 	void JoinTyped();
 	/** Goes to the stats page and asks for them. */
 	void LoadStats();
+	/** The same for the leaderboard. */
+	void LoadLeaderboard();
 	/** How the search for an opponent is going. Empty when there's none. */
 	FText GetSearchText() const;
 	void Quit();
@@ -81,7 +84,7 @@ private:
 	TWeakObjectPtr<APlayerController> PlayerController;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
 	TSharedPtr<SVerticalBox> Rows;
-	/** At the right of the screen, for a page's settings or stats. */
+	/** At the right of the screen, for a page's settings, stats or leaderboard. */
 	TSharedPtr<SVerticalBox> SideRows;
 	/** Which of the two new rows go in. */
 	TSharedPtr<SVerticalBox> AddTo;
@@ -105,4 +108,5 @@ private:
 	FStatsService StatsService;
 	/** Once they're here. */
 	TOptional<FPlayerStats> Stats;
+	TOptional<FLeaderboard> Leaderboard;
 };

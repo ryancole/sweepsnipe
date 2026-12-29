@@ -38,6 +38,8 @@ public class MatchmakerTests
 
 		public Task AddAsync(MatchResult result, CancellationToken cancel) => Task.CompletedTask;
 
+		public Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel) => throw new NotSupportedException();
+
 		public Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel) => IsDown
 			? Task.FromException<PlayerStats>(new StoreUnavailableException(new Exception()))
 			: Task.FromResult(PlayerStats.None with { Rating = Known.GetValueOrDefault($"{account}", Rating.Start) });

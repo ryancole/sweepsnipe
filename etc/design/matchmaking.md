@@ -67,7 +67,7 @@ Players can't set it: `POST /matches` ignores it. Without a Steam key, as on a d
 
 ## Weak spots
 
-- **Two friends who search at the same time** will often get each other while there are few players, and rematches are unlimited. So ratings are much harder to fake than with codes, but not impossible. Before a public ranking, limit how much repeated matches with one opponent count.
+- **Two friends who search at the same time** will often get each other while there are few players, and rematches are unlimited. But [only so many a day change ratings](player-stats.md#rating). So climbing the [leaderboard](player-stats.md#the-leaderboard) by trading wins takes many days or many accounts. It isn't impossible.
 - **Players who just left each other** can be paired again if nobody else is searching.
 
 ## Not included

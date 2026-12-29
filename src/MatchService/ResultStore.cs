@@ -28,6 +28,9 @@ public interface IResultStore
 
 	/// <param name="account">A Steam ID.</param>
 	Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel);
+
+	/// <summary>Everyone who has played a rated match, best first.</summary>
+	Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel);
 }
 
 public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultStore
@@ -84,12 +87,23 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		}
 	}, cancel);
 
-	/// <summary>Changes both players' ratings, for the caller to save. Returns the changes by slot.</summary>
-	static async Task<Dictionary<int, short>> RateAsync(StatsDb db, MatchResult result, CancellationToken cancel)
+	/// <summary>
+	/// Changes both players' ratings, for the caller to save. Returns the changes by slot, or none if the two have played
+	/// each other too often lately for it to count.
+	/// </summary>
+	async Task<Dictionary<int, short>> RateAsync(StatsDb db, MatchResult result, CancellationToken cancel)
 	{
 		var (one, other) = (result.Players[0], result.Players[1]);
 		// Locked until the end, also if they aren't there yet: another result of either waits, and starts from what this one makes of them.
 		var known = await db.Players.FromSql($"SELECT * FROM dbo.Players WITH (UPDLOCK, HOLDLOCK) WHERE AccountId IN ({one.AccountId}, {other.AccountId})").ToListAsync(cancel);
+		// Once they're locked, so of several results at once each counts those before it.
+		var since = time.GetUtcNow().UtcDateTime - Rating.RepeatWindow;
+		var share = Rating.Share(await db.MatchPlayers.CountAsync(player => player.AccountId == one.AccountId && player.RatingChange != null
+			&& player.Match.EndedAt > since && player.Match.Players.Any(opponent => opponent.AccountId == other.AccountId), cancel));
+		if (share == 0)
+		{
+			return [];
+		}
 		RatedPlayer Find(PlayerResult player)
 		{
 			if (known.Find(row => row.AccountId == player.AccountId) is { } found)
@@ -104,8 +118,8 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		// Both from the ratings before the match.
 		var changes = new Dictionary<int, short>
 		{
-			[one.Slot] = checked((short)Rating.Change(first.Rating, second.Rating, first.RatedMatches, one.Won)),
-			[other.Slot] = checked((short)Rating.Change(second.Rating, first.Rating, second.RatedMatches, other.Won)),
+			[one.Slot] = checked((short)Rating.Change(first.Rating, second.Rating, first.RatedMatches, one.Won, share)),
+			[other.Slot] = checked((short)Rating.Change(second.Rating, first.Rating, second.RatedMatches, other.Won, share)),
 		};
 		first.Rating += changes[one.Slot];
 		second.Rating += changes[other.Slot];
@@ -134,6 +148,10 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		return stats with { Rating = rating }; // Not worked out from their matches, which may be deleted some day.
 	}, cancel);
 
+	public Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel) => UseAsync<IReadOnlyList<RankedPlayer>>(async db =>
+		await db.Players.OrderByDescending(player => player.Rating).ThenBy(player => player.AccountId)
+			.Select(player => new RankedPlayer(player.AccountId, player.Rating)).ToListAsync(cancel), cancel);
+
 	async Task<T> UseAsync<T>(Func<StatsDb, Task<T>> use, CancellationToken cancel)
 	{
 		try
@@ -149,7 +167,7 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 }
 
 /// <summary>
-/// Remembers stats until the player's next result, so that looking at them again and again doesn't wake the database or keep
+/// Remembers stats until the player's next result, and the ranking until anyone's rated one, so that looking at them again and again doesn't wake the database or keep
 /// it awake. That's right only as long as one copy of the service runs and nothing else writes to the database; whatever is
 /// changed by hand shows after a day at most.
 /// </summary>
@@ -159,6 +177,8 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 	static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
 	readonly Dictionary<long, (PlayerStats Stats, DateTimeOffset At)> known = [];
+	/// <summary>All of it, as one reading of the database then serves every player until the next rated result.</summary>
+	(IReadOnlyList<RankedPlayer> Players, DateTimeOffset At)? ranking;
 	/// <summary>Counts results, to notice one that came while stats were being read.</summary>
 	long results;
 
@@ -174,6 +194,10 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 			lock (known)
 			{
 				++results;
+				if (result.Rated)
+				{
+					ranking = null;
+				}
 				foreach (var player in result.Players)
 				{
 					if (player.AccountId is { } account)
@@ -209,5 +233,27 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 			}
 		}
 		return stats;
+	}
+
+	public async Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel)
+	{
+		long before;
+		lock (known)
+		{
+			if (ranking is { } found && time.GetUtcNow() - found.At < MaxAge)
+			{
+				return found.Players;
+			}
+			before = results;
+		}
+		var players = await store.GetRankingAsync(cancel);
+		lock (known)
+		{
+			if (results == before)
+			{
+				ranking = (players, time.GetUtcNow());
+			}
+		}
+		return players;
 	}
 }

@@ -29,8 +29,35 @@ struct FPlayerStats
 	int64 Rating = 0;
 };
 
+struct FLeaderboardEntry
+{
+	/** From 1. Players with the same rating share one. */
+	int32 Place = 0;
+	/** On Steam. Empty if Steam didn't say. */
+	FString Name;
+	int64 Rating = 0;
+	/** Whether it's this player. */
+	bool bYou = false;
+};
+
+/** Everyone's place by rating. */
+struct FLeaderboard
+{
+	/** How many have a place: all who have finished a rated match. */
+	int32 Players = 0;
+	struct FOwn
+	{
+		int32 Place = 0;
+		int64 Rating = 0;
+	};
+	/** This player's place, unless they have none yet. */
+	TOptional<FOwn> Own;
+	/** Best first. */
+	TArray<FLeaderboardEntry> Top;
+};
+
 /**
- * Asks the match service for this player's own stats, proving who they are with a Steam ticket. The service's database
+ * Asks the match service for this player's own stats or the leaderboard, proving who they are with a Steam ticket. The service's database
  * sleeps when nobody uses it and takes about a minute to wake up, so this keeps asking for a while. Game thread only.
  */
 class SWEEPSNIPE_API FStatsService
@@ -38,19 +65,23 @@ class SWEEPSNIPE_API FStatsService
 public:
 	/** An empty Error means success. */
 	using FOnStats = TFunction<void(const FText& Error, const FPlayerStats& Stats)>;
+	using FOnLeaderboard = TFunction<void(const FText& Error, const FLeaderboard& Leaderboard)>;
 
 	FStatsService() = default;
 	~FStatsService();
 	UE_NONCOPYABLE(FStatsService);
 
-	/** Never answers before it returns. */
+	/** Never answers before it returns. Forgets the request under way, if any. */
 	void Get(FOnStats OnDone);
+	/** The same for the leaderboard. */
+	void GetLeaderboard(FOnLeaderboard OnDone);
 	/** Forget the request under way, if any; its OnDone won't be called. */
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
 
 	/** Reads the service's answer. False if anything is missing. */
 	static bool Parse(const FString& Json, FPlayerStats& OutStats);
+	static bool Parse(const FString& Json, FLeaderboard& OutLeaderboard);
 
 	/** Between questions while the database wakes. The service takes 30 a minute. */
 	double RetrySeconds = 5.0;
@@ -58,15 +89,21 @@ public:
 	double GiveUpSeconds = 120.0;
 
 private:
+	/** Asks for what's at Path, reads it with Parse and passes it on. */
+	template <typename T>
+	void Start(const TCHAR* InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone);
 	/** With a new ticket each time. */
 	void Ask();
 	void Send();
 	void HandleAnswer(int32 Status, const FString& Content);
 	void Reset();
-	void Finish(const FText& Error, const FPlayerStats& Stats = FPlayerStats());
+	void Finish(const FText& Error);
 
 	/** Set while there's something to answer. */
-	FOnStats OnDone;
+	TFunction<void(const FText& Error)> OnDone;
+	/** Reads and keeps the service's answer for OnDone. False if it makes no sense. */
+	TFunction<bool(const FString& Json)> Read;
+	const TCHAR* Path = nullptr;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request;
 	TSharedPtr<FSteamTicket> Ticket;
 	/** Waiting for the ticket, or to ask again. */

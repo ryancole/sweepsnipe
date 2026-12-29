@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MatchService.Tests;
 
@@ -64,6 +65,20 @@ class FakeStore : IResultStore
 		var stats = PlayerStats.None with { Matches = Added.Count(result => result.Players.Any(player => player.AccountId == account)) };
 		await (WhileReading?.Invoke() ?? Task.CompletedTask);
 		return stats;
+	}
+
+	public List<RankedPlayer> Ranking { get; set; } = [];
+
+	public async Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel)
+	{
+		++Reads;
+		if (IsDown)
+		{
+			throw new StoreUnavailableException(new Exception());
+		}
+		var ranking = Ranking;
+		await (WhileReading?.Invoke() ?? Task.CompletedTask);
+		return ranking;
 	}
 }
 
@@ -188,6 +203,97 @@ public class RatingTests
 		Assert.Equal(change, Rating.Change(rating, opponent, ratedMatches, true));
 		Assert.Equal(-change, Rating.Change(opponent, rating, ratedMatches, false)); // The other's loss.
 	}
+
+	[Fact]
+	public void MatchesWithTheSameOpponentCountLessAndLess()
+	{
+		Assert.Equal([1, 1, 1, 0.5, 0.5, 0.5, 0, 0], Enumerable.Range(0, 8).Select(Rating.Share));
+		Assert.Equal((10, -10), (Rating.Change(1200, 1200, 0, true, 0.5), Rating.Change(1200, 1200, 0, false, 0.5)));
+	}
+}
+
+public class LeaderboardTests
+{
+	static readonly Dictionary<long, string> Names = new() { [1] = "Ann", [2] = "Bob" };
+
+	[Fact]
+	public void PlayersWithTheSameRatingShareAPlace()
+	{
+		var board = Leaderboard.For([new(1, 1300), new(2, 1250), new(3, 1250), new(4, 1200)], 3, Names);
+		Assert.Equal((4, 2, 1250), (board.Players, board.Place, board.Rating));
+		Assert.Equal([new(1, "Ann", 1300, false), new(2, "Bob", 1250, false), new(2, null, 1250, true), new(4, null, 1200, false)], board.Top);
+	}
+
+	[Fact]
+	public void FindsAPlaceBelowTheTop()
+	{
+		List<RankedPlayer> ranking = [.. Enumerable.Range(1, 50).Select(n => new RankedPlayer(n, 2000 - n / 2))]; // From the second on, in pairs.
+		var board = Leaderboard.For(ranking, 41, Names);
+		Assert.Equal((50, 40, 1980), (board.Players, board.Place, board.Rating));
+		Assert.Equal(Leaderboard.TopPlayers, board.Top.Count);
+		Assert.DoesNotContain(board.Top, entry => entry.You);
+	}
+
+	[Fact]
+	public void WhoeverHasntPlayedHasNoPlace()
+	{
+		var board = Leaderboard.For([new(1, 1300)], 9, Names);
+		Assert.Equal((1, null, null), (board.Players, board.Place, board.Rating));
+		Assert.Empty(Leaderboard.For([], 9, Names).Top);
+	}
+}
+
+public class SteamNamesTests
+{
+	readonly Clock clock = new();
+	string answer = """{"response":{"players":[{"steamid":"76561198000000001","personaname":"Ann"}]}}""";
+	HttpStatusCode status = HttpStatusCode.OK;
+	readonly Handler handler;
+	readonly SteamNames names;
+
+	public SteamNamesTests()
+	{
+		handler = new Handler((_, _) => Handler.Json(answer, status));
+		names = new SteamNames(new SteamOptions { ApiKey = "secret" }, new HttpClient(handler), clock, NullLogger<SteamNames>.Instance);
+	}
+
+	async Task<string> Ask() => string.Join(", ", (await names.GetAsync([76561198000000001, 76561198000000002], default)).Select(pair => $"{pair.Key} {pair.Value}"));
+
+	[Fact]
+	public async Task GivesTheNamesSteamKnows()
+	{
+		Assert.Equal("76561198000000001 Ann", await Ask());
+		var request = Assert.Single(handler.Requests);
+		Assert.Equal("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?steamids=76561198000000001,76561198000000002", request.RequestUri!.ToString());
+		Assert.Equal("secret", Assert.Single(request.Headers.GetValues("x-webapi-key")));
+	}
+
+	[Fact]
+	public async Task RemembersThemForAnHour()
+	{
+		await names.GetAsync([76561198000000001], default);
+		await names.GetAsync([76561198000000001], default);
+		Assert.Single(handler.Requests);
+		clock.Advance(3600);
+		answer = answer.Replace("Ann", "Anna");
+		Assert.Equal("76561198000000001 Anna", await Ask());
+	}
+
+	[Theory]
+	[InlineData("", HttpStatusCode.Forbidden)]
+	[InlineData("{}", HttpStatusCode.OK)]
+	[InlineData("nonsense", HttpStatusCode.OK)]
+	public async Task DoesWithoutSteam(string noAnswer, HttpStatusCode noStatus)
+	{
+		var (goodAnswer, goodStatus) = (answer, status);
+		(answer, status) = (noAnswer, noStatus);
+		Assert.Equal("", await Ask());
+		(answer, status) = (goodAnswer, goodStatus);
+		Assert.Equal("76561198000000001 Ann", await Ask());
+		clock.Advance(3600);
+		(answer, status) = (noAnswer, noStatus);
+		Assert.Equal("76561198000000001 Ann", await Ask()); // An old name is better than none.
+	}
 }
 
 public class CachedResultStoreTests
@@ -224,6 +330,32 @@ public class CachedResultStoreTests
 	}
 
 	[Fact]
+	public async Task ReadsTheRankingAgainOnlyAfterARatedResult()
+	{
+		await cached.GetRankingAsync(default);
+		await cached.GetRankingAsync(default);
+		await cached.AddAsync(Sample.Parsed() with { Rated = false }, default);
+		await cached.GetRankingAsync(default);
+		Assert.Equal(1, store.Reads);
+		store.Ranking = [new(Ann, 1220)];
+		await cached.AddAsync(Sample.Parsed(), default);
+		Assert.Single(await cached.GetRankingAsync(default));
+		clock.Advance(25 * 60 * 60);
+		await cached.GetRankingAsync(default);
+		Assert.Equal(3, store.Reads);
+	}
+
+	[Fact]
+	public async Task DoesntRememberARankingAResultOvertook()
+	{
+		store.WhileReading = () => cached.AddAsync(Sample.Parsed(), default);
+		await cached.GetRankingAsync(default);
+		store.WhileReading = null;
+		await cached.GetRankingAsync(default);
+		Assert.Equal(2, store.Reads);
+	}
+
+	[Fact]
 	public async Task DoesntRememberFailures()
 	{
 		await Matches(Ann);
@@ -245,6 +377,12 @@ public class StatsApiTests
 		public override Task<string?> VerifyAsync(string ticket, CancellationToken cancel) => Task.FromResult(ticket == "00" ? null : ticket);
 	}
 
+	class FakeNames() : SteamNames(new SteamOptions(), new HttpClient(), TimeProvider.System, NullLogger<SteamNames>.Instance)
+	{
+		public override Task<IReadOnlyDictionary<long, string>> GetAsync(IReadOnlyCollection<long> accounts, CancellationToken cancel) =>
+			Task.FromResult<IReadOnlyDictionary<long, string>>(accounts.Where(account => $"{account}" == Sample.Ann).ToDictionary(account => account, _ => "Ann"));
+	}
+
 	HttpClient Create(bool hasStore = true, params (string, string)[] settings) => new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
 	{
 		foreach (var (key, value) in ((string, string)[])[("Steam:ApiKey", "k"), .. settings])
@@ -254,6 +392,7 @@ public class StatsApiTests
 		web.ConfigureTestServices(services =>
 		{
 			services.AddSingleton<SteamAuth>(new FakeSteam());
+			services.AddSingleton<SteamNames>(new FakeNames());
 			if (hasStore)
 			{
 				services.AddSingleton<IResultStore>(store);
@@ -274,9 +413,9 @@ public class StatsApiTests
 		return await client.SendAsync(request);
 	}
 
-	static async Task<(HttpStatusCode, string)> Ask(HttpClient client, string? ticket)
+	static async Task<(HttpStatusCode, string)> Ask(HttpClient client, string? ticket, string path = "/stats")
 	{
-		var request = new HttpRequestMessage(HttpMethod.Get, "/stats");
+		var request = new HttpRequestMessage(HttpMethod.Get, path);
 		if (ticket is not null)
 		{
 			request.Headers.Add("Authorization", $"Steam {ticket}");
@@ -325,6 +464,22 @@ public class StatsApiTests
 		Assert.Equal((HttpStatusCode.OK, none), await Ask(Create(), Sample.Ann));
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), null)).Item1);
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), "00")).Item1);
+	}
+
+	[Fact]
+	public async Task GivesPlayersTheLeaderboard()
+	{
+		const string Path = "/leaderboard";
+		store.Ranking = [new(long.Parse(Sample.Ann), 1220), new(long.Parse(Sample.Bob), 1180)];
+		// The game's tests read the same (MatchServiceTests.cpp).
+		var forBob = """{"players":2,"place":2,"rating":1180,"top":[{"place":1,"name":"Ann","rating":1220,"you":false},{"place":2,"rating":1180,"you":true}]}""";
+		Assert.Equal((HttpStatusCode.OK, forBob), await Ask(Create(), Sample.Bob, Path));
+		Assert.StartsWith("""{"players":2,"top":[""", (await Ask(Create(), "76561198000000003", Path)).Item2);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), null, Path)).Item1);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(Create(), "00", Path)).Item1);
+		Assert.Equal(HttpStatusCode.NotFound, (await Ask(Create(false), Sample.Ann, Path)).Item1);
+		store.IsDown = true;
+		Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Ask(Create(), Sample.Ann, Path)).Item1);
 	}
 
 	[Fact]
@@ -461,6 +616,19 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 	}
 
 	[SqlFact]
+	public async Task RanksEveryoneRatedFromTheBest()
+	{
+		var store = Create();
+		await store.AddAsync(Result(), default);
+		var unrated = Sample.Parsed(null, $"{ann + 2_000_000}", $"{bob + 2_000_000}") with { Rated = false };
+		await store.AddAsync(unrated, default);
+		var ranking = await store.GetRankingAsync(default);
+		Assert.Equal([new(ann, 1220), new(bob, 1180)], ranking.Where(player => player.AccountId == ann || player.AccountId == bob));
+		Assert.Equal(ranking.OrderByDescending(player => player.Rating).Select(player => player.Rating), ranking.Select(player => player.Rating));
+		Assert.DoesNotContain(ranking, player => player.AccountId == ann + 2_000_000);
+	}
+
+	[SqlFact]
 	public async Task RatingsOutliveTheMatches()
 	{
 		var store = Create();
@@ -479,10 +647,68 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => store.AddAsync(Result(), default)));
 		foreach (var account in new[] { ann, bob })
 		{
-			Assert.Equal("8 0", await Database.RunAsync(database.ConnectionString, $"""
+			// No more than count between the same two, though none had finished when they all began.
+			Assert.Equal($"{Rating.MaxRepeats} 0", await Database.RunAsync(database.ConnectionString, $"""
 				SELECT CONCAT(p.RatedMatches, ' ', p.Rating - 1200 - (SELECT SUM(RatingChange) FROM dbo.MatchPlayers WHERE AccountId = p.AccountId)) FROM dbo.Players p WHERE p.AccountId = {account}
 				"""));
 		}
+	}
+
+	[SqlFact]
+	public async Task RatesOnlySoManyMatchesWithTheSameOpponentADay()
+	{
+		var store = Create();
+		async Task<long> RatingOf(long account) => (await store.GetStatsAsync(account, default)).Rating;
+		async Task<string> Counted() => $"{await Database.RunAsync(database.ConnectionString, $"SELECT RatedMatches FROM dbo.Players WHERE AccountId = {ann}")}";
+		var changes = new List<long>();
+		async Task PlayAsync(string winner, string loser)
+		{
+			var before = await RatingOf(ann);
+			await store.AddAsync(Sample.Parsed(null, winner, loser), default);
+			changes.Add(await RatingOf(ann) - before);
+		}
+		for (var match = 0; match < 7; ++match)
+		{
+			clock.Advance(3600);
+			await PlayAsync($"{ann}", $"{bob}");
+		}
+		Assert.Equal([20, 18, 16, 7, 7, 6, 0], changes);
+		Assert.Equal(("6", 7), (await Counted(), (await store.GetStatsAsync(ann, default)).Matches)); // The last is in the other stats.
+		await PlayAsync($"{bob}", $"{ann}"); // Nor does it matter who wins.
+		Assert.Equal(0, changes[^1]);
+
+		// Other opponents count as ever.
+		await PlayAsync($"{ann}", $"{ann + 3_000_000}");
+		Assert.True(changes[^1] > 7, $"{changes[^1]}");
+
+		// A day after the first one, there's room for one more, by half. Later all count again.
+		clock.Advance(18 * 3600);
+		await PlayAsync($"{bob}", $"{ann}");
+		await PlayAsync($"{bob}", $"{ann}");
+		Assert.True(changes[^2] < 0 && changes[^1] == 0, string.Join(' ', changes));
+		clock.Advance(24 * 3600);
+		await PlayAsync($"{bob}", $"{ann}");
+		Assert.True(changes[^1] < changes[^3], string.Join(' ', changes));
+	}
+
+	[SqlFact]
+	public async Task UnratedMatchesDontUseUpRatedOnes()
+	{
+		var store = Create();
+		for (var match = 0; match < Rating.MaxRepeats; ++match)
+		{
+			await store.AddAsync(Result() with { Rated = false }, default);
+		}
+		await store.AddAsync(Result(), default);
+		Assert.Equal(1220, (await store.GetStatsAsync(ann, default)).Rating);
+	}
+
+	[SqlFact]
+	public async Task DifferentPlayersResultsCanComeAtTheSameTime()
+	{
+		var store = Create();
+		await Task.WhenAll(Enumerable.Range(1, 24).Select(n => store.AddAsync(Sample.Parsed(null, $"{ann + 4_000_000 + n}", $"{bob + 5_000_000 + n}"), default)));
+		Assert.Equal(1220, (await store.GetStatsAsync(ann + 4_000_001, default)).Rating);
 	}
 
 	[SqlFact]

@@ -8,6 +8,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Player/KeyBinds.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "UI/LeaderboardTable.h"
 #include "UI/MenuStyle.h"
 #include "UI/SettingsRows.h"
 #include "UI/StatsTable.h"
@@ -116,7 +117,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	Page = NewPage;
 	Message = FText::GetEmpty();
 	PageInfo = FText::GetEmpty();
-	if (Page != EPage::Stats)
+	if (Page != EPage::Stats && Page != EPage::Leaderboard)
 	{
 		StatsService.Cancel();
 	}
@@ -151,6 +152,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Unrated. Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
+		AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
 		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
@@ -201,6 +203,22 @@ void SMainMenu::ShowPage(EPage NewPage)
 		else
 		{
 			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadStats(); });
+		}
+		break;
+
+	case EPage::Leaderboard:
+		Heading = LOCTEXT("LeaderboardHeading", "Leaderboard");
+		if (Leaderboard && !Leaderboard->Top.IsEmpty())
+		{
+			SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ LeaderboardTable::Make(*Leaderboard) ];
+		}
+		else if (Leaderboard || StatsService.IsBusy())
+		{
+			PageInfo = Leaderboard ? LOCTEXT("NoLeaderboard", "Nobody has a place yet. Find a duel and finish it to be the first.") : LOCTEXT("LoadingLeaderboard", "Loading. This can take a minute.");
+		}
+		else
+		{
+			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadLeaderboard(); });
 		}
 		break;
 
@@ -390,6 +408,21 @@ void SMainMenu::LoadStats()
 		Message = Error;
 	});
 	ShowPage(EPage::Stats);
+}
+
+void SMainMenu::LoadLeaderboard()
+{
+	Leaderboard.Reset();
+	StatsService.GetLeaderboard([this](const FText& Error, const FLeaderboard& NewLeaderboard)
+	{
+		if (Error.IsEmpty())
+		{
+			Leaderboard = NewLeaderboard;
+		}
+		ShowPage(EPage::Leaderboard);
+		Message = Error;
+	});
+	ShowPage(EPage::Leaderboard);
 }
 
 FText SMainMenu::GetSearchText() const
