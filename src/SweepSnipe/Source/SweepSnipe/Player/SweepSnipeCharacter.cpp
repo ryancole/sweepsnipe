@@ -4,7 +4,6 @@
 #include "Animation/AnimationAsset.h"
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Combat/DamageSectionsComponent.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/AudioComponent.h"
@@ -19,7 +18,6 @@
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
-#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -404,17 +402,19 @@ void ASweepSnipeCharacter::OnMove(const FInputActionValue& Value)
 
 void ASweepSnipeCharacter::OnLook(const FInputActionValue& Value)
 {
-	if (Vitals->IsDead())
-	{
-		return; // The death camera can't be turned.
-	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	float Sensitivity = GMouseSensitivityOverride > 0.f ? GMouseSensitivityOverride : Settings.MouseSensitivity * UPlayerSettings::Get().GetSensitivity();
-	if (Settings.bScaleSensitivityWithZoom)
+	const bool bDead = Vitals->IsDead();
+	if (Settings.bScaleSensitivityWithZoom && !bDead)
 	{
 		Sensitivity /= GetHeldGun()->GetMagnification();
 	}
 	const FVector2D Axis = Value.Get<FVector2D>();
+	if (bDead)
+	{
+		DeathCamera.Turn(Axis.X * Sensitivity, Axis.Y * Sensitivity);
+		return;
+	}
 	AddControllerYawInput(Axis.X * Sensitivity);
 	AddControllerPitchInput(Axis.Y * Sensitivity);
 }
@@ -487,20 +487,9 @@ FVector ASweepSnipeCharacter::GetPawnViewLocation() const
 void ASweepSnipeCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
-	if (!Vitals->IsDead() || !SweepSnipe::IsLocalHuman(this))
+	if (Vitals->IsDead() && SweepSnipe::IsLocalHuman(this))
 	{
-		return;
-	}
-	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
-	const bool bMatchOver = State && State->IsDuel() && State->GetDuelPhase() == SweepSnipe::EDuelPhase::MatchOver;
-	const bool bMayShowKiller = bMatchOver && USweepSnipeSettings::Get().bDeathCameraShowsKillerAtMatchEnd;
-	if (DeathCamera.Update(*GetWorld(), DeltaTime, bMayShowKiller, OutResult.Location, OutResult.Rotation))
-	{
-		const APlayerController* PC = Cast<APlayerController>(GetController());
-		if (PC && PC->PlayerCameraManager)
-		{
-			PC->PlayerCameraManager->SetGameCameraCutThisFrame();
-		}
+		DeathCamera.Update(*GetWorld(), DeltaTime, OutResult.Location, OutResult.Rotation);
 	}
 }
 
@@ -821,7 +810,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 		}
 		if (SweepSnipe::IsLocalHuman(this))
 		{
-			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.Killer != this ? Blow.Killer.Get() : nullptr, Blow.bFell);
+			DeathCamera.Start(*GetWorld(), GetPawnViewLocation(), GetControlRotation(), Corpse, Blow.bFell);
 		}
 	}
 	GetMesh()->SetVisibility(!bDead, true);

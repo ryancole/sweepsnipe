@@ -19,6 +19,7 @@ Where players come back after dying. It works like Halo 3's, as measured in play
 - **Blocked points are out:** someone standing on one, or something solid in it. Grenades, pickups and corpses don't block.
 - **If all are blocked,** any free starting point will do. If those are taken too, the player waits until something is free.
 - **Respawning takes 5 s,** as in Halo 3. The weights are made for that: a death still counts 200 when its victim comes back.
+- **Until then you see your own body,** as in Halo 3, and can look around it (`FDeathCamera`). The camera never shows your killer, not even after a match's last kill.
 - Without teams everyone else is an opponent. In a duel each player is a team of one, so nothing ever draws you to a point; it only decides which are out.
 
 ## What's certain and what isn't

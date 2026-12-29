@@ -622,27 +622,19 @@ public:
 	float BloodStainSizeCm = 28.f;
 
 	// ---- Death camera ----
-	// What a dead player sees until they respawn: a fixed angle on their corpse. Initial values, to tune by eye.
+	// What a dead player sees until they respawn: their corpse, which they can look around. Initial values, to tune by eye.
 
 	/** How far the view pulls back from the body. */
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "cm"))
 	float DeathCameraDistance = 350.f;
 
-	/** How steeply it looks down on the body. */
+	/** How steeply it looks down on the body, until the player turns it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", ClampMax = "85", Units = "deg"))
 	float DeathCameraPitch = 25.f;
 
 	/** Time to pull back out of the eyes. */
 	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
 	float DeathCameraPullBackSeconds = 0.6f;
-
-	/** After a duel's last kill, cut from the corpse to the killer. During play that would give their position away. */
-	UPROPERTY(Config, EditAnywhere, Category = "Death Camera")
-	bool bDeathCameraShowsKillerAtMatchEnd = true;
-
-	/** Time on the corpse before cutting to the killer. */
-	UPROPERTY(Config, EditAnywhere, Category = "Death Camera", meta = (ClampMin = "0", Units = "s"))
-	float DeathCameraKillerDelaySeconds = 1.5f;
 
 	// ---- Menu and loading ----
 
