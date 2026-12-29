@@ -93,6 +93,8 @@ private:
 		int32 ShotId = 0;
 		double RewindSeconds = 0.0;
 		bool bAuthoritative = false;
+		/** Fired without looking through the scope. */
+		bool bNoScope = false;
 		bool bLocalPrediction = false;
 	};
 

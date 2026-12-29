@@ -46,4 +46,5 @@ Four short cues, at moments everyone knows about anyway. Each plays once in a ma
 - **They get out of the way.** Match point comes with a kill, so whoever died is away for 5 s: a footstep stands out of the cue as it does from the ambience from 4.5 s on. The countdown's is clear 2.5 s after play starts, with the players at opposite ends. `cut_match_cues.py` checks both.
 - **No music follows the fighting.** It would hide footsteps, and most fights are over before it could react.
 - They're made in monody, one after another in `etc/audio/MatchCues.monody.json`, which began as a copy of the menu's project: the same instruments, hall and 56 bpm. Render it, then run `scripts/audio/cut_match_cues.py` and `scripts/editor/import_match_cues.py`.
+- **The announcer speaks as two of them fade:** the game mode once the countdown's has died away, and match point. See [announcer.md](announcer.md).
 - `UMatchMusicSubsystem` (`Game/`) plays them; `FMatchCues` is the part that decides when.

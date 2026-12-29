@@ -11,6 +11,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/AnnouncerRules.h"
 #include "Game/PlayerPass.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
@@ -399,6 +400,7 @@ void ASweepSnipeGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, AControll
 	if (Victim)
 	{
 		CountKill(*Victim, Killer);
+		AnnounceKill(*Victim, Killer);
 		RecordDeath(*Victim);
 		RespawnAfterDelay(*Victim);
 	}
@@ -407,6 +409,32 @@ void ASweepSnipeGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, AControll
 void ASweepSnipeGameMode::CountKill(const ASweepSnipeCharacter& Victim, const AController* Killer)
 {
 	ASweepSnipePlayerState::CountKill(Victim.GetController(), Killer, Victim.GetVitals()->GetAttackers());
+}
+
+void ASweepSnipeGameMode::AnnounceKill(const ASweepSnipeCharacter& Victim, AController* Killer, bool bWonMatch)
+{
+	const AController* VictimController = Victim.GetController();
+	Streaks.Remove(VictimController);
+	if (!Killer || Killer == VictimController)
+	{
+		return;
+	}
+	const FDeathBlow& Blow = Victim.GetVitals()->GetDeathBlow();
+	SweepSnipe::FKillFacts Kill;
+	Kill.Weapon = Blow.Weapon;
+	Kill.bHead = Blow.Section == EDamageSection::Head;
+	Kill.bNoScope = Blow.bNoScope;
+	Kill.bFromBehind = Blow.bFromBehind;
+	Kill.bStuck = Blow.bStuck;
+	Kill.Metres = Blow.Killer ? FVector::Dist(Blow.Killer->GetActorLocation(), Victim.GetActorLocation()) / 100.f : 0.f;
+	Kill.Streak = ++Streaks.FindOrAdd(Killer);
+	const TOptional<EAnnouncement> What = SweepSnipe::PickAnnouncement(Kill, SweepSnipe::FAnnouncerParams::FromSettings(USweepSnipeMatchSettings::Get()));
+	ASweepSnipePlayerController* Player = Cast<ASweepSnipePlayerController>(Killer); // Bots don't listen.
+	if (What && Player && !bWonMatch)
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("Announcer to %s: %s"), *GetNameSafe(Player->PlayerState), *UEnum::GetValueAsString(*What));
+		Player->Client_Announce(*What);
+	}
 }
 
 void ASweepSnipeGameMode::ResetScores()
@@ -450,6 +478,7 @@ void ASweepSnipeGameMode::Logout(AController* Exiting)
 	{
 		SpawnHistory.Forget(Exiting->GetUniqueID());
 		Entered.Remove(Exiting);
+		Streaks.Remove(Exiting);
 		if (Exiting->PlayerState)
 		{
 			Announce(LeftMessage(*Exiting));
@@ -498,6 +527,7 @@ void ASweepSnipeGameMode::StartOver()
 {
 	SpawnHistory.Reset();
 	Entered.Reset();
+	Streaks.Reset();
 }
 
 bool ASweepSnipeGameMode::IsStartFree(const APlayerStart& Start) const

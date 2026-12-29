@@ -65,6 +65,15 @@ public:
 	/** When the map changes with everyone connected, voice chat ends here, and the player's next controller starts it again. */
 	virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
 
+	/** Here, on this player's machine: the announcer says one of its lines, and only they hear it. Announce is for something they did, and waits for the noise of it to pass. */
+	void Announce(EAnnouncement What);
+	void AnnounceNow(EAnnouncement What) { Announce(What, 0.f); }
+	/** The same from the server, which knows what a kill was. */
+	UFUNCTION(Client, Reliable)
+	void Client_Announce(EAnnouncement What);
+	/** What the announcer last said to them, if anything. */
+	TOptional<EAnnouncement> GetLastAnnouncement() const { return LastAnnouncement; }
+
 	/** The main menu says why. */
 	virtual void ClientWasKicked_Implementation(const FText& KickReason) override;
 
@@ -74,6 +83,7 @@ protected:
 	virtual void SetupInputComponent() override;
 
 private:
+	void Announce(EAnnouncement What, float DelaySeconds);
 	void ShowScores() { bScoresShown = true; }
 	void HideScores() { bScoresShown = false; }
 	void OpenMenu();
@@ -111,6 +121,9 @@ private:
 	TOptional<TSet<int32>> OthersInLobby;
 	/** How many of them are ready. */
 	int32 OthersReady = 0;
+	TOptional<EAnnouncement> LastAnnouncement;
+	/** Which of each announcement's lines was last, so none comes twice in a row. */
+	TMap<EAnnouncement, int32> LastLines;
 	/** Set while the game is heard without the focus: what to go back to. */
 	TOptional<float> UnfocusedVolume;
 

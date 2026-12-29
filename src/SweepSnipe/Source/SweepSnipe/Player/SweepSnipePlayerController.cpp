@@ -11,14 +11,39 @@
 #include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "GenericPlatform/GenericWindow.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "Player/PlayerVoiceComponent.h"
 #include "Player/SweepSnipeCameraManager.h"
 #include "Player/SweepSnipeInput.h"
+#include "Settings/PlayerSettings.h"
+#include "TimerManager.h"
 #include "UI/SLobby.h"
 #include "UI/SPauseMenu.h"
 #include "Widgets/SWindow.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeAnnouncer, Log, All);
+
+namespace
+{
+	FAutoConsoleCommandWithWorldAndArgs AnnounceCommand(
+		TEXT("ss.Announce"),
+		TEXT("Hear one of the announcer's lines: ss.Announce Headshot. The names are those of EAnnouncement."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+		{
+			ASweepSnipePlayerController* Player = World ? Cast<ASweepSnipePlayerController>(World->GetFirstPlayerController()) : nullptr;
+			const int64 What = Args.IsEmpty() ? INDEX_NONE : StaticEnum<EAnnouncement>()->GetValueByNameString(Args[0]);
+			if (Player && What != INDEX_NONE)
+			{
+				Player->Announce(EAnnouncement(What));
+			}
+			else
+			{
+				UE_LOG(LogSweepSnipeAnnouncer, Warning, TEXT("Nobody to hear it, or no such line"));
+			}
+		}));
+}
 
 ASweepSnipePlayerController::ASweepSnipePlayerController()
 {
@@ -247,6 +272,45 @@ void ASweepSnipePlayerController::PreClientTravel(const FString& PendingURL, ETr
 		bLeavingMap = true;
 		VoiceChat.Stop(*this);
 	}
+}
+
+void ASweepSnipePlayerController::Client_Announce_Implementation(EAnnouncement What)
+{
+	Announce(What);
+}
+
+void ASweepSnipePlayerController::Announce(EAnnouncement What)
+{
+	Announce(What, USweepSnipeSettings::Get().AnnouncerDelaySeconds);
+}
+
+void ASweepSnipePlayerController::Announce(EAnnouncement What, float DelaySeconds)
+{
+	LastAnnouncement = What;
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const FAnnouncerLines* Lines = Settings.AnnouncerLines.Find(What);
+	if (!Lines || Lines->Sounds.IsEmpty())
+	{
+		return;
+	}
+	const int32 Num = Lines->Sounds.Num();
+	const int32* Last = LastLines.Find(What);
+	// Any but the last one.
+	const int32 Line = Last && Num > 1 ? (*Last + FMath::RandRange(1, Num - 1)) % Num : FMath::RandHelper(Num);
+	LastLines.Add(What, Line);
+	auto Play = [this, Sound = Lines->Sounds[Line]]()
+	{
+		const float Volume = USweepSnipeSettings::Get().AnnouncerVolume * UPlayerSettings::Get().GetAnnouncerVolume();
+		UE_LOG(LogSweepSnipeAnnouncer, Log, TEXT("%s, at volume %.2f"), *Sound.GetAssetName(), Volume);
+		ShotAudio::Play2D(GetWorld(), Sound, Volume);
+	};
+	if (DelaySeconds <= 0.f)
+	{
+		Play();
+		return;
+	}
+	FTimerHandle Handle; // Each its own: when two come together, the sounds' concurrency picks.
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, Play), DelaySeconds, false);
 }
 
 void ASweepSnipePlayerController::ClientWasKicked_Implementation(const FText& KickReason)

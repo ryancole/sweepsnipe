@@ -14,6 +14,7 @@ bool FSweepSnipePlayerSettingsTest::RunTest(const FString& Parameters)
 	const float Volume = Settings.GetVolume();
 	const float Music = Settings.GetMusicVolume();
 	const float Ambience = Settings.GetAmbienceVolume();
+	const float Announcer = Settings.GetAnnouncerVolume();
 
 	Settings.SetSensitivity(1.234f);
 	TestEqual(TEXT("Rounded to a step"), Settings.GetSensitivity(), 1.25f, 0.0001f);
@@ -28,21 +29,25 @@ bool FSweepSnipePlayerSettingsTest::RunTest(const FString& Parameters)
 	Settings.SetVolume(0.f);
 	Settings.SetMusicVolume(0.35f);
 	Settings.SetAmbienceVolume(0.6f);
+	Settings.SetAnnouncerVolume(0.45f);
 	Settings.SaveConfig();
 	Settings.SetSensitivity(2.f);
 	Settings.SetVolume(1.f);
 	Settings.SetMusicVolume(1.f);
 	Settings.SetAmbienceVolume(1.f);
+	Settings.SetAnnouncerVolume(1.f);
 	Settings.ReloadConfig();
 	TestEqual(TEXT("Sensitivity is saved"), Settings.GetSensitivity(), 0.7f, 0.0001f);
 	TestEqual(TEXT("So is silence"), Settings.GetVolume(), 0.f);
 	TestEqual(TEXT("And the music's volume"), Settings.GetMusicVolume(), 0.35f, 0.0001f);
 	TestEqual(TEXT("And the ambience's"), Settings.GetAmbienceVolume(), 0.6f, 0.0001f);
+	TestEqual(TEXT("And the announcer's"), Settings.GetAnnouncerVolume(), 0.45f, 0.0001f);
 
 	Settings.SetSensitivity(Sensitivity);
 	Settings.SetVolume(Volume);
 	Settings.SetMusicVolume(Music);
 	Settings.SetAmbienceVolume(Ambience);
+	Settings.SetAnnouncerVolume(Announcer);
 	Settings.SaveConfig();
 	return true;
 }

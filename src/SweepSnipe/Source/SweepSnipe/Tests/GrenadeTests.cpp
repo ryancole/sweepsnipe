@@ -8,6 +8,7 @@
 #include "Effects/Corpse.h"
 #include "Effects/PlasmaSmokeMath.h"
 #include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -15,6 +16,7 @@
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Player/SweepSnipePlayerController.h"
 #include "Range/SweepSnipeDummy.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Tests/TestWorld.h"
@@ -363,6 +365,36 @@ bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Taken with room again, without moving"), !Pickup->IsAvailable() && Player->GetGrenades()->GetCount() == 3);
 	AItemPickup::RestoreAll(*Test.World);
 	TestTrue(TEXT("A new match puts it back"), Pickup->IsAvailable());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeAnnouncedTest, "SweepSnipe.Grenades.StickAnnounced", TestFlags)
+bool FSweepSnipeGrenadeAnnouncedTest::RunTest(const FString& Parameters)
+{
+	FTestWorld Test;
+	ASweepSnipeCharacter* Thrower = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	ASweepSnipePlayerController* Player = Test.World->SpawnActor<ASweepSnipePlayerController>();
+	Player->Player = NewObject<ULocalPlayer>(GEngine); // Someone at this machine.
+	Player->Possess(Thrower);
+	const ASweepSnipeDummy* Dummy = Test.Dummy(FVector(600, 0, 0));
+	Test.Run(0.3f);
+
+	// At rest under the thrower's own feet.
+	const AStickyGrenade* Own = AStickyGrenade::Throw(*Test.World, Thrower, Thrower->GetActorLocation() - FVector(0, 0, 80), FVector::ZeroVector);
+	for (float Time = 0.f; Time < 2.f && !Own->GetStuckTarget(); Time += 0.1f)
+	{
+		Test.Run(0.1f);
+	}
+	TestTrue(TEXT("Stuck to its thrower"), Own->GetStuckTarget() == Thrower);
+	TestFalse(TEXT("Which is nothing to announce"), Player->GetLastAnnouncement().IsSet());
+
+	const AStickyGrenade* Grenade = AStickyGrenade::Throw(*Test.World, Thrower, FVector(400, 0, 120), FVector(1500, 0, 0));
+	for (float Time = 0.f; Time < 0.5f && !Grenade->GetStuckTarget(); Time += 0.1f)
+	{
+		Test.Run(0.1f);
+	}
+	TestTrue(TEXT("Stuck to someone else"), Grenade->GetStuckTarget() == Dummy);
+	TestTrue(TEXT("The thrower is told"), Player->GetLastAnnouncement() == EAnnouncement::Stuck);
 	return true;
 }
 

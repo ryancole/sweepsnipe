@@ -4,8 +4,42 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "Misc/EnumRange.h"
 #include "UObject/SoftObjectPtr.h"
 #include "SweepSnipeSettings.generated.h"
+
+/** What the announcer has a line for, from the least special to the most: of several at once, the last here is the one to hear. */
+UENUM()
+enum class EAnnouncement : uint8
+{
+	/** Your grenade stuck to someone. */
+	Stuck,
+	Headshot,
+	RocketKill,
+	LongShot,
+	/** A rifle kill without looking through the scope. */
+	NoScope,
+	Backstab,
+	/** Killed by the grenade stuck to them. */
+	StuckKill,
+	/** Several kills without dying. */
+	Streak,
+	/** The game mode, as a match begins. This and the next are for everyone in it. */
+	Duel,
+	/** Someone needs only one more kill. */
+	MatchPoint,
+};
+ENUM_RANGE_BY_FIRST_AND_LAST(EAnnouncement, EAnnouncement::Stuck, EAnnouncement::MatchPoint);
+
+/** Different ways to say the same thing. */
+USTRUCT()
+struct FAnnouncerLines
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Announcer", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> Sounds;
+};
 
 /** Which kind of damage section a capsule is. Damage depends only on this. */
 UENUM(BlueprintType)
@@ -1075,9 +1109,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
 	float CountdownCueLeadSeconds = 3.f;
 
+	/** How far into the countdown's cue the announcer says the game mode, once the music's ending has been heard. Done by 5.5 s, when footsteps count again. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
+	float CountdownLineSeconds = 5.f;
+
 	/** The first time in a match that someone needs only one more kill. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath MatchPointCue;
+
+	/** How far into it the announcer says so, as the music fades. Done by 4.5 s, when footsteps count again. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
+	float MatchPointLineSeconds = 3.2f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath VictoryCue;
@@ -1092,6 +1134,18 @@ public:
 	/** Of every map's ambience. What there is to hear is in Maps. The sounds are made so that footsteps stand out at 1 (scripts/audio/make_ambience.py). 0 turns it off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
 	float AmbienceVolume = 1.f;
+
+	/** What the announcer says: about what a player did to them and nobody else, and about the match to everyone (ASweepSnipePlayerController::Announce). The sounds' own concurrency and priority decide what's heard when two come together. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio")
+	TMap<EAnnouncement, FAnnouncerLines> AnnouncerLines;
+
+	/** Of all of them. 0 turns the announcer off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
+	float AnnouncerVolume = 1.f;
+
+	/** How long after what it's about a line starts, to come out from under the shot or explosion. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
+	float AnnouncerDelaySeconds = 0.3f;
 
 	// ---- Voice ----
 	// Voice chat carries as far as a voice would, so opponents nearby hear it too. In the lobby and once a match is over,

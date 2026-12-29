@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Game/DuelPhase.h"
+#include "Settings/SweepSnipeSettings.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MatchMusicSubsystem.generated.h"
 
@@ -50,7 +51,8 @@ namespace SweepSnipe
 
 /**
  * Plays a short piece of music at the countdown, at match point and at the result, on each client for itself. They're
- * moments that everyone knows about, so it gives nothing away. Not created on a dedicated server.
+ * moments that everyone knows about, so it gives nothing away. As the first two fade, the announcer says the game mode and
+ * that it's match point. Not created on a dedicated server.
  */
 UCLASS()
 class SWEEPSNIPE_API UMatchMusicSubsystem : public UTickableWorldSubsystem
@@ -81,6 +83,9 @@ private:
 	SweepSnipe::FMatchCues Cues;
 	/** For the log. */
 	SweepSnipe::EDuelPhase LastPhase = SweepSnipe::EDuelPhase::Lobby;
+	/** What the announcer says next, and in how many seconds. */
+	TOptional<EAnnouncement> Line;
+	float LineSeconds = 0.f;
 	/** What it was last set to. */
 	float Volume = 0.f;
 };

@@ -41,6 +41,10 @@ public:
 	float GetAmbienceVolume() const { return Clean(AmbienceVolume, 0.f, 1.f); }
 	void SetAmbienceVolume(float New);
 
+	/** Of the announcer, on top of the volume. 0 to 1. */
+	float GetAnnouncerVolume() const { return Clean(AnnouncerVolume, 0.f, 1.f); }
+	void SetAnnouncerVolume(float New);
+
 	/** Tells the sound devices the volume. The game does this as it starts, and SetVolume after that. */
 	void ApplyVolume() const;
 
@@ -59,4 +63,7 @@ private:
 
 	UPROPERTY(Config)
 	float AmbienceVolume = 1.f;
+
+	UPROPERTY(Config)
+	float AnnouncerVolume = 1.f;
 };

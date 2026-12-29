@@ -132,6 +132,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelReadySeconds = 60.f;
 
+	// ---- Announcer ----
+	// Initial values, to tune by play.
+
+	/** A rifle kill from at least this far is a long shot. The maps are 112 m (Drydock) and 174 m (Farfield) from end to end. */
+	UPROPERTY(Config, EditAnywhere, Category = "Announcer", meta = (ClampMin = "0", Units = "m"))
+	float LongShotMetres = 80.f;
+
+	/** The announcer speaks up each time a player has killed this many more without dying. */
+	UPROPERTY(Config, EditAnywhere, Category = "Announcer", meta = (ClampMin = "2"))
+	int32 StreakKills = 3;
+
 	// ---- Bots ----
 	// Initial values, to tune by play.
 

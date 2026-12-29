@@ -183,6 +183,14 @@ USweepSnipeSettings::USweepSnipeSettings()
 	MatchPointCue = Sound(TEXT("S_CueMatchPoint"));
 	VictoryCue = Sound(TEXT("S_CueVictory"));
 	DefeatCue = Sound(TEXT("S_CueDefeat"));
+	for (const EAnnouncement What : TEnumRange<EAnnouncement>())
+	{
+		const FString Name = StaticEnum<EAnnouncement>()->GetNameStringByValue(int64(What));
+		for (int32 Take = 1; Take <= 2; ++Take)
+		{
+			AnnouncerLines.FindOrAdd(What).Sounds.Add(Sound(*FString::Printf(TEXT("S_Announcer%s%d"), *Name, Take)));
+		}
+	}
 
 	// Defaults fit the UE5 mannequin (Manny) skeleton, and the head fits SKM_Soldier's helmet. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
 	DamageSections = {

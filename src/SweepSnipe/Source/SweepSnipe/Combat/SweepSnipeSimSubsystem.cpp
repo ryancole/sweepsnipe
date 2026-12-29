@@ -61,11 +61,12 @@ namespace
 	class FWorldShotEnvironment final : public IShotEnvironment
 	{
 	public:
-		FWorldShotEnvironment(UWorld* InWorld, const USweepSnipeSimSubsystem& InSim, AActor* InShooter, bool bInAuthoritative)
+		FWorldShotEnvironment(UWorld* InWorld, const USweepSnipeSimSubsystem& InSim, AActor* InShooter, bool bInAuthoritative, bool bInNoScope = false)
 			: World(InWorld)
 			, Sim(InSim)
 			, Shooter(InShooter)
 			, bAuthoritative(bInAuthoritative)
+			, bNoScope(bInNoScope)
 		{
 		}
 
@@ -111,7 +112,7 @@ namespace
 			if (bAuthoritative)
 			{
 				const APawn* ShooterPawn = Cast<APawn>(Shooter);
-				return Vitals->ApplyHit(Section, DamageScale, ShooterPawn ? ShooterPawn->GetController() : nullptr, Location, Direction);
+				return Vitals->ApplyHit(Section, DamageScale, ShooterPawn ? ShooterPawn->GetController() : nullptr, Location, Direction, bNoScope);
 			}
 			// Prediction: use the replicated shield to guess whether the bullet goes through. Nothing is applied.
 			Outcome.ShieldAtImpact = Vitals->GetShield();
@@ -125,6 +126,7 @@ namespace
 		const USweepSnipeSimSubsystem& Sim;
 		AActor* Shooter;
 		bool bAuthoritative;
+		bool bNoScope;
 	};
 }
 
@@ -223,7 +225,7 @@ void USweepSnipeSimSubsystem::StepSimulation(const FSweepSnipeSimTick& SimTick)
 
 void USweepSnipeSimSubsystem::StepBullet(FActiveBullet& Active, const FSweepSnipeSimTick& SimTick)
 {
-	FWorldShotEnvironment Env(GetWorld(), *this, Active.Shooter.Get(), Active.bAuthoritative);
+	FWorldShotEnvironment Env(GetWorld(), *this, Active.Shooter.Get(), Active.bAuthoritative, Active.bNoScope);
 	Env.SetTime(Active.bAuthoritative ? SimTick.Time - Active.RewindSeconds : -1.0);
 
 	const int32 FirstPathPoint = FMath::Max(Active.Record.Path.Num() - 1, 0);
@@ -318,7 +320,8 @@ void USweepSnipeSimSubsystem::FireAuthoritativeShot(USniperRifleComponent* Rifle
 	AActor* Shooter = Rifle->GetOwner();
 	const double ShotTime = TickIndex * double(GetTickSeconds());
 
-	FWorldShotEnvironment Env(GetWorld(), *this, Shooter, true);
+	const bool bNoScope = !Rifle->IsScoped(); // Now, not when the bullet gets there.
+	FWorldShotEnvironment Env(GetWorld(), *this, Shooter, true, bNoScope);
 	Env.SetTime(ShotTime - RewindSeconds);
 
 	FActiveBullet Active;
@@ -327,6 +330,7 @@ void USweepSnipeSimSubsystem::FireAuthoritativeShot(USniperRifleComponent* Rifle
 	Active.ShotId = ShotId;
 	Active.RewindSeconds = RewindSeconds;
 	Active.bAuthoritative = true;
+	Active.bNoScope = bNoScope;
 	Active.Bullet = FireHitscan(Surface, FBallisticsParams::FromSettings(USweepSnipeSettings::Get()), Env, Active.Record);
 
 	ARocket::ShootDownAlong(*GetWorld(), Active.Record.Path, &Surface, RewindSeconds);

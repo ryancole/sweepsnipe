@@ -5,6 +5,7 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundConcurrency.h"
 #include "Sound/SoundWave.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -109,6 +110,16 @@ bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	auto SecondsOf = [](const FSoftObjectPath& Path)
+	{
+		const USoundWave* Cue = Cast<USoundWave>(Path.TryLoad());
+		return Cue ? Cue->Duration : 0.f;
+	};
+	TestTrue(TEXT("The game mode is said after play starts, before the music ends"),
+		Settings.CountdownLineSeconds > Settings.CountdownCueLeadSeconds && Settings.CountdownLineSeconds < SecondsOf(Settings.CountdownCue));
+	TestTrue(TEXT("Match point is said in the second half of its music"),
+		Settings.MatchPointLineSeconds > 0.5f * SecondsOf(Settings.MatchPointCue) && Settings.MatchPointLineSeconds < SecondsOf(Settings.MatchPointCue));
+
 	FMatchCues Cues;
 	FMatchMoment Now;
 	Now.KillsToWin = 3;
@@ -148,6 +159,45 @@ bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
 	Now.Phase = EDuelPhase::MatchOver;
 	Now.Winner = 1;
 	Is(TEXT("Won"), EMatchCue::Victory);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeAnnouncerLinesTest, "SweepSnipe.Audio.AnnouncerLines", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeAnnouncerLinesTest::RunTest(const FString& Parameters)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	float LastPriority = 0.f;
+	for (const EAnnouncement What : TEnumRange<EAnnouncement>())
+	{
+		const FAnnouncerLines* Lines = Settings.AnnouncerLines.Find(What);
+		if (!TestTrue(*(UEnum::GetValueAsString(What) + TEXT(" has more than one line")), Lines && Lines->Sounds.Num() > 1))
+		{
+			continue;
+		}
+		float Priority = 0.f;
+		for (const FSoftObjectPath& Path : Lines->Sounds)
+		{
+			const USoundWave* Line = Cast<USoundWave>(Path.TryLoad());
+			const FString Name = Path.GetAssetName();
+			if (!TestNotNull(*Name, Line))
+			{
+				continue;
+			}
+			TestFalse(*(Name + TEXT(" plays once")), bool(Line->bLooping));
+			TestTrue(*(Name + TEXT(" is short")), Line->Duration <= 1.5f);
+			TestEqual(*(Name + TEXT(" is in stereo, as the engine halves mono")), Line->NumChannels, 2);
+			TestTrue(*(Name + TEXT(" is heard alone")), Line->ConcurrencySet.Num() == 1);
+			for (const USoundConcurrency* Concurrency : Line->ConcurrencySet)
+			{
+				TestTrue(TEXT("One line at a time"), Concurrency && Concurrency->Concurrency.GetMaxCount() == 1);
+				TestTrue(TEXT("The most special"), Concurrency && Concurrency->Concurrency.ResolutionRule == EMaxConcurrentResolutionRule::StopLowestPriorityThenPreventNew);
+			}
+			TestNotNull(*(Name + TEXT(" has a class, which turns the music down")), Line->GetSoundClass());
+			TestTrue(*(Name + TEXT(" comes before less special ones")), Line->Priority > LastPriority);
+			Priority = Line->Priority;
+		}
+		LastPriority = Priority;
+	}
 	return true;
 }
 

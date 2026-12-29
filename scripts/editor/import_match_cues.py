@@ -33,6 +33,9 @@ for task in tasks:
     if sound is None:
         raise RuntimeError(f"Couldn't import {name}")
     sound.set_editor_property("looping", False)
+    # So the announcer turns it down. import_announcer.py makes the class, and gives it to the cues there are by then.
+    if unreal.EditorAssetLibrary.does_asset_exist(f"{PACKAGE}/SCL_MatchMusic"):
+        sound.set_editor_property("sound_class_object", unreal.load_asset(f"{PACKAGE}/SCL_MatchMusic"))
     # The countdown's last beat is the start of play, so a cue can't wait to be streamed in.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.RETAIN_ON_LOAD)
     if not unreal.EditorAssetLibrary.save_loaded_asset(sound, only_if_is_dirty=False):

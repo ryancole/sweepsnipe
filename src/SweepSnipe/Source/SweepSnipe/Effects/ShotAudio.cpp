@@ -85,6 +85,13 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		Paths.Add(&StepSound);
 	}
+	for (const TPair<EAnnouncement, FAnnouncerLines>& Lines : Settings.AnnouncerLines)
+	{
+		for (const FSoftObjectPath& Line : Lines.Value.Sounds)
+		{
+			Paths.Add(&Line);
+		}
+	}
 	for (const FSoftObjectPath* Path : Paths)
 	{
 		USoundBase* Sound = LoadSound(*Path);

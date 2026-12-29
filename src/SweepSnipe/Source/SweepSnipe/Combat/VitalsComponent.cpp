@@ -111,19 +111,31 @@ void UVitalsComponent::TickShieldCues(float DeltaTime)
 	}
 }
 
-FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction)
+FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction, bool bNoScope)
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
-	FinishHit(Outcome, Section, Instigator, Location, Location, Direction, EWeaponKind::Rifle);
+	FDeathBlow Blow;
+	Blow.Location = Location;
+	Blow.Direction = Direction;
+	Blow.Section = Section;
+	Blow.Weapon = EWeaponKind::Rifle;
+	Blow.bNoScope = bNoScope;
+	FinishHit(Outcome, Blow, Instigator, Location);
 	return Outcome;
 }
 
-FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction, EWeaponKind Weapon)
+FHitOutcome UVitalsComponent::ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction, EWeaponKind Weapon, bool bStuck)
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = bLethal ? State.Kill() : State.ApplyDamage(Damage, GetParams());
-	FinishHit(Outcome, EDamageSection::Body, Instigator, Center, GetOwner()->GetActorLocation(), Direction, Weapon);
+	FDeathBlow Blow;
+	Blow.Location = Center;
+	Blow.Direction = Direction;
+	Blow.Section = EDamageSection::Body;
+	Blow.Weapon = Weapon;
+	Blow.bStuck = bStuck;
+	FinishHit(Outcome, Blow, Instigator, GetOwner()->GetActorLocation());
 	return Outcome;
 }
 
@@ -131,12 +143,18 @@ FHitOutcome UVitalsComponent::ApplyMelee(float Damage, bool bFromBehind, AContro
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = bFromBehind ? State.Kill() : State.ApplyDamage(Damage, GetParams());
-	FinishHit(Outcome, EDamageSection::Body, Instigator, Location, Location, Direction, EWeaponKind::Melee, bAnswer);
+	FDeathBlow Blow;
+	Blow.Location = Location;
+	Blow.Direction = Direction;
+	Blow.Section = EDamageSection::Body;
+	Blow.Weapon = EWeaponKind::Melee;
+	Blow.bFromBehind = bFromBehind;
+	Blow.bAnswer = bAnswer;
+	FinishHit(Outcome, Blow, Instigator, Location);
 	return Outcome;
 }
 
-void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Section, AController* Instigator, const FVector& Location, const FVector& BloodLocation,
-	const FVector& Direction, EWeaponKind Weapon, bool bAnswer)
+void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, FDeathBlow Blow, AController* Instigator, const FVector& BloodLocation)
 {
 	const bool bDamaged = Outcome.ShieldDamage + Outcome.HealthDamage > 0.f;
 	if (Instigator && bDamaged)
@@ -145,18 +163,14 @@ void UVitalsComponent::FinishHit(const FHitOutcome& Outcome, EDamageSection Sect
 	}
 	if (Outcome.bKilled)
 	{
-		DeathBlow.Location = Location;
-		DeathBlow.Direction = Direction;
-		DeathBlow.Section = Section;
-		DeathBlow.bAnswer = bAnswer;
-		DeathBlow.Weapon = Weapon;
-		DeathBlow.Killer = Instigator ? Instigator->GetPawn() : nullptr;
+		Blow.Killer = Instigator ? Instigator->GetPawn() : nullptr;
+		DeathBlow = Blow;
 	}
 	PushReplicated();
-	Multicast_HitCue(uint8(HitCueFor(Outcome)), Location, Instigator ? Instigator->GetPawn() : nullptr);
+	Multicast_HitCue(uint8(HitCueFor(Outcome)), Blow.Location, Instigator ? Instigator->GetPawn() : nullptr);
 	if (bDamaged)
 	{
-		Multicast_Blood(BloodLocation, Direction);
+		Multicast_Blood(BloodLocation, Blow.Direction);
 	}
 	if (Outcome.bKilled)
 	{

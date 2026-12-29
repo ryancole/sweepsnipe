@@ -54,6 +54,7 @@ namespace SweepSnipe::Explosions
 			Grenades::FBlast Blast;
 			FVector Location = FVector::ZeroVector;
 			bool bCause = false;
+			bool bStuck = false;
 		};
 
 		const USweepSnipeSimSubsystem* Sim = World.GetSubsystem<USweepSnipeSimSubsystem>();
@@ -92,6 +93,7 @@ namespace SweepSnipe::Explosions
 			Victim.Blast.bLethal |= Sections == StuckTo;
 			Victim.Location = Sections->GetOwner()->GetActorLocation();
 			Victim.bCause = Sections->GetOwner() == CausePawn;
+			Victim.bStuck = Sections == StuckTo;
 		}
 		// A match can end on the first death, so someone who takes their opponent with them still scores.
 		Victims.StableSort([](const FVictim& A, const FVictim& B) { return !A.bCause && B.bCause; });
@@ -105,7 +107,7 @@ namespace SweepSnipe::Explosions
 				continue;
 			}
 			const FVector Direction = (Victim.Location - Center).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-			const FHitOutcome Outcome = Vitals->ApplyBlast(Victim.Blast.Damage, Victim.Blast.bLethal, Cause, Center, Direction, Weapon);
+			const FHitOutcome Outcome = Vitals->ApplyBlast(Victim.Blast.Damage, Victim.Blast.bLethal, Cause, Center, Direction, Weapon, Victim.bStuck);
 			if (!Victim.bCause)
 			{
 				Result.bHitOther = true;

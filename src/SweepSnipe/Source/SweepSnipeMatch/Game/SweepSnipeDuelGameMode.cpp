@@ -234,6 +234,7 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 	if (Rules.OnKill(KillerSlot, VictimSlot, bAnswer))
 	{
 		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
+		AnnounceKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr, Rules.GetWinner() != INDEX_NONE);
 		if (Record)
 		{
 			const FDeathBlow& Blow = Victim->GetVitals()->GetDeathBlow();

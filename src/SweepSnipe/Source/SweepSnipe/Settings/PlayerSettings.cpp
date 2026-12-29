@@ -26,6 +26,11 @@ void UPlayerSettings::SetAmbienceVolume(float New)
 	AmbienceVolume = Clean(FMath::GridSnap(New, VolumeStep), 0.f, 1.f); // UAmbienceSubsystem follows it.
 }
 
+void UPlayerSettings::SetAnnouncerVolume(float New)
+{
+	AnnouncerVolume = Clean(FMath::GridSnap(New, VolumeStep), 0.f, 1.f);
+}
+
 void UPlayerSettings::ApplyVolume() const
 {
 	if (FAudioDeviceManager* Devices = GEngine ? GEngine->GetAudioDeviceManager() : nullptr)

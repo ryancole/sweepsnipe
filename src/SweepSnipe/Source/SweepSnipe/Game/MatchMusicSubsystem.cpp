@@ -7,6 +7,7 @@
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/SweepSnipePlayerController.h"
 #include "Settings/PlayerSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundBase.h"
@@ -128,7 +129,7 @@ void UMatchMusicSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	const UGameInstance* GameInstance = GetWorldRef().GetGameInstance();
-	const APlayerController* Player = GameInstance ? GameInstance->GetFirstLocalPlayerController() : nullptr;
+	APlayerController* Player = GameInstance ? GameInstance->GetFirstLocalPlayerController() : nullptr;
 	const ASweepSnipePlayerState* Mine = Player ? Player->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
 	const ASweepSnipeGameState* State = GetWorldRef().GetGameState<ASweepSnipeGameState>();
 	if (Sounds.IsEmpty() || !Mine || !State || !State->HasActorBegunPlay() || !State->IsDuel())
@@ -155,11 +156,34 @@ void UMatchMusicSubsystem::Tick(float DeltaTime)
 	if (Cue != EMatchCue::None)
 	{
 		// The countdown reaches clients with some of it gone. The cue's last beat has to be the start of play all the same.
-		Play(Cue, Cue == EMatchCue::Countdown ? FMath::Max(0.f, LeadSeconds - Now.TimeLeft) : 0.f);
+		const float SkipSeconds = Cue == EMatchCue::Countdown ? FMath::Max(0.f, LeadSeconds - Now.TimeLeft) : 0.f;
+		Play(Cue, SkipSeconds);
+		// Also without the music, which has a volume of its own. A cue without a line does away with the last one's.
+		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+		Line.Reset();
+		if (Cue == EMatchCue::Countdown)
+		{
+			Line = EAnnouncement::Duel; // The only mode there is.
+			LineSeconds = Settings.CountdownLineSeconds - SkipSeconds;
+		}
+		else if (Cue == EMatchCue::MatchPoint)
+		{
+			Line = EAnnouncement::MatchPoint;
+			LineSeconds = Settings.MatchPointLineSeconds;
+		}
 	}
 	else if (Now.Phase == EDuelPhase::Lobby)
 	{
 		Stop(); // The menu's music takes over.
+		Line.Reset();
+	}
+	else if (Line && (LineSeconds -= DeltaTime) <= 0.f)
+	{
+		if (ASweepSnipePlayerController* Listener = Cast<ASweepSnipePlayerController>(Player))
+		{
+			Listener->AnnounceNow(*Line);
+		}
+		Line.Reset();
 	}
 	if (IsValid(Music) && Volume != GetVolume())
 	{
