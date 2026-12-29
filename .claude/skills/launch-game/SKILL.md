@@ -14,10 +14,10 @@ The default is **local multiplayer**, so that everything in the menu works: host
 | To test | Arguments | Match service |
 |---|---|---|
 | Local multiplayer (default) | `-Menu -Clients 2` | needed: do step 3 |
-| Gameplay, alone | `-Duel -Bots 1` (`-BotDifficulty Easy\|Normal\|Hard`) | no |
-| Two players, skipping the menu | `-Duel` | no |
+| Gameplay, alone | `-Duel -Map Drydock -Bots 1` (`-BotDifficulty Easy\|Normal\|Hard`) | no |
+| Two players, skipping the menu | `-Duel -Map Drydock` | no |
 
-The last two run the server from the editor's build, on Drydock; add `-Map /Game/Maps/Farfield` for the other map. Any duel starts once everyone is ready in the lobby (Enter).
+The last two run the server from the editor's build, on the map named with `-Map`, which they need: `Drydock`, `Farfield` or `Ropeway`. From Git Bash, set `MSYS_NO_PATHCONV=1` before passing the engine a `/Game/...` path, or it becomes a Windows one. Any duel starts once everyone is ready in the lobby (Enter).
 
 ## 2. Check the build
 

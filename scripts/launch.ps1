@@ -9,23 +9,19 @@
     The engine is found from the project's EngineAssociation in the registry unless -EngineDir is given.
 
 .EXAMPLE
-    .\scripts\launch.ps1
+    .\scripts\launch.ps1 -Map Drydock
     One server and one client.
 
 .EXAMPLE
-    .\scripts\launch.ps1 -Clients 2 -Build
+    .\scripts\launch.ps1 -Map Drydock -Clients 2 -Build
     Builds the editor target first, then starts a server and two clients.
 
 .EXAMPLE
-    .\scripts\launch.ps1 -Duel
-    A 1v1 duel: the Drydock map and two clients. It starts once both are ready in the lobby (Enter).
+    .\scripts\launch.ps1 -Duel -Map Drydock
+    A 1v1 duel with two clients. It starts once both are ready in the lobby (Enter).
 
 .EXAMPLE
-    .\scripts\launch.ps1 -Duel -Map /Game/Maps/Farfield
-    A 1v1 duel on the Farfield map.
-
-.EXAMPLE
-    .\scripts\launch.ps1 -Duel -Bots 1 -BotDifficulty Hard
+    .\scripts\launch.ps1 -Duel -Map Drydock -Bots 1 -BotDifficulty Hard
     A duel against a bot: one client. A second one would take the bot's place.
 
 .EXAMPLE
@@ -39,8 +35,8 @@ param(
     [ValidateRange(0, 8)]
     [int] $Clients = 1,
 
-    # Map the server loads.
-    [string] $Map = '/Game/Maps/Drydock',
+    # Map the server loads, such as Drydock or /Game/Maps/Drydock. Needed unless -Menu.
+    [string] $Map,
 
     [int] $Port = 7777,
 
@@ -77,6 +73,15 @@ $ErrorActionPreference = 'Stop'
 
 if ($Duel) {
     if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = if ($Bots -gt 0) { 1 } else { 2 } }
+}
+if (-not $Menu) {
+    $MapsDir = Join-Path $PSScriptRoot '..\src\SweepSnipe\Content\Maps'
+    $Name = $Map -replace '^/Game/Maps/', ''
+    if (-not $Name -or -not (Test-Path (Join-Path $MapsDir "$Name.umap"))) {
+        $Known = (Get-ChildItem $MapsDir -Filter *.umap | Where-Object BaseName -ne 'MainMenu').BaseName -join ', '
+        throw "$(if ($Name) { "There's no map '$Map'." } else { 'Name a map with -Map.' }) Maps: $Known."
+    }
+    $Map = "/Game/Maps/$Name"
 }
 if ($Bots -gt 0) { $Map += "?Bots=$Bots`?BotDifficulty=$BotDifficulty" }
 

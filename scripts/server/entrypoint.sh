@@ -2,7 +2,7 @@
 # Starts the dedicated server. Settings come from the environment, so hosting can change them without a new image.
 set -euo pipefail
 
-url="${MAP:-/Game/Maps/Drydock}"
+url="${MAP:?Set MAP to the map to play, such as /Game/Maps/Drydock}"
 # Ends the server once it has had no players for this long. Unset or 0: never.
 if [[ "${EMPTY_EXIT_SECONDS:-0}" != 0 ]]; then
 	set -- "-EmptyExitSeconds=${EMPTY_EXIT_SECONDS}" "$@"

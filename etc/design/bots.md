@@ -6,7 +6,7 @@ A bot is a player whose decisions are made on the server. It has a player state,
 
 For testing only: the game's menus don't offer them, and the match service starts its servers without any. In the [lobby](match-service.md#the-lobby) they're always ready.
 
-- **Server:** `?Bots=1?BotDifficulty=Hard` after the map, or `scripts/launch.ps1 -Duel -Bots 1 -BotDifficulty Hard`.
+- **Server:** `?Bots=1?BotDifficulty=Hard` after the map, or `scripts/launch.ps1 -Duel -Map Drydock -Bots 1 -BotDifficulty Hard`.
 - **While playing,** where the match runs: `ss.Bots <count> [Easy|Normal|Hard]`. `LogSweepSnipeBot Verbose` logs what they see and shoot at.
 
 ## Rules
