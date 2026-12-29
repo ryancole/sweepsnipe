@@ -46,6 +46,13 @@ LAYERS = {
     "MagazineOut": (2, "A rifle magazine being released and pulled out of a gun, a click and a short metallic slide, close up, dry studio recording."),
     "MagazineIn": (2, "A loaded metal rifle magazine being pushed into a gun and locking with a solid clack, close up, dry studio recording."),
     "BoltClose": (2, "A rifle bolt being slammed forward and locked shut, one heavy metallic clack, close up, dry studio recording."),
+    "GrenadeBlast": (4, "One powerful grenade explosion, a sharp crack and a deep boom, then a short rumbling tail, close up, outdoors."),
+    "GrenadeDebris": (3, "Dirt, gravel and small metal fragments raining down onto the ground after an explosion, close up, no voices."),
+    "GrenadeWhoosh": (2, "A small heavy object thrown past, one quick soft whoosh of air with a brief rustle of cloth, close up, dry studio recording."),
+    "GrenadeClank": (2, "A small solid metal ball dropped once onto concrete, one short hard clank, close up, dry studio recording."),
+    "GrenadeSplat": (2, "A heavy ball of sticky gel slapped onto a surface, one short wet squelching impact, close up, dry studio recording."),
+    "GrenadeSizzle": (4, "A steady electric sizzle, hissing and crackling sparks from a burning energy fuse, close up, constant, dry."),
+    "GrenadeClip": (2, "A small metal canister picked up and snapped into a belt clip, one short click and rattle, close up, dry studio recording."),
 }
 
 

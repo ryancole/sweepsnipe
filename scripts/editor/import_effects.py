@@ -1,5 +1,6 @@
 """Imports the sound effects picked from monody's versions, over the placeholders of the same name in /Game/SweepSnipe/Audio.
 Rerunning replaces them.
+Arguments, if any, are the names of the only sounds to import (S_GrenadeThrow ...).
 
 They're made in monody out of the recordings scripts/audio/make_effect_candidates.py makes, and synths. Make their files first, from
 monody's render, in src/SweepSnipe/Saved:
@@ -7,6 +8,7 @@ monody's render, in src/SweepSnipe/Saved:
 """
 import os
 import shutil
+import sys
 
 import unreal
 
@@ -25,11 +27,19 @@ PICKS = {
     "S_ShieldRecharge": (1, "SA_Impact"),
     "S_LowShieldBeep": (1, "SA_Impact"),
     "S_RifleCycle": (1, "SA_Impact"),
+    "S_GrenadeThrow": (2, "SA_Impact"),
+    "S_GrenadeBounce": (1, "SA_Impact"),
+    "S_GrenadeStick": (2, "SA_Impact"),
+    "S_GrenadeFuse": (2, "SA_Impact"),
+    "S_GrenadeExplosion": (2, "SA_Report"),
+    "S_GrenadePickup": (2, "SA_Impact"),
 }
 
 os.makedirs(PICKED, exist_ok=True)
 tasks = []
 for name, (version, _) in PICKS.items():
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        continue
     # An asset remembers the file it came from, so give it one with its own name.
     path = shutil.copyfile(os.path.join(SOURCE, f"{name}_{version}.wav"), os.path.join(PICKED, f"{name}.wav"))
     task = unreal.AssetImportTask()
@@ -51,6 +61,9 @@ for task in tasks:
         raise RuntimeError(f"Couldn't import {name}")
     sound.set_editor_property("attenuation_settings", attenuation)
     sound.set_editor_property("looping", False)
+    # So the announcer turns it down. import_announcer.py makes the class.
+    if attenuation.get_name() == "SA_Report" and unreal.EditorAssetLibrary.does_asset_exist(f"{PACKAGE}/SCL_Gunfire"):
+        sound.set_editor_property("sound_class_object", unreal.load_asset(f"{PACKAGE}/SCL_Gunfire"))
     # As for the placeholders: in memory and uncompressed, so the first play has nothing to load or decode.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
     sound.set_editor_property("sound_asset_compression_type", unreal.SoundAssetCompressionType.PCM)
