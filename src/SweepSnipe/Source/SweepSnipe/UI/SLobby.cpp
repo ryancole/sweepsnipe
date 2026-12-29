@@ -14,6 +14,7 @@
 #include "UI/MenuStyle.h"
 #include "UI/PlayerRank.h"
 #include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -22,6 +23,17 @@
 #define LOCTEXT_NAMESPACE "SweepSnipeMenu"
 
 using namespace SweepSnipe;
+
+namespace
+{
+	// Behind the players' rows.
+	const FLinearColor Plate(0.05f, 0.075f, 0.1f, 0.85f);
+	const FLinearColor MyPlate(0.03f, 0.13f, 0.22f, 0.9f);
+	const FLinearColor OpenPlate(0.02f, 0.03f, 0.04f, 0.6f);
+	const FLinearColor RatingPlate(0.008f, 0.012f, 0.018f, 0.92f);
+	/** The menu's dim colour is hard to read on them. */
+	const FLinearColor PlateLabel(0.65f, 0.72f, 0.78f, 1.f);
+}
 
 void SLobby::Construct(const FArguments& InArgs)
 {
@@ -93,8 +105,8 @@ TSharedRef<SWidget> SLobby::MakePlayers() const
 {
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("PlayersSection", "PLAYERS")) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ MakePlayerRow(0) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)[ MakePlayerRow(1) ];
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[ MakePlayerRow(0) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[ MakePlayerRow(1) ];
 }
 
 TSharedRef<SWidget> SLobby::MakeSettings()
@@ -115,75 +127,118 @@ TSharedRef<SWidget> SLobby::MakeSettings()
 
 TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 {
-	return SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+	return SNew(SBox).HeightOverride(56.f)
 		[
-			SNew(STextBlock).Font(MenuStyle::Font(16)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-			.Text_Lambda([this, Slot]()
-			{
-				const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-				return Player ? FText::FromString(Player->GetPlayerName()) : LOCTEXT("OpenSlot", "Open");
-			})
-			.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetPlayer(Slot) ? MenuStyle::Text : MenuStyle::Dim); })
-		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
-		[
-			SNew(SImage).Image(HudStyle::Brush("Speaker")).ColorAndOpacity(MenuStyle::Accent)
-			// Hidden rather than collapsed, so the row keeps its height.
-			.Visibility_Lambda([this, Slot]()
-			{
-				const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-				return Player && PlayerController.IsValid() && PlayerController->IsTalking(*Player) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
-			})
-		]
-		// Of its own, so a long name can't push it out.
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
-		[
-			SNew(STextBlock).Font(MenuStyle::Font(12, false)).ColorAndOpacity(MenuStyle::Dim)
-			.Text_Lambda([this, Slot]()
-			{
-				const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-				if (!Player)
-				{
-					return FText::GetEmpty();
-				}
-				if (Player == GetMine())
-				{
-					return Player->IsHost() ? LOCTEXT("YouHost", "you, host") : LOCTEXT("You", "you");
-				}
-				return Player->IsABot() ? LOCTEXT("Bot", "bot") : Player->IsHost() ? LOCTEXT("Host", "host") : FText::GetEmpty();
-			})
-		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-		[
-			SNew(SBox).MinDesiredWidth(110.f).HAlign(HAlign_Right)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)
 			[
-				SNew(STextBlock).Font(MenuStyle::Font(16))
-				.Text_Lambda([this, Slot]()
+				SNew(SBorder).BorderImage(MenuStyle::White()).Padding(14.f, 0.f).VAlign(VAlign_Center)
+				.BorderBackgroundColor_Lambda([this, Slot]()
 				{
 					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-					return !Player ? FText::GetEmpty() : IsChangingMap() || Player->IsChangingMap() ? LOCTEXT("IsLoading", "Loading") : Player->IsReady() ? LOCTEXT("IsReady", "Ready") : LOCTEXT("NotReady", "Not ready");
+					return FSlateColor(!Player ? OpenPlate : Player == GetMine() ? MyPlate : Plate);
 				})
-				.ColorAndOpacity_Lambda([this, Slot]()
-				{
-					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-					return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : MenuStyle::Dim);
-				})
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Font(MenuStyle::Font(16)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+							.Text_Lambda([this, Slot]()
+							{
+								const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+								return Player ? FText::FromString(Player->GetPlayerName()) : LOCTEXT("OpenSlot", "Open");
+							})
+							.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetPlayer(Slot) ? MenuStyle::Text : MenuStyle::Dim); })
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Font(MenuStyle::Font(11, false)).ColorAndOpacity(PlateLabel)
+							.Text_Lambda([this, Slot]() { return GetPlayerTag(Slot); })
+							.Visibility_Lambda([this, Slot]() { return GetPlayerTag(Slot).IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
+					[
+						SNew(SImage).Image(HudStyle::Brush("Speaker")).ColorAndOpacity(MenuStyle::Accent)
+						// Hidden rather than collapsed, so nothing moves when they talk.
+						.Visibility_Lambda([this, Slot]()
+						{
+							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							return Player && PlayerController.IsValid() && PlayerController->IsTalking(*Player) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
+						})
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
+					[
+						SNew(STextBlock).Font(MenuStyle::Font(14))
+						.Text_Lambda([this, Slot]()
+						{
+							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							return !Player ? FText::GetEmpty() : IsChangingMap() || Player->IsChangingMap() ? LOCTEXT("IsLoading", "Loading") : Player->IsReady() ? LOCTEXT("IsReady", "Ready") : LOCTEXT("NotReady", "Not ready");
+						})
+						.ColorAndOpacity_Lambda([this, Slot]()
+						{
+							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : PlateLabel);
+						})
+					]
+				]
 			]
-		]
-		// Their rank. Its place stays free without one, so the rows line up.
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 0.f, 0.f)
-		[
-			SNew(SBox).WidthOverride(32.f).HeightOverride(32.f)
+			// Their rating. The cell stays without one, so the rows line up.
+			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SImage).Image_Lambda([this, Slot]()
-				{
-					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-					const TOptional<int32> Rating = Player ? Player->GetRating() : TOptional<int32>();
-					return Rating ? HudStyle::Brush(FPlayerRank::Of(*Rating).Icon) : FStyleDefaults::GetNoBrush();
-				})
+				SNew(SBox).WidthOverride(124.f)
+				[
+					SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(RatingPlate).Padding(10.f, 0.f).VAlign(VAlign_Center)
+					[
+						SNew(SHorizontalBox)
+						.Visibility_Lambda([this, Slot]() { return GetRating(Slot) ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							SNew(SBox).WidthOverride(38.f).HeightOverride(38.f)
+							[
+								SNew(SImage).Image_Lambda([this, Slot]()
+								{
+									const TOptional<int32> Rating = GetRating(Slot);
+									return Rating ? HudStyle::Brush(FPlayerRank::Of(*Rating).Icon) : FStyleDefaults::GetNoBrush();
+								})
+							]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							SNew(STextBlock).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
+							.Text_Lambda([this, Slot]()
+							{
+								const TOptional<int32> Rating = GetRating(Slot);
+								return Rating ? FText::AsNumber(*Rating) : FText::GetEmpty();
+							})
+						]
+					]
+				]
 			]
 		];
+}
+
+FText SLobby::GetPlayerTag(int32 Slot) const
+{
+	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	if (!Player)
+	{
+		return FText::GetEmpty();
+	}
+	if (Player == GetMine())
+	{
+		return Player->IsHost() ? LOCTEXT("YouHost", "you, host") : LOCTEXT("You", "you");
+	}
+	return Player->IsABot() ? LOCTEXT("Bot", "bot") : Player->IsHost() ? LOCTEXT("Host", "host") : FText::GetEmpty();
+}
+
+TOptional<int32> SLobby::GetRating(int32 Slot) const
+{
+	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	return Player ? Player->GetRating() : TOptional<int32>();
 }
 
 void SLobby::AddMainRows()

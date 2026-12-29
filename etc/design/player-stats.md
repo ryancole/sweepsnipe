@@ -58,27 +58,35 @@ Every recorded [matchmade](matchmaking.md) match changes both players' rating, b
 - **Only who won counts,** not the score. Leaving is a loss like any other.
 - **Each match stores its change** (`RatingChange`), and a rating is 1200 plus the sum of a player's changes. So ratings need no table, the service still only adds rows, and a result sent twice can't count twice.
 - **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
-- **Players see their own number** in *Your stats*, and [the rank](#ranks) of whoever is in the lobby with them. [Matchmaking](matchmaking.md) uses it to find opponents.
+- **Players see their own rating** in *Your stats*, and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
 
 ### Ranks
 
-A rank is the bracket a rating is in, with an icon. Each is a better shot than the last, seen through a scope.
+A rank is the bracket a rating is in, with an icon. There are 42, named after military ranks, most with several grades.
 
-| Rank | From |
-|---|---|
-| Stray | Anything below 1000 |
-| Graze | 1000 |
-| Hit | 1150. Everyone starts in it |
-| Bullseye | 1300 |
-| Headshot | 1450 |
-| Sweep | 1600 |
-| Clean Sweep | 1800 |
+| Rank | Grades | From | Fourth grade |
+|---|---|---|---|
+| Recruit | 1 | Anything below 1050 | |
+| Apprentice | 2 | 1050 | |
+| Private | 2 | 1100 | |
+| Corporal | 2 | 1150 | |
+| Sergeant | 3 | 1200. Everyone starts here | |
+| Gunnery Sergeant | 4 | 1275 | Master Sergeant |
+| Lieutenant | 4 | 1375 | First Lieutenant |
+| Captain | 4 | 1475 | Staff Captain |
+| Major | 4 | 1575 | Field Major |
+| Commander | 4 | 1675 | Strike Commander |
+| Colonel | 4 | 1775 | Force Colonel |
+| Brigadier | 4 | 1875 | Brigadier General |
+| General | 4 | 1975 | 5 Star General, from 2050 |
 
-- **They're only a way of showing the rating,** so they're in the game alone (`UI/PlayerRank`). The brackets are guesses, to tune once there are enough players. Losing points can cost a rank.
-- **The icons are our own,** drawn by hand: `Rank1Stray.svg` and so on, in `Content/SweepSnipe/UI`. Never replace them with another game's.
-- **In the lobby** they're at the right of each player's row. Bots have none, nor does anyone without an account or until the service has answered.
+- **Each grade is 25 points,** so beating two or three equals is a promotion, and losing points can cost a rank.
+- **They're only a way of showing the rating,** so they're in the game alone (`UI/PlayerRank`). The brackets are guesses, to tune once there are enough players.
+- **The names are Halo 3's,** chosen by the project's owner in December 2026 as an exception to taking no names from Halo. Most are ordinary military ranks.
+- **The icons are our own,** inspired by the same insignia but never copied from them: `RankSergeant2.svg` and so on, in `Content/SweepSnipe/UI`. `scripts/art/make_rank_icons.py` draws them. The marks underneath count the grades after the first.
+- **In the lobby** each player's row ends with their icon and rating, without the rank's name. Bots have none, nor does anyone without an account or until the service has answered.
 
-The match's server asks the service for each player's rating as they join, and again once a result is stored: `POST /matches/<code>/ratings` with `{"account": "7656..."}`, signed as [results](#reporting-a-result) are, gets `{"rating": 1264}`. The server puts it on the player state, which everyone in the match gets, so a modified game could show an opponent's exact number. While the database wakes, it asks again for 3 minutes. That means joining a lobby can wake the database, unless the service remembers the player.
+The match's server asks the service for each player's rating as they join, and again once a result is stored: `POST /matches/<code>/ratings` with `{"account": "7656..."}`, signed as [results](#reporting-a-result) are, gets `{"rating": 1264}`. The server puts it on the player state, which everyone in the match gets. While the database wakes, it asks again for 3 minutes. That means joining a lobby can wake the database, unless the service remembers the player.
 
 ## The database
 
@@ -168,7 +176,7 @@ If losing results in an outage becomes a problem, the service can put them in a 
 {"matches": 41, "wins": 23, "seconds": 11800, "kills": 171, "deaths": 150, ..., "rating": 1264}
 ```
 
-- **Only your own for now,** but for [ranks](#ranks). Showing others' is a decision about privacy, not only a feature.
+- **Only your own for now,** but for the [rating](#rating), which the lobby shows. Showing others' is a decision about privacy, not only a feature.
 - **503 while the database wakes.** The game shows that it's loading and asks again.
 - **The service remembers a player's stats** until their next result (`CachedResultStore`). Otherwise anyone could keep the database awake, and use up its free time, just by asking. That's right only while one copy of the service runs, as it must anyway. Changes made by hand can take a day to show.
 - **Limited per IP address** too.

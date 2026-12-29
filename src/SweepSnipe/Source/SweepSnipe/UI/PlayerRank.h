@@ -4,9 +4,10 @@
 
 #include "CoreMinimal.h"
 
-/** The bracket a player's rating is in, from a stray shot to a clean sweep. Only a way of showing the rating: the match service knows nothing of it. */
+/** The bracket a player's rating is in, from Recruit to 5 Star General. Only a way of showing the rating: the match service knows nothing of it. */
 struct SWEEPSNIPE_API FPlayerRank
 {
+	/** "Sergeant, grade 2". No grade for the first, nor for a fourth, which has a name of its own. */
 	FText Name;
 	/** The lowest rating in it. The first takes everything below the second. */
 	int64 From = 0;

@@ -34,6 +34,10 @@ private:
 	/** Only the host sees them. */
 	TSharedRef<SWidget> MakeSettings();
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
+	/** Whether they're this player, the host or a bot. Empty for none of these. */
+	FText GetPlayerTag(int32 Slot) const;
+	/** Not set for a free place either. */
+	TOptional<int32> GetRating(int32 Slot) const;
 	/** Null while the map changes. */
 	const ASweepSnipeGameState* GetState() const;
 	/** Until the new map is loaded and the match state and this player have arrived in it. */

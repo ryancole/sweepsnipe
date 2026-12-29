@@ -35,7 +35,7 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 - **When it ends,** the result shows for 8 s (`DuelMatchOverSeconds`) and everyone goes back to the lobby, to get ready for another. It says who won the last one.
 - **When someone leaves,** in the lobby or a match, whoever is left is back in the lobby and no longer ready.
 - **Someone joining while the host plays a bot** takes the bot's place, which ends that match: both are in the lobby. A duel between two people takes nobody else.
-- **Each player's [rank](player-stats.md#ranks)** is an icon at the right of their row.
+- **Each player's [rating](player-stats.md#rating)** is at the right of their row, with the icon of their rank.
 - **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The menu is on the left and the players and match settings on the right, where the view is darkened, so frame what matters in the middle.
 - **The host can change the map and the bot.** That's whoever has been there longest. A new map keeps the server, and so the join code and address, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
 - **Nobody reconnects when the map changes.** It's Unreal's seamless travel: everyone stays connected and passes through an empty level, each loading the new map at their own pace. `SLobby` stays on screen, covers the level and says who is still loading (`ASweepSnipePlayerState::IsChangingMap`). Until they've all loaded it, the match can't start and the map can't change again.

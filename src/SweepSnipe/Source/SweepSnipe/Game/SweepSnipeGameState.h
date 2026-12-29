@@ -176,7 +176,7 @@ public:
 	const FString& GetAccountId() const { return AccountId; }
 	void SetAccountId(const FString& Id) { AccountId = Id; }
 
-	/** How good they are, to show their rank (FPlayerRank). Not set for bots, without an account, or until the match service has said. */
+	/** How good they are, for the lobby to show with their rank (FPlayerRank). Not set for bots, without an account, or until the match service has said. */
 	TOptional<int32> GetRating() const { return Rating == NoRating ? TOptional<int32>() : Rating; }
 	/** Server only. */
 	void SetRating(int32 NewRating);

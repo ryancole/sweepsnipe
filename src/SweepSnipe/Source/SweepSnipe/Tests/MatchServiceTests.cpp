@@ -487,15 +487,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerRankTest, "SweepSnipe.Game.PlayerRank", 
 bool FPlayerRankTest::RunTest(const FString& Parameters)
 {
 	const TPair<int64, const TCHAR*> Expected[] = {
-		{ -50, TEXT("Stray") }, { 999, TEXT("Stray") }, { 1000, TEXT("Graze") }, { 1149, TEXT("Graze") }, { 1200, TEXT("Hit") }, { 1300, TEXT("Bullseye") },
-		{ 1450, TEXT("Headshot") }, { 1799, TEXT("Sweep") }, { 1800, TEXT("Clean Sweep") }, { 5000, TEXT("Clean Sweep") },
+		{ -50, TEXT("Recruit") }, { 1049, TEXT("Recruit") }, { 1050, TEXT("Apprentice") }, { 1075, TEXT("Apprentice, grade 2") }, { 1199, TEXT("Corporal, grade 2") },
+		{ 1200, TEXT("Sergeant") }, { 1224, TEXT("Sergeant") }, { 1350, TEXT("Master Sergeant") }, { 1375, TEXT("Lieutenant") }, { 1450, TEXT("First Lieutenant") },
+		{ 2049, TEXT("General, grade 3") }, { 2050, TEXT("5 Star General") }, { 5000, TEXT("5 Star General") },
 	};
 	for (const TPair<int64, const TCHAR*>& Pair : Expected)
 	{
 		TestEqual(FString::Printf(TEXT("Rank at %lld"), Pair.Key), FPlayerRank::Of(Pair.Key).Name.ToString(), FString(Pair.Value));
 	}
-	TestEqual(TEXT("Shows the next"), SweepSnipe::StatsTable::NextRank(1234).ToString(), FString(TEXT("Bullseye at 1,300")));
-	TestTrue(TEXT("There's none above the top"), SweepSnipe::StatsTable::NextRank(1800).IsEmpty());
+	TestEqual(TEXT("Shows the next"), SweepSnipe::StatsTable::NextRank(1234).ToString(), FString(TEXT("Sergeant, grade 3 at 1,250")));
+	TestTrue(TEXT("There's none above the top"), SweepSnipe::StatsTable::NextRank(2050).IsEmpty());
+	TestEqual(TEXT("Ranks"), FPlayerRank::GetAll().Num(), 42);
 	for (const FPlayerRank& Rank : FPlayerRank::GetAll())
 	{
 		TestTrue(Rank.Icon.ToString() + TEXT(" has a file"), FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("SweepSnipe/UI") / Rank.Icon.ToString() + TEXT(".svg")));

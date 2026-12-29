@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-<!-- The reticle drags across the head. -->
-<circle cx="64" cy="64" r="50" fill="#3d2606"/>
-<ellipse cx="64" cy="53" rx="15" ry="18" fill="#f2a62c"/><path fill="#f2a62c" d="M34,97 C35,82 45,76 56,75 L72,75 C83,76 93,82 94,97 C86,104 76,107 64,107 C52,107 42,104 34,97Z"/>
-<circle cx="64" cy="64" r="50" fill="none" stroke="#f2a62c" stroke-width="9"/>
-<path fill="#3d2606" d="M4,71 L116,39 L127,44 L117,51Z"/>
-<path fill="#fff3cf" d="M4,66 L116,38 L124,44 L117,50Z"/>
-</svg>

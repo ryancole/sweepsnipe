@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-<!-- The shot went wide of a broken ring. -->
-<path fill="none" stroke="#7d8791" stroke-width="8" d="M100.4,43.0 A42,42 0 0,1 85.0,100.4"/>
-<path fill="none" stroke="#7d8791" stroke-width="8" d="M64.0,106.0 A42,42 0 0,1 22.0,64.0"/>
-<path fill="none" stroke="#7d8791" stroke-width="8" d="M25.9,46.3 A42,42 0 0,1 63.3,22.0"/>
-<circle cx="105" cy="23" r="9" fill="#c3ccd4"/>
-</svg>

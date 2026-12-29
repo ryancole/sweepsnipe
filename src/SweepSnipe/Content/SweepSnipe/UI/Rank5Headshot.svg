@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-<!-- A head in the reticle. -->
-<circle cx="64" cy="64" r="50" fill="#28164a"/>
-<ellipse cx="64" cy="53" rx="15" ry="18" fill="#d9c6ff"/><path fill="#d9c6ff" d="M34,97 C35,82 45,76 56,75 L72,75 C83,76 93,82 94,97 C86,104 76,107 64,107 C52,107 42,104 34,97Z"/>
-<circle cx="64" cy="64" r="50" fill="none" stroke="#9566ea" stroke-width="9"/>
-<path fill="none" stroke="#9566ea" stroke-width="7" d="M100.0,64.0 L127.0,64.0"/><path fill="none" stroke="#9566ea" stroke-width="7" d="M28.0,64.0 L1.0,64.0"/>
-<path fill="none" stroke="#9566ea" stroke-width="9" d="M64.0,14.0 L64.0,1.0"/><path fill="none" stroke="#9566ea" stroke-width="9" d="M64.0,114.0 L64.0,127.0"/>
-</svg>

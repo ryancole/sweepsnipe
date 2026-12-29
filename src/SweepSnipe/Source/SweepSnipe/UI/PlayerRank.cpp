@@ -4,18 +4,57 @@
 
 #define LOCTEXT_NAMESPACE "SweepSnipeRank"
 
+namespace
+{
+	/** Where the second rank starts, and how much further each of the others does. Everyone starts at 1200, a Sergeant. */
+	constexpr int64 SecondFrom = 1050;
+	constexpr int64 Step = 25;
+
+	struct FRankFamily
+	{
+		FText Name;
+		/** With the grade after it, the name of the icon: those of the files in Content/SweepSnipe/UI. */
+		const TCHAR* Icon;
+		int32 Grades;
+		/** What the fourth grade is called. */
+		FText FourthName;
+	};
+
+	TArray<FPlayerRank> MakeRanks()
+	{
+		const FRankFamily Families[] = {
+			{ LOCTEXT("Recruit", "Recruit"), TEXT("RankRecruit"), 1 },
+			{ LOCTEXT("Apprentice", "Apprentice"), TEXT("RankApprentice"), 2 },
+			{ LOCTEXT("Private", "Private"), TEXT("RankPrivate"), 2 },
+			{ LOCTEXT("Corporal", "Corporal"), TEXT("RankCorporal"), 2 },
+			{ LOCTEXT("Sergeant", "Sergeant"), TEXT("RankSergeant"), 3 },
+			{ LOCTEXT("GunnerySergeant", "Gunnery Sergeant"), TEXT("RankGunnerySergeant"), 4, LOCTEXT("MasterSergeant", "Master Sergeant") },
+			{ LOCTEXT("Lieutenant", "Lieutenant"), TEXT("RankLieutenant"), 4, LOCTEXT("FirstLieutenant", "First Lieutenant") },
+			{ LOCTEXT("Captain", "Captain"), TEXT("RankCaptain"), 4, LOCTEXT("StaffCaptain", "Staff Captain") },
+			{ LOCTEXT("Major", "Major"), TEXT("RankMajor"), 4, LOCTEXT("FieldMajor", "Field Major") },
+			{ LOCTEXT("Commander", "Commander"), TEXT("RankCommander"), 4, LOCTEXT("StrikeCommander", "Strike Commander") },
+			{ LOCTEXT("Colonel", "Colonel"), TEXT("RankColonel"), 4, LOCTEXT("ForceColonel", "Force Colonel") },
+			{ LOCTEXT("Brigadier", "Brigadier"), TEXT("RankBrigadier"), 4, LOCTEXT("BrigadierGeneral", "Brigadier General") },
+			{ LOCTEXT("General", "General"), TEXT("RankGeneral"), 4, LOCTEXT("FiveStarGeneral", "5 Star General") },
+		};
+		TArray<FPlayerRank> Ranks;
+		for (const FRankFamily& Family : Families)
+		{
+			for (int32 Grade = 1; Grade <= Family.Grades; ++Grade)
+			{
+				FPlayerRank& Rank = Ranks.AddDefaulted_GetRef();
+				Rank.Name = Grade == 1 ? Family.Name : Grade == 4 ? Family.FourthName : FText::Format(LOCTEXT("Graded", "{0}, grade {1}"), Family.Name, Grade);
+				Rank.From = Ranks.Num() == 1 ? 0 : SecondFrom + Step * (Ranks.Num() - 2);
+				Rank.Icon = FName(FString::Printf(TEXT("%s%d"), Family.Icon, Grade));
+			}
+		}
+		return Ranks;
+	}
+}
+
 TConstArrayView<FPlayerRank> FPlayerRank::GetAll()
 {
-	// Everyone starts at 1200. The names of the icons are those of their files in Content/SweepSnipe/UI.
-	static const FPlayerRank Ranks[] = {
-		{ LOCTEXT("Stray", "Stray"), 0, "Rank1Stray" },
-		{ LOCTEXT("Graze", "Graze"), 1000, "Rank2Graze" },
-		{ LOCTEXT("Hit", "Hit"), 1150, "Rank3Hit" },
-		{ LOCTEXT("Bullseye", "Bullseye"), 1300, "Rank4Bullseye" },
-		{ LOCTEXT("Headshot", "Headshot"), 1450, "Rank5Headshot" },
-		{ LOCTEXT("Sweep", "Sweep"), 1600, "Rank6Sweep" },
-		{ LOCTEXT("CleanSweep", "Clean Sweep"), 1800, "Rank7CleanSweep" },
-	};
+	static const TArray<FPlayerRank> Ranks = MakeRanks();
 	return Ranks;
 }
 
