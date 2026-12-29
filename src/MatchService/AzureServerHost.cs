@@ -392,8 +392,6 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		}
 		var variables = new JsonArray(
 			Variable("MAP", $"/Game/Maps/{request.Map}"),
-			Variable("BOTS", request.Bots),
-			Variable("BOT_DIFFICULTY", request.BotDifficulty),
 			Variable("PORT", GamePort),
 			Variable("EMPTY_EXIT_SECONDS", options.EmptyExitSeconds),
 			Variable("MAX_LIFE_SECONDS", options.MaxLifeSeconds),

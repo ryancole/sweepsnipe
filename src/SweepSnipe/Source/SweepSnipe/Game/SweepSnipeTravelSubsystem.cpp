@@ -91,13 +91,13 @@ void USweepSnipeTravelSubsystem::Deinitialize()
 // ---------------------------------------------------------------------------------------------------------------------
 // Travel
 
-void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, const FBotOptions& Bots)
+void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map)
 {
 	JoinCode.Reset();
 	Steam->Leave();
 	bAwaitingMap = true;
 	BeginLoading(GetMapTitle(Map.ToString()), LOCTEXT("StartingServer", "Starting a server. This can take a minute."));
-	MatchService.Create(Map, Bots, [this](const FText& Error, const FMatchInfo& Match) { HandleMatch(Error, Match, true); });
+	MatchService.Create(Map, [this](const FText& Error, const FMatchInfo& Match) { HandleMatch(Error, Match, true); });
 }
 
 void USweepSnipeTravelSubsystem::FindOpponent()

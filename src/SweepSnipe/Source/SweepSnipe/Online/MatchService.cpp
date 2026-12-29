@@ -15,6 +15,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
+#include "Settings/SweepSnipeSettings.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeMatchService"
 
@@ -71,7 +72,7 @@ FMatchService::~FMatchService()
 	Cancel();
 }
 
-void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch InOnDone)
+void FMatchService::Create(const FSoftObjectPath& Map, FOnMatch InOnDone)
 {
 	Cancel();
 	bCreating = true;
@@ -80,8 +81,6 @@ void FMatchService::Create(const FSoftObjectPath& Map, const FBotOptions& Bots, 
 	const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Body);
 	Writer->WriteObjectStart();
 	Writer->WriteValue(TEXT("map"), Map.GetAssetName());
-	Writer->WriteValue(TEXT("bots"), Bots.Count);
-	Writer->WriteValue(TEXT("botDifficulty"), StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(Bots.Difficulty)));
 	Writer->WriteObjectEnd();
 	Writer->Close();
 

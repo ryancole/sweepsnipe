@@ -138,8 +138,6 @@ public sealed class DockerServerHost(DockerOptions options, PassSigner passes, I
 			Env = (string[])
 			[
 				$"MAP=/Game/Maps/{request.Map}",
-				$"BOTS={request.Bots}",
-				$"BOT_DIFFICULTY={request.BotDifficulty}",
 				$"EMPTY_EXIT_SECONDS={options.EmptyExitSeconds}",
 				whoMayJoin,
 				$"{ReportVariables.Code}={code}",

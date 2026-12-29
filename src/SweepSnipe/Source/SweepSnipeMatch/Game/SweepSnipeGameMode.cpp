@@ -136,11 +136,9 @@ void ASweepSnipeGameMode::InitGameState()
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
 		State->SetMatchmade(IsMatchmade());
-		State->SetBots(WantedBots, BotDifficulty);
 		State->SetLastResult(ResultToKeep);
 		ResultToKeep = FDuelResult();
 		State->OnMapRequested.BindUObject(this, &ASweepSnipeGameMode::ChangeMap);
-		State->OnBotsRequested.BindUObject(this, &ASweepSnipeGameMode::SetBots);
 	}
 	if (UResultReporterSubsystem* Service = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>())
 	{
@@ -630,10 +628,6 @@ void ASweepSnipeGameMode::SetBots(int32 Count, EBotDifficulty Difficulty)
 {
 	WantedBots = FMath::Max(Count, 0);
 	BotDifficulty = Difficulty;
-	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
-	{
-		State->SetBots(WantedBots, BotDifficulty);
-	}
 }
 
 void ASweepSnipeGameMode::UpdateBots(bool bMayAdd)

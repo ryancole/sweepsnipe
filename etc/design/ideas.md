@@ -14,7 +14,7 @@ Worth knowing when starting:
 
 - **Settings are global.** Tuning lives in `USweepSnipeSettings`, which is the same for every match. Modifiers belong to one match: the server should own them and replicate them on the game state, for clients to predict with. Changing the settings object would do neither.
 - **Gravity is in two places.** Players, blood and corpses use the world's; grenades have their own (`GrenadeGravity`), which bots also aim their throws with. Bullets don't drop.
-- **The lobby already has the pattern:** the host's bot setting goes through `ASweepSnipePlayerController::Server_SetBot` and is kept across a map change in the travel URL.
+- **The lobby has part of the pattern:** the host's choice of map goes through `ASweepSnipePlayerController::Server_ChangeMap`. Modifiers would have to be kept across a map change, for example in the travel URL, as the number of bots is.
 - **Bots must follow them too,** for example by not trying to scope.
 - **Show them** in the lobby, so players know before they ready up.
 

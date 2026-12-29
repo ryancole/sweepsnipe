@@ -105,6 +105,4 @@ private:
 	FStatsService StatsService;
 	/** Once they're here. */
 	TOptional<FPlayerStats> Stats;
-	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
-	bool bBotWhileWaiting = false;
 };

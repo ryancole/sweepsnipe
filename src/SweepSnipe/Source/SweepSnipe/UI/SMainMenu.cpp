@@ -158,29 +158,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	case EPage::Host:
 		Heading = LOCTEXT("HostHeading", "Host a duel");
 		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
-		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map, { bBotWhileWaiting ? 1 : 0, BotDifficulty }); });
-		AddTo = SideRows;
-		AddSection(LOCTEXT("SettingsSection", "MATCH SETTINGS"));
-		AddSetting(
-			LOCTEXT("WhileWaiting", "While waiting"),
-			LOCTEXT("WhileWaitingDetail", "Until your opponent joins"),
-			TAttribute<FText>::CreateLambda([this]() { return bBotWhileWaiting ? LOCTEXT("BotWhileWaiting", "Duel a bot") : LOCTEXT("LobbyWhileWaiting", "Wait in the lobby"); }),
-			[this]() { bBotWhileWaiting = !bBotWhileWaiting; });
-		AddSetting(
-			LOCTEXT("BotDifficulty", "Bot difficulty"),
-			FText::GetEmpty(),
-			TAttribute<FText>::CreateLambda([this]()
-			{
-				switch (BotDifficulty)
-				{
-				case EBotDifficulty::Easy: return LOCTEXT("Easy", "Easy");
-				case EBotDifficulty::Hard: return LOCTEXT("Hard", "Hard");
-				default: return LOCTEXT("Normal", "Normal");
-				}
-			}),
-			[this]() { BotDifficulty = EBotDifficulty((int32(BotDifficulty) + 1) % (int32(EBotDifficulty::Hard) + 1)); })
-			->SetEnabled(TAttribute<bool>::CreateLambda([this]() { return bBotWhileWaiting; }));
-		AddTo = Rows;
+		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map); });
 		break;
 
 	case EPage::Join:
@@ -218,7 +196,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else if (Stats || StatsService.IsBusy())
 		{
-			PageInfo = Stats ? LOCTEXT("NoStats", "No matches yet. Finish a duel against another player and it shows up here. Bots don't count.") : LOCTEXT("LoadingStats", "Loading. This can take a minute.");
+			PageInfo = Stats ? LOCTEXT("NoStats", "No matches yet. Finish a duel against another player and it shows up here.") : LOCTEXT("LoadingStats", "Loading. This can take a minute.");
 		}
 		else
 		{

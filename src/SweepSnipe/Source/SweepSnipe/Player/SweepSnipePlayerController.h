@@ -43,10 +43,6 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_ChangeMap(const FString& Map);
 
-	/** In the lobby, from the host: whether a bot fills an empty place, and how good. Does nothing otherwise. */
-	UFUNCTION(Server, Reliable)
-	void Server_SetBot(bool bBot, EBotDifficulty Difficulty);
-
 	/** From this player's voice chat, once it can play what others say. */
 	UFUNCTION(Server, Reliable)
 	void Server_SetHearsVoice(bool bHears);

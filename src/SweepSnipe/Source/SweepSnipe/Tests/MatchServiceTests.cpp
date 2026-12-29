@@ -88,7 +88,7 @@ namespace SweepSnipeMatchServiceTests
 			}
 			else
 			{
-				Service.Create(FSoftObjectPath(TEXT("/Game/Maps/Drydock.Drydock")), FBotOptions(), OnDone);
+				Service.Create(FSoftObjectPath(TEXT("/Game/Maps/Drydock.Drydock")), OnDone);
 			}
 		}
 

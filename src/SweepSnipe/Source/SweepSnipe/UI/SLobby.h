@@ -12,7 +12,7 @@ class SRatingChange;
 
 /**
  * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
- * its title, who is here and the match's settings, for the host. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once both are ready.
+ * its title, who is here and the maps, for the host to pick from. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once both are ready.
  *
  * It stays up while the map changes, hiding the level until the new one is there. The player gets a new controller on the way.
  */
@@ -32,8 +32,8 @@ protected:
 
 private:
 	TSharedRef<SWidget> MakePlayers() const;
-	/** Only the host sees them. */
-	TSharedRef<SWidget> MakeSettings();
+	/** Every map. Only the host sees them. */
+	TSharedRef<SWidget> MakeMaps();
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
 	/** Whether they're this player, the host or a bot. Empty for none of these. */
 	FText GetPlayerTag(int32 Slot) const;
@@ -55,12 +55,8 @@ private:
 	bool IsHost() const;
 	/** The map, the score to reach and the join code, if there is one. */
 	FText GetMatchText() const;
-	/** "Easy" and so on, or that there's none. */
-	FText GetBotText() const;
 	/** The host picked it from the list. */
 	void ChangeMap(const FString& Map);
-	/** From no bot through each difficulty and round again. */
-	void ChangeBot();
 	/** How the last match ended. Empty when there was none. */
 	FText GetLastResult() const;
 	/** What the match is waiting for. */

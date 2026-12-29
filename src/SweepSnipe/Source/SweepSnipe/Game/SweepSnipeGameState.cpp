@@ -24,8 +24,6 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(ASweepSnipeGameState, KillsToWin);
 	DOREPLIFETIME(ASweepSnipeGameState, WinnerSlot);
 	DOREPLIFETIME(ASweepSnipeGameState, LastResult);
-	DOREPLIFETIME(ASweepSnipeGameState, Bots);
-	DOREPLIFETIME(ASweepSnipeGameState, BotDifficulty);
 }
 
 bool ASweepSnipeGameState::IsCombatAllowed() const

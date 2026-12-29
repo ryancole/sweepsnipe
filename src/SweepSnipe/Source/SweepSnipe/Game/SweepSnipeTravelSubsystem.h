@@ -42,8 +42,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Have a server started for a match and join it. Bots make way for players. */
-	void Host(const FSoftObjectPath& Map, const FBotOptions& Bots = FBotOptions());
+	/** Have a server started for a match and join it. */
+	void Host(const FSoftObjectPath& Map);
 
 	/**
 	 * Search for an opponent of about the same rating, and join the match with them once its server is ready. The player stays

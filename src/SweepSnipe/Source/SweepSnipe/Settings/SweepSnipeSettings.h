@@ -87,15 +87,6 @@ struct FDamageSectionDef
 	float Radius = 10.f;
 };
 
-/** How well a bot plays. */
-UENUM(BlueprintType)
-enum class EBotDifficulty : uint8
-{
-	Easy,
-	Normal,
-	Hard,
-};
-
 /** Something heard from places in a map: all the time from each of them, or now and then from one of them. */
 USTRUCT(BlueprintType)
 struct FAmbientSource

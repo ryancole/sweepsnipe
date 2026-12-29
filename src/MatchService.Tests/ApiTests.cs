@@ -63,7 +63,7 @@ public class ApiTests
 
 	static async Task<HttpStatusCode> Post(HttpClient client, string? ticket, string? from = null, object? body = null)
 	{
-		var request = new HttpRequestMessage(HttpMethod.Post, "/matches") { Content = JsonContent.Create(body ?? new { map = "Drydock", bots = 1, botDifficulty = "Hard" }) };
+		var request = new HttpRequestMessage(HttpMethod.Post, "/matches") { Content = JsonContent.Create(body ?? new { map = "Drydock" }) };
 		if (ticket is not null)
 		{
 			request.Headers.Add("Authorization", $"Steam {ticket}");
@@ -123,12 +123,11 @@ public class ApiTests
 		Assert.Equal(status, await Post(Create(true, ("Steam:AllowedHosts", "")), ticket));
 
 	[Theory]
-	[InlineData("Drydock?Bots=9", 0)]
-	[InlineData("Drydock\n", 0)]
-	[InlineData("Drydock", 9)]
-	public async Task RefusesBadRequests(string map, int bots)
+	[InlineData("Drydock?Bots=9")]
+	[InlineData("Drydock\n")]
+	public async Task RefusesBadRequests(string map)
 	{
-		Assert.Equal(HttpStatusCode.BadRequest, await Post(Create(true), "11", body: new { map, bots }));
+		Assert.Equal(HttpStatusCode.BadRequest, await Post(Create(true), "11", body: new { map }));
 		Assert.Empty(host.Players);
 	}
 

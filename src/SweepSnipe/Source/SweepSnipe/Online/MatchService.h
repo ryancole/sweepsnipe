@@ -4,17 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
-#include "Settings/SweepSnipeSettings.h"
 
 class FSteamTicket;
 class IHttpRequest;
-
-/** The bots a match starts with. */
-struct FBotOptions
-{
-	int32 Count = 0;
-	EBotDifficulty Difficulty = EBotDifficulty::Normal;
-};
 
 /** A match on a dedicated server. */
 struct FMatchInfo
@@ -57,7 +49,7 @@ public:
 	~FMatchService();
 
 	/** Start a server for a new match. Answers once it takes players. */
-	void Create(const FSoftObjectPath& Map, const FBotOptions& Bots, FOnMatch OnDone);
+	void Create(const FSoftObjectPath& Map, FOnMatch OnDone);
 	/** Find a match by its join code, in the usual form. Answers once its server takes players. */
 	void Find(const FString& Code, FOnMatch OnDone);
 	/**

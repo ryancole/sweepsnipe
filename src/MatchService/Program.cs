@@ -1,6 +1,6 @@
 // Starts a dedicated server for each match and tells players where it is. The game's side is Online/MatchService.
 //
-//   POST /matches {"map": "Drydock", "bots": 1, "botDifficulty": "Hard"}
+//   POST /matches {"map": "Drydock"}
 //     ->  201 {"code": "7K3M-Q2XP", "status": "ready", "address": "host:port"}
 //     or  202 {"code": "7K3M-Q2XP", "status": "starting"}: ask for the match until its status is "ready" or "failed"
 //   GET /matches/7K3M-Q2XP  ->  200, the same, or 404
@@ -32,7 +32,6 @@ using Azure.Identity;
 using MatchService;
 using Microsoft.AspNetCore.HttpOverrides;
 
-const int MaxBots = 8;
 const string TicketScheme = "Steam ";
 const string HostingLimit = "hosting";
 const string LookupLimit = "lookup";
@@ -136,10 +135,6 @@ app.MapPost("/matches", async (MatchRequest request, HttpRequest http, IServerHo
 	if (request.Map is null || !Regex.IsMatch(request.Map, @"\A[A-Za-z0-9_]{1,64}\z"))
 	{
 		return Results.Problem("Not a map name.", statusCode: 400);
-	}
-	if (request.Bots is < 0 or > MaxBots)
-	{
-		return Results.Problem($"From 0 to {MaxBots} bots.", statusCode: 400);
 	}
 
 	string? player = null;

@@ -40,9 +40,9 @@ void SLobby::Construct(const FArguments& InArgs)
 {
 	PlayerController = InArgs._PlayerController;
 	const TSharedRef<SWidget> Menu = MakeRows();
-	const TSharedRef<SWidget> Settings = MakeSettings();
+	const TSharedRef<SWidget> Maps = MakeMaps();
 	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? FirstMap.Pin() : nullptr; });
-	MenuStyle::LinkColumn(Settings, EUINavigation::Left, [this]() { return GetFirstFocus(); });
+	MenuStyle::LinkColumn(Maps, EUINavigation::Left, [this]() { return GetFirstFocus(); });
 	SAssignNew(RatingChange, SRatingChange)
 		.Rating_Lambda([this]() { return GetMine() ? GetMine()->GetRating().Get(0) : 0; })
 		.Change_Lambda([this]() { return GetMine() ? GetMine()->GetRatingChange() : 0; });
@@ -90,7 +90,7 @@ void SLobby::Construct(const FArguments& InArgs)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ MakePlayers() ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ Settings ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ Maps ]
 				]
 			]
 		]
@@ -114,7 +114,7 @@ TSharedRef<SWidget> SLobby::MakePlayers() const
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[ MakePlayerRow(1) ];
 }
 
-TSharedRef<SWidget> SLobby::MakeSettings()
+TSharedRef<SWidget> SLobby::MakeMaps()
 {
 	const TSharedRef<SVerticalBox> Maps = SNew(SVerticalBox);
 	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
@@ -132,12 +132,7 @@ TSharedRef<SWidget> SLobby::MakeSettings()
 	return SNew(SVerticalBox)
 		.Visibility_Lambda([this]() { return IsHost() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("MapsSection", "MAP")) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Maps ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 20.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("SettingsSection", "MATCH SETTINGS")) ]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			MakeSetting(LOCTEXT("BotSetting", "Bot"), TAttribute<FText>::CreateSP(this, &SLobby::GetBotText), FSimpleDelegate::CreateSP(this, &SLobby::ChangeBot))
-		];
+		+ SVerticalBox::Slot().AutoHeight()[ Maps ];
 }
 
 TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
@@ -303,21 +298,6 @@ FText SLobby::GetMatchText() const
 	return Code.IsEmpty() ? Match : FText::Format(LOCTEXT("LobbyMatchCode", "{0}. Join code {1}"), Match, FText::FromString(Code));
 }
 
-FText SLobby::GetBotText() const
-{
-	const ASweepSnipeGameState* State = GetState();
-	if (!State || State->GetBots() == 0)
-	{
-		return LOCTEXT("NoBot", "None");
-	}
-	switch (State->GetBotDifficulty())
-	{
-	case EBotDifficulty::Easy: return LOCTEXT("Easy", "Easy");
-	case EBotDifficulty::Hard: return LOCTEXT("Hard", "Hard");
-	default: return LOCTEXT("Normal", "Normal");
-	}
-}
-
 void SLobby::ChangeMap(const FString& Map)
 {
 	SetNotice(FText::GetEmpty());
@@ -332,18 +312,6 @@ void SLobby::ChangeMap(const FString& Map)
 		return;
 	}
 	PlayerController->Server_ChangeMap(Map);
-}
-
-void SLobby::ChangeBot()
-{
-	const ASweepSnipeGameState* State = GetState();
-	if (!State || !PlayerController.IsValid())
-	{
-		return;
-	}
-	const bool bBot = State->GetBots() == 0 || State->GetBotDifficulty() != EBotDifficulty::Hard;
-	const EBotDifficulty Next = State->GetBots() == 0 || !bBot ? EBotDifficulty::Easy : EBotDifficulty(int32(State->GetBotDifficulty()) + 1);
-	PlayerController->Server_SetBot(bBot, Next);
 }
 
 const ASweepSnipeGameState* SLobby::GetState() const

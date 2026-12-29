@@ -77,15 +77,8 @@ public:
 	/** Server only. */
 	void SetLastResult(const FDuelResult& Result) { LastResult = Result; }
 
-	/** How many bots the match has when there's room, and how good. */
-	int32 GetBots() const { return Bots; }
-	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
-	/** Server only. */
-	void SetBots(int32 Count, EBotDifficulty Difficulty) { Bots = Count; BotDifficulty = Difficulty; }
-
 	/** Server: the host asked for this in the lobby. The game mode, which this module doesn't know, listens. */
 	TDelegate<void(const FPlayableMap&)> OnMapRequested;
-	TDelegate<void(int32, EBotDifficulty)> OnBotsRequested;
 
 	/** Server: publish the duel's state. */
 	void SetDuelState(const SweepSnipe::FDuelStatus& Status);
@@ -129,12 +122,6 @@ private:
 
 	UPROPERTY(Replicated)
 	FDuelResult LastResult;
-
-	UPROPERTY(Replicated)
-	int32 Bots = 0;
-
-	UPROPERTY(Replicated)
-	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
 };
 
 /** A player's duel slot (0 or 1, which also picks the end they start at), whether they're ready, and their kills, deaths and assists. APlayerState's score is the kills. */

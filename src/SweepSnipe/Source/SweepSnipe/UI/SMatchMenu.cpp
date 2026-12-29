@@ -84,11 +84,6 @@ TSharedRef<SMenuButton> SMatchMenu::AddButton(const TAttribute<FText>& Label, co
 	return AddRow(SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(KeepingAlive(OnClicked)));
 }
 
-TSharedRef<SMenuButton> SMatchMenu::MakeSetting(const FText& Label, const TAttribute<FText>& Value, FSimpleDelegate OnClicked)
-{
-	return SNew(SMenuButton).Label(Label).Value(Value).OnClicked(KeepingAlive(OnClicked));
-}
-
 void SMatchMenu::ShowMain()
 {
 	PageTitle = FText::GetEmpty();

@@ -3,9 +3,6 @@
 set -euo pipefail
 
 url="${MAP:-/Game/Maps/Drydock}"
-if [[ "${BOTS:-0}" != 0 ]]; then
-	url+="?Bots=${BOTS}?BotDifficulty=${BOT_DIFFICULTY:-Normal}"
-fi
 # Ends the server once it has had no players for this long. Unset or 0: never.
 if [[ "${EMPTY_EXIT_SECONDS:-0}" != 0 ]]; then
 	set -- "-EmptyExitSeconds=${EMPTY_EXIT_SECONDS}" "$@"

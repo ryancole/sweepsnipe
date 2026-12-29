@@ -7,6 +7,15 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeMatchSettings.generated.h"
 
+/** How well a bot plays. */
+UENUM(BlueprintType)
+enum class EBotDifficulty : uint8
+{
+	Easy,
+	Normal,
+	Hard,
+};
+
 /** What makes one bot better than another. Angles are as seen unscoped; zooming in makes them that many times smaller. */
 USTRUCT(BlueprintType)
 struct FBotSkill

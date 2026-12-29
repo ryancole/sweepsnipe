@@ -160,11 +160,6 @@ bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Joining doesn't start the match"), State->IsInLobby() && !Second->GetPawn() && IsReady(First) && !IsReady(Second));
 	TestTrue(TEXT("The other has a limited time now"), State->GetPhaseTimeLeft() > 0.f);
 	TestTrue(TEXT("The first one here hosts"), IsHost(First) && !IsHost(Second));
-	Second->Server_SetBot(true, EBotDifficulty::Hard);
-	TestEqual(TEXT("Only the host sets the bot"), State->GetBots(), 0);
-	First->Server_SetBot(true, EBotDifficulty::Hard);
-	TestTrue(TEXT("Which everyone sees"), State->GetBots() == 1 && State->GetBotDifficulty() == EBotDifficulty::Hard);
-	First->Server_SetBot(false, EBotDifficulty::Easy);
 	GameMode->RestartPlayer(Second);
 	TestFalse(TEXT("Nobody spawns in the lobby"), Second->GetPawn() != nullptr);
 
@@ -172,14 +167,11 @@ bool FSweepSnipeLobbyTest::RunTest(const FString& Parameters)
 	Second->Server_SetReady(true);
 	Test.Run(0.1f);
 	TestTrue(TEXT("Changing one's mind counts"), State->IsInLobby());
-	First->Server_SetBot(true, EBotDifficulty::Easy);
-	First->Server_SetBot(false, EBotDifficulty::Easy);
 	First->Server_SetReady(true);
 	Test.Run(0.1f);
 	TestTrue(TEXT("Both ready: the match starts"), State->GetDuelPhase() == EDuelPhase::Countdown && First->GetPawn() && Second->GetPawn());
 	First->Server_SetReady(false);
-	First->Server_SetBot(true, EBotDifficulty::Easy);
-	TestTrue(TEXT("Too late to change anything"), IsReady(First) && State->GetBots() == 0);
+	TestTrue(TEXT("Too late to change anything"), IsReady(First));
 
 	Second->Destroy();
 	Test.Run(0.1f);

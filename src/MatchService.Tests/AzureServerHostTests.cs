@@ -17,7 +17,7 @@ public class AzureServerHostTests
 	public AzureServerHostTests() => host = Create();
 
 	AzureServerHost Create() => new(options, new Credential(), new HttpClient(azure.Handler), new PassSigner("secret"), clock, NullLogger<AzureServerHost>.Instance);
-	Task<Match> Start(string code, string? player) => host.StartAsync(code, new MatchRequest("Drydock", 1, BotDifficulty.Hard), player, default);
+	Task<Match> Start(string code, string? player) => host.StartAsync(code, new MatchRequest("Drydock"), player, default);
 	/// <summary>Past the cache.</summary>
 	Task<Match?> Find(string code)
 	{
@@ -41,7 +41,7 @@ public class AzureServerHostTests
 		var env = variables.Where(v => v != key).ToDictionary(v => (string)v!["name"]!, v => (string)v!["value"]!);
 		Assert.Equal(new Dictionary<string, string>
 		{
-			["MAP"] = "/Game/Maps/Drydock", ["BOTS"] = "1", ["BOT_DIFFICULTY"] = "Hard", ["PORT"] = "7777",
+			["MAP"] = "/Game/Maps/Drydock", ["PORT"] = "7777",
 			["EMPTY_EXIT_SECONDS"] = "120", ["MAX_LIFE_SECONDS"] = "14400", ["SWEEPSNIPE_MATCH_CODE"] = A, ["SWEEPSNIPE_SERVICE_URL"] = "https://service",
 		}, env);
 	}

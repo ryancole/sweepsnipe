@@ -228,15 +228,6 @@ void ASweepSnipePlayerController::Server_ChangeMap_Implementation(const FString&
 	}
 }
 
-void ASweepSnipePlayerController::Server_SetBot_Implementation(bool bBot, EBotDifficulty Difficulty)
-{
-	const ASweepSnipeGameState* State = GetStateToChange();
-	if (State && Difficulty <= EBotDifficulty::Hard)
-	{
-		State->OnBotsRequested.ExecuteIfBound(bBot ? 1 : 0, Difficulty);
-	}
-}
-
 void ASweepSnipePlayerController::Server_SetHearsVoice_Implementation(bool bHears)
 {
 	bHearsVoice = bHears;

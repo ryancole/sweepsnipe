@@ -77,7 +77,7 @@ public class MatchmakerTests
 		Run(3, ann, bob);
 		Assert.Equal((SearchStatus.Starting, SearchStatus.Starting), (StatusOf(ann), StatusOf(bob)));
 		var (code, request, player, _) = Assert.Single(host.Started);
-		Assert.Equal(($"{Ann},{Bob}", 0, null), (request.MatchedPlayers, request.Bots, player));
+		Assert.Equal(($"{Ann},{Bob}", null), (request.MatchedPlayers, player));
 		Assert.Contains(request.Map, new MatchmakingOptions().Maps);
 		host.Status = MatchStatus.Ready;
 		Run(2, ann, bob);

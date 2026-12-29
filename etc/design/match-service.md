@@ -4,7 +4,7 @@ Every match runs on a dedicated server of its own. The game can't run one: *Host
 
 ## What happens
 
-1. The menu sends the map and bots to the service (`FMatchService`): `POST /matches`.
+1. The menu sends the map to the service (`FMatchService`): `POST /matches`.
 2. The service (`src/MatchService`) starts a server container for it and waits until the server says it takes players.
 3. It answers with a **join code** and an **address**. The game connects to the address and shows the code in the [lobby](#the-lobby).
 4. Others type the code, which the game looks up with `GET /matches/<code>`. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam. The game also sends the service a Steam ticket, which only [the Azure host](azure-matches.md) asks for, and gets a pass that tells the match's server [who the player is](#accounts).
@@ -34,10 +34,10 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 - **The match starts once both players are ready.** Bots always are.
 - **When it ends,** the result shows for 8 s (`DuelMatchOverSeconds`) and everyone goes back to the lobby, to get ready for another. It says who won the last one.
 - **When someone leaves,** in the lobby or a match, whoever is left is back in the lobby and no longer ready.
-- **Someone joining while the host plays a bot** takes the bot's place, which ends that match: both are in the lobby. A duel between two people takes nobody else.
+- **A duel between two people takes nobody else.** Someone joining one with a [bot](bots.md), on a server for testing, takes the bot's place.
 - **Each player's [rating](player-stats.md#rating)** is at the right of their row, with the icon of their rank. After a rated match it also says [what that did to it](player-stats.md#showing-changes).
-- **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The menu is on the left and the players and match settings on the right, where the view is darkened, so frame what matters in the middle.
-- **The host can change the map and the bot,** in the column on the right, where every map is listed. That's whoever has been there longest. A new map keeps the server, and so the join code and address, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
+- **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The menu is on the left and the players and maps on the right, where the view is darkened, so frame what matters in the middle.
+- **The host can change the map,** in the column on the right, where every map is listed. That's whoever has been there longest. A new map keeps the server, and so the join code and address, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
 - **Nobody reconnects when the map changes.** It's Unreal's seamless travel: everyone stays connected and passes through an empty level, each loading the new map at their own pace. `SLobby` stays on screen, covers the level and says who is still loading (`ASweepSnipePlayerState::IsChangingMap`). Until they've all loaded it, the match can't start and the map can't change again.
     - Everyone gets a new controller and player state on the new map. What a player keeps is in `ASweepSnipePlayerState::CopyProperties` (they have to get ready again), and what their game keeps, such as the lobby screen, in `ASweepSnipePlayerController::TakeOverFrom`. Bots don't come along: the new map gets its own.
     - The engine still makes everyone reconnect in the editor's play mode, unless `net.AllowPIESeamlessTravel` is 1, and on a server that has been up for two days. The host stays host then too.
@@ -52,7 +52,7 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
 - **The service keeps no record of matches.** Join codes are labels on the containers, so it can restart without losing any. Only [searches for an opponent](matchmaking.md) are lost, and games start those again.
 - **`IServerHost` is where servers run.** `DockerServerHost`, the default, runs them on the service's own machine. `AzureServerHost` starts an Azure container instance per match: see [azure-matches.md](azure-matches.md), which isn't finished.
 - **Which service the game asks:** packaged games ask the one on Azure (`USweepSnipeSettings::MatchServiceUrl`, set in `DefaultGame.ini`). Run through the editor's binary, as `launch.ps1` does, it asks `http://127.0.0.1:8080` (`EditorMatchServiceUrl`). `-MatchService=<url>` overrides both.
-- **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `BOTS`, `BOT_DIFFICULTY`, `PORT`, `EMPTY_EXIT_SECONDS`, `MAX_LIFE_SECONDS`.
+- **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `PORT`, `EMPTY_EXIT_SECONDS`, `MAX_LIFE_SECONDS`.
 - **Ready** is the line `SWEEPSNIPE READY` on the server's output, printed even by Shipping builds. So are `SWEEPSNIPE EMPTY` and `SWEEPSNIPE OCCUPIED`, which only the Azure host reads.
 - **Tests:** `dotnet test src/MatchService.Tests`. They need neither Docker nor Azure. Those of the [stats database](player-stats.md#the-pieces) are skipped without a SQL Server.
 - **Clients and servers must be built from the same commit.** The service runs one image, `sweepsnipe-server:latest`.
