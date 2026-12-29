@@ -63,7 +63,7 @@ An original design: two pale composite tubes, canted, in an angular olive cradle
 - **A thick white trail** hangs behind a rocket for 1.6 s, so it can be seen coming and traced back. The explosion is orange, and its smoke clears in 1 s: unlike a grenade's, it isn't meant to hide anyone.
 - The HUD shows the gun held and its rounds, with the other below. The launcher has its own reticle, broken and wide.
 
-The sounds (`scripts/editor/create_placeholder_audio.py`) are placeholders.
+The sounds of picking it up and changing guns are made in monody, as the grenade's are: see [sticky-grenades.md](sticky-grenades.md). The rest, its shot, reload, flight and explosion, are synthesized by `scripts/editor/create_placeholder_audio.py`.
 
 ## Bots
 

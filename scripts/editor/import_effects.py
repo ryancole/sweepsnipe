@@ -36,6 +36,13 @@ PICKS = {
     "S_WorldImpact": (1, "SA_Impact"),
     "S_Ricochet": (2, "SA_Impact"),
     "S_NearMiss": (1, "SA_Impact"),
+    "S_MeleeSwing": (2, "SA_Impact"),
+    "S_MeleeHit": (1, "SA_Impact"),
+    "S_RifleDryFire": (2, "SA_Impact"),
+    "S_WeaponSwitch": (2, "SA_Footstep"),
+    "S_LauncherPickup": (2, "SA_Impact"),
+    "S_LobbyJoin": (2, "SA_Impact"),
+    "S_LobbyReady": (2, "SA_Impact"),
 }
 
 os.makedirs(PICKED, exist_ok=True)

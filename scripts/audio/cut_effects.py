@@ -37,6 +37,13 @@ SOUNDS = {
     "S_WorldImpact": ((108, 110), 0.6),
     "S_Ricochet": ((112, 115), 1.6),
     "S_NearMiss": ((118, 120), 0.6),
+    "S_MeleeSwing": ((126, 128), 0.5),
+    "S_MeleeHit": ((130, 132), 0.5),
+    "S_RifleDryFire": ((134, 136), 0.3),
+    "S_WeaponSwitch": ((138, 141), 0.8),
+    "S_LauncherPickup": ((145, 147), 0.6),
+    "S_LobbyJoin": ((149, 152), 1.4),
+    "S_LobbyReady": ((155, 158), 1.6),
 }
 # Made as loud as another sound than their own placeholder, give or take some dB. The grenade's was nearly all bass, so it says
 # little, and the rocket's explosion has to stay the bigger one.

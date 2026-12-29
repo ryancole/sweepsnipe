@@ -482,7 +482,8 @@ LOOPS = ("S_RocketFlight",)
 # These have real sounds now (import_effects.py). They're still made here, as the others' noise depends on it, but not imported.
 REPLACED = ("S_ShieldBreak", "S_Headshot", "S_RifleReload", "S_ShieldHit", "S_BodyHit", "S_ShieldRecharge", "S_LowShieldBeep", "S_RifleCycle",
     "S_GrenadeThrow", "S_GrenadeBounce", "S_GrenadeStick", "S_GrenadeFuse", "S_GrenadeExplosion", "S_GrenadePickup",
-    "S_WorldImpact", "S_Ricochet", "S_NearMiss")
+    "S_WorldImpact", "S_Ricochet", "S_NearMiss", "S_MeleeSwing", "S_MeleeHit",
+    "S_RifleDryFire", "S_WeaponSwitch", "S_LauncherPickup", "S_LobbyJoin", "S_LobbyReady")
 
 
 def make_attenuation(name, inner_radius, falloff_distance, far_db=None, far_hz=None):

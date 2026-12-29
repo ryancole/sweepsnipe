@@ -25,7 +25,7 @@ The damage is Halo 3's (Halopedia's "strike", 70), and so are two blows to kill 
 - **Crossed blows** are judged on the server: a swing counts from when its request arrives, so it has the 0.2 s before the other's lands to get there.
 - `Player/MeleeAnimation` keys the swing in code, for the attacker's view and for the body others see. Both hands stay on the rifle, and the head doesn't move, so it doesn't move the headshot target.
 
-The sounds (`scripts/editor/create_placeholder_audio.py`) are placeholders.
+The sounds are made in monody, as the grenade's are: see [sticky-grenades.md](sticky-grenades.md). The swing swells until the blow lands, `MeleeHitSeconds` in.
 
 ## Bots
 
