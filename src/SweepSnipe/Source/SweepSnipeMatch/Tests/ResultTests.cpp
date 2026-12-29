@@ -363,6 +363,44 @@ bool FShownRatingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRatingChangeTest, "SweepSnipe.Game.Results.RatingChange", TestFlags)
+bool FRatingChangeTest::RunTest(const FString& Parameters)
+{
+	FDuel Duel;
+	auto Know = [&Duel](int32 First, int32 Second)
+	{
+		Duel.GameMode->SetRating(Duel.StateOf(0)->GetAccountId(), First);
+		Duel.GameMode->SetRating(Duel.StateOf(1)->GetAccountId(), Second);
+	};
+	auto Changes = [&Duel](int32 First, int32 Second) { return Duel.StateOf(0)->GetRatingChange() == First && Duel.StateOf(1)->GetRatingChange() == Second; };
+	auto Win = [&Duel]()
+	{
+		for (int32 Kills = 0; Kills < USweepSnipeMatchSettings::Get().DuelKillsToWin; ++Kills)
+		{
+			Duel.Kill(1, EWeaponKind::Melee);
+		}
+		return Duel.RunUntil(EDuelPhase::Lobby);
+	};
+	Know(1200, 1300);
+	TestTrue(TEXT("The first rating isn't a change"), Changes(0, 0));
+	if (!TestTrue(TEXT("A match"), Duel.Start() && Win()))
+	{
+		return false;
+	}
+	Know(1226, 1274);
+	TestTrue(TEXT("What it did"), Changes(26, -26));
+	Know(1226, 1274);
+	TestTrue(TEXT("Stays when they're asked for again"), Changes(26, -26));
+	TestTrue(TEXT("Another match"), Duel.Start() && Win());
+	TestTrue(TEXT("Isn't taken for the one before"), Changes(0, 0));
+	Know(1243, 1257);
+	TestTrue(TEXT("What that did"), Changes(17, -17));
+	Duel.Players[1]->Destroy();
+	Duel.Test.Run(1.f);
+	TestEqual(TEXT("Stays when the other leaves the lobby"), Duel.StateOf(0)->GetRatingChange(), 17);
+	return true;
+}
+
 #if WITH_EDITOR
 
 namespace SweepSnipeResultTests

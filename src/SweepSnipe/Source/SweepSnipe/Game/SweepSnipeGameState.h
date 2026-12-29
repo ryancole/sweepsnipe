@@ -178,8 +178,12 @@ public:
 
 	/** How good they are, for the lobby to show with their rank (FPlayerRank). Not set for bots, without an account, or until the match service has said. */
 	TOptional<int32> GetRating() const { return Rating == NoRating ? TOptional<int32>() : Rating; }
-	/** Server only. */
+	/** Server only. A rating other than the last one known is a change, by the match they've just played. */
 	void SetRating(int32 NewRating);
+	/** What their last match did to their rating, for the lobby to show. 0 until the match service has said, and if it did nothing. */
+	int32 GetRatingChange() const { return RatingChange; }
+	/** Server only: another match has ended, and what it did isn't known yet. */
+	void ClearRatingChange();
 
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
@@ -212,6 +216,9 @@ private:
 
 	UPROPERTY(Replicated)
 	int32 Rating = NoRating;
+
+	UPROPERTY(Replicated)
+	int32 RatingChange = 0;
 
 	UPROPERTY(Replicated)
 	bool bReady = false;

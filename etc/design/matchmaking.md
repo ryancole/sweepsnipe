@@ -8,7 +8,7 @@
 2. The game asks how it's going every 2 s: `GET /search/<id>`. Meanwhile the player is in the menu and can look at their stats or change settings. Hosting, joining or accepting an invite ends the search.
 3. The service pairs two searches, picks a map at random and starts a server, which takes [about 40 s on Azure](azure-matches.md#to-check-first).
 4. Once the server takes players, both games are told its code and address, and join [like anyone else](match-service.md#accounts), each with a pass.
-5. In the lobby both get ready. After a match they're back in it, for a rematch, also rated, or to leave and search again.
+5. In the lobby both get ready. After a match they're back in it, where they see [what it did to their ratings](player-stats.md#showing-changes), for a rematch, also rated, or to leave and search again.
 
 | `status` | Meaning |
 |---|---|

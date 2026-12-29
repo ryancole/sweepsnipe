@@ -14,6 +14,7 @@
 #include "Online/StatsService.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/PlayerRank.h"
+#include "UI/SRatingChange.h"
 #include "UI/StatsTable.h"
 
 namespace SweepSnipeMatchServiceTests
@@ -497,10 +498,48 @@ bool FPlayerRankTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("Shows the next"), SweepSnipe::StatsTable::NextRank(1234).ToString(), FString(TEXT("Sergeant, grade 3 at 1,250")));
 	TestTrue(TEXT("There's none above the top"), SweepSnipe::StatsTable::NextRank(2050).IsEmpty());
+	TestTrue(TEXT("No change"), FPlayerRank::ChangeText(0).IsEmpty());
+	TestEqual(TEXT("Signs"), FPlayerRank::ChangeText(20).ToString() + FPlayerRank::ChangeText(-7).ToString(), FString(TEXT("+20-7")));
 	TestEqual(TEXT("Ranks"), FPlayerRank::GetAll().Num(), 42);
 	for (const FPlayerRank& Rank : FPlayerRank::GetAll())
 	{
 		TestTrue(Rank.Icon.ToString() + TEXT(" has a file"), FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("SweepSnipe/UI") / Rank.Icon.ToString() + TEXT(".svg")));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRatingChangeMomentTest, "SweepSnipe.Game.RatingAnimation", TestFlags)
+bool FRatingChangeMomentTest::RunTest(const FString& Parameters)
+{
+	using FMoment = FRatingChangeMoment;
+	constexpr float End = FMoment::CountFrom + FMoment::CountSeconds;
+	auto Icon = [](const FPlayerRank* Rank) { return Rank ? Rank->Icon.ToString() : FString(); };
+
+	const FMoment Before = FMoment::At(1240, 20, 0.f);
+	TestTrue(TEXT("Starts from the old rating"), Before.Rating == 1220 && Icon(Before.Rank) == TEXT("RankSergeant1") && !Before.OldRank && FMath::IsNearlyEqual(Before.Progress, 0.8f));
+	const FMoment After = FMoment::At(1240, 20, End);
+	TestTrue(TEXT("Ends at the new one, promoted"), After.Rating == 1240 && Icon(After.Rank) == TEXT("RankSergeant2") && Icon(After.OldRank) == TEXT("RankSergeant1") && FMath::IsNearlyEqual(After.Progress, 0.6f));
+	const FMoment Down = FMoment::At(1180, -20, End);
+	TestTrue(TEXT("Demoted"), Down.Rating == 1180 && Icon(Down.Rank) == TEXT("RankCorporal2") && Icon(Down.OldRank) == TEXT("RankSergeant1"));
+	const FMoment Same = FMoment::At(1220, 20, End);
+	TestTrue(TEXT("The same rank"), Same.Rating == 1220 && !Same.OldRank);
+	TestEqual(TEXT("Two ranks up: from the one between"), Icon(FMoment::At(1250, 40, End).OldRank), FString(TEXT("RankSergeant2")));
+	TestTrue(TEXT("At the bottom"), FMoment::At(1040, 20, End).Progress > 0.5f && FMoment::At(-50, -20, End).Progress == 0.f);
+	TestEqual(TEXT("At the top"), FMoment::At(2100, 20, End).Progress, 1.f);
+
+	for (const TPair<int64, int32>& Case : { TPair<int64, int32>(1250, 40), TPair<int64, int32>(1185, -40), TPair<int64, int32>(1200, 20), TPair<int64, int32>(1199, -1) })
+	{
+		FMoment Last = FMoment::At(Case.Key, Case.Value, 0.f);
+		for (float Time = 0.01f; Time < End + 1.f; Time += 0.01f)
+		{
+			const FMoment Now = FMoment::At(Case.Key, Case.Value, Time);
+			if ((Now.Rating - Last.Rating) * Case.Value < 0 || (Now.Rank != Last.Rank && (Now.OldRank != Last.Rank || Now.RankAge > 0.02f)))
+			{
+				AddError(FString::Printf(TEXT("%lld by %d goes wrong at %.2f s"), Case.Key, Case.Value, Time));
+				break;
+			}
+			Last = Now;
+		}
 	}
 	return true;
 }

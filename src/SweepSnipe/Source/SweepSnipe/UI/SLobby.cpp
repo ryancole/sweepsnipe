@@ -13,6 +13,7 @@
 #include "UI/HudStyle.h"
 #include "UI/MenuStyle.h"
 #include "UI/PlayerRank.h"
+#include "UI/SRatingChange.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -42,6 +43,9 @@ void SLobby::Construct(const FArguments& InArgs)
 	const TSharedRef<SWidget> Settings = MakeSettings();
 	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? MapSetting.Pin() : nullptr; });
 	MenuStyle::LinkColumn(Settings, EUINavigation::Left, [this]() { return GetFirstFocus(); });
+	SAssignNew(RatingChange, SRatingChange)
+		.Rating_Lambda([this]() { return GetMine() ? GetMine()->GetRating().Get(0) : 0; })
+		.Change_Lambda([this]() { return GetMine() ? GetMine()->GetRatingChange() : 0; });
 	// Whichever controller the player has by then.
 	auto Tell = [this](void (ASweepSnipePlayerController::*What)())
 	{
@@ -90,6 +94,7 @@ void SLobby::Construct(const FArguments& InArgs)
 				]
 			]
 		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[ RatingChange.ToSharedRef() ]
 		+ SOverlay::Slot()
 		[
 			// The status is last, so it stays put as notices come and go.
@@ -186,7 +191,7 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 					]
 				]
 			]
-			// Their rating. The cell stays without one, so the rows line up.
+			// Their rating, and under it what the last match did to it. The cell stays without one, so the rows line up.
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
 				SNew(SBox).WidthOverride(124.f)
@@ -208,12 +213,23 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 						[
-							SNew(STextBlock).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
-							.Text_Lambda([this, Slot]()
-							{
-								const TOptional<int32> Rating = GetRating(Slot);
-								return Rating ? FText::AsNumber(*Rating) : FText::GetEmpty();
-							})
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
+								.Text_Lambda([this, Slot]()
+								{
+									const TOptional<int32> Rating = GetRating(Slot);
+									return Rating ? FText::AsNumber(*Rating) : FText::GetEmpty();
+								})
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock).Font(MenuStyle::Font(11))
+								.Text_Lambda([this, Slot]() { return FPlayerRank::ChangeText(GetRatingChange(Slot)); })
+								.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetRatingChange(Slot) < 0 ? MenuStyle::Error : MenuStyle::Accent); })
+								.Visibility_Lambda([this, Slot]() { return GetRatingChange(Slot) == 0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							]
 						]
 					]
 				]
@@ -238,7 +254,20 @@ FText SLobby::GetPlayerTag(int32 Slot) const
 TOptional<int32> SLobby::GetRating(int32 Slot) const
 {
 	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	if (Player && Player == GetMine())
+	{
+		if (const TOptional<int64> Shown = RatingChange->GetShownRating())
+		{
+			return int32(*Shown);
+		}
+	}
 	return Player ? Player->GetRating() : TOptional<int32>();
+}
+
+int32 SLobby::GetRatingChange(int32 Slot) const
+{
+	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	return !Player || (Player == GetMine() && RatingChange->IsCounting()) ? 0 : Player->GetRatingChange();
 }
 
 void SLobby::AddMainRows()

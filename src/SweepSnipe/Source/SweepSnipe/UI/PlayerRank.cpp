@@ -74,4 +74,9 @@ const FPlayerRank* FPlayerRank::GetNext() const
 	return GetAll().FindByPredicate([this](const FPlayerRank& Other) { return Other.From > From; });
 }
 
+FText FPlayerRank::ChangeText(int32 Change)
+{
+	return Change == 0 ? FText::GetEmpty() : FText::AsNumber(Change, &FNumberFormattingOptions().SetAlwaysSign(true));
+}
+
 #undef LOCTEXT_NAMESPACE

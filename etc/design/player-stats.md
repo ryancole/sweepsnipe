@@ -59,6 +59,7 @@ Every recorded [matchmade](matchmaking.md) match changes both players' rating, b
 - **Each match stores its change** (`RatingChange`), and a rating is 1200 plus the sum of a player's changes. So ratings need no table, the service still only adds rows, and a result sent twice can't count twice.
 - **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
 - **Players see their own rating** in *Your stats*, and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
+- **After a match the lobby shows what it did:** `+20` or `-20` under each player's rating, and for your own an animation with the icon of your rank. See [below](#showing-changes).
 
 ### Ranks
 
@@ -87,6 +88,17 @@ A rank is the bracket a rating is in, with an icon. There are 42, named after mi
 - **In the lobby** each player's row ends with their icon and rating, without the rank's name. Bots have none, nor does anyone without an account or until the service has answered.
 
 The match's server asks the service for each player's rating as they join, and again once a result is stored: `POST /matches/<code>/ratings` with `{"account": "7656..."}`, signed as [results](#reporting-a-result) are, gets `{"rating": 1264}`. The server puts it on the player state, which everyone in the match gets. While the database wakes, it asks again for 3 minutes. That means joining a lobby can wake the database, unless the service remembers the player.
+
+### Showing changes
+
+In the middle of the lobby (`UI/SRatingChange`), your rating counts from the old one to the new under the icon of your rank, and a bar shows how far it is to the next. Reaching another rank on the way changes the icon there and then: a promotion stamps the new one onto the old with a burst of gold, and in a demotion the old one drops off. It takes 2.4 s, and the result stays.
+
+The match's server takes the difference between the rating it knew and the one it gets once the result is stored (`ASweepSnipePlayerState::SetRating`), so the service needs nothing more for it.
+
+- **It comes a moment after the lobby does,** as a win is only final, and sent, [once the result screen ends](#not-losing-results). It takes longer if the database has to wake.
+- **It stays until the next match starts,** also when the opponent leaves.
+- **Nothing shows** if the rating from before the match never arrived, or if it didn't change: beating someone more than 600 points worse can round to 0.
+- **Whoever leaves before it comes** doesn't see it, nor does someone who loses by leaving. *Your stats* has their new rating.
 
 ## The database
 

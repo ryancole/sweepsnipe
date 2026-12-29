@@ -95,6 +95,7 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASweepSnipePlayerState, DuelSlot);
 	DOREPLIFETIME(ASweepSnipePlayerState, Rating);
+	DOREPLIFETIME(ASweepSnipePlayerState, RatingChange);
 	DOREPLIFETIME(ASweepSnipePlayerState, bReady);
 	DOREPLIFETIME(ASweepSnipePlayerState, bHost);
 	DOREPLIFETIME(ASweepSnipePlayerState, bChangingMap);
@@ -110,7 +111,18 @@ void ASweepSnipePlayerState::SetReady(bool bNewReady)
 
 void ASweepSnipePlayerState::SetRating(int32 NewRating)
 {
+	// The same one again, as when somebody joins, is no news.
+	if (Rating != NoRating && NewRating != Rating)
+	{
+		RatingChange = NewRating - Rating;
+	}
 	Rating = NewRating;
+	ForceNetUpdate();
+}
+
+void ASweepSnipePlayerState::ClearRatingChange()
+{
+	RatingChange = 0;
 	ForceNetUpdate();
 }
 
@@ -134,6 +146,7 @@ void ASweepSnipePlayerState::CopyProperties(APlayerState* Other)
 		State->AccountId = AccountId;
 		State->DuelSlot = DuelSlot;
 		State->Rating = Rating;
+		State->RatingChange = RatingChange;
 		State->bHost = bHost;
 	}
 }

@@ -8,6 +8,7 @@
 class ASweepSnipeGameState;
 class ASweepSnipePlayerController;
 class ASweepSnipePlayerState;
+class SRatingChange;
 
 /**
  * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
@@ -36,8 +37,10 @@ private:
 	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
 	/** Whether they're this player, the host or a bot. Empty for none of these. */
 	FText GetPlayerTag(int32 Slot) const;
-	/** Not set for a free place either. */
+	/** Not set for a free place either. This player's own counts along with the animation. */
 	TOptional<int32> GetRating(int32 Slot) const;
+	/** What the last match did to it. 0 for a free place, and until the animation has told this player. */
+	int32 GetRatingChange(int32 Slot) const;
 	/** Null while the map changes. */
 	const ASweepSnipeGameState* GetState() const;
 	/** Until the new map is loaded and the match state and this player have arrived in it. */
@@ -69,4 +72,6 @@ private:
 	mutable bool bWasHost = false;
 	/** Takes the focus when it comes over from the menu. */
 	TWeakPtr<SWidget> MapSetting;
+	/** What the last match did to this player's rating and rank, in the middle of the screen. */
+	TSharedPtr<SRatingChange> RatingChange;
 };

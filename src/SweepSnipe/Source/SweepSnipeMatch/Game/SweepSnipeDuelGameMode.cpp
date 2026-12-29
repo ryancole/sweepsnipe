@@ -313,6 +313,10 @@ void ASweepSnipeDuelGameMode::EndRecord(const AController* Leaver)
 	}
 	FMatchRecord Result = MoveTemp(*Record);
 	Record.Reset();
+	for (const AController* Duelist : GetDuelists())
+	{
+		Duelist->GetPlayerState<ASweepSnipePlayerState>()->ClearRatingChange(); // The match before's may have come only during this one.
+	}
 	const ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>();
 	Result.Seconds = State ? FMath::RoundToInt(State->GetMatchSeconds()) : 0;
 	if (Result.Winner != INDEX_NONE)
@@ -357,6 +361,7 @@ void ASweepSnipeDuelGameMode::StartDuelists()
 	StartOver();
 	for (AController* Controller : GetDuelists())
 	{
+		Controller->GetPlayerState<ASweepSnipePlayerState>()->ClearRatingChange(); // They've seen it.
 		RestartPlayer(Controller);
 	}
 }

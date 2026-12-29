@@ -215,6 +215,7 @@ bool FSweepSnipeMapChangeTest::RunTest(const FString& Parameters)
 		Players[Index] = Player;
 		StateOf(Index)->SetPlayerName(FString::Printf(TEXT("Player%d"), Index));
 		StateOf(Index)->SetAccountId(FString::Printf(TEXT("Account%d"), Index));
+		StateOf(Index)->SetRating(980 + Index);
 		StateOf(Index)->SetRating(1000 + Index);
 		TestFalse(TEXT("Joining isn't changing maps"), StateOf(Index)->IsChangingMap());
 		StateOf(Index)->SetChangingMap(true);
@@ -240,7 +241,7 @@ bool FSweepSnipeMapChangeTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Same host"), Mine->IsHost(), Index == 0);
 		TestEqual(TEXT("Same name"), Mine->GetPlayerName(), FString::Printf(TEXT("Player%d"), Index));
 		TestEqual(TEXT("Same account"), Mine->GetAccountId(), FString::Printf(TEXT("Account%d"), Index));
-		TestTrue(TEXT("Same rating"), Mine->GetRating() == 1000 + Index);
+		TestTrue(TEXT("Same rating"), Mine->GetRating() == 1000 + Index && Mine->GetRatingChange() == 20);
 		TestEqual(TEXT("Same ID"), Mine->GetPlayerId(), PlayerId);
 		TestEqual(TEXT("Nobody is counted twice"), GameMode->GetPlayers().Num(), 2);
 		if (Index == 1)

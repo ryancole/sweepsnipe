@@ -19,4 +19,7 @@ struct SWEEPSNIPE_API FPlayerRank
 	static const FPlayerRank& Of(int64 Rating);
 	/** The one above it, or null at the top. */
 	const FPlayerRank* GetNext() const;
+
+	/** "+20" or "-20". Empty for 0. */
+	static FText ChangeText(int32 Change);
 };
