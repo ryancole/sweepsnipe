@@ -69,5 +69,9 @@ private:
 	FSoftObjectPath NextFireSound();
 
 	int32 FireSoundIndex = 0;
+
+	/** Place in CycleSounds. */
+	int32 CycleSoundIndex = 0;
+
 	bool bLastHitHeadshot = false;
 };

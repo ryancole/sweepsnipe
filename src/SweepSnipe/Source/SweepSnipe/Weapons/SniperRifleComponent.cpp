@@ -74,8 +74,7 @@ FSweepSurface USniperRifleComponent::BuildSurface(const FShotRequest& Request, b
 
 FSoftObjectPath USniperRifleComponent::NextFireSound()
 {
-	const TArray<FSoftObjectPath>& Sounds = USweepSnipeSettings::Get().FireSounds;
-	return Sounds.IsEmpty() ? FSoftObjectPath() : Sounds[FireSoundIndex++ % Sounds.Num()];
+	return ShotAudio::NextVariation(USweepSnipeSettings::Get().FireSounds, FireSoundIndex);
 }
 
 void USniperRifleComponent::StartActionCycle()
@@ -83,7 +82,7 @@ void USniperRifleComponent::StartActionCycle()
 	FTimerHandle Handle;
 	GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
-		PlayOwnSound(USweepSnipeSettings::Get().CycleSound);
+		PlayOwnSound(ShotAudio::NextVariation(USweepSnipeSettings::Get().CycleSounds, CycleSoundIndex));
 		OnActionCycled.Broadcast();
 	}), FMath::Max(USweepSnipeSettings::Get().CycleDelaySeconds, 0.01f), false);
 }

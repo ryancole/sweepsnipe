@@ -142,7 +142,12 @@ USweepSnipeSettings::USweepSnipeSettings()
 
 	auto Sound = [](const TCHAR* Name) { return AudioPath(Name); };
 	FireSounds = { Sound(TEXT("S_RifleReport1")), Sound(TEXT("S_RifleReport2")), Sound(TEXT("S_RifleReport3")), Sound(TEXT("S_RifleReport4")) };
-	CycleSound = Sound(TEXT("S_RifleCycle"));
+	for (int32 Index = 1; Index <= 4; ++Index)
+	{
+		CycleSounds.Add(Sound(*FString::Printf(TEXT("S_RifleCycle%d"), Index)));
+		WorldImpactSounds.Add(Sound(*FString::Printf(TEXT("S_WorldImpact%d"), Index)));
+		ShieldHitSounds.Add(Sound(*FString::Printf(TEXT("S_ShieldHit%d"), Index)));
+	}
 	DryFireSound = Sound(TEXT("S_RifleDryFire"));
 	for (int32 Index = 1; Index <= 6; ++Index)
 	{
@@ -154,9 +159,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	ZoomOutSound = Sound(TEXT("S_ZoomOut"));
 	ReloadSound = Sound(TEXT("S_RifleReload"));
 	NearMissSound = Sound(TEXT("S_NearMiss"));
-	WorldImpactSound = Sound(TEXT("S_WorldImpact"));
 	RicochetSound = Sound(TEXT("S_Ricochet"));
-	ShieldHitSound = Sound(TEXT("S_ShieldHit"));
 	ShieldBreakSound = Sound(TEXT("S_ShieldBreak"));
 	BodyHitSound = Sound(TEXT("S_BodyHit"));
 	HeadshotSound = Sound(TEXT("S_Headshot"));

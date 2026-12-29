@@ -17,23 +17,33 @@ SAVED = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_di
 SOURCE = os.path.join(SAVED, "EffectMonody")
 PICKED = os.path.join(SOURCE, "Picked")
 
-# By sound: the version picked, and how far it carries. create_placeholder_audio.py makes the attenuations, and leaves these sounds alone.
+# By sound: the version picked, and how far it carries. Those with a number are variations, which the game steps through.
+# create_placeholder_audio.py makes the attenuations, and leaves these sounds alone.
 PICKS = {
     "S_ShieldBreak": (1, "SA_Impact"),
     "S_Headshot": (1, "SA_Impact"),
     "S_RifleReload": (1, "SA_Footstep"),
-    "S_ShieldHit": (1, "SA_Impact"),
+    "S_ShieldHit1": (1, "SA_Impact"),
+    "S_ShieldHit2": (3, "SA_Impact"),
+    "S_ShieldHit3": (4, "SA_Impact"),
+    "S_ShieldHit4": (5, "SA_Impact"),
     "S_BodyHit": (1, "SA_Impact"),
     "S_ShieldRecharge": (1, "SA_Impact"),
     "S_LowShieldBeep": (1, "SA_Impact"),
-    "S_RifleCycle": (1, "SA_Impact"),
+    "S_RifleCycle1": (1, "SA_Impact"),
+    "S_RifleCycle2": (3, "SA_Impact"),
+    "S_RifleCycle3": (4, "SA_Impact"),
+    "S_RifleCycle4": (5, "SA_Impact"),
     "S_GrenadeThrow": (2, "SA_Impact"),
     "S_GrenadeBounce": (1, "SA_Impact"),
     "S_GrenadeStick": (2, "SA_Impact"),
     "S_GrenadeFuse": (2, "SA_Impact"),
     "S_GrenadeExplosion": (2, "SA_Report"),
     "S_GrenadePickup": (2, "SA_Impact"),
-    "S_WorldImpact": (1, "SA_Impact"),
+    "S_WorldImpact1": (1, "SA_Impact"),
+    "S_WorldImpact2": (3, "SA_Impact"),
+    "S_WorldImpact3": (4, "SA_Impact"),
+    "S_WorldImpact4": (5, "SA_Impact"),
     "S_Ricochet": (2, "SA_Impact"),
     "S_NearMiss": (1, "SA_Impact"),
     "S_MeleeSwing": (2, "SA_Impact"),
@@ -51,7 +61,7 @@ for name, (version, _) in PICKS.items():
     if len(sys.argv) > 1 and name not in sys.argv[1:]:
         continue
     # An asset remembers the file it came from, so give it one with its own name.
-    path = shutil.copyfile(os.path.join(SOURCE, f"{name}_{version}.wav"), os.path.join(PICKED, f"{name}.wav"))
+    path = shutil.copyfile(os.path.join(SOURCE, f"{name.rstrip('0123456789')}_{version}.wav"), os.path.join(PICKED, f"{name}.wav"))
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", path)
     task.set_editor_property("destination_path", PACKAGE)

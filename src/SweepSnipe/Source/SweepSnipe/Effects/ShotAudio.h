@@ -37,6 +37,9 @@ private:
  */
 namespace ShotAudio
 {
+	/** The next of a sound's variations, stepping through them in order. Null if there are none. */
+	SWEEPSNIPE_API FSoftObjectPath NextVariation(TConstArrayView<FSoftObjectPath> Variations, int32& Place);
+
 	/** At a point in the world, with the sound's own attenuation. */
 	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
 

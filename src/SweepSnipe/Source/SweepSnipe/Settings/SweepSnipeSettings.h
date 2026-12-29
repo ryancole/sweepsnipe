@@ -943,9 +943,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> FireSounds;
 
-	/** The bolt cycling, CycleDelaySeconds after a shot (shooter only). */
+	/** The bolt cycling, CycleDelaySeconds after a shot (shooter only). Cycled through shot by shot too. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	FSoftObjectPath CycleSound;
+	TArray<FSoftObjectPath> CycleSounds;
 
 	/** The trigger pulled with no rounds left, in the magazine or in reserve (shooter only). */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
@@ -973,15 +973,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "cm"))
 	float NearMissRadiusCm = 250.f;
 
+	/** A bullet hitting the map, cycled through hit by hit. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	FSoftObjectPath WorldImpactSound;
+	TArray<FSoftObjectPath> WorldImpactSounds;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath RicochetSound;
 
-	/** A hit absorbed by the shield. */
+	/** A hit absorbed by the shield, cycled through hit by hit. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	FSoftObjectPath ShieldHitSound;
+	TArray<FSoftObjectPath> ShieldHitSounds;
 
 	/** A hit that takes the shield down. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))

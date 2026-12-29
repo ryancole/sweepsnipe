@@ -34,12 +34,13 @@ namespace
 		return World && World->GetNetMode() != NM_DedicatedServer && !World->GetAuthGameMode<ASweepSnipeMenuGameMode>();
 	}
 
-	const FSoftObjectPath& HitSound(SweepSnipe::EHitCue Cue)
+	FSoftObjectPath HitSound(SweepSnipe::EHitCue Cue)
 	{
+		static int32 ShieldHitPlace = 0;
 		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 		switch (Cue)
 		{
-		case SweepSnipe::EHitCue::ShieldHit: return Settings.ShieldHitSound;
+		case SweepSnipe::EHitCue::ShieldHit: return ShotAudio::NextVariation(Settings.ShieldHitSounds, ShieldHitPlace);
 		case SweepSnipe::EHitCue::ShieldBreak: return Settings.ShieldBreakSound;
 		case SweepSnipe::EHitCue::Headshot: return Settings.HeadshotSound;
 		case SweepSnipe::EHitCue::BodyHit:
@@ -64,8 +65,8 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	TArray<const FSoftObjectPath*> Paths = {
-		&Settings.CycleSound, &Settings.DryFireSound, &Settings.ZoomInSound, &Settings.ZoomOutSound, &Settings.ReloadSound,
-		&Settings.NearMissSound, &Settings.WorldImpactSound, &Settings.RicochetSound, &Settings.ShieldHitSound,
+		&Settings.DryFireSound, &Settings.ZoomInSound, &Settings.ZoomOutSound, &Settings.ReloadSound,
+		&Settings.NearMissSound, &Settings.RicochetSound,
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
 		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,
 		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound, &Settings.GrenadePickupSound,
@@ -73,17 +74,13 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.RocketFlightSound, &Settings.RocketExplosionSound,
 		&Settings.CasingBounceSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
 	};
-	for (const FSoftObjectPath& FireSound : Settings.FireSounds)
+	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds,
+		&Settings.ShieldHitSounds, &Settings.BodyThudSounds, &Settings.FootstepSounds })
 	{
-		Paths.Add(&FireSound);
-	}
-	for (const FSoftObjectPath& ThudSound : Settings.BodyThudSounds)
-	{
-		Paths.Add(&ThudSound);
-	}
-	for (const FSoftObjectPath& StepSound : Settings.FootstepSounds)
-	{
-		Paths.Add(&StepSound);
+		for (const FSoftObjectPath& Variation : *Variations)
+		{
+			Paths.Add(&Variation);
+		}
 	}
 	for (const TPair<EAnnouncement, FAnnouncerLines>& Lines : Settings.AnnouncerLines)
 	{
@@ -114,6 +111,11 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 namespace ShotAudio
 {
+	FSoftObjectPath NextVariation(TConstArrayView<FSoftObjectPath> Variations, int32& Place)
+	{
+		return Variations.IsEmpty() ? FSoftObjectPath() : Variations[Place++ % Variations.Num()];
+	}
+
 	void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume, float Pitch)
 	{
 		if (!CanPlay(World) || Volume <= 0.f)
@@ -152,8 +154,9 @@ namespace ShotAudio
 
 	void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet)
 	{
+		static int32 Place = 0;
 		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-		PlayAt(World, bRicochet ? Settings.RicochetSound : Settings.WorldImpactSound, Location);
+		PlayAt(World, bRicochet ? Settings.RicochetSound : NextVariation(Settings.WorldImpactSounds, Place), Location);
 	}
 
 	void PlayHit(UWorld* World, SweepSnipe::EHitCue Cue, const FVector& Location, const AActor* Shooter)
@@ -162,13 +165,15 @@ namespace ShotAudio
 		{
 			return;
 		}
-		PlayAt(World, HitSound(Cue), Location);
+		// Asked for once, so that both copies are the same variation.
+		const FSoftObjectPath Sound = HitSound(Cue);
+		PlayAt(World, Sound, Location);
 
 		// The shooter is usually too far away to hear it at the target, so they get it 2D as confirmation.
 		const APlayerController* LocalPlayer = World->GetFirstPlayerController();
 		if (Shooter && LocalPlayer && LocalPlayer->GetPawn() == Shooter)
 		{
-			Play2D(World, HitSound(Cue), USweepSnipeSettings::Get().ShooterHitSoundVolume);
+			Play2D(World, Sound, USweepSnipeSettings::Get().ShooterHitSoundVolume);
 		}
 	}
 

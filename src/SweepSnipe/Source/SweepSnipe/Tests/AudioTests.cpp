@@ -1,5 +1,6 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "Effects/ShotAudio.h"
 #include "Game/MatchMusicSubsystem.h"
 #include "Misc/AutomationTest.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -33,6 +34,33 @@ bool FSweepSnipeShotDistanceTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The far end of Farfield (175 m) can still be heard"), Quieter(175.f) < 24.f);
 		TestTrue(TEXT("Distance dulls it"), Settings->bAttenuateWithLPF && Settings->LPFFrequencyAtMax < 5000.f && Settings->LPFRadiusMax > 11000.f);
 		TestTrue(TEXT("It comes from somewhere"), bool(Settings->bSpatialize));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeSoundVariationsTest, "SweepSnipe.Audio.Variations", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeSoundVariationsTest::RunTest(const FString& Parameters)
+{
+	int32 Place = 0;
+	TestTrue(TEXT("Nothing to play"), ShotAudio::NextVariation({}, Place).IsNull());
+
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds, &Settings.ShieldHitSounds })
+	{
+		if (!TestTrue(TEXT("More than one"), Variations->Num() > 1))
+		{
+			continue;
+		}
+		Place = 0;
+		TSet<FSoftObjectPath> Heard;
+		for (int32 Index = 0; Index < Variations->Num(); ++Index)
+		{
+			const FSoftObjectPath Path = ShotAudio::NextVariation(*Variations, Place);
+			TestNotNull(*Path.GetAssetName(), Cast<USoundWave>(Path.TryLoad()));
+			Heard.Add(Path);
+		}
+		TestEqual(TEXT("Each is heard before any comes round again"), Heard.Num(), Variations->Num());
+		TestEqual(TEXT("Then from the first"), ShotAudio::NextVariation(*Variations, Place), (*Variations)[0]);
 	}
 	return true;
 }
