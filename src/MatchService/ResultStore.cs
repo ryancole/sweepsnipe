@@ -40,23 +40,9 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 
 	public Task AddAsync(MatchResult result, CancellationToken cancel) => UseAsync(async db =>
 	{
-		// Should two results of one player ever come at once, both start from the same rating. Neither change is lost, as they're added up.
-		var accounts = result.Players.Select(player => player.AccountId).ToArray();
-		var before = !result.Rated ? [] : await db.MatchPlayers.Where(player => accounts.Contains(player.AccountId)).GroupBy(player => player.AccountId)
-			.Select(all => new { Account = all.Key, Points = all.Sum(player => (long)(player.RatingChange ?? 0)), Rated = all.Sum(player => player.RatingChange != null ? 1L : 0L) })
-			.ToListAsync(cancel);
-		(long Rating, long Rated) Before(PlayerResult player) =>
-			before.Find(all => all.Account == player.AccountId) is { } all ? (Rating.Start + all.Points, all.Rated) : (Rating.Start, 0);
-		short? ChangeFor(PlayerResult player)
-		{
-			if (!result.Rated)
-			{
-				return null;
-			}
-			var (rating, rated) = Before(player);
-			var opponent = Before(result.Players.Single(other => other.Slot != player.Slot)).Rating;
-			return checked((short)Rating.Change(rating, opponent, rated, player.Won));
-		}
+		// The ratings and the match are written together or not at all, so a result sent twice changes them once.
+		await using var transaction = await db.Database.BeginTransactionAsync(cancel);
+		var changes = result.Rated ? await RateAsync(db, result, cancel) : [];
 
 		db.Matches.Add(new StoredMatch
 		{
@@ -81,22 +67,57 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 				MeleeKills = checked((short)player.MeleeKills),
 				ShotsFired = player.ShotsFired,
 				ShotsHit = player.ShotsHit,
-				RatingChange = ChangeFor(player),
+				RatingChange = changes.TryGetValue(player.Slot, out var change) ? change : null,
 			})],
 		});
 		try
 		{
-			return await db.SaveChangesAsync(cancel); // All of it or nothing: it's one transaction.
+			var rows = await db.SaveChangesAsync(cancel);
+			await transaction.CommitAsync(cancel);
+			return rows;
 		}
 		catch (DbUpdateException error) when (error.InnerException is SqlException { Number: DuplicateKey })
 		{
+			await transaction.RollbackAsync(cancel);
 			// Sent before, unless something else is there twice.
 			return await db.Matches.AnyAsync(match => match.Id == result.Id, cancel) ? 0 : throw error.InnerException;
 		}
 	}, cancel);
 
+	/// <summary>Changes both players' ratings, for the caller to save. Returns the changes by slot.</summary>
+	static async Task<Dictionary<int, short>> RateAsync(StatsDb db, MatchResult result, CancellationToken cancel)
+	{
+		var (one, other) = (result.Players[0], result.Players[1]);
+		// Locked until the end, also if they aren't there yet: another result of either waits, and starts from what this one makes of them.
+		var known = await db.Players.FromSql($"SELECT * FROM dbo.Players WITH (UPDLOCK, HOLDLOCK) WHERE AccountId IN ({one.AccountId}, {other.AccountId})").ToListAsync(cancel);
+		RatedPlayer Find(PlayerResult player)
+		{
+			if (known.Find(row => row.AccountId == player.AccountId) is { } found)
+			{
+				return found;
+			}
+			var added = new RatedPlayer { AccountId = player.AccountId!.Value, Rating = Rating.Start };
+			db.Players.Add(added);
+			return added;
+		}
+		var (first, second) = (Find(one), Find(other));
+		// Both from the ratings before the match.
+		var changes = new Dictionary<int, short>
+		{
+			[one.Slot] = checked((short)Rating.Change(first.Rating, second.Rating, first.RatedMatches, one.Won)),
+			[other.Slot] = checked((short)Rating.Change(second.Rating, first.Rating, second.RatedMatches, other.Won)),
+		};
+		first.Rating += changes[one.Slot];
+		second.Rating += changes[other.Slot];
+		++first.RatedMatches;
+		++second.RatedMatches;
+		return changes;
+	}
+
 	public Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel) => UseAsync(async db =>
-		await db.MatchPlayers.Where(player => player.AccountId == account).GroupBy(player => player.AccountId).Select(all => new PlayerStats(
+	{
+		var rating = await db.Players.Where(player => player.AccountId == account).Select(player => (int?)player.Rating).SingleOrDefaultAsync(cancel) ?? Rating.Start;
+		var stats = await db.MatchPlayers.Where(player => player.AccountId == account).GroupBy(player => player.AccountId).Select(all => new PlayerStats(
 			all.LongCount(),
 			all.Sum(player => player.Won ? 1L : 0L),
 			all.Sum(player => (long)player.Match.Seconds),
@@ -109,7 +130,9 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			all.Sum(player => (long)player.MeleeKills),
 			all.Sum(player => (long)player.ShotsFired),
 			all.Sum(player => (long)player.ShotsHit),
-			Rating.Start + all.Sum(player => (long)(player.RatingChange ?? 0)))).SingleOrDefaultAsync(cancel) ?? PlayerStats.None, cancel);
+			Rating.Start)).SingleOrDefaultAsync(cancel) ?? PlayerStats.None;
+		return stats with { Rating = rating }; // Not worked out from their matches, which may be deleted some day.
+	}, cancel);
 
 	async Task<T> UseAsync<T>(Func<StatsDb, Task<T>> use, CancellationToken cancel)
 	{

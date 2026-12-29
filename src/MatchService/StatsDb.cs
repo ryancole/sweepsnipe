@@ -37,19 +37,30 @@ public class StoredPlayer
 	public short MeleeKills { get; set; }
 	public int ShotsFired { get; set; }
 	public int ShotsHit { get; set; }
-	/// <summary>What the match did to their rating: see Rating. Null if it wasn't rated: only matchmade ones are.</summary>
+	/// <summary>What the match did to their rating, for the record: the rating itself is in RatedPlayer. Null if it wasn't rated: only matchmade ones are.</summary>
 	public short? RatingChange { get; set; }
+}
+
+/// <summary>How good a player is now: see Rating. Whoever hasn't played a rated match has none, and is at Rating.Start.</summary>
+public class RatedPlayer
+{
+	/// <summary>Their Steam ID.</summary>
+	public long AccountId { get; set; }
+	public int Rating { get; set; }
+	/// <summary>How many rated matches made it.</summary>
+	public int RatedMatches { get; set; }
 }
 
 /// <summary>
 /// The stats database: see etc/design/player-stats.md. After changing anything here, make a migration for it from the
 /// repository's root: dotnet ef migrations add &lt;Name&gt; --project src/MatchService. The service never applies them
-/// itself, as it may only add and read rows.
+/// itself, as it may only add and read rows, and change ratings.
 /// </summary>
 public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 {
 	public DbSet<StoredMatch> Matches => Set<StoredMatch>();
 	public DbSet<StoredPlayer> MatchPlayers => Set<StoredPlayer>();
+	public DbSet<RatedPlayer> Players => Set<RatedPlayer>();
 
 	protected override void OnModelCreating(ModelBuilder model)
 	{
@@ -69,6 +80,11 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 			player.HasKey(p => new { p.MatchId, p.Slot });
 			player.HasOne(p => p.Match).WithMany(m => m.Players).HasForeignKey(p => p.MatchId).OnDelete(DeleteBehavior.Restrict);
 			player.HasIndex(p => p.AccountId);
+		});
+		model.Entity<RatedPlayer>(player =>
+		{
+			player.HasKey(p => p.AccountId);
+			player.Property(p => p.AccountId).ValueGeneratedNever();
 		});
 	}
 }

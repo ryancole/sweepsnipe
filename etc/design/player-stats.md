@@ -56,7 +56,9 @@ Every recorded [matchmade](matchmaking.md) match changes both players' rating, b
 - **A match changes a rating by `K * (result - chance)`,** rounded, where the result is 1 for a win and 0 for a loss. Between equals that's half of K.
 - **K is 40 in a player's first 30 rated matches, then 20,** so new players soon get near where they belong. When only one of the two is new, one gains more than the other loses, as in chess.
 - **Only who won counts,** not the score. Leaving is a loss like any other.
-- **Each match stores its change** (`RatingChange`), and a rating is 1200 plus the sum of a player's changes. So ratings need no table, the service still only adds rows, and a result sent twice can't count twice.
+- **A rating is stored,** in [`Players`](#the-database), with how many rated matches made it. So it's one row to look up, as for a website, and old matches can be deleted without changing it.
+- **It changes in the same transaction that stores the match,** so a result sent twice can't count twice. The player's row is locked meanwhile, so two results at once can't lose a change either.
+- **Each match also keeps its change** (`RatingChange`), as a record. The rating isn't worked out from it.
 - **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
 - **Players see their own rating** in *Your stats*, and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
 - **After a match the lobby shows what it did:** `+20` or `-20` under each player's rating, and for your own an animation with the icon of your rank. See [below](#showing-changes).
@@ -102,10 +104,11 @@ The match's server takes the difference between the rating it knew and the one i
 
 ## The database
 
-Two tables. There is no table of players, as we know nothing about them but their Steam ID, and none of totals: adding up one player's rows is quick with the index. If that ever gets slow, totals can be made from these.
+Three tables. There is none of totals such as wins and kills: adding up one player's rows is quick with the index, however many others there are. But **deleting matches takes them out of those totals**. Before doing that, store the totals in `Players` as well.
 
 - **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
 - **`MatchPlayers`**, two rows per match: the account, who won, [what's counted](#whats-counted), and the change to their [rating](#rating).
+- **`Players`**, one row for each player who has played a rated match: their account, rating and number of rated matches. Anyone else is at 1200.
 
 The columns are in [`StatsDb`](../../src/MatchService/StatsDb.cs).
 
@@ -117,14 +120,14 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 2. From the repository's root: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/MatchService`. Read what it made, above all for anything that drops data.
 3. `run-service.ps1 -Stats` applies it to the local database. `deploy.ps1` does so on Azure, before the new service starts.
 
-- **The service never applies migrations.** It may only add and read rows. Whoever runs the scripts changes the tables.
-- **The old service runs for a moment on the new tables,** so a migration mustn't break it. To remove a column, first deploy a service that doesn't use it.
+- **The service never applies migrations.** It may only add and read rows, and change those of `Players`. Whoever runs the scripts changes the tables.
+- **The old service runs for a moment on the new tables,** so a migration mustn't break it. When `Players` came, a rated match that ended in that moment didn't reach it, though its `RatingChange` is there. To remove a column, first deploy a service that doesn't use it.
 - **Never edit a migration that's been deployed.** Add another.
 - A test fails if `StatsDb` has a change without a migration.
 
 - **A Steam ID fits `bigint`:** individual accounts are 17 digits starting 7656, below its limit.
 - **Names aren't stored.** They change, and Steam has the current one.
-- **Deleting a player's data** clears `AccountId` in their rows. The other player's history stays whole.
+- **Deleting a player's data** clears `AccountId` in their rows of `MatchPlayers` and deletes their row of `Players`. The other player's history stays whole.
 
 ### Where it runs
 
@@ -164,7 +167,7 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 - **`rated` is the server's word** that the match was [matchmade](matchmaking.md#a-matchmade-server). Without it, as from an older server, a result isn't rated.
 - **The match ID makes retries harmless.** One server hosts many matches under one code, so the code can't be the ID. Both tables are written in one transaction, and an ID that's already there counts as stored.
 - **The service checks** that the map and mode are plain names, there are two different slots, exactly one won, the accounts differ, numbers are in a sensible range, the weapons add up to the kills, and both players have an account.
-- **A server is trusted beyond that.** Someone who took one over could invent results. They couldn't touch stored ones: the service may only add and read.
+- **A server is trusted beyond that.** Someone who took one over could invent results. They couldn't touch stored ones: the service may only add and read matches.
 
 ### Not losing results
 
@@ -234,7 +237,7 @@ There's no new server: stats are three more endpoints on the match service, whic
 - `sweepsnipe-sql-<suffix>` is a SQL server that takes only Microsoft Entra sign-ins, with whoever deploys as its administrator. `sweepsnipe-sqldb` is the free database.
 - The service gets `Azure__ServiceUrl`, its own address, and `Stats__ConnectionString`, which holds no secret: it signs in as `sweepsnipe-service-id`. That's what the package `Microsoft.Data.SqlClient.Extensions.Azure` is for.
 - `deploy.ps1` applies [migrations](#changing-it) before the new service, signed in as whoever is to `az`. For that it opens the firewall to their address, and closes it again. If it's cut off in between, delete the rule `deploy-...`.
-- It then gives the service's identity `SELECT` and `INSERT` on the two tables, nothing else. A new table needs a line there, and in `run-service.ps1`.
+- It then gives the service's identity `SELECT` and `INSERT` on the tables, and `UPDATE` on `Players`, nothing else. A new table needs a line there, and in `run-service.ps1`.
 - The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 
 **On a developer's machine:** `run-service.ps1 -Stats` records matches in the database `SweepSnipe` of the machine's own SQL Server, which it creates. SQL Server must allow SQL Server logins and have TCP/IP enabled, as the service in its container can't sign in with Windows. The service gets a login with the same rights as on Azure, and a new password each run. The script asks for a Steam Web API key, since without one nobody has an account.

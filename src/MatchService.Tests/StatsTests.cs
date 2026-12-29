@@ -400,9 +400,15 @@ public sealed class Database : IAsyncLifetime
 		// Twice, as a deployment without changes to it does.
 		for (var times = 0; times < 2; ++times)
 		{
-			await using var db = new StatsDb(new DbContextOptionsBuilder<StatsDb>().UseSqlServer(new SqlConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString).Options);
-			await db.Database.MigrateAsync();
+			await MigrateAsync();
 		}
+	}
+
+	/// <param name="migration">The last to apply, or null for all.</param>
+	public async Task MigrateAsync(string? migration = null)
+	{
+		await using var db = new StatsDb(new DbContextOptionsBuilder<StatsDb>().UseSqlServer(new SqlConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString).Options);
+		await db.Database.MigrateAsync(migration);
 	}
 
 	public async Task DisposeAsync()
@@ -452,11 +458,60 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		Assert.Equal((1220, 1180), await Ratings());
 		await store.AddAsync(Sample.Parsed(null, $"{bob}", $"{ann}"), default);
 		Assert.Equal((1198, 1202), await Ratings()); // The weaker one won.
-		// Matches from before there were ratings count for nothing.
-		await Database.RunAsync(database.ConnectionString, $"UPDATE dbo.MatchPlayers SET RatingChange = NULL WHERE AccountId IN ({ann}, {bob})");
-		Assert.Equal((1200, 1200), await Ratings());
+	}
+
+	[SqlFact]
+	public async Task RatingsOutliveTheMatches()
+	{
+		var store = Create();
 		await store.AddAsync(Result(), default);
-		Assert.Equal((1220, 1180), await Ratings());
+		await Database.RunAsync(database.ConnectionString, $"DELETE FROM dbo.MatchPlayers WHERE AccountId IN ({ann}, {bob})");
+		Assert.Equal(PlayerStats.None with { Rating = 1220 }, await store.GetStatsAsync(ann, default));
+		await store.AddAsync(Result(), default);
+		Assert.Equal(1238, (await store.GetStatsAsync(ann, default)).Rating); // It goes on from there.
+		Assert.Equal(2, await Database.RunAsync(database.ConnectionString, $"SELECT RatedMatches FROM dbo.Players WHERE AccountId = {ann}"));
+	}
+
+	[SqlFact]
+	public async Task LosesNoChangeWhenResultsComeAtTheSameTime()
+	{
+		var store = Create();
+		await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => store.AddAsync(Result(), default)));
+		foreach (var account in new[] { ann, bob })
+		{
+			Assert.Equal("8 0", await Database.RunAsync(database.ConnectionString, $"""
+				SELECT CONCAT(p.RatedMatches, ' ', p.Rating - 1200 - (SELECT SUM(RatingChange) FROM dbo.MatchPlayers WHERE AccountId = p.AccountId)) FROM dbo.Players p WHERE p.AccountId = {account}
+				"""));
+		}
+	}
+
+	[SqlFact]
+	public async Task TakesOverRatingsFromBeforeTheyHadATable()
+	{
+		var old = new Database();
+		await old.MigrateAsync("20261228064846_Ratings");
+		try
+		{
+			await Database.RunAsync(old.ConnectionString, $"""
+				DECLARE @n int = 0;
+				WHILE @n < 3
+				BEGIN
+					DECLARE @id uniqueidentifier = NEWID();
+					INSERT dbo.Matches (Id, EndedAt, Mode, Map, Seconds, KillsToWin, EndedBy) VALUES (@id, SYSUTCDATETIME(), 'Duel', 'Drydock', 60, 5, 'Score');
+					INSERT dbo.MatchPlayers (MatchId, Slot, AccountId, Won, Kills, Deaths, RifleKills, HeadshotKills, GrenadeKills, RocketKills, MeleeKills, ShotsFired, ShotsHit, RatingChange)
+					VALUES (@id, 0, {ann}, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHOOSE(@n + 1, 20, 18, NULL)),
+						(@id, 1, IIF(@n = 2, {bob}, NULL), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHOOSE(@n + 1, -20, -18, NULL));
+					SET @n += 1;
+				END
+				""");
+			await old.MigrateAsync();
+			// Neither those who only played unrated matches nor those whose data was deleted.
+			Assert.Equal($"{ann} 1238 2", await Database.RunAsync(old.ConnectionString, "SELECT STRING_AGG(CONCAT_WS(' ', AccountId, Rating, RatedMatches), ', ') FROM dbo.Players"));
+		}
+		finally
+		{
+			await old.DisposeAsync();
+		}
 	}
 
 	[SqlFact]
@@ -491,7 +546,7 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		await Assert.ThrowsAsync<StoreUnavailableException>(() => store.AddAsync(bad, default));
 		Assert.Equal(0, await Database.RunAsync(database.ConnectionString, $"SELECT COUNT(*) FROM dbo.Matches WHERE Id = '{result.Id}'"));
 		await store.AddAsync(result, default);
-		Assert.Equal(1, (await store.GetStatsAsync(ann, default)).Matches);
+		Assert.Equal((1, 1220), ((await store.GetStatsAsync(ann, default)).Matches, (await store.GetStatsAsync(ann, default)).Rating)); // Rated once too.
 	}
 
 	[SqlFact]

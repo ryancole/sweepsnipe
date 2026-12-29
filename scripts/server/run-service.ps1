@@ -97,7 +97,7 @@ if ($Stats) {
     finally {
         Pop-Location
     }
-    # A new password each time, so there's none to keep. The service may add and read, as on Azure.
+    # A new password each time, so there's none to keep. The service may do the same as on Azure.
     $Password = "Aa1-$([guid]::NewGuid())"
     Invoke-Sql $Database @"
 IF SUSER_ID('$Login') IS NULL CREATE LOGIN [$Login] WITH PASSWORD = '$Password', DEFAULT_DATABASE = [$Database];
@@ -105,6 +105,7 @@ ELSE ALTER LOGIN [$Login] WITH PASSWORD = '$Password';
 IF USER_ID('$Login') IS NULL CREATE USER [$Login] FOR LOGIN [$Login];
 GRANT SELECT, INSERT ON dbo.Matches TO [$Login];
 GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Login];
+GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Login];
 "@ | Out-Null
     $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', "Steam__AppId=$(& (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1'))",
         '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port"

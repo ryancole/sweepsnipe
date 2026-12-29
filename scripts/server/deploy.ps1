@@ -183,7 +183,7 @@ function Update-StatsDatabase($Azure) {
         finally {
             Pop-Location
         }
-        # The service may add and read, and nothing else. SQL knows an identity by its client id.
+        # The service may add and read, and change ratings. Nothing else. SQL knows an identity by its client id.
         $Name = $Azure.serviceIdentityName.value
         $Sid = '0x' + [Convert]::ToHexString(([guid] $Azure.serviceIdentityClientId.value).ToByteArray())
         $Access = @"
@@ -192,6 +192,7 @@ GO
 IF USER_ID('$Name') IS NULL CREATE USER [$Name] WITH SID = $Sid, TYPE = E;
 GRANT SELECT, INSERT ON dbo.Matches TO [$Name];
 GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Name];
+GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Name];
 "@
         Invoke-StatsSql $Azure ((Get-Content $File -Raw) + $Access) {
             param($Address)
