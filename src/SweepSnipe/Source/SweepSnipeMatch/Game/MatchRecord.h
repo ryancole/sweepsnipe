@@ -46,6 +46,8 @@ namespace SweepSnipe
 		FGuid Id;
 		FString Map;
 		int32 KillsToWin = 0;
+		/** Whether it changes ratings: only matchmade ones do. */
+		bool bRated = false;
 		int32 Seconds = 0;
 		EEndedBy EndedBy = EEndedBy::Score;
 		/** The winner's slot. */

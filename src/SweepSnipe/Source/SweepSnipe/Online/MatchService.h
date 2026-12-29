@@ -25,6 +25,8 @@ struct FMatchInfo
 	FString Address;
 	/** Tells the server who this player is (FMatchService::GetPass). Empty: only a server for testing lets them in. */
 	FString Pass;
+	/** The service paired its players, so the code is no use to anyone else. */
+	bool bMatchmade = false;
 };
 
 enum class EMatchStatus : uint8

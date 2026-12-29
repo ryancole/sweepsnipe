@@ -120,6 +120,7 @@ void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Option
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	SpawnRandom.GenerateNewSeed();
+	MatchedPlayers = SweepSnipe::FMatchedPlayers::FromEnvironment();
 	FParse::Value(FCommandLine::Get(), TEXT("EmptyExitSeconds="), EmptyExitSeconds);
 	WantedBots = UGameplayStatics::GetIntOption(Options, TEXT("Bots"), 0);
 	const FString Difficulty = UGameplayStatics::ParseOption(Options, TEXT("BotDifficulty"));
@@ -134,6 +135,7 @@ void ASweepSnipeGameMode::InitGameState()
 	Super::InitGameState();
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
+		State->SetMatchmade(IsMatchmade());
 		State->SetBots(WantedBots, BotDifficulty);
 		State->SetLastResult(ResultToKeep);
 		ResultToKeep = FDuelResult();
@@ -232,6 +234,10 @@ void ASweepSnipeGameMode::HandleSeamlessTravelPlayer(AController*& Player)
 
 void ASweepSnipeGameMode::WelcomeHost(ASweepSnipePlayerState& Newcomer)
 {
+	if (IsMatchmade())
+	{
+		return;
+	}
 	const bool bReturning = !HostToWelcome.IsEmpty() && KeyOf(Newcomer) == HostToWelcome;
 	ASweepSnipePlayerState* Host = nullptr;
 	for (const AController* Player : GetPlayers())
@@ -280,6 +286,11 @@ void ASweepSnipeGameMode::PreLogin(const FString& Options, const FString& Addres
 	{
 		UE_LOG(LogSweepSnipeGame, Log, TEXT("Refused %s: no valid pass"), *Address);
 		ErrorMessage = TEXT("This match needs to know who you are. Sign in to Steam and join with the match's code.");
+	}
+	if (ErrorMessage.IsEmpty() && !MatchedPlayers.MayJoin(AccountIn(Options)))
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("Refused %s: not one of the players this match is for"), *Address);
+		ErrorMessage = TEXT("This match is between two other players.");
 	}
 }
 

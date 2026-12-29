@@ -28,7 +28,8 @@ Playing never depends on any of this. If the service or the database is down, ma
 - **Leaving and losing the connection look the same** to the server, so both are a loss. Otherwise pulling the plug would save a losing player's record.
 - **Only matches between people count.** The server doesn't count those with a bot, and the service refuses a result without two accounts.
 - **Players without an account aren't recorded,** so neither is anything on a server that lets anyone in.
-- **Nothing here is fit for a public ranking.** People choose their opponents by code or invite, so two friends can trade wins. That has to wait for matchmaking.
+- **Only [matchmade](matchmaking.md) matches change ratings.** People choose their opponents by code or invite, so two friends could trade wins. Those matches still count in all other stats.
+- **Kills, wins and so on aren't fit for a public ranking,** as they include matches between friends. The rating may be: see [matchmaking's weak spots](matchmaking.md#weak-spots).
 
 ## What's counted
 
@@ -49,15 +50,15 @@ Anything not counted now can't be worked out for old matches later. Anything tha
 
 ## Rating
 
-Every recorded match changes both players' rating, by the Elo system chess uses (`Rating` in the service). Everyone starts at 1200.
+Every recorded [matchmade](matchmaking.md) match changes both players' rating, by the Elo system chess uses (`Rating` in the service). Everyone starts at 1200.
 
 - **Beating someone better gives more** than beating someone worse. The chance to win expected of a player is `1 / (1 + 10^((opponent - own) / 400))`, so 400 points more means winning 10 times as often as losing.
 - **A match changes a rating by `K * (result - chance)`,** rounded, where the result is 1 for a win and 0 for a loss. Between equals that's half of K.
 - **K is 40 in a player's first 30 rated matches, then 20,** so new players soon get near where they belong. When only one of the two is new, one gains more than the other loses, as in chess.
 - **Only who won counts,** not the score. Leaving is a loss like any other.
 - **Each match stores its change** (`RatingChange`), and a rating is 1200 plus the sum of a player's changes. So ratings need no table, the service still only adds rows, and a result sent twice can't count twice.
-- **Changing the numbers above** affects only later matches. Matches from before there were ratings have no change and don't count toward the 30.
-- **Players see their own number** in *Your stats*, and [the rank](#ranks) of whoever is in the lobby with them. It isn't fit for a [public ranking](#what-counts) yet, and nothing uses it to match players.
+- **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
+- **Players see their own number** in *Your stats*, and [the rank](#ranks) of whoever is in the lobby with them. [Matchmaking](matchmaking.md) uses it to find opponents.
 
 ### Ranks
 
@@ -123,7 +124,7 @@ POST /matches/7K3M-Q2XP/results
 X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 
 {
-  "id": "0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11", "mode": "Duel", "map": "Drydock", "seconds": 312, "killsToWin": 5, "endedBy": "score",
+  "id": "0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11", "mode": "Duel", "map": "Drydock", "seconds": 312, "killsToWin": 5, "endedBy": "score", "rated": true,
   "players": [
     {"slot": 0, "account": "76561198000000001", "won": true, "kills": 5, "deaths": 3, "rifleKills": 4, "headshotKills": 3,
      "grenadeKills": 0, "rocketKills": 0, "meleeKills": 1, "shotsFired": 21, "shotsHit": 9},
@@ -140,6 +141,7 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 | 429, 503 | Too many requests; the database is waking or down | Tries again |
 
 - **The key** is the match's own, `SWEEPSNIPE_PASS_KEY`. The service works it out from the code again, so it still remembers nothing, and it doesn't matter if the container is already gone. A result is JSON and a pass signs only digits, so neither signature can stand in for the other. HMAC-SHA1 is what the engine has, as for passes.
+- **`rated` is the server's word** that the match was [matchmade](matchmaking.md#a-matchmade-server). Without it, as from an older server, a result isn't rated.
 - **The match ID makes retries harmless.** One server hosts many matches under one code, so the code can't be the ID. Both tables are written in one transaction, and an ID that's already there counts as stored.
 - **The service checks** that the map and mode are plain names, there are two different slots, exactly one won, the accounts differ, numbers are in a sensible range, the weapons add up to the kills, and both players have an account.
 - **A server is trusted beyond that.** Someone who took one over could invent results. They couldn't touch stored ones: the service may only add and read.
@@ -241,4 +243,4 @@ A Steam ID and a history of matches are personal data. We'll need a privacy poli
 
 ## Not included
 
-Public rankings, matchmaking, achievements, other players' stats, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.
+Public rankings, achievements, other players' stats, a list of past matches, replays, and stats per map or weapon. The tables have what a list of matches and stats per map or weapon need.

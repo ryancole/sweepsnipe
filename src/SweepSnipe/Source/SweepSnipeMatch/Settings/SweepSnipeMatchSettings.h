@@ -132,6 +132,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelReadySeconds = 60.f;
 
+	/** How long someone can be alone in the lobby of a matchmade match, which nobody else can join, before they're sent back to the menu. Long enough for the other to load the map. 0 for ever. */
+	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
+	float MatchmadeAloneSeconds = 90.f;
+
 	// ---- Announcer ----
 	// Initial values, to tune by play.
 

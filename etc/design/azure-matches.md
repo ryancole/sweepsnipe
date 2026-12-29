@@ -49,6 +49,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 | Servers at once | 4 | Runaway cost: this is the real ceiling |
 | Running matches per player | 1 | One player taking every server |
 | Matches started per player | 10 an hour | Starting and abandoning servers |
+| Searches for an opponent per player | [20 an hour](matchmaking.md#limits) | The same |
 | Code lookups per IP address | 120 a minute: the game asks 30 times while a server starts, and players can share an address | Guessing codes, flooding the service |
 | Hosting attempts per IP address | 10 a minute | Flooding Steam's check |
 | Passes per IP address | 20 a minute | The same |
@@ -56,7 +57,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 
 - The caller's IP address is the **last** entry of `X-Forwarded-For`. Azure adds that one; the caller can invent the others.
 - A server ends itself at four hours (`timeout` in `entrypoint.sh`), so that doesn't depend on the service.
-- Exactly one copy of the service runs, always. That keeps counting servers and starting one from overlapping, and the hourly counts in memory. A restart forgets those counts, nothing else.
+- Exactly one copy of the service runs, always. That keeps counting servers and starting one from overlapping, and the hourly counts and [searches](matchmaking.md) in memory. A restart forgets those, nothing else.
 
 ## In the service
 
@@ -108,4 +109,4 @@ These could change the design, so they come before the rest:
 
 ## Not included
 
-More than one region, matchmaking, bans, and protection from attacks on a server's own address.
+More than one region, bans, and protection from attacks on a server's own address.

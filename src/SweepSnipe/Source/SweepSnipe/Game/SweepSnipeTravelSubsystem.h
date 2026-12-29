@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Online/MatchSearch.h"
 #include "Online/MatchService.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "SweepSnipeTravelSubsystem.generated.h"
@@ -44,6 +45,16 @@ public:
 	/** Have a server started for a match and join it. Bots make way for players. */
 	void Host(const FSoftObjectPath& Map, const FBotOptions& Bots = FBotOptions());
 
+	/**
+	 * Search for an opponent of about the same rating, and join the match with them once its server is ready. The player stays
+	 * in the menu until then. Hosting, joining or any other travel ends the search.
+	 */
+	void FindOpponent();
+	void StopSearch() { Search.Cancel(); }
+	bool IsSearching() const { return Search.IsBusy(); }
+	ESearchStatus GetSearchStatus() const { return Search.GetStatus(); }
+	double GetSearchSeconds() const { return Search.GetSeconds(); }
+
 	/** Join by join code or server address. Returns false, saying why, if the input can't be either. */
 	bool Join(const FString& CodeOrAddress, FText& OutError);
 
@@ -62,7 +73,7 @@ public:
 	/** Why the last match or connection ended, if it failed. Clears it. */
 	FText TakeFailureMessage();
 
-	/** The join code of the match this player is in. Empty outside one, or if it was joined by address. */
+	/** The join code of the match this player is in. Empty outside one, if it was joined by address, or if it's matchmade: nobody else can join that. */
 	const FString& GetJoinCode() const { return JoinCode; }
 
 	/** Whether Steam friends can be invited to this match. */
@@ -71,6 +82,9 @@ public:
 	bool InviteSteamFriend(uint64 FriendId) const;
 
 	bool IsLoading() const { return bLoading; }
+
+	/** Asks for the player's attention if they're in another window. */
+	void FlashWindow() const;
 
 	/** What players call a map, given its package or object path. */
 	static FText GetMapTitle(const FString& MapName);
@@ -117,6 +131,7 @@ private:
 	/** Waiting for Steam to enter a lobby. */
 	bool bSteamPending = false;
 	FMatchService MatchService;
+	FMatchSearch Search;
 
 	bool bLoading = false;
 	/** A travel was asked for and its LoadMap hasn't finished. */

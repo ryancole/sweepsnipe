@@ -42,13 +42,17 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 	{
 		// Should two results of one player ever come at once, both start from the same rating. Neither change is lost, as they're added up.
 		var accounts = result.Players.Select(player => player.AccountId).ToArray();
-		var before = await db.MatchPlayers.Where(player => accounts.Contains(player.AccountId)).GroupBy(player => player.AccountId)
+		var before = !result.Rated ? [] : await db.MatchPlayers.Where(player => accounts.Contains(player.AccountId)).GroupBy(player => player.AccountId)
 			.Select(all => new { Account = all.Key, Points = all.Sum(player => (long)(player.RatingChange ?? 0)), Rated = all.Sum(player => player.RatingChange != null ? 1L : 0L) })
 			.ToListAsync(cancel);
 		(long Rating, long Rated) Before(PlayerResult player) =>
 			before.Find(all => all.Account == player.AccountId) is { } all ? (Rating.Start + all.Points, all.Rated) : (Rating.Start, 0);
-		short ChangeFor(PlayerResult player)
+		short? ChangeFor(PlayerResult player)
 		{
+			if (!result.Rated)
+			{
+				return null;
+			}
 			var (rating, rated) = Before(player);
 			var opponent = Before(result.Players.Single(other => other.Slot != player.Slot)).Rating;
 			return checked((short)Rating.Change(rating, opponent, rated, player.Won));

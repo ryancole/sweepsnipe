@@ -204,7 +204,7 @@ FText SLobby::GetMatchText() const
 {
 	const ASweepSnipeGameState* State = GetState();
 	const FText Map = USweepSnipeTravelSubsystem::GetMapTitle(GetMap());
-	const FText Match = State ? FText::Format(LOCTEXT("LobbyMatch", "{0}, duel to {1}"), Map, State->GetKillsToWin()) : Map;
+	const FText Match = State ? FText::Format(State->IsMatchmade() ? LOCTEXT("LobbyRated", "{0}, rated duel to {1}") : LOCTEXT("LobbyMatch", "{0}, duel to {1}"), Map, State->GetKillsToWin()) : Map;
 	const FString Code = Travel.IsValid() ? Travel->GetJoinCode() : FString();
 	return Code.IsEmpty() ? Match : FText::Format(LOCTEXT("LobbyMatchCode", "{0}. Join code {1}"), Match, FText::FromString(Code));
 }
@@ -350,6 +350,10 @@ FText SLobby::GetStatus() const
 	}
 	const ASweepSnipePlayerState* Mine = GetMine();
 	const ASweepSnipePlayerState* Other = GetPlayer(0) == Mine ? GetPlayer(1) : GetPlayer(0);
+	if (!Other && GetState()->IsMatchmade())
+	{
+		return LOCTEXT("OpponentGone", "Your opponent isn't here. If they don't come, leave and search again");
+	}
 	if (!Other)
 	{
 		return LOCTEXT("WaitingForOpponent", "Waiting for an opponent to join");

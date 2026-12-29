@@ -9,6 +9,7 @@
 #include "HttpServerResponse.h"
 #include "IHttpRouter.h"
 #include "Misc/AutomationTest.h"
+#include "Online/MatchSearch.h"
 #include "Online/MatchService.h"
 #include "Online/StatsService.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -323,6 +324,140 @@ bool FStatsServiceTest::RunTest(const FString& Parameters)
 	ExpectStats(this, { { 401, TEXT("{}") } }, false, 1);
 	ExpectStats(this, { { 404, TEXT("") } }, false, 1);
 	ExpectStats(this, { { 200, TEXT("{\"matches\":8}") } }, false, 1);
+	return true;
+}
+
+namespace SweepSnipeMatchServiceTests
+{
+	constexpr const TCHAR* Searching = TEXT("{\"id\":\"a1\",\"status\":\"searching\"}");
+	constexpr const TCHAR* SearchStarting = TEXT("{\"id\":\"a1\",\"status\":\"starting\"}");
+	constexpr const TCHAR* SearchReady = TEXT("{\"id\":\"a1\",\"status\":\"ready\",\"code\":\"7K3M-Q2XP\",\"address\":\"20.1.2.3:7777\"}");
+	constexpr const TCHAR* SearchFailed = TEXT("{\"id\":\"a1\",\"status\":\"failed\"}");
+
+	/** Searches with a stand-in for the match service, which gives these answers in turn. */
+	struct FSearchRun
+	{
+		TArray<FAnswer> Answers;
+		int32 Begun = 0;
+		int32 Asked = 0;
+		int32 Deleted = 0;
+		TSharedPtr<IHttpRouter> Router;
+		TArray<FHttpRouteHandle> Routes;
+		FString OldUrl;
+		FMatchSearch Search;
+		bool bDone = false;
+		FText Error;
+		FMatchInfo Match;
+		double Deadline = FPlatformTime::Seconds() + TimeoutSeconds;
+
+		explicit FSearchRun(TArray<FAnswer> InAnswers) : Answers(MoveTemp(InAnswers))
+		{
+			Router = FHttpServerModule::Get().GetHttpRouter(Port, true);
+			auto Answer = [this](const FHttpResultCallback& OnComplete)
+			{
+				const FAnswer& Next = Answers[FMath::Min(Begun + Asked, Answers.Num()) - 1];
+				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(FString(Next.Json), TEXT("application/json"));
+				Response->Code = EHttpServerResponseCodes(Next.Status);
+				OnComplete(MoveTemp(Response));
+				return true;
+			};
+			Routes.Add(Router->BindRoute(FHttpPath(TEXT("/search")), EHttpServerRequestVerbs::VERB_POST, FHttpRequestHandler::CreateLambda([this, Answer](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
+			{
+				++Begun;
+				return Answer(OnComplete);
+			})));
+			Routes.Add(Router->BindRoute(FHttpPath(TEXT("/search/a1")), EHttpServerRequestVerbs::VERB_GET, FHttpRequestHandler::CreateLambda([this, Answer](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
+			{
+				++Asked;
+				return Answer(OnComplete);
+			})));
+			Routes.Add(Router->BindRoute(FHttpPath(TEXT("/search/a1")), EHttpServerRequestVerbs::VERB_DELETE, FHttpRequestHandler::CreateLambda([this](const FHttpServerRequest&, const FHttpResultCallback& OnComplete)
+			{
+				++Deleted;
+				OnComplete(FHttpServerResponse::Create(FString(), TEXT("application/json")));
+				return true;
+			})));
+			FHttpServerModule::Get().StartAllListeners();
+			OldUrl = USweepSnipeSettings::Get().EditorMatchServiceUrl;
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = FString::Printf(TEXT("http://127.0.0.1:%u"), Port);
+			Search.AskSeconds = 0.1;
+			Search.Start([this](const FText& InError, const FMatchInfo& InMatch)
+			{
+				bDone = true;
+				Error = InError;
+				Match = InMatch;
+			});
+		}
+
+		~FSearchRun()
+		{
+			Search.Cancel();
+			GetMutableDefault<USweepSnipeSettings>()->EditorMatchServiceUrl = OldUrl;
+			for (const FHttpRouteHandle& Route : Routes)
+			{
+				Router->UnbindRoute(Route);
+			}
+		}
+	};
+
+	/** Expects a match, or an error, after beginning and asking this many times. */
+	void ExpectSearch(FAutomationTestBase* Test, TArray<FAnswer> Answers, bool bMatch, int32 Begun, int32 Asked)
+	{
+		const TSharedRef<TUniquePtr<FSearchRun>> Holder = MakeShared<TUniquePtr<FSearchRun>>();
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Test, Holder, Answers, bMatch, Begun, Asked]()
+		{
+			if (!*Holder)
+			{
+				*Holder = MakeUnique<FSearchRun>(Answers);
+			}
+			const FSearchRun& Run = **Holder;
+			if (!Run.bDone && FPlatformTime::Seconds() < Run.Deadline)
+			{
+				return false;
+			}
+			Test->TestTrue(TEXT("Answers, and isn't busy afterwards"), Run.bDone && !Run.Search.IsBusy());
+			Test->TestEqual(TEXT("Has an error only without a match"), Run.Error.IsEmpty(), bMatch);
+			Test->TestEqual(TEXT("Address"), Run.Match.Address, FString(bMatch ? TEXT("20.1.2.3:7777") : TEXT("")));
+			Test->TestEqual(TEXT("Is matchmade"), Run.Match.bMatchmade, bMatch);
+			Test->TestEqual(TEXT("Searches begun"), Run.Begun, Begun);
+			Test->TestEqual(TEXT("Times asked"), Run.Asked, Asked);
+			Holder->Reset();
+			return true;
+		}));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchSearchTest, "SweepSnipe.Game.MatchService.Search", TestFlags)
+bool FMatchSearchTest::RunTest(const FString& Parameters)
+{
+	ExpectSearch(this, { { 200, Searching }, { 200, Searching }, { 500, TEXT("{}") }, { 200, SearchStarting }, { 200, SearchReady } }, true, 1, 4);
+	ExpectSearch(this, { { 200, Searching }, { 200, SearchFailed } }, false, 1, 1);
+	ExpectSearch(this, { { 401, TEXT("{}") } }, false, 1, 0);
+	ExpectSearch(this, { { 200, TEXT("{\"id\":\"../stats\",\"status\":\"searching\"}") } }, false, 1, 0);
+	ExpectSearch(this, { { 200, Searching }, { 404, TEXT("") }, { 200, Searching }, { 200, SearchReady } }, true, 2, 2); // The service has restarted.
+	ExpectSearch(this, { { 200, Searching }, { 500, TEXT("{}") } }, false, 1, 5); // It's down.
+
+	const TSharedRef<TUniquePtr<FSearchRun>> Holder = MakeShared<TUniquePtr<FSearchRun>>();
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Holder]()
+	{
+		if (!*Holder)
+		{
+			*Holder = MakeUnique<FSearchRun>(TArray<FAnswer>{ { 200, Searching } });
+		}
+		FSearchRun& Run = **Holder;
+		if (Run.Asked < 1 && FPlatformTime::Seconds() < Run.Deadline)
+		{
+			return false;
+		}
+		Run.Search.Cancel();
+		TestFalse(TEXT("Stopped"), Run.Search.IsBusy());
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this, Holder]()
+	{
+		TestTrue(TEXT("Tells the service, and doesn't answer"), (*Holder)->Deleted == 1 && !(*Holder)->bDone);
+		Holder->Reset();
+	}, 1.f));
 	return true;
 }
 

@@ -10,6 +10,8 @@ Every match runs on a dedicated server of its own. The game can't run one: *Host
 4. Others type the code, which the game looks up with `GET /matches/<code>`. With Steam running, the host can also invite friends: a Steam lobby carries the code and address, and no game traffic goes through Steam. The game also sends the service a Steam ticket, which only [the Azure host](azure-matches.md) asks for, and gets a pass that tells the match's server [who the player is](#accounts).
 5. A server that has had nobody connected for two minutes ends, and its container goes with it. Bots don't count.
 
+That's for playing with someone you know. To play a stranger, see [matchmaking](matchmaking.md).
+
 ## Accounts
 
 A player's account is their Steam ID. There are no passwords or accounts of our own, and this is what [stats and ratings](player-stats.md) are kept under.
@@ -41,12 +43,13 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
     - The engine still makes everyone reconnect in the editor's play mode, unless `net.AllowPIESeamlessTravel` is 1, and on a server that has been up for two days. The host stays host then too.
     - Joining a match and leaving one do have a loading screen: they're a change of server, which can't be seamless.
 - **Keeping someone waiting** has a limit: once one player is ready, the other has 60 s (`DuelReadySeconds`) before they're removed. Someone alone with a bot can take as long as they like.
+- **A [matchmade](matchmaking.md#a-matchmade-server) lobby** has no host or join code, and sends home whoever is left alone in it.
 - **Joining, getting ready and the start** play a sound, also in the background, and flash the window if it doesn't have the focus.
 - **Readiness** is on the player state (`ASweepSnipePlayerState::IsReady`), set through `ASweepSnipePlayerController::Server_SetReady`. `ASweepSnipeDuelGameMode` starts the match.
 
 ## The pieces
 
-- **The service keeps no state.** Join codes are labels on the containers, so it can restart without losing matches.
+- **The service keeps no record of matches.** Join codes are labels on the containers, so it can restart without losing any. Only [searches for an opponent](matchmaking.md) are lost, and games start those again.
 - **`IServerHost` is where servers run.** `DockerServerHost`, the default, runs them on the service's own machine. `AzureServerHost` starts an Azure container instance per match: see [azure-matches.md](azure-matches.md), which isn't finished.
 - **Which service the game asks:** packaged games ask the one on Azure (`USweepSnipeSettings::MatchServiceUrl`, set in `DefaultGame.ini`). Run through the editor's binary, as `launch.ps1` does, it asks `http://127.0.0.1:8080` (`EditorMatchServiceUrl`). `-MatchService=<url>` overrides both.
 - **Server settings** are environment variables of its image, read by `scripts/server/entrypoint.sh`: `MAP`, `BOTS`, `BOT_DIFFICULTY`, `PORT`, `EMPTY_EXIT_SECONDS`, `MAX_LIFE_SECONDS`.

@@ -5,11 +5,13 @@
 #include "Bot/SweepSnipeBotController.h"
 #include "Combat/VitalsComponent.h"
 #include "Engine/Player.h"
+#include "Game/MatchedPlayers.h"
 #include "Game/MatchRecord.h"
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
 #include "Online/RatingReader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -34,10 +36,10 @@ namespace SweepSnipeResultTests
 
 	/** The match service's tests read the same result and check the same signature, with the same key (StatsTests.cs). */
 	const TCHAR* Key = TEXT("B3E083823F51170DC52D221D03D6C12C84EFAB9810C3C25F853753C6F7CAD3F2");
-	const TCHAR* Json = TEXT("{\"id\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"mode\":\"Duel\",\"map\":\"Drydock\",\"seconds\":312,\"killsToWin\":2,\"endedBy\":\"score\",\"players\":[")
+	const TCHAR* Json = TEXT("{\"id\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"mode\":\"Duel\",\"map\":\"Drydock\",\"seconds\":312,\"killsToWin\":2,\"endedBy\":\"score\",\"rated\":true,\"players\":[")
 		TEXT("{\"slot\":0,\"account\":\"76561198000000001\",\"won\":true,\"kills\":2,\"deaths\":1,\"rifleKills\":1,\"headshotKills\":1,\"grenadeKills\":0,\"rocketKills\":0,\"meleeKills\":1,\"shotsFired\":3,\"shotsHit\":1},")
 		TEXT("{\"slot\":1,\"account\":\"76561198000000002\",\"won\":false,\"kills\":1,\"deaths\":2,\"rifleKills\":0,\"headshotKills\":0,\"grenadeKills\":0,\"rocketKills\":1,\"meleeKills\":0,\"shotsFired\":0,\"shotsHit\":0}]}");
-	const TCHAR* Signature = TEXT("8605549376F593A7F8543BFB23EAEA03F193DF83");
+	const TCHAR* Signature = TEXT("75703D119445EFB31BF6527D8DE98E5CA32049AA");
 
 	/** A duel between two people with accounts, or one and a bot in slot 0. */
 	struct FDuel
@@ -151,6 +153,7 @@ bool FMatchRecordTest::RunTest(const FString& Parameters)
 	Record.Map = TEXT("Drydock");
 	Record.Seconds = 312;
 	Record.KillsToWin = 2;
+	Record.bRated = true;
 	Record.Players[0].AccountId = TEXT("76561198000000001");
 	Record.Players[1].AccountId = TEXT("76561198000000002");
 
@@ -312,6 +315,38 @@ bool FBotMatchTest::RunTest(const FString& Parameters)
 		Duel.Test.Run(3.f);
 		TestTrue(TEXT("Taking the bot's place ends it without a result"), Duel.State->IsInLobby() && Duel.Records.IsEmpty());
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchmadeTest, "SweepSnipe.Game.Results.Matchmade", TestFlags)
+bool FMatchmadeTest::RunTest(const FString& Parameters)
+{
+	const FMatchedPlayers Two(TEXT("76561198000000001,76561198000000002"));
+	TestTrue(TEXT("For two players"), Two.IsMatchmade() && Two.MayJoin(TEXT("76561198000000001")) && Two.MayJoin(TEXT("76561198000000002")));
+	TestTrue(TEXT("And nobody else"), !Two.MayJoin(TEXT("76561198000000003")) && !Two.MayJoin(TEXT("7656119800000000")) && !Two.MayJoin(FString()));
+	TestTrue(TEXT("Without accounts, for anyone"), FMatchedPlayers(FMatchedPlayers::Anyone).IsMatchmade() && FMatchedPlayers(FMatchedPlayers::Anyone).MayJoin(FString()));
+	TestTrue(TEXT("Not matchmade"), !FMatchedPlayers(FString()).IsMatchmade() && FMatchedPlayers(FString()).MayJoin(FString()));
+
+	{
+		FDuel Duel;
+		TestTrue(TEXT("A hosted match has a host"), !Duel.State->IsMatchmade() && Duel.StateOf(0)->IsHost());
+		Duel.Start();
+		Duel.Players[1]->Destroy();
+		Duel.Test.Run(3.f);
+		TestTrue(TEXT("And isn't rated"), Duel.Records.Num() == 1 && !Duel.Records[0].bRated);
+	}
+
+	FPlatformMisc::SetEnvironmentVar(FMatchedPlayers::Variable, TEXT("76561198000000001,76561198000000002"));
+	ON_SCOPE_EXIT { FPlatformMisc::SetEnvironmentVar(FMatchedPlayers::Variable, TEXT("")); };
+	FDuel Duel;
+	TestTrue(TEXT("A matchmade one has none"), Duel.State->IsMatchmade() && !Duel.StateOf(0)->IsHost() && !Duel.StateOf(1)->IsHost());
+	FString Error;
+	Duel.GameMode->PreLogin(FString(), TEXT("1.2.3.4"), FUniqueNetIdRepl(), Error);
+	TestTrue(TEXT("Refuses strangers"), Error.Contains(TEXT("two other players")));
+	Duel.Start();
+	Duel.Players[1]->Destroy();
+	Duel.Test.Run(3.f);
+	TestTrue(TEXT("Rated"), Duel.Records.Num() == 1 && Duel.Records[0].bRated);
 	return true;
 }
 

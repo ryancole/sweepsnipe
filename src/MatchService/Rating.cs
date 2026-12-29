@@ -21,7 +21,7 @@ public record RatingRequest(string? Account)
 
 /// <summary>
 /// How good a player is, as chess rates them (Elo): beating someone better gives more points than beating someone worse,
-/// and losing costs as much as the win was unlikely. A rating is Start and the sum of the changes from all their matches. See
+/// and losing costs as much as the win was unlikely. A rating is Start and the sum of the changes from their matchmade matches. See
 /// etc/design/player-stats.md.
 /// </summary>
 public static class Rating

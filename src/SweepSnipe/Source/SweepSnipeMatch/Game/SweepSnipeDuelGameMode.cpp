@@ -167,6 +167,7 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 		else
 		{
 			WatchIdlePlayers();
+			WatchLonelyPlayer(DeltaSeconds);
 		}
 	}
 	else if (Before == EDuelPhase::Countdown && Rules.GetPhase() == EDuelPhase::Playing)
@@ -215,6 +216,20 @@ void ASweepSnipeDuelGameMode::WatchIdlePlayers()
 	else if (Rules.GetPhaseTimeLeft() != Before)
 	{
 		PublishState(); // The time began or was called off.
+	}
+}
+
+void ASweepSnipeDuelGameMode::WatchLonelyPlayer(float DeltaSeconds)
+{
+	const TArray<AController*> Duelists = GetDuelists();
+	AloneSeconds = IsMatchmade() && Duelists.Num() == 1 ? AloneSeconds + DeltaSeconds : 0.f;
+	const float Limit = USweepSnipeMatchSettings::Get().MatchmadeAloneSeconds;
+	APlayerController* Lonely = Limit > 0.f && AloneSeconds >= Limit ? Cast<APlayerController>(Duelists[0]) : nullptr;
+	if (Lonely)
+	{
+		AloneSeconds = 0.f;
+		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s has no opponent any more"), *Lonely->PlayerState->GetPlayerName());
+		GameSession->KickPlayer(Lonely, LOCTEXT("NoOpponent", "Your opponent isn't there any more. Search again to find another."));
 	}
 }
 
@@ -282,6 +297,7 @@ void ASweepSnipeDuelGameMode::BeginRecord()
 	Record.Emplace();
 	Record->Id = FGuid::NewGuid();
 	Record->Map = UWorld::RemovePIEPrefix(GetWorld()->GetMapName());
+	Record->bRated = IsMatchmade();
 	Record->KillsToWin = Rules.GetParams().KillsToWin;
 	for (const AController* Duelist : Duelists)
 	{

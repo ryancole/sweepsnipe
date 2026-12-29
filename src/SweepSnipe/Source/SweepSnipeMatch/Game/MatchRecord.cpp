@@ -60,6 +60,7 @@ namespace SweepSnipe
 		Writer->WriteValue(TEXT("seconds"), Seconds);
 		Writer->WriteValue(TEXT("killsToWin"), KillsToWin);
 		Writer->WriteValue(TEXT("endedBy"), EndedBy == EEndedBy::Score ? TEXT("score") : TEXT("leaving"));
+		Writer->WriteValue(TEXT("rated"), bRated);
 		Writer->WriteArrayStart(TEXT("players"));
 		for (int32 Slot = 0; Slot < 2; ++Slot)
 		{

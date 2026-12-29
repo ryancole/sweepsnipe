@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -13,12 +14,14 @@ public class ApiTests
 	class FakeHost : IServerHost
 	{
 		public List<string?> Players { get; } = [];
+		public List<MatchRequest> Requests { get; } = [];
 		public Match Answer { get; set; } = new("AAAA-2222", MatchStatus.Starting);
 		public Exception? Error { get; set; }
 
 		public Task<Match> StartAsync(string code, MatchRequest request, string? player, CancellationToken cancel)
 		{
 			Players.Add(player);
+			Requests.Add(request);
 			return Error is null ? Task.FromResult(Answer) : Task.FromException<Match>(Error);
 		}
 
@@ -151,6 +154,68 @@ public class ApiTests
 		Assert.Equal(HttpStatusCode.Unauthorized, await Post(client, null, "2.2.2.2, 9.9.9.9"));
 		Assert.Equal(HttpStatusCode.TooManyRequests, await Post(client, null, "3.3.3.3, 9.9.9.9"));
 		Assert.Equal(HttpStatusCode.Unauthorized, await Post(client, null, "3.3.3.3, 8.8.8.8"));
+	}
+
+	[Fact]
+	public async Task NobodyCanHostARatedMatch()
+	{
+		Assert.Equal(HttpStatusCode.Accepted, await Post(Create(true), "11", body: new { map = "Drydock", matchedPlayers = "11,22" }));
+		Assert.Null(Assert.Single(host.Requests).MatchedPlayers);
+	}
+
+	static async Task<(HttpStatusCode, JsonNode?)> Search(HttpClient client, HttpMethod method, string path, string? ticket = null)
+	{
+		var request = new HttpRequestMessage(method, path);
+		if (ticket is not null)
+		{
+			request.Headers.Add("Authorization", $"Steam {ticket}");
+		}
+		var response = await client.SendAsync(request);
+		return (response.StatusCode, response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadFromJsonAsync<JsonNode>() : null);
+	}
+
+	[Fact]
+	public async Task PairsTwoPlayersWhoSearch()
+	{
+		host.Answer = new Match("AAAA-2222", MatchStatus.Ready, "1.2.3.4:7777");
+		var client = Create(true);
+		var ids = new List<string>();
+		foreach (var ticket in (string[])["11", "22"])
+		{
+			var (status, search) = await Search(client, HttpMethod.Post, "/search", ticket);
+			Assert.Equal((HttpStatusCode.OK, "searching"), (status, (string?)search!["status"]));
+			ids.Add((string)search["id"]!);
+		}
+		JsonNode? found = null;
+		for (var tries = 0; tries < 50 && (string?)found?["status"] != "ready"; ++tries)
+		{
+			await Task.Delay(200);
+			(_, found) = await Search(client, HttpMethod.Get, $"/search/{ids[0]}");
+		}
+		Assert.Equal(("ready", "1.2.3.4:7777"), ((string?)found!["status"], (string?)found["address"]));
+		Assert.Equal((string?)found["code"], (string?)(await Search(client, HttpMethod.Get, $"/search/{ids[1]}")).Item2!["code"]);
+		Assert.Equal("11,22", Assert.Single(host.Requests).MatchedPlayers);
+		Assert.Null(Assert.Single(host.Players));
+	}
+
+	[Theory]
+	[InlineData(null, HttpStatusCode.Unauthorized)]
+	[InlineData("00", HttpStatusCode.Unauthorized)]
+	[InlineData("33", HttpStatusCode.Forbidden)]
+	[InlineData("ee", HttpStatusCode.BadGateway)]
+	public async Task RefusesSearches(string? ticket, HttpStatusCode status) =>
+		Assert.Equal(status, (await Search(Create(true), HttpMethod.Post, "/search", ticket)).Item1);
+
+	[Fact]
+	public async Task OnlySearchesWithAnOpponentCountAgainstThePlayer()
+	{
+		var client = Create(true, ("Limits:SearchesPerPlayerPerHour", "1"));
+		var (_, first) = await Search(client, HttpMethod.Post, "/search", "11");
+		Assert.Equal(HttpStatusCode.NoContent, (await Search(client, HttpMethod.Delete, $"/search/{first!["id"]}")).Item1);
+		Assert.Equal(HttpStatusCode.NotFound, (await Search(client, HttpMethod.Delete, $"/search/{first["id"]}")).Item1);
+		Assert.Equal(HttpStatusCode.NotFound, (await Search(client, HttpMethod.Get, $"/search/{first["id"]}")).Item1);
+		Assert.Equal(HttpStatusCode.OK, (await Search(client, HttpMethod.Post, "/search", "11")).Item1);
+		Assert.Equal(HttpStatusCode.TooManyRequests, (await Search(client, HttpMethod.Post, "/search", "11")).Item1);
 	}
 
 	static async Task<(HttpStatusCode, string)> AskForPass(HttpClient client, string code, string? ticket)

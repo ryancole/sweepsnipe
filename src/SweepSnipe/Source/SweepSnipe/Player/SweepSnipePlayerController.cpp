@@ -385,12 +385,9 @@ void ASweepSnipePlayerController::AlertInLobby()
 void ASweepSnipePlayerController::Alert(const FSoftObjectPath& Sound)
 {
 	ShotAudio::Play2D(GetWorld(), Sound);
-	const UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
-	const TSharedPtr<SWindow> Window = Viewport ? Viewport->GetWindow() : nullptr;
-	const TSharedPtr<FGenericWindow> Native = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
-	if (Native.IsValid() && !Native->IsForegroundWindow())
+	if (const USweepSnipeTravelSubsystem* Travel = UGameInstance::GetSubsystem<USweepSnipeTravelSubsystem>(GetGameInstance()))
 	{
-		Window->DrawAttention(FWindowDrawAttentionParameters(EWindowDrawAttentionRequestType::UntilActivated));
+		Travel->FlashWindow();
 	}
 }
 

@@ -12,6 +12,10 @@
 //     match's server, as above. 404 if there's no database
 //   GET /stats  ->  200 {"matches": 41, "wins": 23, ...}, the player's own. Needs a ticket, as below.
 //     404 if there's no database, 503 as above
+//   POST /search  ->  200 {"id": "...", "status": "searching"}: look for an opponent. Needs a ticket, as below. See Matchmaker
+//   GET /search/<id>  ->  200, the same. Its status becomes "starting" or "full", then "ready", with a match's code and address, or
+//     "failed". The game must keep asking, or the search ends. 404 if there's no such search
+//   DELETE /search/<id>  ->  204, or 404
 //   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
 //
 // "ServerHost" says where servers run: "Docker", this machine, for developers, or "Azure". On Azure the service faces the
@@ -35,6 +39,8 @@ const string LookupLimit = "lookup";
 const string PassLimit = "pass";
 const string ResultLimit = "result";
 const string StatsLimit = "stats";
+const string SearchLimit = "search";
+const string SearchStarts = "searches";
 const string SignatureHeader = "X-SweepSnipe-Signature";
 
 var builder = WebApplication.CreateBuilder(args);
@@ -88,6 +94,10 @@ builder.Services.AddSingleton(steam);
 builder.Services.AddSingleton(passes);
 builder.Services.AddSingleton(new SteamAuth(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
 builder.Services.AddSingleton(services => new StartLimiter(limits.StartsPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
+builder.Services.AddKeyedSingleton(SearchStarts, (services, _) => new StartLimiter(limits.SearchesPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(builder.Configuration.GetSection("Matchmaking").Get<MatchmakingOptions>() ?? new MatchmakingOptions());
+builder.Services.AddSingleton<Matchmaker>();
+builder.Services.AddHostedService<MatchmakerLoop>();
 builder.Services.AddRateLimiter(limiter =>
 {
 	limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -96,6 +106,7 @@ builder.Services.AddRateLimiter(limiter =>
 	limiter.AddPolicy(PassLimit, context => PerAddress(context, limits.PassesPerAddressPerMinute));
 	limiter.AddPolicy(ResultLimit, context => PerAddress(context, limits.ResultsPerAddressPerMinute));
 	limiter.AddPolicy(StatsLimit, context => PerAddress(context, limits.StatsPerAddressPerMinute));
+	limiter.AddPolicy(SearchLimit, context => PerAddress(context, limits.SearchLookupsPerAddressPerMinute));
 });
 if (isPublic)
 {
@@ -277,6 +288,50 @@ app.MapGet("/stats", async (HttpRequest http, IServiceProvider services, SteamAu
 	}
 }).RequireRateLimiting(StatsLimit);
 
+app.MapPost("/search", async (HttpRequest http, Matchmaker matchmaker, SteamAuth auth, [FromKeyedServices(SearchStarts)] StartLimiter starts, ILogger<Program> log,
+	CancellationToken cancel) =>
+{
+	string? player = null;
+	if (steam.ApiKey.Length > 0)
+	{
+		(player, var refused) = await IdentifyAsync(http, auth, log, cancel);
+		if (player is null)
+		{
+			return refused!;
+		}
+		if (!steam.IsAllowed(player)) // It starts servers.
+		{
+			return Results.Problem("You can't start matches yet.", statusCode: 403);
+		}
+		if (!starts.TryTake(player))
+		{
+			return Results.Problem("You've searched too many times. Try again later.", statusCode: 429);
+		}
+	}
+	var (search, replacedUnpaired) = matchmaker.Start(player);
+	if (player is not null && replacedUnpaired)
+	{
+		starts.GiveBack(player);
+	}
+	return Results.Ok(search);
+}).RequireRateLimiting(HostingLimit);
+
+app.MapGet("/search/{id}", (string id, Matchmaker matchmaker) => matchmaker.Find(id) is { } search ? Results.Ok(search) : Results.NotFound())
+	.RequireRateLimiting(SearchLimit);
+
+app.MapDelete("/search/{id}", (string id, Matchmaker matchmaker, [FromKeyedServices(SearchStarts)] StartLimiter starts) =>
+{
+	if (!matchmaker.Stop(id, out var unpairedPlayer))
+	{
+		return Results.NotFound();
+	}
+	if (unpairedPlayer is not null)
+	{
+		starts.GiveBack(unpairedPlayer);
+	}
+	return Results.NoContent();
+}).RequireRateLimiting(SearchLimit);
+
 app.MapDelete("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
 	JoinCode.IsValid(code) && await host.CancelAsync(code, cancel) ? Results.NoContent() : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
@@ -330,4 +385,8 @@ public class LimitOptions
 	public int ResultsPerAddressPerMinute { get; set; } = 60;
 	/// <summary>The game asks again every few seconds while the database wakes.</summary>
 	public int StatsPerAddressPerMinute { get; set; } = 30;
+	/// <summary>Those stopped before there's an opponent don't count.</summary>
+	public int SearchesPerPlayerPerHour { get; set; } = 20;
+	/// <summary>A game asks 30 times a minute while it searches, and several players can share an address.</summary>
+	public int SearchLookupsPerAddressPerMinute { get; set; } = 120;
 }

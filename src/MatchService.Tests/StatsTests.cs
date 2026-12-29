@@ -25,7 +25,7 @@ static class Sample
 		};
 		return new JsonObject
 		{
-			["id"] = (id ?? Guid.NewGuid()).ToString(), ["mode"] = "Duel", ["map"] = "Drydock", ["seconds"] = 312, ["killsToWin"] = 5, ["endedBy"] = "score",
+			["id"] = (id ?? Guid.NewGuid()).ToString(), ["mode"] = "Duel", ["map"] = "Drydock", ["seconds"] = 312, ["killsToWin"] = 5, ["endedBy"] = "score", ["rated"] = true,
 			["players"] = new JsonArray(new JsonObject
 			{
 				["slot"] = 0, ["account"] = winner, ["won"] = true, ["kills"] = 5, ["deaths"] = 3, ["rifleKills"] = 4, ["headshotKills"] = 3, ["grenadeKills"] = 0,
@@ -85,10 +85,20 @@ public class MatchResultTests
 	public void ReadsAndChecksWhatTheGameMakes()
 	{
 		var json = """
-			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","players":[{"slot":0,"account":"76561198000000001","won":true,"kills":2,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"account":"76561198000000002","won":false,"kills":1,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
+			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","rated":true,"players":[{"slot":0,"account":"76561198000000001","won":true,"kills":2,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"account":"76561198000000002","won":false,"kills":1,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
 			"""u8;
 		Assert.Equal(2, MatchResult.Parse(json, out _)!.Players[0].Kills);
-		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "8605549376F593A7F8543BFB23EAEA03F193DF83"));
+		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "75703D119445EFB31BF6527D8DE98E5CA32049AA"));
+	}
+
+	/// <summary>As from servers from before there was matchmaking.</summary>
+	[Fact]
+	public void IsntRatedUnlessTheServerSaysSo()
+	{
+		var result = Sample.Result();
+		Assert.True(Parse(result)!.Rated);
+		result.Remove("rated");
+		Assert.False(Parse(result)!.Rated);
 	}
 
 	[Fact]
@@ -447,6 +457,17 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 		Assert.Equal((1200, 1200), await Ratings());
 		await store.AddAsync(Result(), default);
 		Assert.Equal((1220, 1180), await Ratings());
+	}
+
+	[SqlFact]
+	public async Task OnlyMatchmadeMatchesAreRated()
+	{
+		var store = Create();
+		await store.AddAsync(Result() with { Rated = false }, default);
+		Assert.Equal(Sample.AnnsWin with { Rating = 1200 }, await store.GetStatsAsync(ann, default));
+		// And don't count toward a new player's first matches.
+		await store.AddAsync(Result(), default);
+		Assert.Equal(1220, (await store.GetStatsAsync(ann, default)).Rating);
 	}
 
 	[SqlFact]

@@ -31,7 +31,8 @@ public record PlayerResult(int Slot, string Account, bool Won, int Kills, int De
 /// <summary>What a match's server says happened in it. Only matches between people: those with a bot aren't recorded. See etc/design/player-stats.md.</summary>
 /// <param name="Id">Made by the server, so that sending a result twice does no harm.</param>
 /// <param name="Seconds">In play.</param>
-public record MatchResult(Guid Id, string Mode, string Map, int Seconds, int KillsToWin, EndedBy EndedBy, PlayerResult[] Players)
+/// <param name="Rated">Whether it changes ratings: only matchmade ones do. Servers from before there was matchmaking don't say.</param>
+public record MatchResult(Guid Id, string Mode, string Map, int Seconds, int KillsToWin, EndedBy EndedBy, PlayerResult[] Players, bool Rated = false)
 {
 	const int MaxSeconds = 24 * 60 * 60;
 	const int MaxKills = 1000;

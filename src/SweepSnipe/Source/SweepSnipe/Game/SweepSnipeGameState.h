@@ -67,6 +67,11 @@ public:
 	/** The match winner's slot during MatchOver, else INDEX_NONE. */
 	int32 GetWinnerSlot() const { return WinnerSlot; }
 
+	/** The match service paired the players: nobody else can join, there's no host, and it's rated. */
+	bool IsMatchmade() const { return bMatchmade; }
+	/** Server only. */
+	void SetMatchmade(bool bNewMatchmade) { bMatchmade = bNewMatchmade; }
+
 	/** The last match played here, until the next begins. */
 	const FDuelResult& GetLastResult() const { return LastResult; }
 	/** Server only. */
@@ -98,6 +103,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bIsDuel = false;
+
+	UPROPERTY(Replicated)
+	bool bMatchmade = false;
 
 	UPROPERTY(Replicated)
 	uint8 DuelPhase = uint8(SweepSnipe::EDuelPhase::Playing);

@@ -47,6 +47,14 @@ public class AzureServerHostTests
 	}
 
 	[Fact]
+	public async Task TellsAMatchmadeServerItsPlayers()
+	{
+		await host.StartAsync(A, new MatchRequest("Drydock") { MatchedPlayers = "1,2" }, null, default);
+		var variable = Assert.Single(azure.Container(A)["environmentVariables"]!.AsArray(), v => (string?)v!["name"] == "SWEEPSNIPE_MATCHED_PLAYERS");
+		Assert.Equal("1,2", (string?)variable!["value"]);
+	}
+
+	[Fact]
 	public async Task GoesFromStartingToReadyToGone()
 	{
 		await Start(A, null);

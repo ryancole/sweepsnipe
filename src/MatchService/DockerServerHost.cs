@@ -135,8 +135,8 @@ public sealed class DockerServerHost(DockerOptions options, PassSigner passes, I
 		var container = new
 		{
 			options.Image,
-			Env = new[]
-			{
+			Env = (string[])
+			[
 				$"MAP=/Game/Maps/{request.Map}",
 				$"BOTS={request.Bots}",
 				$"BOT_DIFFICULTY={request.BotDifficulty}",
@@ -144,7 +144,8 @@ public sealed class DockerServerHost(DockerOptions options, PassSigner passes, I
 				whoMayJoin,
 				$"{ReportVariables.Code}={code}",
 				$"{ReportVariables.Url}={options.ServiceUrl}",
-			},
+				.. request.MatchedPlayers is { } players ? [$"{MatchedPlayers.Variable}={players}"] : Array.Empty<string>(),
+			],
 			Labels = new Dictionary<string, string> { [CodeLabel] = code },
 			ExposedPorts = new Dictionary<string, object> { [GamePort] = new { } },
 			HostConfig = new

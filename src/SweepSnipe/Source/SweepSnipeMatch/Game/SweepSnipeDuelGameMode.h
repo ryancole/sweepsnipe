@@ -49,6 +49,8 @@ private:
 	bool IsEveryoneReady() const;
 	/** Times a human who keeps one who is ready waiting, and removes them when it's up. */
 	void WatchIdlePlayers();
+	/** Sends home whoever is left alone in a matchmade match: nobody else can join it. */
+	void WatchLonelyPlayer(float DeltaSeconds);
 	/** Both players at their own ends with full shield and ammo, for a new match. */
 	void StartDuelists();
 	/** The match is over or can't go on: everyone out of the level, with nothing scored and nobody ready. */
@@ -69,4 +71,6 @@ private:
 	/** A match someone left, for as long as the other may turn out to have lost their connection too, and when that's over. */
 	TOptional<SweepSnipe::FMatchRecord> LeftRecord;
 	double LeftRecordTime = 0.0;
+	/** How long someone has been alone in the lobby of a matchmade match. */
+	float AloneSeconds = 0.f;
 };

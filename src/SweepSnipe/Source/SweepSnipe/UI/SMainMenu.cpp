@@ -86,6 +86,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 			MenuStyle::Info({
 				{ TAttribute<FText>::CreateSPLambda(this, [this]() { return PageInfo; }) },
 				{ TAttribute<FText>::CreateSP(this, &SMainMenu::GetMessage), MenuStyle::Error },
+				{ TAttribute<FText>::CreateSP(this, &SMainMenu::GetSearchText), MenuStyle::Accent },
 			})
 		]
 	];
@@ -132,7 +133,22 @@ void SMainMenu::ShowPage(EPage NewPage)
 	{
 	case EPage::Root:
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
-		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
+		AddButton(
+			TAttribute<FText>::CreateLambda([this]() { return Travel.IsValid() && Travel->IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Find", "Find a duel"); }),
+			LOCTEXT("FindDetail", "Rated, against someone near your level"),
+			[this]()
+			{
+				Message = FText::GetEmpty();
+				if (Travel->IsSearching())
+				{
+					Travel->StopSearch();
+				}
+				else
+				{
+					Travel->FindOpponent();
+				}
+			});
+		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Unrated. Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
 		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
 		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
 		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
@@ -396,6 +412,22 @@ void SMainMenu::LoadStats()
 		Message = Error;
 	});
 	ShowPage(EPage::Stats);
+}
+
+FText SMainMenu::GetSearchText() const
+{
+	if (!Travel.IsValid() || !Travel->IsSearching())
+	{
+		return FText::GetEmpty();
+	}
+	const int32 Seconds = FMath::FloorToInt32(Travel->GetSearchSeconds());
+	const FText Time = FText::FromString(FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60));
+	switch (Travel->GetSearchStatus())
+	{
+	case ESearchStatus::Starting: return FText::Format(LOCTEXT("SearchStarting", "Opponent found. Starting a server, {0}"), Time);
+	case ESearchStatus::Full: return FText::Format(LOCTEXT("SearchFull", "Opponent found. Waiting for a free server, {0}"), Time);
+	default: return FText::Format(LOCTEXT("Searching", "Looking for an opponent, {0}"), Time);
+	}
 }
 
 void SMainMenu::Quit()

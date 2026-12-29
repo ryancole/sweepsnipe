@@ -16,6 +16,7 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	// The game has no match game modes, only the server does, so clients couldn't find the class.
 	DISABLE_REPLICATED_PRIVATE_PROPERTY(AGameStateBase, GameModeClass);
 	DOREPLIFETIME(ASweepSnipeGameState, bIsDuel);
+	DOREPLIFETIME(ASweepSnipeGameState, bMatchmade);
 	DOREPLIFETIME(ASweepSnipeGameState, DuelPhase);
 	DOREPLIFETIME(ASweepSnipeGameState, PhaseEndServerTime);
 	DOREPLIFETIME(ASweepSnipeGameState, MatchStartServerTime);

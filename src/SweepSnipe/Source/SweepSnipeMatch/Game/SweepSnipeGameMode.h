@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/MatchedPlayers.h"
 #include "Game/SpawnWeights.h"
 #include "GameFramework/GameModeBase.h"
 #include "Settings/SweepSnipeMatchSettings.h"
@@ -38,7 +39,7 @@ public:
 	virtual void InitGameState() override;
 	/** Tells whoever started the server that it takes players now. */
 	virtual void StartPlay() override;
-	/** Refuses anyone without a valid pass for this match (PlayerPass.h). */
+	/** Refuses anyone without a valid pass for this match (PlayerPass.h), and anyone it wasn't made for (MatchedPlayers.h). */
 	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	/** Notes whose account they play with. */
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
@@ -69,6 +70,9 @@ public:
 	 * travel), and each is ASweepSnipePlayerState::IsChangingMap until they have loaded it. Does nothing while someone still is.
 	 */
 	void ChangeMap(const FPlayableMap& Map);
+
+	/** The match service paired the players: there's no host, and results are rated. */
+	bool IsMatchmade() const { return MatchedPlayers.IsMatchmade(); }
 
 	/** The match service says how good whoever has this account is. */
 	void SetRating(const FString& Account, int32 Rating);
@@ -112,7 +116,7 @@ private:
 	/** Asks the match service for everyone's rating, to show their rank. */
 	void AskRatings();
 
-	/** Makes the newcomer the host if there's none, or if they were before the map changed. */
+	/** Makes the newcomer the host if there's none, or if they were before the map changed. A matchmade match has none. */
 	void WelcomeHost(ASweepSnipePlayerState& Newcomer);
 
 	/** Bots leave at once to make room, but join one at a time and only once they can find their way around. */
@@ -128,6 +132,8 @@ private:
 	bool IsStartFree(const APlayerStart& Start) const;
 	/** The free one with the most weight for the player, or null. */
 	APlayerStart* PickStart(const AController& Player, TConstArrayView<APlayerStart*> Starts);
+
+	SweepSnipe::FMatchedPlayers MatchedPlayers;
 
 	SweepSnipe::FSpawnHistory SpawnHistory;
 	FRandomStream SpawnRandom;

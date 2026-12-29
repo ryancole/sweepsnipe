@@ -17,6 +17,7 @@
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/SLoadingScreen.h"
+#include "Widgets/SWindow.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeTravel"
 
@@ -70,6 +71,7 @@ void USweepSnipeTravelSubsystem::Deinitialize()
 	EndLoading();
 	FTSTicker::RemoveTicker(TickHandle);
 	MatchService.Cancel();
+	Search.Cancel();
 	Steam.Reset();
 	FWorldDelegates::OnSeamlessTravelStart.RemoveAll(this);
 	FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this);
@@ -96,6 +98,39 @@ void USweepSnipeTravelSubsystem::Host(const FSoftObjectPath& Map, const FBotOpti
 	bAwaitingMap = true;
 	BeginLoading(GetMapTitle(Map.ToString()), LOCTEXT("StartingServer", "Starting a server. This can take a minute."));
 	MatchService.Create(Map, Bots, [this](const FText& Error, const FMatchInfo& Match) { HandleMatch(Error, Match, true); });
+}
+
+void USweepSnipeTravelSubsystem::FindOpponent()
+{
+	if (bLoading)
+	{
+		return;
+	}
+	Search.Start([this](const FText& Error, const FMatchInfo& Match)
+	{
+		if (!Error.IsEmpty())
+		{
+			FailureMessage = Error; // The menu shows it.
+			return;
+		}
+		JoinCode.Reset();
+		Steam->Leave();
+		bAwaitingMap = true;
+		BeginLoading(LOCTEXT("Joining", "Joining match"), LOCTEXT("FoundOpponent", "Opponent found"));
+		FlashWindow();
+		Enter(Match, false);
+	});
+}
+
+void USweepSnipeTravelSubsystem::FlashWindow() const
+{
+	const UGameViewportClient* Viewport = GetGameInstance()->GetGameViewportClient();
+	const TSharedPtr<SWindow> Window = Viewport ? Viewport->GetWindow() : nullptr;
+	const TSharedPtr<FGenericWindow> Native = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+	if (Native.IsValid() && !Native->IsForegroundWindow())
+	{
+		Window->DrawAttention(FWindowDrawAttentionParameters(EWindowDrawAttentionRequestType::UntilActivated));
+	}
 }
 
 bool USweepSnipeTravelSubsystem::Join(const FString& CodeOrAddress, FText& OutError)
@@ -184,7 +219,7 @@ void USweepSnipeTravelSubsystem::Enter(const FMatchInfo& Match, bool bHosting)
 
 void USweepSnipeTravelSubsystem::ConnectTo(const FMatchInfo& Match)
 {
-	JoinCode = Match.Code;
+	JoinCode = Match.bMatchmade ? FString() : Match.Code;
 	bAwaitingMap = true;
 	LoadingStatus = FText::Format(LOCTEXT("Connecting", "Connecting to {0}"), FText::FromString(Match.Address));
 	UE_LOG(LogSweepSnipeTravel, Log, TEXT("Connecting to %s, join code %s"), *Match.Address, Match.Code.IsEmpty() ? TEXT("unknown") : *Match.Code);
@@ -407,6 +442,7 @@ FText USweepSnipeTravelSubsystem::TakeFailureMessage()
 
 void USweepSnipeTravelSubsystem::BeginLoading(const FText& Title, const FText& Status)
 {
+	Search.Cancel(); // Wherever the player is going, it isn't there.
 	LoadingTitle = Title;
 	LoadingStatus = Status;
 	bFading = false;

@@ -1,9 +1,16 @@
+using System.Text.Json.Serialization;
+
 namespace MatchService;
 
 public enum BotDifficulty { Easy, Normal, Hard }
 
 /// <param name="Map">A level's name, such as "Drydock".</param>
-public record MatchRequest(string Map, int Bots = 0, BotDifficulty BotDifficulty = BotDifficulty.Normal);
+public record MatchRequest(string Map, int Bots = 0, BotDifficulty BotDifficulty = BotDifficulty.Normal)
+{
+	/// <summary>For a matchmade match: what the server gets as MatchedPlayers.Variable. Never from a request, as it makes results rated.</summary>
+	[JsonIgnore]
+	public string? MatchedPlayers { get; init; }
+}
 
 public enum MatchStatus { Starting, Ready, Failed }
 

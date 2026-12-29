@@ -390,6 +390,20 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 		{
 			tags[PlayerTag] = player;
 		}
+		var variables = new JsonArray(
+			Variable("MAP", $"/Game/Maps/{request.Map}"),
+			Variable("BOTS", request.Bots),
+			Variable("BOT_DIFFICULTY", request.BotDifficulty),
+			Variable("PORT", GamePort),
+			Variable("EMPTY_EXIT_SECONDS", options.EmptyExitSeconds),
+			Variable("MAX_LIFE_SECONDS", options.MaxLifeSeconds),
+			Variable(ReportVariables.Code, code),
+			Variable(ReportVariables.Url, options.ServiceUrl),
+			Secret(PassSigner.KeyVariable, passes.KeyFor(code)));
+		if (request.MatchedPlayers is { } players)
+		{
+			variables.Add(Variable(MatchedPlayers.Variable, players));
+		}
 		var group = new JsonObject
 		{
 			["location"] = options.Location,
@@ -413,16 +427,7 @@ public sealed class AzureServerHost(AzureOptions options, TokenCredential creden
 						["image"] = $"{options.Registry}/{options.Image}",
 						["ports"] = Port(),
 						["resources"] = new JsonObject { ["requests"] = new JsonObject { ["cpu"] = options.Cpu, ["memoryInGB"] = options.MemoryGb } },
-						["environmentVariables"] = new JsonArray(
-							Variable("MAP", $"/Game/Maps/{request.Map}"),
-							Variable("BOTS", request.Bots),
-							Variable("BOT_DIFFICULTY", request.BotDifficulty),
-							Variable("PORT", GamePort),
-							Variable("EMPTY_EXIT_SECONDS", options.EmptyExitSeconds),
-							Variable("MAX_LIFE_SECONDS", options.MaxLifeSeconds),
-							Variable(ReportVariables.Code, code),
-							Variable(ReportVariables.Url, options.ServiceUrl),
-							Secret(PassSigner.KeyVariable, passes.KeyFor(code))),
+						["environmentVariables"] = variables,
 					},
 				}),
 			},

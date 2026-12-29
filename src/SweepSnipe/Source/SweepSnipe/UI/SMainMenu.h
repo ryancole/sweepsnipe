@@ -15,7 +15,7 @@ class SMenuButton;
 class SVerticalBox;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: host a duel, join one, see your stats, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: find a duel, host one, join one by code, see your stats, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -73,6 +73,8 @@ private:
 	void JoinTyped();
 	/** Goes to the stats page and asks for them. */
 	void LoadStats();
+	/** How the search for an opponent is going. Empty when there's none. */
+	FText GetSearchText() const;
 	void Quit();
 	FText GetMessage() const;
 
