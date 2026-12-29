@@ -34,6 +34,9 @@ SOUNDS = {
     "S_GrenadeFuse": ((82, 87), 3.0),  # GrenadeFuseSeconds.
     "S_GrenadeExplosion": ((92, 97), 2.6),
     "S_GrenadePickup": ((102, 104), 0.6),
+    "S_WorldImpact": ((108, 110), 0.6),
+    "S_Ricochet": ((112, 115), 1.6),
+    "S_NearMiss": ((118, 120), 0.6),
 }
 # Made as loud as another sound than their own placeholder, give or take some dB. The grenade's was nearly all bass, so it says
 # little, and the rocket's explosion has to stay the bigger one.

@@ -52,6 +52,12 @@ LAYERS = {
     "GrenadeClank": (2, "A small solid metal ball dropped once onto concrete, one short hard clank, close up, dry studio recording."),
     "GrenadeSplat": (2, "A heavy ball of sticky gel slapped onto a surface, one short wet squelching impact, close up, dry studio recording."),
     "GrenadeSizzle": (4, "A steady electric sizzle, hissing and crackling sparks from a burning energy fuse, close up, constant, dry."),
+    "ImpactStone": (2, "A single high-powered rifle bullet hitting a concrete wall, one sharp hard crack with bits of stone chipping off, close up, dry, no gunshot."),
+    "ImpactDirt": (2, "A single bullet hitting packed dirt and gravel, one short hard thud with a small spray of grit, close up, dry, no gunshot."),
+    "ImpactMetal": (2, "A single bullet striking a thick steel plate, one short hard metallic smack, close up, dry, no gunshot."),
+    "RicochetWhine": (3, "A single bullet ricocheting off rock and whining away into the distance, a sharp hit then a fluttering whistle falling in pitch, no gunshot."),
+    "NearMissCrack": (2, "A supersonic bullet passing very close to the listener, one sharp dry crack like a whip and a short hiss of air, no gunshot."),
+    "NearMissWhiz": (2, "A bullet whizzing past the ear, one very fast short whoosh of air from one side to the other, no gunshot."),
     "GrenadeClip": (2, "A small metal canister picked up and snapped into a belt clip, one short click and rattle, close up, dry studio recording."),
 }
 

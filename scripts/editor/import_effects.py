@@ -33,6 +33,9 @@ PICKS = {
     "S_GrenadeFuse": (2, "SA_Impact"),
     "S_GrenadeExplosion": (2, "SA_Report"),
     "S_GrenadePickup": (2, "SA_Impact"),
+    "S_WorldImpact": (1, "SA_Impact"),
+    "S_Ricochet": (2, "SA_Impact"),
+    "S_NearMiss": (1, "SA_Impact"),
 }
 
 os.makedirs(PICKED, exist_ok=True)
