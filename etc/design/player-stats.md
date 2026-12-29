@@ -114,12 +114,13 @@ The match's server takes the difference between the rating it knew and the one i
 
 ## The database
 
-Four tables. There is none of totals such as wins and kills: adding up one player's rows is quick with the index, however many others there are. But **deleting matches takes them out of those totals**. Before doing that, store the totals in `Players` as well.
+Five tables. There is none of totals such as wins and kills: adding up one player's rows is quick with the index, however many others there are. But **deleting matches takes them out of those totals**. Before doing that, store the totals in `Players` as well.
 
 - **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
 - **`MatchPlayers`**, two rows per match: the account, who won, [what's counted](#whats-counted), and the change to their [rating](#rating).
 - **`Players`**, one row for each player who has played a rated match: their account, rating and number of rated matches. Anyone else is at 1200.
 - **`Replays`**, one row for each match whose [replay](replays.md) was stored.
+- **`Clips`**, one row for each [clip](replays.md#clips) a player has saved.
 
 The columns are in [`StatsDb`](../../src/MatchService/StatsDb.cs).
 
@@ -131,7 +132,7 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 2. From the repository's root: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/MatchService`. Read what it made, above all for anything that drops data.
 3. `run-service.ps1 -Stats` applies it to the local database. `deploy.ps1` does so on Azure, before the new service starts.
 
-- **The service never applies migrations.** It may only add and read rows, and change those of `Players`. Whoever runs the scripts changes the tables.
+- **The service never applies migrations.** It may only add and read rows, change those of `Players` and `Replays`, and delete clips. Whoever runs the scripts changes the tables.
 - **The old service runs for a moment on the new tables,** so a migration mustn't break it. When `Players` came, a rated match that ended in that moment didn't reach it, though its `RatingChange` is there. To remove a column, first deploy a service that doesn't use it.
 - **Never edit a migration that's been deployed.** Add another.
 - A test fails if `StatsDb` has a change without a migration.
@@ -226,7 +227,7 @@ There's no new server: stats are four more endpoints on the match service, which
 | `POST /matches/<code>/results` and `/ratings` | By anyone | Only that match's server, which has the key. Players never get it |
 | The database | Its address only | The service, and whoever administers it |
 
-[Past matches and replays](replays.md#the-service) add four more, with the same two kinds of callers.
+[Past matches and replays](replays.md#the-service) add seven more, with the same two kinds of callers.
 
 - **Results stay public.** Servers need a public address for players, and as far as we know an Azure container instance can't have one and be on a private network too.
 - **The database could be made private,** as only the service needs it. That costs extra and probably means a new Container Apps environment, which changes [the address games already sent out use](azure-matches.md#in-the-game). So decide before release.
@@ -260,7 +261,7 @@ There's no new server: stats are four more endpoints on the match service, which
 - `sweepsnipe-sql-<suffix>` is a SQL server that takes only Microsoft Entra sign-ins, with whoever deploys as its administrator. `sweepsnipe-sqldb` is the free database.
 - The service gets `Azure__ServiceUrl`, its own address, and `Stats__ConnectionString`, which holds no secret: it signs in as `sweepsnipe-service-id`. That's what the package `Microsoft.Data.SqlClient.Extensions.Azure` is for.
 - `deploy.ps1` applies [migrations](#changing-it) before the new service, signed in as whoever is to `az`. For that it opens the firewall to their address, and closes it again. If it's cut off in between, delete the rule `deploy-...`.
-- It then gives the service's identity `SELECT` and `INSERT` on the tables, and `UPDATE` on `Players`, nothing else. A new table needs a line there, and in `run-service.ps1`.
+- It then gives the service's identity `SELECT` and `INSERT` on the tables, `UPDATE` on `Players` and `Replays`, and `DELETE` on `Clips`, nothing else. A new table needs a line there, and in `run-service.ps1`.
 - The SQL server's firewall lets in all of Azure, other customers included, as the service has no fixed address. What protects it is that only Entra accounts we've let in can sign in. See [what faces the internet](#what-faces-the-internet).
 
 **On a developer's machine:** `run-service.ps1 -Stats` records matches in the database `SweepSnipe` of the machine's own SQL Server, which it creates. SQL Server must allow SQL Server logins and have TCP/IP enabled, as the service in its container can't sign in with Windows. The service gets a login with the same rights as on Azure, and a new password each run. The script asks for a Steam Web API key, since without one nobody has an account.

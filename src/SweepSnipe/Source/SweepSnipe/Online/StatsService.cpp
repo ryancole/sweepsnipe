@@ -21,12 +21,18 @@ namespace
 	constexpr double TicketSeconds = 10.0;
 
 	const TCHAR* ReplaysPath = TEXT("/replays/");
+	const TCHAR* ClipsPath = TEXT("/clips");
 
 	FText ErrorFor(int32 Status, bool bSentTicket, const FString& Path)
 	{
 		if (Status == 404 && Path.StartsWith(ReplaysPath))
 		{
 			return LOCTEXT("NoReplay", "This replay isn't kept any more.");
+		}
+		if (Path.StartsWith(ClipsPath) && (Status == 404 || Status == 409))
+		{
+			return Status == 409 ? LOCTEXT("ManyClips", "You have 50 clips, which is the most there can be. Delete one first.")
+				: LOCTEXT("NoClips", "Clips of this can't be kept.");
 		}
 		switch (Status)
 		{
@@ -47,10 +53,12 @@ FStatsService::~FStatsService()
 }
 
 template <typename T>
-void FStatsService::Start(const FString& InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone)
+void FStatsService::Start(const FString& InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone, const TCHAR* InVerb, const FString& InBody)
 {
 	Cancel();
 	Path = InPath;
+	Verb = InVerb;
+	Body = InBody;
 	const TSharedRef<T> Answer = MakeShared<T>();
 	Read = [Answer](const FString& Json) { return Parse(Json, *Answer); };
 	OnDone = [Answer, InOnDone = MoveTemp(InOnDone)](const FText& Error) { InOnDone(Error, Error.IsEmpty() ? *Answer : T()); };
@@ -76,6 +84,21 @@ void FStatsService::GetHistory(FOnHistory InOnDone)
 void FStatsService::GetReplayLink(const FGuid& Match, FOnLink InOnDone)
 {
 	Start<FString>(ReplaysPath + Match.ToString(EGuidFormats::DigitsWithHyphensLower), MoveTemp(InOnDone));
+}
+
+void FStatsService::GetClips(FOnClips InOnDone)
+{
+	Start<FSavedClips>(ClipsPath, MoveTemp(InOnDone));
+}
+
+void FStatsService::SaveClip(const SweepSnipe::Replay::FClip& Clip, FOnClips InOnDone)
+{
+	Start<FSavedClips>(ClipsPath, MoveTemp(InOnDone), TEXT("POST"), MakeBody(Clip));
+}
+
+void FStatsService::DeleteClip(const FGuid& Clip, FOnClips InOnDone)
+{
+	Start<FSavedClips>(ClipsPath / Clip.ToString(EGuidFormats::DigitsWithHyphensLower), MoveTemp(InOnDone), TEXT("DELETE"));
 }
 
 void FStatsService::Cancel()
@@ -130,7 +153,12 @@ void FStatsService::Ask()
 void FStatsService::Send()
 {
 	Request = FHttpModule::Get().CreateRequest().ToSharedPtr();
-	Request->SetVerb(TEXT("GET"));
+	Request->SetVerb(Verb);
+	if (!Body.IsEmpty())
+	{
+		Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+		Request->SetContentAsString(Body);
+	}
 	Request->SetURL(FMatchService::GetUrl() + Path);
 	Request->SetTimeout(TimeoutSeconds);
 	Request->SetActivityTimeout(TimeoutSeconds);
@@ -248,10 +276,48 @@ bool FStatsService::Parse(const FString& Json, FMatchHistory& OutHistory)
 		Match.bLeft = EndedBy == TEXT("leaving");
 		(*Row)->TryGetStringField(TEXT("opponent"), Match.Opponent);
 		(*Row)->TryGetNumberField(TEXT("replay"), Match.ReplayVersion);
+		(*Row)->TryGetNumberField(TEXT("slot"), Match.Slot);
 		if (int32 Change = 0; (*Row)->TryGetNumberField(TEXT("ratingChange"), Change))
 		{
 			Match.RatingChange = Change;
 		}
+	}
+	return true;
+}
+
+FString FStatsService::MakeBody(const SweepSnipe::Replay::FClip& Clip)
+{
+	return FString::Printf(TEXT("{\"id\":\"%s\",\"match\":\"%s\",\"start\":%d,\"end\":%d,\"camera\":\"%s\"%s}"), *Clip.Id.ToString(EGuidFormats::DigitsWithHyphensLower),
+		*Clip.Match.ToString(EGuidFormats::DigitsWithHyphensLower), FMath::RoundToInt(Clip.Start * 1000.f), FMath::RoundToInt(Clip.End * 1000.f), *Clip.CameraToText(),
+		Clip.Label.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(",\"label\":\"%s\""), *Clip.Label));
+}
+
+bool FStatsService::Parse(const FString& Json, FSavedClips& OutClips)
+{
+	OutClips = FSavedClips();
+	TSharedPtr<FJsonObject> Object;
+	const TArray<TSharedPtr<FJsonValue>>* Clips = nullptr;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid() || !Object->TryGetArrayField(TEXT("clips"), Clips))
+	{
+		return false;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Clips)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FString Id, Match, Camera, CreatedAt;
+		int32 Start = 0, End = 0;
+		FSavedClip& Saved = OutClips.Clips.AddDefaulted_GetRef();
+		if (!Value->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"), Id) || !FGuid::Parse(Id, Saved.Clip.Id) || !(*Row)->TryGetStringField(TEXT("match"), Match)
+			|| !FGuid::Parse(Match, Saved.Clip.Match) || !(*Row)->TryGetNumberField(TEXT("start"), Start) || !(*Row)->TryGetNumberField(TEXT("end"), End)
+			|| !(*Row)->TryGetStringField(TEXT("camera"), Camera) || !Saved.Clip.CameraFromText(Camera) || !(*Row)->TryGetStringField(TEXT("map"), Saved.Map)
+			|| !(*Row)->TryGetNumberField(TEXT("replay"), Saved.ReplayVersion) || !(*Row)->TryGetStringField(TEXT("createdAt"), CreatedAt)
+			|| !FDateTime::ParseIso8601(*CreatedAt, Saved.CreatedAt))
+		{
+			return false;
+		}
+		Saved.Clip.Start = Start / 1000.f;
+		Saved.Clip.End = End / 1000.f;
+		(*Row)->TryGetStringField(TEXT("label"), Saved.Clip.Label);
 	}
 	return true;
 }

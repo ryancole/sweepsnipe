@@ -43,6 +43,7 @@ FString UReplayDownloads::GetFile(const FGuid& Match)
 void UReplayDownloads::Deinitialize()
 {
 	Cancel();
+	ClipService.Cancel();
 	Super::Deinitialize();
 }
 
@@ -68,10 +69,32 @@ bool UReplayDownloads::TakeReturning()
 	return bWas;
 }
 
-void UReplayDownloads::Open(const FGuid& Match, FOnOpened InOnDone)
+void UReplayDownloads::Open(const FGuid& Match, int32 InOwnSlot, FOnOpened InOnDone)
 {
 	Cancel();
 	Wanted = Match;
+	OwnSlot = InOwnSlot;
+	Clip.Reset();
+	Begin(MoveTemp(InOnDone));
+}
+
+void UReplayDownloads::Open(const SweepSnipe::Replay::FClip& InClip, FOnOpened InOnDone)
+{
+	Cancel();
+	Wanted = InClip.Match;
+	OwnSlot = INDEX_NONE;
+	Clip = InClip;
+	Begin(MoveTemp(InOnDone));
+}
+
+void UReplayDownloads::SaveClip(const SweepSnipe::Replay::FClip& NewClip, FOnOpened OnSaved)
+{
+	ClipService.SaveClip(NewClip, [OnSaved = MoveTemp(OnSaved)](const FText& Error, const FSavedClips&) { OnSaved(Error); });
+}
+
+void UReplayDownloads::Begin(FOnOpened InOnDone)
+{
+	const FGuid Match = Wanted;
 	OnDone = MoveTemp(InOnDone);
 	DeleteOld();
 	if (IFileManager::Get().FileSize(*GetFile(Match)) > 0)

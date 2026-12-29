@@ -30,6 +30,24 @@ public class StoredReplay
 	public int Bytes { get; set; }
 	/// <summary>UTC.</summary>
 	public DateTime StoredAt { get; set; }
+	/// <summary>It has clips, so its file is kept until they're deleted.</summary>
+	public bool Kept { get; set; }
+}
+
+/// <summary>See ClipRequest.</summary>
+public class StoredClip
+{
+	public Guid Id { get; set; }
+	public Guid MatchId { get; set; }
+	public StoredMatch Match { get; set; } = null!;
+	/// <summary>The Steam ID of whoever made it.</summary>
+	public long AccountId { get; set; }
+	public int StartMs { get; set; }
+	public int EndMs { get; set; }
+	public required string Camera { get; set; }
+	public string? Label { get; set; }
+	/// <summary>UTC.</summary>
+	public DateTime CreatedAt { get; set; }
 }
 
 /// <summary>What a player did in one.</summary>
@@ -67,7 +85,7 @@ public class RatedPlayer
 /// <summary>
 /// The stats database: see etc/design/player-stats.md. After changing anything here, make a migration for it from the
 /// repository's root: dotnet ef migrations add &lt;Name&gt; --project src/MatchService. The service never applies them
-/// itself, as it may only add and read rows, and change ratings.
+/// itself, as it may only do with rows what it must.
 /// </summary>
 public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 {
@@ -75,6 +93,7 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 	public DbSet<StoredPlayer> MatchPlayers => Set<StoredPlayer>();
 	public DbSet<RatedPlayer> Players => Set<RatedPlayer>();
 	public DbSet<StoredReplay> Replays => Set<StoredReplay>();
+	public DbSet<StoredClip> Clips => Set<StoredClip>();
 
 	protected override void OnModelCreating(ModelBuilder model)
 	{
@@ -105,6 +124,16 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 			replay.HasKey(r => r.MatchId);
 			replay.HasOne<StoredMatch>().WithOne(m => m.Replay).HasForeignKey<StoredReplay>(r => r.MatchId).OnDelete(DeleteBehavior.Restrict);
 			replay.Property(r => r.StoredAt).HasPrecision(0);
+		});
+		model.Entity<StoredClip>(clip =>
+		{
+			clip.HasKey(c => c.Id);
+			clip.Property(c => c.Id).ValueGeneratedNever();
+			clip.HasOne(c => c.Match).WithMany().HasForeignKey(c => c.MatchId).OnDelete(DeleteBehavior.Restrict);
+			clip.HasIndex(c => c.AccountId);
+			clip.Property(c => c.Camera).HasMaxLength(ClipRequest.MaxCamera).IsUnicode(false);
+			clip.Property(c => c.Label).HasMaxLength(ClipRequest.MaxLabel).IsUnicode(false);
+			clip.Property(c => c.CreatedAt).HasPrecision(0);
 		});
 	}
 }

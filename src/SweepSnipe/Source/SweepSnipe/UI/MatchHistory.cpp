@@ -57,22 +57,32 @@ namespace SweepSnipe::MatchHistory
 		return FText::Join(LOCTEXT("Comma", ", "), Parts);
 	}
 
-	FText Replay(const FPastMatch& Match)
+	FText Replay(int32 ReplayVersion)
 	{
-		return Match.ReplayVersion == 0 ? FText::GetEmpty() : Match.ReplayVersion == SweepSnipe::Replay::Version ? LOCTEXT("Watch", "Watch") : LOCTEXT("OtherVersion", "Other version");
+		return ReplayVersion == 0 ? FText::GetEmpty() : ReplayVersion == SweepSnipe::Replay::Version ? LOCTEXT("Watch", "Watch") : LOCTEXT("OtherVersion", "Other version");
 	}
 
-	FText WhyNot(const FPastMatch& Match)
+	FText WhyNot(int32 ReplayVersion)
 	{
-		if (Match.ReplayVersion == 0)
+		if (ReplayVersion == 0)
 		{
 			return LOCTEXT("NoReplay", "This match has no replay. They're kept for 30 days.");
 		}
-		if (Match.ReplayVersion < SweepSnipe::Replay::Version)
+		if (ReplayVersion < SweepSnipe::Replay::Version)
 		{
 			return LOCTEXT("OldReplay", "This replay is from an older version of the game, which this one can't play.");
 		}
-		return Match.ReplayVersion > SweepSnipe::Replay::Version ? LOCTEXT("NewReplay", "This replay is from a newer version of the game. Update it to watch.") : FText::GetEmpty();
+		return ReplayVersion > SweepSnipe::Replay::Version ? LOCTEXT("NewReplay", "This replay is from a newer version of the game. Update it to watch.") : FText::GetEmpty();
+	}
+
+	FText Title(const FSavedClip& Clip)
+	{
+		return FText::Format(LOCTEXT("ClipTitle", "{0}, {1}"), SweepSnipe::Replay::FKill::LabelText(Clip.Clip.Label), MapName(Clip.Map));
+	}
+
+	FText Detail(const FSavedClip& Clip, const FDateTime& UtcNow)
+	{
+		return FText::Format(LOCTEXT("ClipDetail", "{0} s, saved {1}"), FMath::RoundToInt(Clip.Clip.End - Clip.Clip.Start), Ago(UtcNow - Clip.CreatedAt));
 	}
 }
 

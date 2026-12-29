@@ -40,6 +40,16 @@ public interface IResultStore
 
 	/// <summary>A match's replay is in the storage. Does nothing if that's known.</summary>
 	Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel);
+
+	/// <summary>A player's own, the latest first.</summary>
+	Task<IReadOnlyList<Clip>> GetClipsAsync(long account, CancellationToken cancel);
+
+	/// <summary>Also marks the match's replay as kept. ClipKeeper sees to it that they may.</summary>
+	Task AddClipAsync(long account, ClipRequest clip, CancellationToken cancel);
+
+	/// <summary>Does nothing if it isn't theirs.</summary>
+	/// <returns>The clip's match, if it was the last clip of it: its replay isn't marked as kept any more.</returns>
+	Task<Guid?> DeleteClipAsync(long account, Guid clip, CancellationToken cancel);
 }
 
 public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultStore
@@ -167,7 +177,8 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			orderby player.Match.EndedAt descending, player.MatchId
 			let opponent = player.Match.Players.First(other => other.Slot != player.Slot)
 			select new PastMatch(player.MatchId, player.Match.EndedAt, player.Match.Mode, player.Match.Map, player.Match.Seconds, player.Match.EndedBy, player.Won, player.Kills,
-				opponent.Kills, opponent.AccountId, player.RatingChange, player.Match.Replay == null ? null : player.Match.Replay.Version))
+				opponent.Kills, opponent.AccountId, player.RatingChange, player.Match.Replay == null ? null : player.Match.Replay.Version,
+				player.Match.Replay != null && player.Match.Replay.Kept, player.Slot))
 			.Take(History.MaxMatches).ToListAsync(cancel), cancel);
 
 	public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => UseAsync<(DateTimeOffset, bool)?>(async db =>
@@ -187,6 +198,43 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		}
 	}, cancel);
 
+	public Task<IReadOnlyList<Clip>> GetClipsAsync(long account, CancellationToken cancel) => UseAsync<IReadOnlyList<Clip>>(async db =>
+		[.. (await db.Clips.Where(clip => clip.AccountId == account).OrderByDescending(clip => clip.CreatedAt).ThenBy(clip => clip.Id)
+			.Select(clip => new { Clip = clip, clip.Match.Map, clip.Match.Replay!.Version }).ToListAsync(cancel))
+			.Select(row => new Clip(row.Clip.Id, row.Clip.MatchId, row.Clip.StartMs, row.Clip.EndMs, row.Clip.Camera, row.Clip.Label, row.Map, row.Version,
+				new DateTimeOffset(DateTime.SpecifyKind(row.Clip.CreatedAt, DateTimeKind.Utc))))], cancel);
+
+	public Task AddClipAsync(long account, ClipRequest clip, CancellationToken cancel) => UseAsync(async db =>
+	{
+		await using var transaction = await db.Database.BeginTransactionAsync(cancel);
+		db.Clips.Add(new StoredClip
+		{
+			Id = clip.Id, MatchId = clip.Match, AccountId = account, StartMs = clip.Start, EndMs = clip.End, Camera = clip.Camera, Label = clip.Label,
+			CreatedAt = time.GetUtcNow().UtcDateTime,
+		});
+		await db.SaveChangesAsync(cancel);
+		await db.Replays.Where(replay => replay.MatchId == clip.Match).ExecuteUpdateAsync(replay => replay.SetProperty(r => r.Kept, true), cancel);
+		await transaction.CommitAsync(cancel);
+		return 0;
+	}, cancel);
+
+	public Task<Guid?> DeleteClipAsync(long account, Guid clip, CancellationToken cancel) => UseAsync<Guid?>(async db =>
+	{
+		await using var transaction = await db.Database.BeginTransactionAsync(cancel);
+		if (await db.Clips.Where(c => c.Id == clip && c.AccountId == account).Select(c => (Guid?)c.MatchId).SingleOrDefaultAsync(cancel) is not { } match)
+		{
+			return null;
+		}
+		await db.Clips.Where(c => c.Id == clip).ExecuteDeleteAsync(cancel);
+		var wasLast = !await db.Clips.AnyAsync(c => c.MatchId == match, cancel);
+		if (wasLast)
+		{
+			await db.Replays.Where(replay => replay.MatchId == match).ExecuteUpdateAsync(replay => replay.SetProperty(r => r.Kept, false), cancel);
+		}
+		await transaction.CommitAsync(cancel);
+		return wasLast ? match : null;
+	}, cancel);
+
 	async Task<T> UseAsync<T>(Func<StatsDb, Task<T>> use, CancellationToken cancel)
 	{
 		try
@@ -202,7 +250,7 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 }
 
 /// <summary>
-/// Remembers stats and past matches until the player's next result, and the ranking until anyone's rated one, so that looking at them again and again doesn't wake the database or keep
+/// Remembers stats, past matches and clips until the player's next result or change, and the ranking until anyone's rated one, so that looking at them again and again doesn't wake the database or keep
 /// it awake. That's right only as long as one copy of the service runs and nothing else writes to the database; whatever is
 /// changed by hand shows after a day at most.
 /// </summary>
@@ -218,7 +266,9 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 	readonly Dictionary<long, (IReadOnlyList<PastMatch> Matches, DateTimeOffset At)> histories = [];
 	/// <summary>All of it, as one reading of the database then serves every player until the next rated result.</summary>
 	(IReadOnlyList<RankedPlayer> Players, DateTimeOffset At)? ranking;
-	/// <summary>Counts results and replays, to notice one that came while something was being read.</summary>
+	/// <summary>Locked with known. Each player has at most 50.</summary>
+	readonly Dictionary<long, (IReadOnlyList<Clip> Clips, DateTimeOffset At)> clips = [];
+	/// <summary>Counts results, replays and clips, to notice one that came while something was being read.</summary>
 	long results;
 
 	public async Task AddAsync(MatchResult result, CancellationToken cancel)
@@ -337,9 +387,86 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 			lock (known)
 			{
 				++results;
-				foreach (var account in histories.Where(history => history.Value.Matches.Any(past => past.Id == match)).Select(history => history.Key).ToList())
+				ForgetHistories(match);
+			}
+		}
+	}
+
+	/// <summary>Of whoever played in it. While locked.</summary>
+	void ForgetHistories(Guid match)
+	{
+		foreach (var account in histories.Where(history => history.Value.Matches.Any(past => past.Id == match)).Select(history => history.Key).ToList())
+		{
+			histories.Remove(account);
+		}
+	}
+
+	public async Task<IReadOnlyList<Clip>> GetClipsAsync(long account, CancellationToken cancel)
+	{
+		long before;
+		lock (known)
+		{
+			if (clips.TryGetValue(account, out var found) && time.GetUtcNow() - found.At < MaxAge)
+			{
+				return found.Clips;
+			}
+			before = results;
+		}
+		var own = await store.GetClipsAsync(account, cancel);
+		lock (known)
+		{
+			if (results == before)
+			{
+				if (clips.Count >= MaxHistories)
 				{
-					histories.Remove(account);
+					clips.Clear();
+				}
+				clips[account] = (own, time.GetUtcNow());
+			}
+		}
+		return own;
+	}
+
+	public async Task AddClipAsync(long account, ClipRequest clip, CancellationToken cancel)
+	{
+		try
+		{
+			await store.AddClipAsync(account, clip, cancel);
+		}
+		finally
+		{
+			lock (known)
+			{
+				++results;
+				clips.Remove(account);
+				ForgetHistories(clip.Match); // Its replay is kept now.
+			}
+		}
+	}
+
+	public async Task<Guid?> DeleteClipAsync(long account, Guid clip, CancellationToken cancel)
+	{
+		Guid? match = null;
+		var isKnown = false;
+		try
+		{
+			match = await store.DeleteClipAsync(account, clip, cancel);
+			isKnown = true;
+			return match;
+		}
+		finally
+		{
+			lock (known)
+			{
+				++results;
+				clips.Remove(account);
+				if (match is { } last)
+				{
+					ForgetHistories(last);
+				}
+				else if (!isKnown)
+				{
+					histories.Clear(); // It may have been the last one all the same, with only the answer lost.
 				}
 			}
 		}

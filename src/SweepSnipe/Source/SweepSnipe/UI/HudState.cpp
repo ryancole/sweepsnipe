@@ -279,7 +279,7 @@ void FHudState::UpdateDuel(const APlayerController& PC, const FSubject& Subject)
 		if (Subject.Replay)
 		{
 			const ASweepSnipePlayerState* Winner = Subject.Replay->GetPlayer(State->GetWinnerSlot());
-			Message = Winner ? FText::Format(LOCTEXT("Winner", "{0} WINS"), FText::FromString(Winner->GetPlayerName())) : FText::GetEmpty();
+			Message = Winner ? FText::Format(LOCTEXT("Winner", "{0} WINS"), Subject.Replay->GetPlayerText(State->GetWinnerSlot())) : FText::GetEmpty();
 			MessageColor = bWon ? HudStyle::Good : HudStyle::Foe;
 			break;
 		}

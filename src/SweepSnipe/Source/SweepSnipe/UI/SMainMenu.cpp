@@ -100,7 +100,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 
 	if (GetReplays() && GetReplays()->TakeReturning())
 	{
-		LoadHistory();
+		GetReplays()->IsClip() ? LoadClips() : LoadHistory();
 	}
 	else
 	{
@@ -132,7 +132,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	Page = NewPage;
 	Message = FText::GetEmpty();
 	PageInfo = FText::GetEmpty();
-	if (Page != EPage::Stats && Page != EPage::Leaderboard && Page != EPage::History)
+	if (Page != EPage::Stats && Page != EPage::Leaderboard && Page != EPage::History && Page != EPage::Clips)
 	{
 		StatsService.Cancel();
 	}
@@ -240,6 +240,31 @@ void SMainMenu::ShowPage(EPage NewPage)
 		{
 			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadHistory(); });
 		}
+		AddButton(LOCTEXT("Clips", "Your clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
+		break;
+
+	case EPage::Clips:
+		Heading = LOCTEXT("ClipsHeading", "Your clips");
+		if (Clips && !Clips->Clips.IsEmpty())
+		{
+			AddClips();
+		}
+		else if (Clips || StatsService.IsBusy())
+		{
+			PageInfo = Clips ? LOCTEXT("NoClips", "No clips yet. Watch one of your past matches and press G for a highlight, then K to save it.") : LOCTEXT("LoadingClips", "Loading. This can take a minute.");
+		}
+		else
+		{
+			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadClips(); });
+		}
+		AddButton(LOCTEXT("History", "Past matches"), FText::GetEmpty(), [this]() { LoadHistory(); });
+		break;
+
+	case EPage::Clip:
+		Heading = MatchHistory::Title(Chosen);
+		AddButton(LOCTEXT("WatchClip", "Watch"), MatchHistory::Detail(Chosen, FDateTime::UtcNow()), [this]() { WatchClip(); });
+		AddButton(LOCTEXT("DeleteClip", "Delete this clip"), LOCTEXT("DeleteDetail", "This can't be undone"), [this]() { DeleteClip(); });
+		AddButton(LOCTEXT("Clips", "Your clips"), FText::GetEmpty(), [this]() { ShowPage(EPage::Clips); });
 		break;
 
 	case EPage::Leaderboard:
@@ -476,7 +501,7 @@ void SMainMenu::LoadHistory()
 	ShowPage(EPage::History);
 }
 
-void SMainMenu::AddMatches()
+void SMainMenu::BeginList()
 {
 	TSharedPtr<SVerticalBox> List;
 	SideRows->AddSlot().AutoHeight()
@@ -492,17 +517,22 @@ void SMainMenu::AddMatches()
 		]
 	];
 	AddTo = List;
+}
+
+void SMainMenu::AddMatches()
+{
+	BeginList();
 	const FDateTime Now = FDateTime::UtcNow();
 	for (const FPastMatch& Match : History->Matches)
 	{
-		AddSetting(MatchHistory::Title(Match), MatchHistory::Detail(Match, Now), MatchHistory::Replay(Match), [this, Match]() { Watch(Match); });
+		AddSetting(MatchHistory::Title(Match), MatchHistory::Detail(Match, Now), MatchHistory::Replay(Match.ReplayVersion), [this, Match]() { Watch(Match); });
 	}
 	AddTo = Rows;
 }
 
 void SMainMenu::Watch(const FPastMatch& Match)
 {
-	Message = MatchHistory::WhyNot(Match);
+	Message = MatchHistory::WhyNot(Match.ReplayVersion);
 	UReplayDownloads* Replays = GetReplays();
 	if (!Message.IsEmpty() || !Replays)
 	{
@@ -510,7 +540,12 @@ void SMainMenu::Watch(const FPastMatch& Match)
 	}
 	Travel->StopSearch(); // An opponent mustn't cut the replay short.
 	PageInfo = LOCTEXT("Opening", "Getting the replay.");
-	Replays->Open(Match.Id, [WeakThis = TWeakPtr<SMainMenu>(SharedThis(this))](const FText& Error)
+	Replays->Open(Match.Id, Match.Slot, WhenOpened());
+}
+
+TFunction<void(const FText& Error)> SMainMenu::WhenOpened()
+{
+	return [WeakThis = TWeakPtr<SMainMenu>(SharedThis(this))](const FText& Error)
 	{
 		const TSharedPtr<SMainMenu> This = WeakThis.Pin();
 		if (This && !Error.IsEmpty())
@@ -518,7 +553,60 @@ void SMainMenu::Watch(const FPastMatch& Match)
 			This->PageInfo = FText::GetEmpty();
 			This->Message = Error;
 		}
-	});
+	};
+}
+
+void SMainMenu::LoadClips()
+{
+	Clips.Reset();
+	StatsService.GetClips([this](const FText& Error, const FSavedClips& NewClips) { ShowClips(Error, NewClips); });
+	ShowPage(EPage::Clips);
+}
+
+void SMainMenu::ShowClips(const FText& Error, const FSavedClips& NewClips)
+{
+	if (Error.IsEmpty())
+	{
+		Clips = NewClips;
+	}
+	ShowPage(EPage::Clips);
+	Message = Error;
+}
+
+void SMainMenu::AddClips()
+{
+	BeginList();
+	const FDateTime Now = FDateTime::UtcNow();
+	for (const FSavedClip& Clip : Clips->Clips)
+	{
+		AddSetting(MatchHistory::Title(Clip), MatchHistory::Detail(Clip, Now), MatchHistory::Replay(Clip.ReplayVersion), [this, Clip]()
+		{
+			Chosen = Clip;
+			ShowPage(EPage::Clip);
+		});
+	}
+	AddTo = Rows;
+}
+
+void SMainMenu::WatchClip()
+{
+	Message = MatchHistory::WhyNot(Chosen.ReplayVersion);
+	UReplayDownloads* Replays = GetReplays();
+	if (!Message.IsEmpty() || !Replays)
+	{
+		return;
+	}
+	Travel->StopSearch();
+	PageInfo = LOCTEXT("Opening", "Getting the replay.");
+	Replays->Open(Chosen.Clip, WhenOpened());
+}
+
+void SMainMenu::DeleteClip()
+{
+	// Whatever comes of it, the page of all of them shows it.
+	Clips.Reset();
+	StatsService.DeleteClip(Chosen.Clip.Id, [this](const FText& Error, const FSavedClips& NewClips) { ShowClips(Error, NewClips); });
+	ShowPage(EPage::Clips);
 }
 
 FText SMainMenu::GetSearchText() const

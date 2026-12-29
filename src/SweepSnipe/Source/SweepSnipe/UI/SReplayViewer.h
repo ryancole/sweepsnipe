@@ -21,7 +21,7 @@ public:
 	void Construct(const FArguments& InArgs);
 
 	/** How much of the bottom of the screen it takes, for the HUD to stay clear of. */
-	static constexpr float Height = 128.f;
+	static constexpr float Height = 154.f;
 
 private:
 	/** Lit is for the one in use. */

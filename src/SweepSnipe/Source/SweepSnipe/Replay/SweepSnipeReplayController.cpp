@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Replay/SweepSnipeReplayController.h"
+#include "Algo/BinarySearch.h"
 #include "Combat/BallisticsMath.h"
 #include "Combat/VitalsComponent.h"
 #include "Components/InputComponent.h"
@@ -21,10 +22,12 @@
 #include "GameFramework/FloatingPawnMovement.h"
 #include "GameFramework/SpectatorPawn.h"
 #include "GameFramework/WorldSettings.h"
+#include "Misc/Paths.h"
 #include "Player/LocalPlayer.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Replay/ReplayDownloads.h"
 #include "Replay/ReplayShot.h"
+#include "Replay/VideoExport.h"
 #include "ReplaySubsystem.h"
 #include "UI/HudStyle.h"
 #include "UI/SReplayViewer.h"
@@ -49,6 +52,12 @@ namespace
 	constexpr double BehindCm = 260.0;
 	constexpr double AboveCm = 45.0;
 	constexpr float BehindRadius = 12.f;
+
+	/** A video begins this long after a jump, once the picture has settled. */
+	constexpr float ExportLeadSeconds = 0.7f;
+	constexpr double NoticeSeconds = 6.0;
+	/** Points of a camera's path are at least this far apart. */
+	constexpr float PointGapSeconds = 0.1f;
 
 	constexpr float MinFlySpeed = 150.f;
 	constexpr float MaxFlySpeed = 6000.f;
@@ -120,6 +129,7 @@ void ASweepSnipeReplayController::EndPlay(const EEndPlayReason::Type Reason)
 	}
 	Hud.Reset();
 	Viewer.Reset();
+	CancelExport();
 	Super::EndPlay(Reason);
 }
 
@@ -130,7 +140,13 @@ void ASweepSnipeReplayController::SetupInputComponent()
 	{
 		FInputKeyBinding Binding(FInputChord(Key), IE_Pressed);
 		Binding.bExecuteWhenPaused = true;
-		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, MoveTemp(Do));
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, Key, Do = MoveTemp(Do)]()
+		{
+			if (!IsExporting() || Key == EKeys::Escape) // Nothing else may disturb a video.
+			{
+				Do();
+			}
+		});
 		InputComponent->KeyBindings.Add(MoveTemp(Binding));
 	};
 	// Not those the engine's spectator flies with: W, A, S, D, Q, E and C. SReplayViewer lists these.
@@ -149,7 +165,29 @@ void ASweepSnipeReplayController::SetupInputComponent()
 	Bind(EKeys::H, [this]() { bUI = !bUI; });
 	Bind(EKeys::MouseScrollUp, [this]() { ChangeFlySpeed(1.25f); });
 	Bind(EKeys::MouseScrollDown, [this]() { ChangeFlySpeed(0.8f); });
-	Bind(EKeys::Escape, [this]() { Leave(); });
+	Bind(EKeys::I, [this]() { MarkStart(); });
+	Bind(EKeys::O, [this]() { MarkEnd(); });
+	Bind(EKeys::R, [this]() { AddPoint(); });
+	Bind(EKeys::BackSpace, [this]() { RemovePoint(); });
+	Bind(EKeys::L, [this]() { PlayClip(); });
+	Bind(EKeys::G, [this]() { SuggestClip(); });
+	Bind(EKeys::K, [this]() { SaveClip(); });
+	Bind(EKeys::X, [this]() { ExportClip(); });
+	Bind(EKeys::T, [this]() { ToggleNames(); });
+	Bind(EKeys::Escape, [this]()
+	{
+		if (IsExporting())
+		{
+			CancelExport();
+			EndClip();
+			bWantPause = true;
+			Tell(LOCTEXT("ExportCancelled", "No video was made."));
+		}
+		else
+		{
+			Leave();
+		}
+	});
 }
 
 void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
@@ -169,6 +207,21 @@ void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
 	{
 		bWantPause = true; // Over.
 	}
+	if (!bSetUp && Replay->GetDemoTotalTime() > 0.f && GetPlayer(0))
+	{
+		bSetUp = true;
+		const UReplayDownloads* Downloads = GetGameInstance()->GetSubsystem<UReplayDownloads>();
+		if (Downloads && Downloads->GetClip())
+		{
+			Clip = *Downloads->GetClip();
+			BeginClip(0.f);
+		}
+		else if (Downloads && Downloads->GetOwnSlot() != INDEX_NONE)
+		{
+			Follow(Downloads->GetOwnSlot()); // As they played it.
+		}
+	}
+	UpdateClip();
 	GetWorldSettings()->DemoPlayTimeDilation = Speed;
 	UpdatePause();
 	UpdateViewTarget();
@@ -179,6 +232,7 @@ void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
 
 void ASweepSnipeReplayController::SetCamera(EReplayCamera NewCamera)
 {
+	EndClip();
 	if (NewCamera == EReplayCamera::Free && Camera != EReplayCamera::Free && PlayerCameraManager && GetSpectatorPawn())
 	{
 		// Fly from here, not from where it was left.
@@ -191,6 +245,7 @@ void ASweepSnipeReplayController::SetCamera(EReplayCamera NewCamera)
 
 void ASweepSnipeReplayController::Follow(int32 Slot)
 {
+	EndClip();
 	FollowedSlot = Slot;
 	LastHit = FHit();
 	if (Camera == EReplayCamera::Free)
@@ -285,6 +340,16 @@ void ASweepSnipeReplayCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float
 		return;
 	}
 	const EReplayCamera Camera = Viewer->GetCamera();
+	FVector PathLocation;
+	FRotator PathRotation;
+	if (Viewer->GetPathView(PathLocation, PathRotation))
+	{
+		OutVT.POV = FMinimalViewInfo();
+		OutVT.POV.Location = PathLocation;
+		OutVT.POV.Rotation = PathRotation;
+		OutVT.POV.FOV = USweepSnipeSettings::Get().BaseFieldOfView;
+		return;
+	}
 	if (Camera != LastCamera || Viewer->GetFollowed() != LastSlot)
 	{
 		SetGameCameraCutThisFrame(); // Or the jump would smear.
@@ -336,6 +401,12 @@ float ASweepSnipeReplayController::GetTotalTime() const
 
 void ASweepSnipeReplayController::GoTo(float Time)
 {
+	EndClip();
+	Jump(Time);
+}
+
+void ASweepSnipeReplayController::Jump(float Time)
+{
 	UDemoNetDriver* Replay = GetReplay();
 	if (!Replay || !GetWorld()->IsPlayingReplay())
 	{
@@ -361,7 +432,7 @@ void ASweepSnipeReplayController::GoTo(float Time)
 		{
 			const float Next = *NextTarget;
 			NextTarget.Reset();
-			GoTo(Next);
+			Jump(Next);
 		}
 	}));
 }
@@ -431,6 +502,252 @@ void ASweepSnipeReplayController::ClearEffects() const
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Clips
+
+void ASweepSnipeReplayController::MarkStart()
+{
+	Clip.SetStart(GetTime(), GetTotalTime());
+}
+
+void ASweepSnipeReplayController::MarkEnd()
+{
+	Clip.SetEnd(GetTime(), GetTotalTime());
+}
+
+void ASweepSnipeReplayController::AddPoint()
+{
+	if (Camera != EReplayCamera::Free || !PlayerCameraManager)
+	{
+		Tell(LOCTEXT("PointNeedsFree", "Camera points are for the free camera."));
+		return;
+	}
+	Replay::FCameraPoint Point;
+	Point.Time = GetTime();
+	Point.Location = PlayerCameraManager->GetCameraLocation();
+	Point.Rotation = PlayerCameraManager->GetCameraRotation();
+	Clip.Points.RemoveAll([&Point](const Replay::FCameraPoint& Other) { return FMath::Abs(Other.Time - Point.Time) < PointGapSeconds; });
+	if (Clip.Points.Num() >= Replay::FClip::MaxPoints)
+	{
+		Tell(FText::Format(LOCTEXT("ManyPoints", "A clip can have {0} camera points."), Replay::FClip::MaxPoints));
+		return;
+	}
+	Clip.Points.Insert(Point, Algo::UpperBoundBy(Clip.Points, Point.Time, &Replay::FCameraPoint::Time));
+	// The first two points make a clip by themselves, and later ones outside it make it longer, if there's room.
+	const float First = Clip.IsEmpty() ? Clip.Points[0].Time : FMath::Min(Clip.Start, Point.Time);
+	const float Last = Clip.IsEmpty() ? Clip.Points.Last().Time : FMath::Max(Clip.End, Point.Time);
+	if (Clip.Points.Num() > 1 && Last - First >= Replay::FClip::MinSeconds && Last - First <= Replay::FClip::MaxSeconds)
+	{
+		Clip.Start = First;
+		Clip.End = Last;
+	}
+	Tell(FText::Format(LOCTEXT("PointAdded", "Camera point {0}. The camera moves from one to the next as the clip plays."), Clip.Points.Num()));
+}
+
+void ASweepSnipeReplayController::RemovePoint()
+{
+	const float Now = GetTime();
+	if (Clip.Points.IsEmpty())
+	{
+		return;
+	}
+	int32 Nearest = 0;
+	for (int32 Index = 1; Index < Clip.Points.Num(); ++Index)
+	{
+		Nearest = FMath::Abs(Clip.Points[Index].Time - Now) < FMath::Abs(Clip.Points[Nearest].Time - Now) ? Index : Nearest;
+	}
+	Clip.Points.RemoveAt(Nearest);
+	Tell(FText::Format(LOCTEXT("PointsLeft", "Camera points left: {0}"), Clip.Points.Num()));
+}
+
+bool ASweepSnipeReplayController::TakeCamera()
+{
+	if (Clip.IsEmpty())
+	{
+		Tell(LOCTEXT("NoClip", "Mark the start and end of a clip first, or press G for one of a highlight."));
+		return false;
+	}
+	if (Camera == EReplayCamera::Free && Clip.Points.IsEmpty())
+	{
+		Tell(LOCTEXT("NoPoints", "Follow a player, or place the free camera with R."));
+		return false;
+	}
+	Clip.Camera = Camera;
+	Clip.Slot = FollowedSlot;
+	return true;
+}
+
+void ASweepSnipeReplayController::PlayClip()
+{
+	if (TakeCamera())
+	{
+		BeginClip(0.f);
+	}
+}
+
+void ASweepSnipeReplayController::BeginClip(float LeadSeconds)
+{
+	bPlayingClip = false;
+	if (Clip.Camera == EReplayCamera::Free)
+	{
+		SetCamera(EReplayCamera::Free);
+	}
+	else
+	{
+		Follow(Clip.Slot);
+		SetCamera(Clip.Camera);
+	}
+	bWantPause = false;
+	bPlayingClip = true;
+	Jump(Clip.Start - LeadSeconds);
+}
+
+void ASweepSnipeReplayController::EndClip()
+{
+	FVector Location;
+	FRotator Rotation;
+	const bool bOnPath = GetPathView(Location, Rotation);
+	bPlayingClip = false;
+	if (bOnPath && GetSpectatorPawn())
+	{
+		GetSpectatorPawn()->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+		SetControlRotation(Rotation);
+	}
+}
+
+bool ASweepSnipeReplayController::GetPathView(FVector& OutLocation, FRotator& OutRotation) const
+{
+	return bPlayingClip && Camera == EReplayCamera::Free && Replay::SamplePath(Clip.Points, GetTime(), OutLocation, OutRotation);
+}
+
+void ASweepSnipeReplayController::UpdateClip()
+{
+	if (bPlayingClip && !Target)
+	{
+		if (bExportWaiting && GetTime() >= Clip.Start)
+		{
+			bExportWaiting = false;
+			const FString Title = FString::Printf(TEXT("%s, %s"), *Replay::FKill::LabelText(Clip.Label).ToString(), *UWorld::RemovePIEPrefix(GetWorld()->GetMapName()));
+			Export = MakeShared<FVideoExport>(*GetWorld(), FVideoExport::MakeFileName(Title));
+		}
+		if (GetTime() >= FMath::Min(Clip.End, GetTotalTime() - 0.05f))
+		{
+			EndClip();
+			bWantPause = true;
+			if (Export)
+			{
+				Export->Stop();
+				Writing = MoveTemp(Export);
+				Export.Reset();
+				Tell(LOCTEXT("Writing", "Writing the video."));
+			}
+		}
+	}
+	if (Writing && Writing->IsDone())
+	{
+		Tell(Writing->HasSucceeded() ? FText::Format(LOCTEXT("Exported", "Saved {0}"), FText::FromString(FPaths::ConvertRelativePathToFull(Writing->GetFile())))
+			: LOCTEXT("ExportFailed", "Making the video failed. Is the disk full?"));
+		UE_LOG(LogSweepSnipeReplay, Log, TEXT("%s"), *Notice.ToString());
+		Writing.Reset();
+	}
+}
+
+void ASweepSnipeReplayController::SuggestClip()
+{
+	const UReplayDownloads* Downloads = GetGameInstance()->GetSubsystem<UReplayDownloads>();
+	const int32 Slot = Downloads && Downloads->GetOwnSlot() != INDEX_NONE ? Downloads->GetOwnSlot() : FollowedSlot;
+	if (Suggested.IsEmpty() || SuggestedSlot != Slot)
+	{
+		Suggested = Replay::SuggestClips(Kills, Slot, GetTotalTime());
+		SuggestedSlot = Slot;
+		NextSuggested = 0;
+	}
+	if (Suggested.IsEmpty())
+	{
+		Tell(FText::Format(LOCTEXT("NoHighlights", "{0} has no kills to make a clip of."), GetPlayerText(Slot)));
+		return;
+	}
+	Clip = Suggested[NextSuggested];
+	Tell(FText::Format(LOCTEXT("Highlight", "Highlight {0} of {1}: {2}"), NextSuggested + 1, Suggested.Num(), Replay::FKill::LabelText(Clip.Label)));
+	NextSuggested = (NextSuggested + 1) % Suggested.Num();
+	BeginClip(0.f);
+}
+
+void ASweepSnipeReplayController::SaveClip()
+{
+	UReplayDownloads* Downloads = GetGameInstance()->GetSubsystem<UReplayDownloads>();
+	const FGuid* Match = Downloads ? Downloads->GetMatch() : nullptr;
+	if (!Match)
+	{
+		Tell(LOCTEXT("CantSave", "Only clips of your past matches can be saved."));
+		return;
+	}
+	if (!TakeCamera())
+	{
+		return;
+	}
+	Clip.Id = FGuid::NewGuid();
+	Clip.Match = *Match;
+	Clip.Label = Replay::LabelFor(Kills, Clip.Camera == EReplayCamera::Free && Downloads->GetOwnSlot() != INDEX_NONE ? Downloads->GetOwnSlot() : Clip.Slot, Clip.Start, Clip.End);
+	Tell(LOCTEXT("Saving", "Saving the clip."));
+	Downloads->SaveClip(Clip, [Weak = TWeakObjectPtr<ASweepSnipeReplayController>(this)](const FText& Error)
+	{
+		if (Weak.IsValid())
+		{
+			Weak->Tell(Error.IsEmpty() ? LOCTEXT("Saved", "Saved. It's under Past matches, Your clips.") : Error);
+		}
+	});
+}
+
+void ASweepSnipeReplayController::ExportClip()
+{
+	if (!FVideoWriter::IsSupported())
+	{
+		Tell(LOCTEXT("NoVideo", "This computer can't write videos. On Windows N, install Microsoft's Media Feature Pack."));
+		return;
+	}
+	if (Writing || !TakeCamera())
+	{
+		return;
+	}
+	Clip.Label = Replay::LabelFor(Kills, Clip.Slot, Clip.Start, Clip.End);
+	BeginClip(ExportLeadSeconds);
+	bExportWaiting = true;
+}
+
+void ASweepSnipeReplayController::CancelExport()
+{
+	bExportWaiting = false;
+	if (Export)
+	{
+		Export->Cancel();
+		Export.Reset();
+	}
+}
+
+FText ASweepSnipeReplayController::GetPlayerText(int32 Slot) const
+{
+	const UReplayDownloads* Downloads = GetGameInstance()->GetSubsystem<UReplayDownloads>();
+	const int32 Own = Downloads ? Downloads->GetOwnSlot() : INDEX_NONE;
+	if (Export && bHideNames && Slot != (Own != INDEX_NONE ? Own : FollowedSlot))
+	{
+		return LOCTEXT("Opponent", "Opponent");
+	}
+	const ASweepSnipePlayerState* Who = GetPlayer(Slot);
+	return Who ? FText::FromString(Who->GetPlayerName()) : FText::Format(LOCTEXT("Player", "Player {0}"), Slot + 1);
+}
+
+void ASweepSnipeReplayController::Tell(const FText& News)
+{
+	Notice = News;
+	NoticeTime = FPlatformTime::Seconds();
+}
+
+FText ASweepSnipeReplayController::GetNotice() const
+{
+	return FPlatformTime::Seconds() - NoticeTime < NoticeSeconds ? Notice : FText::GetEmpty();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Shown
 
 void ASweepSnipeReplayController::ToggleSweeps()
@@ -467,7 +784,8 @@ void ASweepSnipeReplayController::NoteShot(const UWorld& World, const APawn* Sho
 	Surface.Prev.Direction = Shot.PrevDirection;
 	Surface.Cur.Direction = Shot.CurDirection;
 	const FText Result = Shot.bHeadshot ? LOCTEXT("ShotHead", "headshot") : Shot.bHit ? LOCTEXT("ShotBody", "hit") : LOCTEXT("ShotMiss", "miss");
-	const FText Name = FText::FromString(Shooter && Shooter->GetPlayerState() ? Shooter->GetPlayerState()->GetPlayerName() : FString());
+	const ASweepSnipePlayerState* Who = Shooter ? Shooter->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
+	const FText Name = Who ? Viewer->GetPlayerText(Who->GetDuelSlot()) : FText::GetEmpty();
 	const FText Swept = FText::AsNumber(Surface.SweepAngleDegrees(), &FNumberFormattingOptions().SetMaximumFractionalDigits(1));
 	const int32 Milliseconds = FMath::RoundToInt(Shot.RewindSeconds * 1000.f);
 	Viewer->ShotText = Milliseconds > 0

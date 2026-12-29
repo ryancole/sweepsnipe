@@ -16,7 +16,7 @@ partial class StatsDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229221426_Replays";
+    public override string LastMigrationId => "20261229225650_Clips";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -41,6 +41,47 @@ partial class StatsDbModelSnapshot : ModelSnapshot
                 b.HasKey("AccountId");
 
                 b.ToTable("Players");
+            });
+
+        modelBuilder.Entity("MatchService.StoredClip", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Camera")
+                    .IsRequired()
+                    .HasMaxLength(3000)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(3000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasPrecision(0)
+                    .HasColumnType("datetime2(0)");
+
+                b.Property<int>("EndMs")
+                    .HasColumnType("int");
+
+                b.Property<string>("Label")
+                    .HasMaxLength(16)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(16)");
+
+                b.Property<Guid>("MatchId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("StartMs")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("MatchId");
+
+                b.ToTable("Clips");
             });
 
         modelBuilder.Entity("MatchService.StoredMatch", b =>
@@ -146,6 +187,9 @@ partial class StatsDbModelSnapshot : ModelSnapshot
                 b.Property<int>("Bytes")
                     .HasColumnType("int");
 
+                b.Property<bool>("Kept")
+                    .HasColumnType("bit");
+
                 b.Property<DateTime>("StoredAt")
                     .HasPrecision(0)
                     .HasColumnType("datetime2(0)");
@@ -156,6 +200,17 @@ partial class StatsDbModelSnapshot : ModelSnapshot
                 b.HasKey("MatchId");
 
                 b.ToTable("Replays");
+            });
+
+        modelBuilder.Entity("MatchService.StoredClip", b =>
+            {
+                b.HasOne("MatchService.StoredMatch", "Match")
+                    .WithMany()
+                    .HasForeignKey("MatchId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Match");
             });
 
         modelBuilder.Entity("MatchService.StoredPlayer", b =>

@@ -30,7 +30,15 @@ public interface IReplayStore
 	Task<Uri> GetUploadLinkAsync(Guid match, CancellationToken cancel);
 
 	/// <summary>Allows reading it, for a while.</summary>
-	Task<Uri> GetDownloadLinkAsync(Guid match, CancellationToken cancel);
+	/// <param name="isKept">Whether it's one of those kept for clips.</param>
+	Task<Uri> GetDownloadLinkAsync(Guid match, bool isKept, CancellationToken cancel);
+
+	/// <summary>Copies a match's file to where none is deleted after a while.</summary>
+	/// <returns>False if there's no file.</returns>
+	Task<bool> KeepAsync(Guid match, CancellationToken cancel);
+
+	/// <summary>Deletes that copy.</summary>
+	Task DeleteKeptAsync(Guid match, CancellationToken cancel);
 
 	/// <returns>In bytes. Null if there's no file.</returns>
 	Task<long?> GetSizeAsync(Guid match, CancellationToken cancel);
@@ -110,14 +118,14 @@ public class BlobReplayStore : IReplayStore
 		container = account.GetBlobContainerClient(ContainerName);
 	}
 
-	/// <summary>In a folder of their own, as those with clips are to be kept for longer.</summary>
-	BlobClient Blob(Guid match) => container.GetBlobClient($"recent/{match:D}");
+	/// <summary>The storage account deletes what's old in recent/ (resources.bicep).</summary>
+	BlobClient Blob(Guid match, bool isKept = false) => container.GetBlobClient($"{(isKept ? "kept" : "recent")}/{match:D}");
 
-	public Task<Uri> GetUploadLinkAsync(Guid match, CancellationToken cancel) => LinkAsync(match, BlobSasPermissions.Create | BlobSasPermissions.Write, cancel);
+	public Task<Uri> GetUploadLinkAsync(Guid match, CancellationToken cancel) => LinkAsync(Blob(match), BlobSasPermissions.Create | BlobSasPermissions.Write, cancel);
 
-	public async Task<Uri> GetDownloadLinkAsync(Guid match, CancellationToken cancel)
+	public async Task<Uri> GetDownloadLinkAsync(Guid match, bool isKept, CancellationToken cancel)
 	{
-		var link = await LinkAsync(match, BlobSasPermissions.Read, cancel);
+		var link = await LinkAsync(Blob(match, isKept), BlobSasPermissions.Read, cancel);
 		if (options.PlayerUrl.Length == 0)
 		{
 			return link;
@@ -141,9 +149,26 @@ public class BlobReplayStore : IReplayStore
 
 	public Task DeleteAsync(Guid match, CancellationToken cancel) => UseAsync(async () => await Blob(match).DeleteIfExistsAsync(cancellationToken: cancel), cancel);
 
-	Task<Uri> LinkAsync(Guid match, BlobSasPermissions may, CancellationToken cancel) => UseAsync(async () =>
+	public Task<bool> KeepAsync(Guid match, CancellationToken cancel) => UseAsync(async () =>
 	{
-		var blob = Blob(match);
+		// The storage reads the source itself, which takes a link, though it's in the same account.
+		var source = await LinkAsync(Blob(match), BlobSasPermissions.Read, cancel);
+		try
+		{
+			var copy = await Blob(match, true).StartCopyFromUriAsync(source, cancellationToken: cancel);
+			await copy.WaitForCompletionAsync(cancel); // At once, within an account.
+			return true;
+		}
+		catch (RequestFailedException error) when (error.Status == 404)
+		{
+			return false;
+		}
+	}, cancel);
+
+	public Task DeleteKeptAsync(Guid match, CancellationToken cancel) => UseAsync(async () => await Blob(match, true).DeleteIfExistsAsync(cancellationToken: cancel), cancel);
+
+	Task<Uri> LinkAsync(BlobClient blob, BlobSasPermissions may, CancellationToken cancel) => UseAsync(async () =>
+	{
 		var now = time.GetUtcNow();
 		var link = new BlobSasBuilder(may, now + LinkLife)
 		{

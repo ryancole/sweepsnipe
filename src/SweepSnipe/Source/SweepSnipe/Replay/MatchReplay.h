@@ -99,6 +99,17 @@ struct FRecordedShot
 	bool bKilled = false;
 };
 
+/** Where whoever watches a replay looks from. */
+enum class EReplayCamera : uint8
+{
+	/** Anywhere: they fly it. In a clip, along its points. */
+	Free,
+	/** Over a player's shoulder. */
+	Behind,
+	/** As the player saw it, with their gun, scope and HUD. */
+	Eyes,
+};
+
 namespace SweepSnipe::Replay
 {
 	/**
@@ -124,9 +135,61 @@ namespace SweepSnipe::Replay
 
 		FString ToText() const;
 		static TOptional<FKill> FromText(const FString& Text);
-		/** Such as "No scope" or "Grenade". */
-		FText GetLabel() const;
+		/** What was special about it, or else its weapon, such as "NoScope" or "Grenade": the match service keeps it with clips. */
+		FString GetLabelName() const;
+		/** The same for people. */
+		FText GetLabel() const { return LabelText(GetLabelName()); }
+		static FText LabelText(const FString& Name);
 	};
+
+	/** Where a clip's camera is at one moment. */
+	struct FCameraPoint
+	{
+		/** Seconds into the replay. */
+		float Time = 0.f;
+		FVector Location = FVector::ZeroVector;
+		FRotator Rotation = FRotator::ZeroRotator;
+	};
+
+	/** The camera on its way between points, smoothly through each. Before the first and after the last it stays there. False without any. */
+	SWEEPSNIPE_API bool SamplePath(TConstArrayView<FCameraPoint> Points, float Time, FVector& OutLocation, FRotator& OutRotation);
+
+	/** A stretch of a replay, with a camera. It's only numbers: the replay has the rest. */
+	struct SWEEPSNIPE_API FClip
+	{
+		static constexpr float MinSeconds = 1.f;
+		static constexpr float MaxSeconds = 60.f;
+		/** As many as the match service has room for. */
+		static constexpr int32 MaxPoints = 40;
+
+		FGuid Id;
+		FGuid Match;
+		/** Seconds into the replay. */
+		float Start = 0.f;
+		float End = 0.f;
+		EReplayCamera Camera = EReplayCamera::Eyes;
+		/** Whom the camera is with, unless it's free. */
+		int32 Slot = 0;
+		/** The free camera's, in order. */
+		TArray<FCameraPoint> Points;
+		/** FKill::GetLabelName of the best kill in it. Empty if there's none. */
+		FString Label;
+
+		bool IsEmpty() const { return End <= Start; }
+		/** Moves one end of the clip. The other makes way, so that it's never too short or long. */
+		void SetStart(float Time, float Total);
+		void SetEnd(float Time, float Total);
+
+		/** As the match service keeps it. */
+		FString CameraToText() const;
+		/** False, changing nothing, if it makes no sense. */
+		bool CameraFromText(const FString& Text);
+	};
+
+	/** The best of a player's own kills as clips through their eyes, in order. Kills close together share one. */
+	SWEEPSNIPE_API TArray<FClip> SuggestClips(TConstArrayView<FKill> Kills, int32 Slot, float Total);
+	/** What to call a clip from Start to End: after a player's best kill in it, or anyone's. */
+	SWEEPSNIPE_API FString LabelFor(TConstArrayView<FKill> Kills, int32 Slot, float Start, float End);
 
 	/** The kill to go to from Time: the first after it, or the last before. Kills are in order. Null if there's none. */
 	SWEEPSNIPE_API const FKill* FindKill(TConstArrayView<FKill> Kills, float Time, bool bNext);

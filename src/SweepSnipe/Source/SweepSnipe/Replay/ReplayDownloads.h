@@ -21,8 +21,9 @@ public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override { return !IsRunningDedicatedServer(); }
 	virtual void Deinitialize() override;
 
-	/** Downloads a match's replay, unless it's here already, and plays it. Never answers before it returns. Forgets the one under way, if any. */
-	void Open(const FGuid& Match, FOnOpened OnDone);
+	/** Downloads a match's replay, unless it's here already, and plays it, with this player in OwnSlot, or a clip of it. Never answers before it returns. Forgets the one under way, if any. */
+	void Open(const FGuid& Match, int32 OwnSlot, FOnOpened OnDone);
+	void Open(const SweepSnipe::Replay::FClip& Clip, FOnOpened OnDone);
 	/** Its OnDone won't be called. */
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
@@ -31,6 +32,17 @@ public:
 	void NoteLeaving() { bReturning = bWatching; }
 	/** Whether they've just come back from one of these, so that the menu can go on where they were. Only true once. */
 	bool TakeReturning();
+	/** Whether what was opened last is a clip. */
+	bool IsClip() const { return Clip.IsSet(); }
+
+	/** The match being watched. Null if it isn't one of the player's past matches. */
+	const FGuid* GetMatch() const { return bWatching ? &Wanted : nullptr; }
+	/** This player in it, if known. */
+	int32 GetOwnSlot() const { return bWatching ? OwnSlot : INDEX_NONE; }
+	/** What to play of it. Null for all. */
+	const SweepSnipe::Replay::FClip* GetClip() const { return bWatching ? Clip.GetPtrOrNull() : nullptr; }
+	/** Keeps a clip of it. OnSaved gets an error, or nothing. */
+	void SaveClip(const SweepSnipe::Replay::FClip& NewClip, FOnOpened OnSaved);
 
 	/** Saves a replay whole or not at all. */
 	static bool Save(const FString& File, TConstArrayView<uint8> Bytes);
@@ -39,6 +51,7 @@ public:
 	static FString GetName(const FGuid& Match);
 
 private:
+	void Begin(FOnOpened InOnDone);
 	void Download(const FString& Link);
 	void Play();
 	/** Whether the engine could play it: it says so to nobody we can ask. */
@@ -51,6 +64,9 @@ private:
 	FTSTicker::FDelegateHandle PlayHandle;
 	FOnOpened OnDone;
 	FGuid Wanted;
+	int32 OwnSlot = INDEX_NONE;
+	TOptional<SweepSnipe::Replay::FClip> Clip;
+	FStatsService ClipService;
 	bool bWatching = false;
 	bool bReturning = false;
 };

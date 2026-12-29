@@ -111,7 +111,8 @@ IF USER_ID('$Login') IS NULL CREATE USER [$Login] FOR LOGIN [$Login];
 GRANT SELECT, INSERT ON dbo.Matches TO [$Login];
 GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Login];
 GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Login];
-GRANT SELECT, INSERT ON dbo.Replays TO [$Login];
+GRANT SELECT, INSERT, UPDATE ON dbo.Replays TO [$Login];
+GRANT SELECT, INSERT, DELETE ON dbo.Clips TO [$Login];
 "@ | Out-Null
     $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', "Steam__AppId=$(& (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1'))",
         '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port",

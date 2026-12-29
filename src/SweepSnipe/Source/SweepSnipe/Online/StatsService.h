@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
+#include "Replay/MatchReplay.h"
 
 class FSteamTicket;
 class IHttpRequest;
@@ -75,6 +76,25 @@ struct FPastMatch
 	TOptional<int32> RatingChange;
 	/** SweepSnipe::Replay::Version of its replay, or 0 if there's none. */
 	int32 ReplayVersion = 0;
+	/** This player's own in the replay. */
+	int32 Slot = 0;
+};
+
+/** A clip this player has saved. */
+struct FSavedClip
+{
+	SweepSnipe::Replay::FClip Clip;
+	/** Its match's, as in Drydock. */
+	FString Map;
+	int32 ReplayVersion = 0;
+	/** UTC. */
+	FDateTime CreatedAt;
+};
+
+/** The latest first. */
+struct FSavedClips
+{
+	TArray<FSavedClip> Clips;
 };
 
 /** The latest first. */
@@ -94,6 +114,7 @@ public:
 	using FOnStats = TFunction<void(const FText& Error, const FPlayerStats& Stats)>;
 	using FOnLeaderboard = TFunction<void(const FText& Error, const FLeaderboard& Leaderboard)>;
 	using FOnHistory = TFunction<void(const FText& Error, const FMatchHistory& History)>;
+	using FOnClips = TFunction<void(const FText& Error, const FSavedClips& Clips)>;
 	using FOnLink = TFunction<void(const FText& Error, const FString& Link)>;
 
 	FStatsService() = default;
@@ -108,6 +129,10 @@ public:
 	void GetHistory(FOnHistory OnDone);
 	/** The same for where the replay of one of them is. The link works for a few minutes, for anyone: don't log it. */
 	void GetReplayLink(const FGuid& Match, FOnLink OnDone);
+	/** This player's clips. Saving or deleting one answers with those there are then. */
+	void GetClips(FOnClips OnDone);
+	void SaveClip(const SweepSnipe::Replay::FClip& Clip, FOnClips OnDone);
+	void DeleteClip(const FGuid& Clip, FOnClips OnDone);
 	/** Forget the request under way, if any; its OnDone won't be called. */
 	void Cancel();
 	bool IsBusy() const { return bool(OnDone); }
@@ -116,6 +141,9 @@ public:
 	static bool Parse(const FString& Json, FPlayerStats& OutStats);
 	static bool Parse(const FString& Json, FLeaderboard& OutLeaderboard);
 	static bool Parse(const FString& Json, FMatchHistory& OutHistory);
+	static bool Parse(const FString& Json, FSavedClips& OutClips);
+	/** What the service is told of a clip. */
+	static FString MakeBody(const SweepSnipe::Replay::FClip& Clip);
 	/** The link to a replay. */
 	static bool Parse(const FString& Json, FString& OutLink);
 
@@ -127,7 +155,7 @@ public:
 private:
 	/** Asks for what's at Path, reads it with Parse and passes it on. */
 	template <typename T>
-	void Start(const FString& InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone);
+	void Start(const FString& InPath, TFunction<void(const FText& Error, const T& Answer)> InOnDone, const TCHAR* InVerb = TEXT("GET"), const FString& InBody = FString());
 	/** With a new ticket each time. */
 	void Ask();
 	void Send();
@@ -140,6 +168,9 @@ private:
 	/** Reads and keeps the service's answer for OnDone. False if it makes no sense. */
 	TFunction<bool(const FString& Json)> Read;
 	FString Path;
+	FString Verb;
+	/** JSON. */
+	FString Body;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request;
 	TSharedPtr<FSteamTicket> Ticket;
 	/** Waiting for the ticket, or to ask again. */

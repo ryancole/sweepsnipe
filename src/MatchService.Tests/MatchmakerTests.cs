@@ -46,6 +46,9 @@ public class MatchmakerTests
 		public Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel) => throw new NotSupportedException();
 		public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => throw new NotSupportedException();
 		public Task AddReplayAsync(Guid match, int version, int bytes, CancellationToken cancel) => throw new NotSupportedException();
+		public Task<IReadOnlyList<Clip>> GetClipsAsync(long account, CancellationToken cancel) => throw new NotSupportedException();
+		public Task AddClipAsync(long account, ClipRequest clip, CancellationToken cancel) => throw new NotSupportedException();
+		public Task<Guid?> DeleteClipAsync(long account, Guid clip, CancellationToken cancel) => throw new NotSupportedException();
 	}
 
 	readonly FakeHost host = new();

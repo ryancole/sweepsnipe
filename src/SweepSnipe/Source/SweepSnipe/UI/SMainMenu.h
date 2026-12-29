@@ -43,6 +43,9 @@ private:
 		Join,
 		Stats,
 		History,
+		Clips,
+		/** One of them. */
+		Clip,
 		Leaderboard,
 		Settings,
 	};
@@ -83,6 +86,17 @@ private:
 	/** A row for each past match, that plays its replay. */
 	void AddMatches();
 	void Watch(const FPastMatch& Match);
+	/** Goes to the page of saved clips and asks for them. */
+	void LoadClips();
+	/** What the service said of them, for that page. */
+	void ShowClips(const FText& Error, const FSavedClips& NewClips);
+	void AddClips();
+	void WatchClip();
+	void DeleteClip();
+	/** At the right, for rows that may not fit: they go there until AddTo is set back. */
+	void BeginList();
+	/** What to do once a replay has been opened or not. */
+	TFunction<void(const FText& Error)> WhenOpened();
 	UReplayDownloads* GetReplays() const;
 	/** How the search for an opponent is going. Empty when there's none. */
 	FText GetSearchText() const;
@@ -118,4 +132,7 @@ private:
 	TOptional<FPlayerStats> Stats;
 	TOptional<FLeaderboard> Leaderboard;
 	TOptional<FMatchHistory> History;
+	TOptional<FSavedClips> Clips;
+	/** The one whose page it is. */
+	FSavedClip Chosen;
 };

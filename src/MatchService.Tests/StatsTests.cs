@@ -97,7 +97,7 @@ class FakeStore : IResultStore
 			var own = result.Players.Single(player => player.AccountId == account);
 			var opponent = result.Players.Single(player => player.AccountId != account);
 			return new PastMatch(result.Id, EndedAt, result.Mode, result.Map, result.Seconds, result.EndedBy, own.Won, own.Kills, opponent.Kills, opponent.AccountId, own.Won ? 20 : -20,
-				Replays.TryGetValue(result.Id, out var version) ? version : null);
+				Replays.TryGetValue(result.Id, out var version) ? version : null, Clips.Any(clip => clip.Clip.Match == result.Id), own.Slot);
 		}).ToList();
 		await (WhileReading?.Invoke() ?? Task.CompletedTask);
 		return matches;
@@ -111,6 +111,33 @@ class FakeStore : IResultStore
 	{
 		Replays[match] = version;
 		return Task.CompletedTask;
+	}
+
+	public List<(long Account, Clip Clip)> Clips { get; } = [];
+
+	public Task<IReadOnlyList<Clip>> GetClipsAsync(long account, CancellationToken cancel)
+	{
+		++Reads;
+		return IsDown ? Task.FromException<IReadOnlyList<Clip>>(new StoreUnavailableException(new Exception()))
+			: Task.FromResult<IReadOnlyList<Clip>>([.. Clips.Where(clip => clip.Account == account).Select(clip => clip.Clip)]);
+	}
+
+	public Task AddClipAsync(long account, ClipRequest clip, CancellationToken cancel)
+	{
+		Clips.Add((account, new Clip(clip.Id, clip.Match, clip.Start, clip.End, clip.Camera, clip.Label, "Drydock", 3, new DateTimeOffset(2026, 12, 29, 0, 0, 0, TimeSpan.Zero))));
+		return Task.CompletedTask;
+	}
+
+	public Task<Guid?> DeleteClipAsync(long account, Guid clip, CancellationToken cancel)
+	{
+		var found = Clips.FindIndex(known => known.Account == account && known.Clip.Id == clip);
+		if (found < 0)
+		{
+			return Task.FromResult<Guid?>(null);
+		}
+		var match = Clips[found].Clip.Match;
+		Clips.RemoveAt(found);
+		return Task.FromResult<Guid?>(Clips.Any(known => known.Clip.Match == match) ? null : match);
 	}
 }
 

@@ -16,6 +16,10 @@
 //   POST /matches/7K3M-Q2XP/replays/done, the same  ->  204. It's there. 409 it isn't, 413 it was too large and is gone
 //   GET /history  ->  200 {"matches": [...]}, the player's own last ones: see History. Like /stats
 //   GET /replays/<match id>  ->  200 {"url": "..."}, where to get the replay of one of those. Like /stats. 404 if there's none
+//   GET /clips  ->  200 {"clips": [...]}, the player's own: see Clips.cs. Like /stats. 404 if there's no storage for replays
+//   POST /clips {"id": "...", "match": "...", "start": 61000, "end": 69000, "camera": "eyes:0", "label": "NoScope"}  ->  the same, with
+//     it. 400 it makes no sense, 404 the match isn't theirs or has no replay, 409 they have too many, 429 too many changes
+//   DELETE /clips/<id>  ->  the same, without it
 //   GET /stats  ->  200 {"matches": 41, "wins": 23, ...}, the player's own. Needs a ticket, as below.
 //     404 if there's no database, 503 as above
 //   GET /leaderboard  ->  200 {"players": 230, "place": 14, "rating": 1234, "top": [{"place": 1, "name": "Ann", "rating": 1500,
@@ -48,6 +52,7 @@ const string ResultLimit = "result";
 const string StatsLimit = "stats";
 const string SearchLimit = "search";
 const string SearchStarts = "searches";
+const string ClipChanges = "clips";
 const string SignatureHeader = "X-SweepSnipe-Signature";
 
 var builder = WebApplication.CreateBuilder(args);
@@ -112,6 +117,8 @@ builder.Services.AddSingleton(services => new SteamNames(steam, new HttpClient {
 	services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<SteamNames>>()));
 builder.Services.AddSingleton(services => new StartLimiter(limits.StartsPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
 builder.Services.AddKeyedSingleton(SearchStarts, (services, _) => new StartLimiter(limits.SearchesPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
+builder.Services.AddKeyedSingleton(ClipChanges, (services, _) => new StartLimiter(limits.ClipChangesPerPlayerPerHour, services.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<ClipKeeper>(services)); // A function, as it can only be made with both stores, and only then is.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Matchmaking").Get<MatchmakingOptions>() ?? new MatchmakingOptions());
 builder.Services.AddSingleton<Matchmaker>();
 builder.Services.AddHostedService<MatchmakerLoop>();
@@ -327,13 +334,57 @@ app.MapGet("/history", (HttpRequest http, IServiceProvider services, SteamAuth a
 		return Results.Ok(History.For(matches, await names.GetAsync(opponents, cancel), services.GetService<IReplayStore>() is not null, time.GetUtcNow()));
 	}, cancel)).RequireRateLimiting(StatsLimit);
 
-// Only to those who played: it's looked for among their own matches.
+// Only to those who played: it's looked for among their own matches and clips.
 app.MapGet("/replays/{match:guid}", (Guid match, HttpRequest http, IServiceProvider services, SteamAuth auth, TimeProvider time, ILogger<Program> log, CancellationToken cancel) =>
 	ReadStatsAsync(http, services, auth, log, async (store, account) =>
 	{
-		var own = (await store.GetHistoryAsync(account, cancel)).FirstOrDefault(past => past.Id == match);
-		return own is not null && own.HasReplay(time.GetUtcNow()) && services.GetService<IReplayStore>() is { } files
-			? Results.Ok(new { url = (await files.GetDownloadLinkAsync(match, cancel)).AbsoluteUri }) : Results.NotFound();
+		return services.GetService<IReplayStore>() is { } files && await ClipKeeper.FindReplayAsync(store, account, match, time.GetUtcNow(), cancel) is { } isKept
+			? Results.Ok(new { url = (await files.GetDownloadLinkAsync(match, isKept, cancel)).AbsoluteUri }) : Results.NotFound();
+	}, cancel)).RequireRateLimiting(StatsLimit);
+
+app.MapGet("/clips", (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
+	ReadStatsAsync(http, services, auth, log, async (store, account) =>
+		services.GetService<IReplayStore>() is null ? Results.NotFound() : Results.Ok(new ClipList(await store.GetClipsAsync(account, cancel))), cancel))
+	.RequireRateLimiting(StatsLimit);
+
+app.MapPost("/clips", (HttpRequest http, IServiceProvider services, SteamAuth auth, [FromKeyedServices(ClipChanges)] StartLimiter changes, ILogger<Program> log,
+	CancellationToken cancel) => ReadStatsAsync(http, services, auth, log, async (store, account) =>
+	{
+		if (services.GetService<IReplayStore>() is null)
+		{
+			return Results.NotFound();
+		}
+		using var body = new MemoryStream();
+		await http.Body.CopyToAsync(body, cancel);
+		if (ClipRequest.Parse(body.ToArray()) is not { } clip)
+		{
+			return Results.Problem("Not a clip.", statusCode: 400);
+		}
+		if (!changes.TryTake($"{account}"))
+		{
+			return Results.Problem("You've changed too many clips. Try again later.", statusCode: 429);
+		}
+		return await services.GetRequiredService<ClipKeeper>().AddAsync(account, clip, cancel) switch
+		{
+			ClipKeeper.Outcome.Added => Results.Ok(new ClipList(await store.GetClipsAsync(account, cancel))),
+			ClipKeeper.Outcome.TooMany => Results.Problem("You have too many clips.", statusCode: 409),
+			_ => Results.Problem("There's no such replay.", statusCode: 404),
+		};
+	}, cancel)).RequireRateLimiting(StatsLimit);
+
+app.MapDelete("/clips/{clip:guid}", (Guid clip, HttpRequest http, IServiceProvider services, SteamAuth auth, [FromKeyedServices(ClipChanges)] StartLimiter changes,
+	ILogger<Program> log, CancellationToken cancel) => ReadStatsAsync(http, services, auth, log, async (store, account) =>
+	{
+		if (services.GetService<IReplayStore>() is null)
+		{
+			return Results.NotFound();
+		}
+		if (!changes.TryTake($"{account}"))
+		{
+			return Results.Problem("You've changed too many clips. Try again later.", statusCode: 429);
+		}
+		await services.GetRequiredService<ClipKeeper>().DeleteAsync(account, clip, cancel);
+		return Results.Ok(new ClipList(await store.GetClipsAsync(account, cancel)));
 	}, cancel)).RequireRateLimiting(StatsLimit);
 
 app.MapGet("/stats", (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
@@ -501,6 +552,8 @@ public class LimitOptions
 	public int StatsPerAddressPerMinute { get; set; } = 30;
 	/// <summary>Those stopped before there's an opponent don't count.</summary>
 	public int SearchesPerPlayerPerHour { get; set; } = 20;
+	/// <summary>Each wakes the database.</summary>
+	public int ClipChangesPerPlayerPerHour { get; set; } = 60;
 	/// <summary>A game asks 30 times a minute while it searches, and several players can share an address.</summary>
 	public int SearchLookupsPerAddressPerMinute { get; set; } = 120;
 }

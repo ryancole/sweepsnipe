@@ -58,6 +58,14 @@ namespace
 			const float Now = FMath::Clamp(Viewer->GetTime() / Total, 0.f, 1.f) * Size.X;
 			Box(LayerId, 0.f, BarTop, Size.X, Bar, MenuStyle::Dim.CopyWithNewOpacity(0.5f));
 			Box(LayerId + 1, 0.f, BarTop, Now, Bar, MenuStyle::Text);
+			if (const Replay::FClip& Clip = Viewer->GetClip(); !Clip.IsEmpty())
+			{
+				Box(LayerId + 1, Clip.Start / Total * Size.X, BarTop - 2.f, (Clip.End - Clip.Start) / Total * Size.X, Bar + 4.f, MenuStyle::Current.CopyWithNewOpacity(0.75f));
+			}
+			for (const Replay::FCameraPoint& Point : Viewer->GetClip().Points)
+			{
+				Box(LayerId + 2, Point.Time / Total * Size.X - 2.f, BarTop + 1.f, 4.f, 4.f, FLinearColor::White);
+			}
 			for (const Replay::FKill& Kill : Viewer->GetKills())
 			{
 				const float Height = Kill.Highlight ? 18.f : 10.f;
@@ -97,7 +105,7 @@ namespace
 	private:
 		void GoTo(const FGeometry& Geometry, const FPointerEvent& Event) const
 		{
-			if (ASweepSnipeReplayController* Viewer = Controller.Get())
+			if (ASweepSnipeReplayController* Viewer = Controller.Get(); Viewer && !Viewer->IsExporting())
 			{
 				const double Share = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()).X / FMath::Max(Geometry.GetLocalSize().X, 1.0);
 				Viewer->GoTo(float(FMath::Clamp(Share, 0.0, 1.0)) * Viewer->GetTotalTime());
@@ -132,12 +140,6 @@ namespace
 		float PixelsWide = 1.f;
 	};
 
-	FText NameOf(const ASweepSnipeReplayController& Viewer, int32 Slot)
-	{
-		const ASweepSnipePlayerState* Player = Viewer.GetPlayer(Slot);
-		return Player ? FText::FromString(Player->GetPlayerName()) : FText::Format(LOCTEXT("Player", "Player {0}"), Slot + 1);
-	}
-
 	TSharedRef<STextBlock> Line(TAttribute<FText> Text, int32 Size)
 	{
 		return SNew(STextBlock).Text(MoveTemp(Text)).Font(MenuStyle::Font(Size)).ColorAndOpacity(MenuStyle::Text)
@@ -148,7 +150,7 @@ namespace
 void SReplayViewer::Construct(const FArguments& InArgs)
 {
 	Controller = InArgs._Controller;
-	SetVisibility(TAttribute<EVisibility>::CreateLambda([Weak = Controller]() { return Weak.IsValid() && Weak->IsUIShown() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; }));
+	SetVisibility(TAttribute<EVisibility>::CreateLambda([Weak = Controller]() { return Weak.IsValid() && Weak->IsBarShown() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; }));
 
 	const auto Read = [Weak = Controller](auto Get, auto Default)
 	{
@@ -169,6 +171,10 @@ void SReplayViewer::Construct(const FArguments& InArgs)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				Line(TAttribute<FText>::CreateSP(this, &SReplayViewer::GetNews), 20)
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				Line(Read([](const ASweepSnipeReplayController& Viewer) { return Viewer.GetNotice(); }, FText()), 15)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 			[
@@ -233,13 +239,31 @@ void SReplayViewer::Construct(const FArguments& InArgs)
 						]
 						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("Leave", "Leave"), LOCTEXT("EscKey", "Esc"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.Leave(); })]
 					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("Highlight", "Highlight"), LOCTEXT("GKey", "G"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.SuggestClip(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[Gap()]
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("ClipStart", "Clip start"), LOCTEXT("IKey", "I"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.MarkStart(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("ClipEnd", "Clip end"), LOCTEXT("OKey", "O"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.MarkEnd(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("Point", "Camera point"), LOCTEXT("RKey", "R"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.AddPoint(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[Gap()]
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("PlayClip", "Play clip"), LOCTEXT("LKey", "L"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.PlayClip(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("SaveClip", "Save clip"), LOCTEXT("KKey", "K"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.SaveClip(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("Export", "Make video"), LOCTEXT("XKey", "X"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.ExportClip(); })]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[
+							MakeButton(LOCTEXT("HideNames", "Hide opponent's name in it"), LOCTEXT("TKey", "T"), Read([](const ASweepSnipeReplayController& Viewer) { return Viewer.AreNamesHidden(); }, false), Plain,
+								[](ASweepSnipeReplayController& Viewer) { Viewer.ToggleNames(); })
+						]
+					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 					[
 						SNew(STextBlock).Font(MenuStyle::Font(10, false)).ColorAndOpacity(MenuStyle::Dim)
 						.Text(Read([](const ASweepSnipeReplayController& Viewer)
 						{
 							return Viewer.GetCamera() == EReplayCamera::Free
-								? LOCTEXT("FreeHints", "Fly: W A S D, Q E. Look: hold the right button. Fly faster or slower: the wheel. Left and Right skip 5 s. H hides all this")
+								? LOCTEXT("FreeHints", "Backspace removes a camera point. Fly: W A S D, Q E. Look: hold the right button. Fly faster or slower: the wheel. Left and Right skip 5 s. H hides all this")
 								: LOCTEXT("Hints", "Left and Right skip 5 s. H hides all this");
 						}, FText()))
 					]
@@ -257,7 +281,7 @@ TSharedRef<SWidget> SReplayViewer::MakeButton(TAttribute<FText> Label, TAttribut
 		.ContentPadding(FMargin(8.f, 3.f))
 		.OnClicked_Lambda([Weak = Controller, Do = MoveTemp(Do)]()
 		{
-			if (ASweepSnipeReplayController* Viewer = Weak.Get())
+			if (ASweepSnipeReplayController* Viewer = Weak.Get(); Viewer && !Viewer->IsExporting())
 			{
 				Do(*Viewer);
 			}
@@ -290,7 +314,7 @@ TSharedRef<SWidget> SReplayViewer::MakeButton(TAttribute<FText> Label, TAttribut
 TSharedRef<SWidget> SReplayViewer::MakePlayerButton(int32 Slot) const
 {
 	return MakeButton(
-		TAttribute<FText>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? NameOf(*Weak, Slot) : FText(); }),
+		TAttribute<FText>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? Weak->GetPlayerText(Slot) : FText(); }),
 		FText::AsNumber(Slot + 1),
 		TAttribute<bool>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() && Weak->GetCamera() != EReplayCamera::Free && Weak->GetFollowed() == Slot; }),
 		TAttribute<FLinearColor>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? Weak->GetColor(Slot) : MenuStyle::Text; }),
@@ -307,9 +331,9 @@ FText SReplayViewer::GetNews() const
 	}
 	if (Kill->Killer == INDEX_NONE)
 	{
-		return FText::Format(LOCTEXT("OwnDeath", "{0} died"), NameOf(*Viewer, Kill->Victim));
+		return FText::Format(LOCTEXT("OwnDeath", "{0} died"), Viewer->GetPlayerText(Kill->Victim));
 	}
-	return FText::Format(LOCTEXT("KillNews", "{0} killed {1}: {2}"), NameOf(*Viewer, Kill->Killer), NameOf(*Viewer, Kill->Victim), Kill->GetLabel());
+	return FText::Format(LOCTEXT("KillNews", "{0} killed {1}: {2}"), Viewer->GetPlayerText(Kill->Killer), Viewer->GetPlayerText(Kill->Victim), Kill->GetLabel());
 }
 
 #undef LOCTEXT_NAMESPACE

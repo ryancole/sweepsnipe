@@ -16,11 +16,14 @@ namespace MatchService.Tests;
 class FakeReplays : IReplayStore
 {
 	public Dictionary<Guid, long> Files { get; } = [];
+	public HashSet<Guid> Kept { get; } = [];
 	public bool IsDown { get; set; }
 
 	Task<T> Answer<T>(T answer) => IsDown ? Task.FromException<T>(new StoreUnavailableException(new Exception())) : Task.FromResult(answer);
 	public Task<Uri> GetUploadLinkAsync(Guid match, CancellationToken cancel) => Answer(new Uri($"https://storage/{match}?sig=a%2Bb"));
-	public Task<Uri> GetDownloadLinkAsync(Guid match, CancellationToken cancel) => Answer(new Uri($"https://storage/{match}?read"));
+	public Task<Uri> GetDownloadLinkAsync(Guid match, bool isKept, CancellationToken cancel) => Answer(new Uri($"https://storage/{match}?{(isKept ? "kept" : "read")}"));
+	public Task<bool> KeepAsync(Guid match, CancellationToken cancel) => Answer(Files.ContainsKey(match) && (Kept.Add(match) || true));
+	public Task DeleteKeptAsync(Guid match, CancellationToken cancel) => Answer(Kept.Remove(match));
 	public Task<long?> GetSizeAsync(Guid match, CancellationToken cancel) => Answer<long?>(Files.TryGetValue(match, out var bytes) ? bytes : null);
 	public Task DeleteAsync(Guid match, CancellationToken cancel) => Answer(Files.Remove(match));
 }
@@ -196,8 +199,8 @@ public class ReplayApiTests
 		store.Replays[match.Id] = 3;
 		// The game's tests read the same (MatchServiceTests.cpp).
 		string Answer(string rest) => $$"""{"matches":[{"id":"{{match.Id}}","endedAt":"{{store.EndedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}}T00:00:00+00:00","mode":"Duel","map":"Drydock","seconds":312,"endedBy":"score",{{rest}}}]}""";
-		Assert.Equal((HttpStatusCode.OK, Answer("\"won\":true,\"kills\":5,\"opponentKills\":3,\"opponent\":\"Bob\",\"ratingChange\":20,\"replay\":3")), await Get(Create(), "/history"));
-		Assert.Equal((HttpStatusCode.OK, Answer("\"won\":false,\"kills\":3,\"opponentKills\":5,\"ratingChange\":-20")), await Get(Create(hasFiles: false), "/history", Sample.Bob));
+		Assert.Equal((HttpStatusCode.OK, Answer("\"won\":true,\"kills\":5,\"opponentKills\":3,\"opponent\":\"Bob\",\"ratingChange\":20,\"slot\":0,\"replay\":3")), await Get(Create(), "/history"));
+		Assert.Equal((HttpStatusCode.OK, Answer("\"won\":false,\"kills\":3,\"opponentKills\":5,\"ratingChange\":-20,\"slot\":1")), await Get(Create(hasFiles: false), "/history", Sample.Bob));
 		Assert.Equal((HttpStatusCode.OK, """{"matches":[]}"""), await Get(Create(), "/history", Cat));
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Get(Create(), "/history", null)).Item1);
 		Assert.Equal(HttpStatusCode.NotFound, (await Get(Create(hasStore: false), "/history")).Item1);
@@ -224,6 +227,158 @@ public class ReplayApiTests
 	}
 }
 
+public class ClipTests
+{
+	const string Path = "/clips";
+	readonly FakeStore store = new();
+	readonly FakeReplays files = new();
+	readonly MatchResult match = Sample.Parsed();
+
+	public ClipTests()
+	{
+		store.Added.Add(match);
+		store.Replays[match.Id] = 3;
+		files.Files[match.Id] = 1000;
+	}
+
+	class FakeSteam() : SteamAuth(new SteamOptions(), new HttpClient())
+	{
+		public override Task<string?> VerifyAsync(string ticket, CancellationToken cancel) => Task.FromResult(ticket == "00" ? null : ticket);
+	}
+
+	HttpClient Create(bool hasFiles = true, params (string, string)[] settings) => new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
+	{
+		foreach (var (key, value) in ((string, string)[])[("Steam:ApiKey", "k"), ("Limits:StatsPerAddressPerMinute", "1000"), ("Limits:ClipChangesPerPlayerPerHour", "1000"), .. settings])
+		{
+			web.UseSetting(key, value);
+		}
+		web.ConfigureTestServices(services =>
+		{
+			services.AddSingleton<SteamAuth>(new FakeSteam());
+			services.AddSingleton<IResultStore>(store);
+			if (hasFiles)
+			{
+				services.AddSingleton<IReplayStore>(files);
+			}
+		});
+	}).CreateClient();
+
+	static async Task<(HttpStatusCode Status, string Body)> Send(HttpClient client, HttpMethod method, string path = Path, string? body = null, string? ticket = Sample.Ann)
+	{
+		var request = new HttpRequestMessage(method, path) { Content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json") };
+		if (ticket is not null)
+		{
+			request.Headers.Authorization = new AuthenticationHeaderValue("Steam", ticket);
+		}
+		var response = await client.SendAsync(request);
+		return (response.StatusCode, await response.Content.ReadAsStringAsync());
+	}
+
+	string Clip(Guid? id = null, Guid? of = null) => $$"""{"id":"{{id ?? Guid.NewGuid()}}","match":"{{of ?? match.Id}}","start":61000,"end":69000,"camera":"eyes:0","label":"NoScope"}""";
+
+	[Fact]
+	public async Task KeepsAReplayAsLongAsItHasClips()
+	{
+		var client = Create();
+		var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+		// The game's tests read the same (ReplayTests.cpp).
+		var one = $$"""{"clips":[{"id":"{{first}}","match":"{{match.Id}}","start":61000,"end":69000,"camera":"eyes:0","label":"NoScope","map":"Drydock","replay":3,"createdAt":"2026-12-29T00:00:00+00:00"}]}""";
+		Assert.Equal((HttpStatusCode.OK, """{"clips":[]}"""), await Send(client, HttpMethod.Get));
+		Assert.Equal((HttpStatusCode.OK, one), await Send(client, HttpMethod.Post, body: Clip(first)));
+		Assert.Equal((HttpStatusCode.OK, one), await Send(client, HttpMethod.Post, body: Clip(first))); // Again, as when the answer got lost.
+		Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Post, body: Clip(second), ticket: Sample.Bob)).Status);
+		Assert.Equal((HttpStatusCode.OK, one), await Send(client, HttpMethod.Get)); // Not Bob's.
+		Assert.Contains(match.Id, files.Kept);
+
+		// Long after the 30 days, and once it's not among their last matches.
+		store.EndedAt = DateTime.UtcNow.AddDays(-90);
+		Assert.EndsWith("?kept\"}", (await Send(client, HttpMethod.Get, $"/replays/{match.Id}")).Body);
+		store.Added.Clear();
+		Assert.EndsWith("?kept\"}", (await Send(client, HttpMethod.Get, $"/replays/{match.Id}")).Body);
+		Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Get, $"/replays/{match.Id}", ticket: "76561198000000003")).Status);
+		store.Added.Add(match);
+
+		await Send(client, HttpMethod.Delete, $"{Path}/{first}", ticket: Sample.Bob); // Not theirs.
+		Assert.Equal(2, store.Clips.Count);
+		Assert.Equal((HttpStatusCode.OK, """{"clips":[]}"""), await Send(client, HttpMethod.Delete, $"{Path}/{first}"));
+		Assert.Contains(match.Id, files.Kept);
+		await Send(client, HttpMethod.Delete, $"{Path}/{second}", ticket: Sample.Bob);
+		Assert.Empty(files.Kept);
+		Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Get, $"/replays/{match.Id}")).Status);
+	}
+
+	[Fact]
+	public async Task RefusesEverythingElse()
+	{
+		var client = Create();
+		Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Post, body: Clip(), ticket: "76561198000000003")).Status); // Didn't play.
+		Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Post, body: Clip(of: Guid.NewGuid()))).Status);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Post, body: Clip(), ticket: null)).Status);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Delete, $"{Path}/{Guid.NewGuid()}", ticket: "00")).Status);
+		Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, body: "{}")).Status);
+		foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post })
+		{
+			Assert.Equal(HttpStatusCode.NotFound, (await Send(Create(false), method, body: method == HttpMethod.Post ? Clip() : null)).Status);
+		}
+		files.Files.Clear(); // Deleted a little early.
+		Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Post, body: Clip())).Status);
+		files.IsDown = true;
+		Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Send(client, HttpMethod.Post, body: Clip())).Status);
+		Assert.Empty(store.Clips);
+	}
+
+	[Fact]
+	public async Task LimitsThem()
+	{
+		var client = Create();
+		for (var more = 0; more < MatchService.Clip.MaxPerPlayer; ++more)
+		{
+			Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Post, body: Clip())).Status);
+		}
+		Assert.Equal(HttpStatusCode.Conflict, (await Send(client, HttpMethod.Post, body: Clip())).Status);
+		var limited = Create(true, ("Limits:ClipChangesPerPlayerPerHour", "1"));
+		Assert.Equal(HttpStatusCode.OK, (await Send(limited, HttpMethod.Delete, $"{Path}/{Guid.NewGuid()}")).Status);
+		Assert.Equal(HttpStatusCode.TooManyRequests, (await Send(limited, HttpMethod.Delete, $"{Path}/{Guid.NewGuid()}")).Status);
+		Assert.Equal(HttpStatusCode.OK, (await Send(limited, HttpMethod.Get)).Status);
+	}
+
+	[Theory]
+	[InlineData("start", -1)]
+	[InlineData("end", 61500)]
+	[InlineData("end", 121001)]
+	[InlineData("camera", "")]
+	[InlineData("camera", "eyes 0")]
+	[InlineData("camera", "eyes:0\n")]
+	[InlineData("label", "Look at this")]
+	[InlineData("label", "SeventeenLettersX")]
+	[InlineData("id", "00000000-0000-0000-0000-000000000000")]
+	public void RefusesClipsThatCantBe(string field, object value)
+	{
+		var clip = JsonNode.Parse(Clip())!;
+		Assert.NotNull(ClipRequest.Parse(Encoding.UTF8.GetBytes(clip.ToJsonString())));
+		clip[field] = JsonValue.Create(value);
+		Assert.Null(ClipRequest.Parse(Encoding.UTF8.GetBytes(clip.ToJsonString())));
+	}
+
+	[Fact]
+	public async Task RemembersThemUntilTheyChange()
+	{
+		var cached = new CachedResultStore(store, new Clock());
+		var (ann, bob) = (long.Parse(Sample.Ann), long.Parse(Sample.Bob));
+		await cached.GetClipsAsync(ann, default);
+		await cached.GetClipsAsync(ann, default);
+		Assert.False((await cached.GetHistoryAsync(bob, default))[0].KeptReplay);
+		Assert.Equal(2, store.Reads);
+		var clip = ClipRequest.Parse(Encoding.UTF8.GetBytes(Clip()))!;
+		await cached.AddClipAsync(ann, clip, default);
+		Assert.Single(await cached.GetClipsAsync(ann, default));
+		Assert.True((await cached.GetHistoryAsync(bob, default))[0].KeptReplay);
+		await cached.DeleteClipAsync(ann, clip.Id, default);
+		Assert.Empty(await cached.GetClipsAsync(ann, default));
+		Assert.False((await cached.GetHistoryAsync(bob, default))[0].KeptReplay);
+	}
+}
+
 public class BlobReplayStoreTests
 {
 	/// <summary>As on Azure, where the service has no key of the account's: it asks for one to sign links with.</summary>
@@ -245,7 +400,7 @@ public class BlobReplayStoreTests
 		});
 		var store = new BlobReplayStore(new ReplayOptions { AccountUrl = "https://sweepsnipest.blob.core.windows.net" }, new Credential(), clock, new HttpClientTransport(azure));
 		var match = Guid.NewGuid();
-		foreach (var (link, may) in new[] { (await store.GetUploadLinkAsync(match, default), "cw"), (await store.GetDownloadLinkAsync(match, default), "r") })
+		foreach (var (link, may) in new[] { (await store.GetUploadLinkAsync(match, default), "cw"), (await store.GetDownloadLinkAsync(match, false, default), "r") })
 		{
 			Assert.StartsWith($"https://sweepsnipest.blob.core.windows.net/replays/recent/{match}?", link.AbsoluteUri);
 			var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(link.Query);
@@ -286,7 +441,7 @@ public class BlobReplayStoreTests
 			return (await http.SendAsync(request)).StatusCode;
 		}
 		var (match, other) = (Guid.NewGuid(), Guid.NewGuid());
-		var (write, read) = (await store.GetUploadLinkAsync(match, default), await store.GetDownloadLinkAsync(match, default));
+		var (write, read) = (await store.GetUploadLinkAsync(match, default), await store.GetDownloadLinkAsync(match, false, default));
 		Assert.Null(await store.GetSizeAsync(match, default));
 		Assert.Equal(HttpStatusCode.Created, await Put(write));
 		Assert.Equal(HttpStatusCode.Created, await Put(write)); // Again, as when the answer got lost.
@@ -299,9 +454,16 @@ public class BlobReplayStoreTests
 		Assert.Equal(HttpStatusCode.Forbidden, await Put(new Uri(write.AbsoluteUri.Replace($"{match}", $"{other}"))));
 		Assert.NotEqual(HttpStatusCode.OK, (await http.GetAsync(read.GetLeftPart(UriPartial.Path))).StatusCode);
 
+		Assert.False(await store.KeepAsync(other, default));
+		Assert.True(await store.KeepAsync(match, default));
 		await store.DeleteAsync(match, default);
 		await store.DeleteAsync(match, default);
 		Assert.Null(await store.GetSizeAsync(match, default));
+		var kept = await store.GetDownloadLinkAsync(match, true, default);
+		Assert.Equal([1, 2, 3], await http.GetByteArrayAsync(kept));
+		await store.DeleteKeptAsync(match, default);
+		await store.DeleteKeptAsync(match, default);
+		Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(kept)).StatusCode);
 	}
 }
 
@@ -327,8 +489,8 @@ public class SqlReplayTests(Database database) : IClassFixture<Database>
 
 		var now = clock.Now.UtcDateTime;
 		Assert.Equal([
-			new PastMatch(newer.Id, now, "Duel", "Drydock", 312, EndedBy.Leaving, false, 3, 5, long.Parse(Bob), null, null),
-			new PastMatch(older.Id, now.AddHours(-1), "Duel", "Drydock", 312, EndedBy.Score, true, 5, 3, long.Parse(Bob), 20, 3),
+			new PastMatch(newer.Id, now, "Duel", "Drydock", 312, EndedBy.Leaving, false, 3, 5, long.Parse(Bob), null, null, false, 1),
+			new PastMatch(older.Id, now.AddHours(-1), "Duel", "Drydock", 312, EndedBy.Score, true, 5, 3, long.Parse(Bob), 20, 3, false, 0),
 		], await store.GetHistoryAsync(long.Parse(Ann), default));
 		Assert.Empty(await store.GetHistoryAsync(76561198000000009, default));
 
@@ -341,5 +503,33 @@ public class SqlReplayTests(Database database) : IClassFixture<Database>
 		Assert.Equal(History.MaxMatches, last.Count);
 		Assert.Equal(clock.Now.UtcDateTime, last[0].EndedAt);
 		Assert.DoesNotContain(last, match => match.Id == newer.Id);
+	}
+
+	[SqlFact]
+	public async Task KeepsClips()
+	{
+		var store = new SqlResultStore(new StatsOptions { ConnectionString = database.ConnectionString }, clock);
+		const long Ann = 76561198000000011, Bob = 76561198000000012;
+		var match = Sample.Parsed(null, $"{Ann}", $"{Bob}");
+		await store.AddAsync(match, default);
+		await store.AddReplayAsync(match.Id, 3, 1234, default);
+		var (first, second) = (new ClipRequest(Guid.NewGuid(), match.Id, 1000, 9000, "eyes:0", "NoScope"), new ClipRequest(Guid.NewGuid(), match.Id, 5000, 9000, "behind:1"));
+		await store.AddClipAsync(Ann, first, default);
+		clock.Advance(60);
+		await store.AddClipAsync(Ann, second, default);
+		await store.AddClipAsync(Bob, second with { Id = Guid.NewGuid() }, default);
+		Assert.Equal([
+			new Clip(second.Id, match.Id, 5000, 9000, "behind:1", null, "Drydock", 3, clock.Now),
+			new Clip(first.Id, match.Id, 1000, 9000, "eyes:0", "NoScope", "Drydock", 3, clock.Now.AddMinutes(-1)),
+		], await store.GetClipsAsync(Ann, default));
+		Assert.True(Assert.Single(await store.GetHistoryAsync(Bob, default)).KeptReplay);
+
+		Assert.Null(await store.DeleteClipAsync(Bob, first.Id, default)); // Not theirs.
+		Assert.Null(await store.DeleteClipAsync(Ann, first.Id, default));
+		Assert.Null(await store.DeleteClipAsync(Ann, second.Id, default));
+		Assert.Empty(await store.GetClipsAsync(Ann, default));
+		Assert.True(Assert.Single(await store.GetHistoryAsync(Bob, default)).KeptReplay);
+		Assert.Equal(match.Id, await store.DeleteClipAsync(Bob, Assert.Single(await store.GetClipsAsync(Bob, default)).Id, default));
+		Assert.False(Assert.Single(await store.GetHistoryAsync(Bob, default)).KeptReplay);
 	}
 }
