@@ -26,7 +26,7 @@ This project is written entirely by AI agents, so **all gameplay logic is C++**.
 
 ## Menus
 
-Navigation goes on the left, and input and settings on the right, on every menu page: the left column has the title and the buttons that lead from page to page, the right one what the player types, picks or reads there. Both start at a fixed height (`MenuStyle::Top`), never centered, so that nothing moves when a page's content changes. `UI/MenuStyle` has the shared look.
+Navigation goes on the left, and input and settings on the right, on every menu page: the left column has the title and the buttons that lead from page to page, the right one what the player types, picks or reads there. The one exception is the button at the top right with the player's name and rank, which leads to their profile. Both start at a fixed height (`MenuStyle::Top`), never centered, so that nothing moves when a page's content changes. `UI/MenuStyle` has the shared look.
 
 ## Repository layout
 

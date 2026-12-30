@@ -29,11 +29,7 @@ namespace
 {
 	// Behind the players' rows.
 	const FLinearColor Plate(0.05f, 0.075f, 0.1f, 0.85f);
-	const FLinearColor MyPlate(0.03f, 0.13f, 0.22f, 0.9f);
 	const FLinearColor OpenPlate(0.02f, 0.03f, 0.04f, 0.6f);
-	const FLinearColor RatingPlate(0.008f, 0.012f, 0.018f, 0.92f);
-	/** The menu's dim colour is hard to read on them. */
-	const FLinearColor PlateLabel(0.65f, 0.72f, 0.78f, 1.f);
 }
 
 void SLobby::Construct(const FArguments& InArgs)
@@ -137,7 +133,7 @@ TSharedRef<SWidget> SLobby::MakeMaps()
 
 TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 {
-	return SNew(SBox).HeightOverride(56.f)
+	return SNew(SBox).HeightOverride(MenuStyle::PlayerRowHeight)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)
@@ -146,7 +142,7 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 				.BorderBackgroundColor_Lambda([this, Slot]()
 				{
 					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-					return FSlateColor(!Player ? OpenPlate : Player == GetMine() ? MyPlate : Plate);
+					return FSlateColor(!Player ? OpenPlate : Player == GetMine() ? MenuStyle::MyPlate : Plate);
 				})
 				[
 					SNew(SHorizontalBox)
@@ -165,7 +161,7 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(STextBlock).Font(MenuStyle::Font(11, false)).ColorAndOpacity(PlateLabel)
+							SNew(STextBlock).Font(MenuStyle::Font(11, false)).ColorAndOpacity(MenuStyle::PlateLabel)
 							.Text_Lambda([this, Slot]() { return GetPlayerTag(Slot); })
 							.Visibility_Lambda([this, Slot]() { return GetPlayerTag(Slot).IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 						]
@@ -191,7 +187,7 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 						.ColorAndOpacity_Lambda([this, Slot]()
 						{
 							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
-							return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : PlateLabel);
+							return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : MenuStyle::PlateLabel);
 						})
 					]
 				]
@@ -199,15 +195,15 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 			// Their rating, and under it what the last match did to it. The cell stays without one, so the rows line up.
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SBox).WidthOverride(124.f)
+				SNew(SBox).WidthOverride(MenuStyle::RatingWidth)
 				[
-					SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(RatingPlate).Padding(10.f, 0.f).VAlign(VAlign_Center)
+					SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(MenuStyle::RatingPlate).Padding(10.f, 0.f).VAlign(VAlign_Center)
 					[
 						SNew(SHorizontalBox)
 						.Visibility_Lambda([this, Slot]() { return GetRating(Slot) ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 						[
-							SNew(SBox).WidthOverride(38.f).HeightOverride(38.f)
+							SNew(SBox).WidthOverride(MenuStyle::RankIconSize).HeightOverride(MenuStyle::RankIconSize)
 							[
 								SNew(SImage).Image_Lambda([this, Slot]()
 								{

@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Online/SteamLobby.h"
 #include "Player/KeyBinds.h"
 #include "Replay/ReplayDownloads.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -13,6 +14,7 @@
 #include "UI/MatchHistory.h"
 #include "UI/MenuStyle.h"
 #include "UI/SettingsRows.h"
+#include "UI/SProfileButton.h"
 #include "UI/SGlobe.h"
 #include "UI/SJoinCodeBox.h"
 #include "UI/StatsTable.h"
@@ -32,12 +34,17 @@ namespace
 	// The last address joined, remembered per user.
 	const TCHAR* ConfigSection = TEXT("SweepSnipe.Menu");
 	const TCHAR* LastAddressKey = TEXT("LastJoinAddress");
+	// The player's rating when the match service last said, and who and when that was.
+	const TCHAR* RatingKey = TEXT("LastRating");
+	const TCHAR* RatingNameKey = TEXT("LastRatingName");
+	const TCHAR* RatingTimeKey = TEXT("LastRatingTime");
 }
 
 void SMainMenu::Construct(const FArguments& InArgs)
 {
 	PlayerController = InArgs._PlayerController;
 	Travel = InArgs._Travel;
+	PlayerName = FSteamLobby::GetPlayerName();
 
 	ChildSlot
 	[
@@ -95,6 +102,13 @@ void SMainMenu::Construct(const FArguments& InArgs)
 				]
 			]
 		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 60.f, 80.f, 0.f)
+		[
+			SAssignNew(ProfileButton, SProfileButton).Name(FText::FromString(PlayerName))
+			.Rating_Lambda([this]() { return Rating; })
+			.IsCurrent_Lambda([this]() { return Page == EPage::Stats || Page == EPage::History || Page == EPage::Clips || Page == EPage::Clip; })
+			.OnClicked(WhenIdle([this]() { LoadStats(); }))
+		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(80.f, 40.f)
 		[
 			// Its license asks for this wherever its data is used.
@@ -111,8 +125,11 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		]
 	];
 
-	MenuStyle::LinkColumn(Rows.ToSharedRef(), EUINavigation::Right, [this]() { return FirstSetting.Pin(); });
+	MenuStyle::LinkColumn(Rows.ToSharedRef(), EUINavigation::Right, [this]() { return FirstSetting.IsValid() ? FirstSetting.Pin() : ProfileButton->GetFocusTarget().ToSharedPtr(); });
 	MenuStyle::LinkColumn(SideRows.ToSharedRef(), EUINavigation::Left, [this]() { return FirstButton.Pin(); });
+	MenuStyle::LinkColumn(ProfileButton.ToSharedRef(), EUINavigation::Left, [this]() { return FirstButton.Pin(); });
+
+	LoadRating();
 
 	if (GetReplays() && GetReplays()->TakeReturning())
 	{
@@ -173,7 +190,6 @@ void SMainMenu::ShowPage(EPage NewPage)
 			TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("MatchmakingSearching", "Searching. Open to stop") : LOCTEXT("MatchmakingDetail", "Rated duels and the leaderboard"); }),
 			[this]() { ShowPage(EPage::Matchmaking); });
 		AddButton(LOCTEXT("CustomGames", "Custom games"), LOCTEXT("CustomGamesDetail", "Unrated, with people you invite"), [this]() { ShowPage(EPage::CustomGames); });
-		AddButton(LOCTEXT("Profile", "Profile"), LOCTEXT("ProfileDetail", "Your stats, past matches and clips"), [this]() { LoadStats(); });
 		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
@@ -577,8 +593,56 @@ void SMainMenu::Refresh(EPage ItsPage, TOptional<T>& Shown, const FText& Error, 
 
 void SMainMenu::LoadStats()
 {
-	StatsService.Get([this](const FText& Error, const FPlayerStats& NewStats) { Refresh(EPage::Stats, Stats, Error, NewStats); });
+	StatsService.Get([this](const FText& Error, const FPlayerStats& NewStats)
+	{
+		if (Error.IsEmpty())
+		{
+			KeepRating(NewStats.Rating);
+		}
+		Refresh(EPage::Stats, Stats, Error, NewStats);
+	});
 	ShowPage(EPage::Stats);
+}
+
+void SMainMenu::LoadRating()
+{
+	FString Name, Time;
+	int64 Known = 0;
+	FDateTime KnownAt(0);
+	if (GConfig->GetInt64(ConfigSection, RatingKey, Known, GGameUserSettingsIni) && GConfig->GetString(ConfigSection, RatingNameKey, Name, GGameUserSettingsIni)
+		&& Name.Equals(PlayerName, ESearchCase::CaseSensitive))
+	{
+		Rating = Known;
+		GConfig->GetString(ConfigSection, RatingTimeKey, Time, GGameUserSettingsIni);
+		FDateTime::Parse(Time, KnownAt);
+	}
+	// Asking can wake the service's database, which is only free for so many hours a month. After a match it's awake, and the
+	// rating may be new. When the game has only just started, the one from before will do for a day.
+	static bool bOpenedBefore = false;
+	if (bOpenedBefore || FDateTime::UtcNow() - KnownAt > FTimespan::FromDays(1))
+	{
+		ProfileService.Get([this](const FText& Error, const FPlayerStats& New)
+		{
+			if (Error.IsEmpty())
+			{
+				KeepRating(New.Rating);
+				if (Page != EPage::Stats)
+				{
+					Stats = New; // There at once when they go to their profile.
+				}
+			}
+		});
+	}
+	bOpenedBefore = true;
+}
+
+void SMainMenu::KeepRating(int64 NewRating)
+{
+	Rating = NewRating;
+	GConfig->SetString(ConfigSection, RatingKey, *LexToString(NewRating), GGameUserSettingsIni);
+	GConfig->SetString(ConfigSection, RatingNameKey, *PlayerName, GGameUserSettingsIni);
+	GConfig->SetString(ConfigSection, RatingTimeKey, *FDateTime::UtcNow().ToString(), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void SMainMenu::LoadLeaderboard()

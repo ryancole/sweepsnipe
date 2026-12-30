@@ -13,11 +13,12 @@ class APlayerController;
 class SGlobe;
 class SJoinCodeBox;
 class SMenuButton;
+class SProfileButton;
 class SVerticalBox;
 class UReplayDownloads;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: matchmaking and its leaderboard, custom games to host or join by code, your profile with stats, past matches and clips, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: matchmaking and its leaderboard, custom games to host or join by code, change your settings, quit, and at the top right your profile with stats, past matches and clips. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -99,6 +100,9 @@ private:
 	void Refresh(EPage ItsPage, TOptional<T>& Shown, const FText& Error, const T& New);
 	/** Goes to the stats page and asks for them. Those from before show meanwhile. */
 	void LoadStats();
+	/** For the profile button: the last one known, and a new one from the service when it may have changed. */
+	void LoadRating();
+	void KeepRating(int64 NewRating);
 	/** The same for the leaderboard. */
 	void LoadLeaderboard();
 	/** The same for past matches. */
@@ -154,6 +158,13 @@ private:
 	/** Of its own, for the dots on the globe to come while the player goes on to other pages. */
 	FStatsService DotsService;
 	TSharedPtr<SGlobe> Globe;
+	/** The same, for the rating on the profile button. */
+	FStatsService ProfileService;
+	TSharedPtr<SProfileButton> ProfileButton;
+	/** On Steam. */
+	FString PlayerName;
+	/** This player's, once it's known. */
+	TOptional<int64> Rating;
 	/** Asked for the dots since the menu opened, which is after each match. */
 	bool bAskedForDots = false;
 	bool bHasDots = false;

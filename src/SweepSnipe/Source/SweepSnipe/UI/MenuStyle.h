@@ -28,6 +28,16 @@ namespace SweepSnipe::MenuStyle
 	inline const FLinearColor Error(1.f, 0.4f, 0.35f, 1.f);
 	inline const FLinearColor Background(0.004f, 0.006f, 0.009f, 1.f);
 
+	// A player's row: the lobby's, and the profile button that looks like one.
+	inline const FLinearColor MyPlate(0.03f, 0.13f, 0.22f, 0.9f);
+	inline const FLinearColor RatingPlate(0.008f, 0.012f, 0.018f, 0.92f);
+	/** Dim is hard to read on them. */
+	inline const FLinearColor PlateLabel(0.65f, 0.72f, 0.78f, 1.f);
+	inline constexpr float PlayerRowHeight = 56.f;
+	/** Of the cell at its right, with the icon of their rank and their rating. */
+	inline constexpr float RatingWidth = 124.f;
+	inline constexpr float RankIconSize = 38.f;
+
 	/**
 	 * Where every menu's columns start, down from the top of the screen, which is 1080 high. Not centered: a menu would jump
 	 * whenever a page has more or fewer rows. The tallest page, the key binds, needs about 770 below it.
