@@ -24,6 +24,8 @@
 //     404 if there's no database, 503 as above
 //   GET /leaderboard  ->  200 {"players": 230, "place": 14, "rating": 1234, "top": [{"place": 1, "name": "Ann", "rating": 1500,
 //     "you": false}, ...]}, the best players and the player's own place, which is left out if they have none. Otherwise like /stats
+//   GET /regions  ->  200 {"dots": [{"latitude": 40.1, "longitude": -75.2, "weight": 0.8}, ...]}, where on Earth is played, for the
+//     globe: see Places.cs. Otherwise like /stats
 //   POST /search  ->  200 {"id": "...", "status": "searching"}: look for an opponent. Needs a ticket, as below. See Matchmaker
 //   GET /search/<id>  ->  200, the same. Its status becomes "starting" or "full", then "ready", with a match's code and address, or
 //     "failed". The game must keep asking, or the search ends. 404 if there's no such search
@@ -110,6 +112,9 @@ if (stats.ConnectionString.Length > 0)
 			services.GetRequiredService<TimeProvider>()));
 	}
 }
+builder.Services.AddSingleton(builder.Configuration.GetSection("Places").Get<PlaceOptions>() ?? new PlaceOptions());
+builder.Services.AddSingleton<IPlaceFinder, PlaceFinder>();
+builder.Services.AddSingleton<PlayerPlaces>();
 builder.Services.AddSingleton(steam);
 builder.Services.AddSingleton(passes);
 builder.Services.AddSingleton(new SteamAuth(steam, new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
@@ -208,7 +213,8 @@ app.MapGet("/matches/{code}", async (string code, IServerHost host, Cancellation
 	JoinCode.IsValid(code) && await host.FindAsync(code, cancel) is { } match ? Results.Ok(match) : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
 
-app.MapPost("/matches/{code}/pass", async (string code, HttpRequest http, IServerHost host, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
+app.MapPost("/matches/{code}/pass", async (string code, HttpRequest http, IServerHost host, SteamAuth auth, IServiceProvider services, PlayerPlaces places, ILogger<Program> log,
+	CancellationToken cancel) =>
 {
 	if (!JoinCode.IsValid(code) || await host.FindAsync(code, cancel) is null)
 	{
@@ -219,11 +225,19 @@ app.MapPost("/matches/{code}/pass", async (string code, HttpRequest http, IServe
 		return Results.NoContent();
 	}
 	var (player, refused) = await IdentifyAsync(http, auth, log, cancel);
-	return player is null ? refused! : Results.Ok(new { pass = passes.Sign(code, player) });
+	if (player is null)
+	{
+		return refused!;
+	}
+	if (services.GetService<IResultStore>() is not null && PlayerResult.ParseAccount(player) is { } account)
+	{
+		places.Note(code, account, http.HttpContext.Connection.RemoteIpAddress);
+	}
+	return Results.Ok(new { pass = passes.Sign(code, player) });
 }).RequireRateLimiting(PassLimit);
 
 // Doesn't look for the match: its server may be gone by the time a result gets through.
-app.MapPost("/matches/{code}/results", async (string code, HttpRequest http, IServiceProvider services, ILogger<Program> log, CancellationToken cancel) =>
+app.MapPost("/matches/{code}/results", async (string code, HttpRequest http, IServiceProvider services, PlayerPlaces places, ILogger<Program> log, CancellationToken cancel) =>
 {
 	if (!JoinCode.IsValid(code))
 	{
@@ -247,7 +261,7 @@ app.MapPost("/matches/{code}/results", async (string code, HttpRequest http, ISe
 	}
 	try
 	{
-		await store.AddAsync(result, cancel);
+		await store.AddAsync(result, cancel, places.Of(code, result));
 		log.LogInformation("Stored match {Id} of {Code}", result.Id, code);
 		return Results.NoContent();
 	}
@@ -397,6 +411,10 @@ app.MapGet("/leaderboard", (HttpRequest http, IServiceProvider services, SteamAu
 		var top = ranking.Take(Leaderboard.TopPlayers).Select(player => player.AccountId).ToList();
 		return Results.Ok(Leaderboard.For(ranking, account, await names.GetAsync(top, cancel)));
 	}, cancel)).RequireRateLimiting(StatsLimit);
+
+app.MapGet("/regions", (HttpRequest http, IServiceProvider services, SteamAuth auth, ILogger<Program> log, CancellationToken cancel) =>
+	ReadStatsAsync(http, services, auth, log, async (store, _) => Results.Ok(new { dots = GlobeDot.From(await store.GetRegionsAsync(cancel)) }), cancel))
+	.RequireRateLimiting(StatsLimit);
 
 app.MapPost("/search", async (HttpRequest http, Matchmaker matchmaker, SteamAuth auth, [FromKeyedServices(SearchStarts)] StartLimiter starts, ILogger<Program> log,
 	CancellationToken cancel) =>

@@ -15,6 +15,7 @@
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/LeaderboardTable.h"
 #include "UI/PlayerRank.h"
+#include "UI/SGlobe.h"
 #include "UI/SRatingChange.h"
 #include "UI/StatsTable.h"
 
@@ -555,6 +556,29 @@ bool FLeaderboardTest::RunTest(const FString& Parameters)
 		Holder->Reset();
 		return true;
 	}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGlobeTest, "SweepSnipe.Game.Globe", TestFlags)
+bool FGlobeTest::RunTest(const FString& Parameters)
+{
+	// As the match service answers (PlacesTests.cs has the same).
+	FGlobeDots Dots;
+	TestTrue(TEXT("Reads dots"), FStatsService::Parse(TEXT("{\"dots\":[{\"latitude\":40.1,\"longitude\":-75.2,\"weight\":1}]}"), Dots));
+	TestTrue(TEXT("Where it is"), Dots.Dots.Num() == 1 && Dots.Dots[0].Latitude == 40.1 && Dots.Dots[0].Longitude == -75.2 && Dots.Dots[0].Weight == 1.f);
+	TestTrue(TEXT("There may be none"), FStatsService::Parse(TEXT("{\"dots\":[]}"), Dots) && Dots.Dots.IsEmpty());
+	TestFalse(TEXT("Not half a dot"), FStatsService::Parse(TEXT("{\"dots\":[{\"latitude\":40.1}]}"), Dots));
+
+	constexpr float Aspect = 16.f / 9.f;
+	const FVector2f Center(Aspect - 0.52f, 0.38f);
+	const float Turn = FMath::DegreesToRadians(-75.f);
+	const FGlobePoint Middle = FGlobePoint::At(22.0, -75.0, Turn, 1.f, Aspect);
+	TestTrue(TEXT("The axis tips the 22nd parallel to the middle"), Middle.Position.Equals(Center, 0.001f) && FMath::IsNearlyEqual(Middle.Facing, 1.f, 0.001f));
+	TestTrue(TEXT("The other side is out of sight"), FGlobePoint::At(-22.0, 105.0, Turn, 1.f, Aspect).Facing < -0.99f);
+	const FVector2f Pole = FGlobePoint::At(90.0, 0.0, Turn, 1.f, Aspect).Position - Center;
+	TestTrue(TEXT("The North Pole leans to the left"), Pole.Y < -0.5f && Pole.X < -0.1f);
+	TestTrue(TEXT("East is to the right"), FGlobePoint::At(22.0, -65.0, Turn, 1.f, Aspect).Position.X > Center.X);
+	TestTrue(TEXT("What faces away is at the edge"), FMath::IsNearlyEqual((FGlobePoint::At(0.0, 15.0, Turn, 1.f, Aspect).Position - Center).Size(), 0.64f, 0.001f));
 	return true;
 }
 

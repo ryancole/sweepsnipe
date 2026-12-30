@@ -82,6 +82,18 @@ public class RatedPlayer
 	public int RatedMatches { get; set; }
 }
 
+/// <summary>Where on Earth is played, as a running average for each area: see PlayRegions. It has nothing about who plays.</summary>
+public class PlayRegion
+{
+	/// <summary>PlayRegions.Of.</summary>
+	public int Id { get; set; }
+	/// <summary>The average, in degrees.</summary>
+	public double Latitude { get; set; }
+	public double Longitude { get; set; }
+	/// <summary>How many it's of: each player of each match counts.</summary>
+	public long Players { get; set; }
+}
+
 /// <summary>
 /// The stats database: see etc/design/player-stats.md. After changing anything here, make a migration for it from the
 /// repository's root: dotnet ef migrations add &lt;Name&gt; --project src/MatchService. The service never applies them
@@ -94,6 +106,7 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 	public DbSet<RatedPlayer> Players => Set<RatedPlayer>();
 	public DbSet<StoredReplay> Replays => Set<StoredReplay>();
 	public DbSet<StoredClip> Clips => Set<StoredClip>();
+	public DbSet<PlayRegion> PlayRegions => Set<PlayRegion>();
 
 	protected override void OnModelCreating(ModelBuilder model)
 	{
@@ -135,6 +148,7 @@ public class StatsDb(DbContextOptions<StatsDb> options) : DbContext(options)
 			clip.Property(c => c.Label).HasMaxLength(ClipRequest.MaxLabel).IsUnicode(false);
 			clip.Property(c => c.CreatedAt).HasPrecision(0);
 		});
+		model.Entity<PlayRegion>().Property(region => region.Id).ValueGeneratedNever();
 	}
 }
 

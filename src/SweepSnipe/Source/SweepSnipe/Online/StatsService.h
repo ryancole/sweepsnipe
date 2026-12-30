@@ -65,6 +65,21 @@ struct FLeaderboard
 	bool operator==(const FLeaderboard&) const = default;
 };
 
+/** An area of the Earth where the game is played, as the average place of its players. */
+struct FGlobeDot
+{
+	/** In degrees. */
+	double Latitude = 0.0;
+	double Longitude = 0.0;
+	/** How much is played there, from 0 to 1, the busiest area. */
+	float Weight = 0.f;
+};
+
+struct FGlobeDots
+{
+	TArray<FGlobeDot> Dots;
+};
+
 /** One of this player's matches. */
 struct FPastMatch
 {
@@ -130,6 +145,7 @@ public:
 	/** An empty Error means success. */
 	using FOnStats = TFunction<void(const FText& Error, const FPlayerStats& Stats)>;
 	using FOnLeaderboard = TFunction<void(const FText& Error, const FLeaderboard& Leaderboard)>;
+	using FOnDots = TFunction<void(const FText& Error, const FGlobeDots& Dots)>;
 	using FOnHistory = TFunction<void(const FText& Error, const FMatchHistory& History)>;
 	using FOnClips = TFunction<void(const FText& Error, const FSavedClips& Clips)>;
 	using FOnLink = TFunction<void(const FText& Error, const FString& Link)>;
@@ -142,6 +158,8 @@ public:
 	void Get(FOnStats OnDone);
 	/** The same for the leaderboard. */
 	void GetLeaderboard(FOnLeaderboard OnDone);
+	/** The same for where the game is played. */
+	void GetDots(FOnDots OnDone);
 	/** The same for this player's last matches. */
 	void GetHistory(FOnHistory OnDone);
 	/** The same for where the replay of one of them is. The link works for a few minutes, for anyone: don't log it. */
@@ -157,6 +175,7 @@ public:
 	/** Reads the service's answer. False if anything is missing. */
 	static bool Parse(const FString& Json, FPlayerStats& OutStats);
 	static bool Parse(const FString& Json, FLeaderboard& OutLeaderboard);
+	static bool Parse(const FString& Json, FGlobeDots& OutDots);
 	static bool Parse(const FString& Json, FMatchHistory& OutHistory);
 	static bool Parse(const FString& Json, FSavedClips& OutClips);
 	/** What the service is told of a clip. */

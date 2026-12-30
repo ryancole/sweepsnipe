@@ -76,6 +76,11 @@ void FStatsService::GetLeaderboard(FOnLeaderboard InOnDone)
 	Start<FLeaderboard>(TEXT("/leaderboard"), MoveTemp(InOnDone));
 }
 
+void FStatsService::GetDots(FOnDots InOnDone)
+{
+	Start<FGlobeDots>(TEXT("/regions"), MoveTemp(InOnDone));
+}
+
 void FStatsService::GetHistory(FOnHistory InOnDone)
 {
 	Start<FMatchHistory>(TEXT("/history"), MoveTemp(InOnDone));
@@ -248,6 +253,28 @@ bool FStatsService::Parse(const FString& Json, FLeaderboard& OutLeaderboard)
 			return false;
 		}
 		(*Row)->TryGetStringField(TEXT("name"), Entry.Name);
+	}
+	return true;
+}
+
+bool FStatsService::Parse(const FString& Json, FGlobeDots& OutDots)
+{
+	OutDots = FGlobeDots();
+	TSharedPtr<FJsonObject> Object;
+	const TArray<TSharedPtr<FJsonValue>>* Dots = nullptr;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid() || !Object->TryGetArrayField(TEXT("dots"), Dots))
+	{
+		return false;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Dots)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FGlobeDot& Dot = OutDots.Dots.AddDefaulted_GetRef();
+		if (!Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("latitude"), Dot.Latitude) || !(*Row)->TryGetNumberField(TEXT("longitude"), Dot.Longitude)
+			|| !(*Row)->TryGetNumberField(TEXT("weight"), Dot.Weight))
+		{
+			return false;
+		}
 	}
 	return true;
 }

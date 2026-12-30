@@ -49,9 +49,20 @@ class FakeStore : IResultStore
 	public bool IsDown { get; set; }
 	public Func<Task>? WhileReading { get; set; }
 
-	public Task AddAsync(MatchResult result, CancellationToken cancel)
+	/// <summary>Of all results.</summary>
+	public List<Place> Places { get; } = [];
+	public List<PlayRegion> Regions { get; set; } = [];
+
+	public Task<IReadOnlyList<PlayRegion>> GetRegionsAsync(CancellationToken cancel)
+	{
+		++Reads;
+		return IsDown ? Task.FromException<IReadOnlyList<PlayRegion>>(new StoreUnavailableException(new Exception())) : Task.FromResult<IReadOnlyList<PlayRegion>>(Regions);
+	}
+
+	public Task AddAsync(MatchResult result, CancellationToken cancel, IReadOnlyList<Place>? places = null)
 	{
 		Added.Add(result);
+		Places.AddRange(places ?? []);
 		return IsDown ? Task.FromException(new StoreUnavailableException(new Exception())) : Task.CompletedTask;
 	}
 

@@ -44,7 +44,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
-			SNew(SGlobe).IsShown_Lambda([this]() { return Page == EPage::Searching; })
+			SAssignNew(Globe, SGlobe).IsShown_Lambda([this]() { return Page == EPage::Searching; })
 		]
 		+ SOverlay::Slot()
 		[
@@ -94,6 +94,12 @@ void SMainMenu::Construct(const FArguments& InArgs)
 					SAssignNew(SideRows, SVerticalBox)
 				]
 			]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(80.f, 40.f)
+		[
+			// Its license asks for this wherever its data is used.
+			SNew(STextBlock).Text(LOCTEXT("PlacesCredit", "IP geolocation by DB-IP (db-ip.com)")).Font(MenuStyle::Font(11, false)).ColorAndOpacity(MenuStyle::Text)
+			.Visibility_Lambda([this]() { return Page == EPage::Searching && bHasDots ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 		]
 		+ SOverlay::Slot()
 		[
@@ -177,6 +183,16 @@ void SMainMenu::ShowPage(EPage NewPage)
 		break;
 
 	case EPage::Searching:
+		if (!bAskedForDots)
+		{
+			bAskedForDots = true;
+			DotsService.GetDots([this](const FText& Error, const FGlobeDots& New)
+			{
+				bAskedForDots = Error.IsEmpty(); // The globe does without them, until next time.
+				bHasDots = !New.Dots.IsEmpty();
+				Globe->SetDots(New.Dots);
+			});
+		}
 		Heading = LOCTEXT("MatchmakingHeading", "Matchmaking");
 		// On a panel of its own: the fade other pages have at the right would hide the globe.
 		SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)

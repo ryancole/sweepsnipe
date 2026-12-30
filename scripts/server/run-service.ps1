@@ -113,12 +113,16 @@ GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Login];
 GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Login];
 GRANT SELECT, INSERT, UPDATE ON dbo.Replays TO [$Login];
 GRANT SELECT, INSERT, DELETE ON dbo.Clips TO [$Login];
+GRANT SELECT, INSERT, UPDATE ON dbo.PlayRegions TO [$Login];
 "@ | Out-Null
     $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', "Steam__AppId=$(& (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1'))",
         '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port",
         '--env', 'Replays__ConnectionString', '--env', "Replays__PlayerUrl=http://${PublicHost}:$StoragePort"
 }
 
+if ($Stats) {
+    & (Join-Path $PSScriptRoot 'get-places.ps1')
+}
 dotnet publish (Join-Path $PSScriptRoot '..\..\src\MatchService') --nologo --verbosity quiet --os linux --arch x64 /t:PublishContainer
 if ($LASTEXITCODE -ne 0) {
     throw "Building the match service failed (exit code $LASTEXITCODE)."

@@ -36,7 +36,8 @@ public class MatchmakerTests
 		public Dictionary<string, long> Known { get; } = [];
 		public bool IsDown { get; set; }
 
-		public Task AddAsync(MatchResult result, CancellationToken cancel) => Task.CompletedTask;
+		public Task AddAsync(MatchResult result, CancellationToken cancel, IReadOnlyList<Place>? places = null) => Task.CompletedTask;
+		public Task<IReadOnlyList<PlayRegion>> GetRegionsAsync(CancellationToken cancel) => throw new NotSupportedException();
 
 		public Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel) => throw new NotSupportedException();
 

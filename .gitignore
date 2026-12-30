@@ -88,3 +88,6 @@ __pycache__/
 # Epic's mannequin, which mustn't be published: scripts/restore-epic-content.ps1 gets it from the installed engine
 /src/SweepSnipe/Content/Characters/Mannequins/
 /etc/art/soldier/Rig.fbx
+
+# Where addresses on the internet are: scripts/server/get-places.ps1 downloads it
+/src/MatchService/Data/

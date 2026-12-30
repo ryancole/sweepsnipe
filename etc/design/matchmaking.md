@@ -27,6 +27,23 @@
 - **The globe is a material for Slate,** `M_Globe`, which works out the whole sphere in its shader. `scripts/editor/create_globe.py` makes it.
 - **Its map is our own,** drawn by `scripts/blender/create_globe_map.py` from two files in the public domain: Natural Earth's outlines of land, and NASA's Blue Marble for the relief. The script says where to get them.
 
+### Where the game is played
+
+Warm dots on the globe glow wherever people play, brighter and larger where they play more. They come from `PlayRegions` in [the database](player-stats.md#the-database), and a game asks for them (`GET /regions`) when its player first searches after the menu opens, so at most once per match.
+
+1. A player who joins a match asks the service for a pass. It looks their address up in a file of its own, so no other company is told, and keeps the place, to the degree (about 100 km), in memory (`PlayerPlaces`).
+2. When the match's result is stored, both places go into the averages, in the same transaction. So the dots count what stats count: matches between two people, never bots.
+
+- **The Earth is in areas about 550 km wide** (`PlayRegions.Of`), and each has a row with the average place of its players and how many it's of. The average runs on the sphere, or an area on the 180th meridian would end up on the wrong side of the Earth.
+- **It says nothing about anyone:** no account, address or match is kept with it, so there's nothing to delete for [a player who asks](player-stats.md#deleting-a-players-data). An area only shows once it has counted 5 players (`GlobeDot.MinPlayers`), and the answer has no counts, only how areas compare. With few players around, a lone dot can still hint at where one of them lives.
+- **Averages are of all time.** If the dots should follow where players are now, let old matches count less.
+- **The file is DB-IP's City Lite,** which `scripts/server/get-places.ps1` downloads each month for `run-service.ps1 -Stats` and `deploy.ps1`, into the service's image. It knows the city an address belongs to, not where someone is, and a VPN's address is the VPN's. Without the file nothing is counted.
+- **Its license, CC BY 4.0, asks us to name them** wherever the dots show: the line at the bottom right.
+- **After a restart** the service doesn't know where players of running matches are, and doesn't count them.
+- **On a developer's machine** every address is a private one, so there are no dots unless you put rows in the table. **Not tried yet:** on Azure, with real addresses.
+
+`UI/SGlobe` draws the dots over the globe with a material of their own, `M_GlobeDot`. `FGlobePoint` works out where they are, with the same numbers as the globe's shader.
+
 ## Who plays whom
 
 - **Close ratings first, then anyone.** Two players match if their ratings are within 100 points. That grows by 10 for each second waited, and after 60 s anyone will do.

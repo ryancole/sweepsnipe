@@ -1,9 +1,10 @@
-"""Creates /Game/SweepSnipe/Effects/M_Globe, the turning Earth behind the matchmaking search, and its map T_Globe.
+"""Creates /Game/SweepSnipe/Effects/M_Globe, the turning Earth behind the matchmaking search, its map T_Globe, and M_GlobeDot,
+the glowing dot for where the game is played.
 
 The map is etc/art/globe/T_Globe.png, drawn by scripts/blender/create_globe_map.py. The material is for Slate and fills its
 box with the globe, large and partly past the right edge, on a dark blue background. No logic: C++ (UI/SGlobe.cpp) sets the
 parameters Aspect (the box's width by its height), Turn (how far the Earth has turned, in radians) and Scale, and fades it
-with the vertex color.
+with the vertex color. It puts the dots where this shader has their places, so it has the same numbers: change both.
 Run in the editor's Python (e.g. through unreal-mcp). Rerunning rebuilds the assets in place.
 """
 import os
@@ -21,7 +22,7 @@ const float Pixel = max(length(ddy(P)), 1e-5);
 const float R = length(P);
 const float Z = sqrt(saturate(1.0 - R * R));
 
-// The axis leans to the right and toward the viewer.
+// The axis leans to the left and toward the viewer.
 float2 Lean, Tip;
 sincos(radians(-20.0), Lean.x, Lean.y);
 sincos(radians(22.0), Tip.x, Tip.y);
@@ -54,6 +55,12 @@ const float3 Color = lerp(Globe, Space, smoothstep(1.0 - 1.5 * Pixel, 1.0 + 1.5 
 // Grain too fine to see, against bands in the dark.
 const float Grain = frac(52.9829189 * frac(dot(UV * float2(Aspect, 1.0) / (Pixel * Radius), float2(0.06711056, 0.00583715)))) - 0.5;
 return max(Color + Grain * 0.0012, 0.0);
+"""
+
+DOT_CODE = """
+const float R = 2.0 * length(UV - 0.5);
+const float Core = 1.0 - smoothstep(0.10, 0.24, R);
+return float4(lerp(Tint.rgb, 1.0, 0.75 * Core), saturate(Core + 0.75 * pow(saturate(1.0 - R), 2.2)));
 """
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
@@ -119,6 +126,46 @@ if not all(connected):
 lib.recompile_material(material)
 eal.save_asset(path)
 
-RESULT = f"{path} created"
+path = f"{FOLDER}/M_GlobeDot"
+if eal.does_asset_exist(path):
+    dot = unreal.load_asset(path)
+    lib.delete_all_material_expressions(dot)
+else:
+    dot = assets.create_asset("M_GlobeDot", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+dot.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
+dot.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+glow = lib.create_material_expression(dot, unreal.MaterialExpressionCustom, -700, 0)
+glow.set_editor_property("code", DOT_CODE)
+glow.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+inputs = []
+for name in ("UV", "Tint"):
+    entry = unreal.CustomInput()
+    entry.set_editor_property("input_name", name)
+    inputs.append(entry)
+glow.set_editor_property("inputs", inputs)
+uv = lib.create_material_expression(dot, unreal.MaterialExpressionTextureCoordinate, -1000, 0)
+tint = lib.create_material_expression(dot, unreal.MaterialExpressionVertexColor, -1000, 200)
+color = lib.create_material_expression(dot, unreal.MaterialExpressionComponentMask, -450, 0)
+alpha = lib.create_material_expression(dot, unreal.MaterialExpressionComponentMask, -450, 150)
+for mask, channels in ((color, "rgb"), (alpha, "a")):
+    for channel in "rgba":
+        mask.set_editor_property(channel, channel in channels)
+opacity = lib.create_material_expression(dot, unreal.MaterialExpressionMultiply, -250, 200)
+connected = [
+    lib.connect_material_expressions(uv, "", glow, "UV"),
+    lib.connect_material_expressions(tint, "", glow, "Tint"),
+    lib.connect_material_expressions(glow, "", color, ""),
+    lib.connect_material_expressions(glow, "", alpha, ""),
+    lib.connect_material_expressions(alpha, "", opacity, "A"),
+    lib.connect_material_expressions(tint, "A", opacity, "B"),
+    lib.connect_material_property(color, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+    lib.connect_material_property(opacity, "", unreal.MaterialProperty.MP_OPACITY),
+]
+if not all(connected):
+    raise RuntimeError(f"Material wiring failed: {connected}")
+lib.recompile_material(dot)
+eal.save_asset(path)
+
+RESULT = "The globe's materials are created"
 unreal.log(RESULT)
 RESULT

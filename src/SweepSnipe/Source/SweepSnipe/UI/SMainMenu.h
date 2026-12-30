@@ -10,6 +10,7 @@
 #include "Widgets/SCompoundWidget.h"
 
 class APlayerController;
+class SGlobe;
 class SJoinCodeBox;
 class SMenuButton;
 class SVerticalBox;
@@ -150,6 +151,12 @@ private:
 	/** Until it's released, or another key is pressed. */
 	FKey LastBound;
 	FStatsService StatsService;
+	/** Of its own, for the dots on the globe to come while the player goes on to other pages. */
+	FStatsService DotsService;
+	TSharedPtr<SGlobe> Globe;
+	/** Asked for the dots since the menu opened, which is after each match. */
+	bool bAskedForDots = false;
+	bool bHasDots = false;
 	/** Once they're here. Kept while the menu is open, to show at once. */
 	TOptional<FPlayerStats> Stats;
 	TOptional<FLeaderboard> Leaderboard;

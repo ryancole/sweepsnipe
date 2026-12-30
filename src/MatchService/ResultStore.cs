@@ -24,13 +24,17 @@ public class StoreUnavailableException(Exception inner) : Exception("The databas
 public interface IResultStore
 {
 	/// <summary>Does nothing if it has a result with this ID already.</summary>
-	Task AddAsync(MatchResult result, CancellationToken cancel);
+	/// <param name="places">Where its players are, as far as that's known. Kept only in the averages of PlayRegion.</param>
+	Task AddAsync(MatchResult result, CancellationToken cancel, IReadOnlyList<Place>? places = null);
 
 	/// <param name="account">A Steam ID.</param>
 	Task<PlayerStats> GetStatsAsync(long account, CancellationToken cancel);
 
 	/// <summary>Everyone who has played a rated match, best first.</summary>
 	Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel);
+
+	/// <summary>Where players are, the busiest area first.</summary>
+	Task<IReadOnlyList<PlayRegion>> GetRegionsAsync(CancellationToken cancel);
 
 	/// <summary>A player's last History.MaxMatches matches, the latest first.</summary>
 	Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel);
@@ -60,11 +64,12 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 	readonly DbContextOptions<StatsDb> database = new DbContextOptionsBuilder<StatsDb>()
 		.UseSqlServer(new SqlConnectionStringBuilder(options.ConnectionString) { Pooling = false }.ConnectionString).Options;
 
-	public Task AddAsync(MatchResult result, CancellationToken cancel) => UseAsync(async db =>
+	public Task AddAsync(MatchResult result, CancellationToken cancel, IReadOnlyList<Place>? places = null) => UseAsync(async db =>
 	{
 		// The ratings and the match are written together or not at all, so a result sent twice changes them once.
 		await using var transaction = await db.Database.BeginTransactionAsync(cancel);
 		var changes = result.Rated ? await RateAsync(db, result, cancel) : [];
+		await CountPlacesAsync(db, places ?? [], cancel);
 
 		db.Matches.Add(new StoredMatch
 		{
@@ -105,6 +110,26 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			return await db.Matches.AnyAsync(match => match.Id == result.Id, cancel) ? 0 : throw error.InnerException;
 		}
 	}, cancel);
+
+	/// <summary>Adds to the averages, for the caller to save.</summary>
+	static async Task CountPlacesAsync(StatsDb db, IReadOnlyList<Place> places, CancellationToken cancel)
+	{
+		// In order, so that two results at once can't each wait for an area the other has.
+		foreach (var area in places.GroupBy(PlayRegions.Of).OrderBy(area => area.Key))
+		{
+			// Locked until the end, as in RateAsync.
+			var region = await db.PlayRegions.FromSql($"SELECT * FROM dbo.PlayRegions WITH (UPDLOCK, HOLDLOCK) WHERE Id = {area.Key}").SingleOrDefaultAsync(cancel);
+			if (region is null)
+			{
+				db.PlayRegions.Add(region = new PlayRegion { Id = area.Key });
+			}
+			foreach (var place in area)
+			{
+				(region.Latitude, region.Longitude) = PlayRegions.Average(new Place(region.Latitude, region.Longitude), region.Players, place);
+				++region.Players;
+			}
+		}
+	}
 
 	/// <summary>
 	/// Changes both players' ratings, for the caller to save. Returns the changes by slot, or none if the two have played
@@ -170,6 +195,9 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 	public Task<IReadOnlyList<RankedPlayer>> GetRankingAsync(CancellationToken cancel) => UseAsync<IReadOnlyList<RankedPlayer>>(async db =>
 		await db.Players.OrderByDescending(player => player.Rating).ThenBy(player => player.AccountId)
 			.Select(player => new RankedPlayer(player.AccountId, player.Rating)).ToListAsync(cancel), cancel);
+
+	public Task<IReadOnlyList<PlayRegion>> GetRegionsAsync(CancellationToken cancel) => UseAsync<IReadOnlyList<PlayRegion>>(async db =>
+		await db.PlayRegions.AsNoTracking().OrderByDescending(region => region.Players).ThenBy(region => region.Id).ToListAsync(cancel), cancel);
 
 	public Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel) => UseAsync<IReadOnlyList<PastMatch>>(async db =>
 		await (from player in db.MatchPlayers
@@ -268,14 +296,16 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 	(IReadOnlyList<RankedPlayer> Players, DateTimeOffset At)? ranking;
 	/// <summary>Locked with known. Each player has at most 50.</summary>
 	readonly Dictionary<long, (IReadOnlyList<Clip> Clips, DateTimeOffset At)> clips = [];
+	/// <summary>Locked with known. All of them, like the ranking, until the next result that adds to them.</summary>
+	(IReadOnlyList<PlayRegion> Regions, DateTimeOffset At)? regions;
 	/// <summary>Counts results, replays and clips, to notice one that came while something was being read.</summary>
 	long results;
 
-	public async Task AddAsync(MatchResult result, CancellationToken cancel)
+	public async Task AddAsync(MatchResult result, CancellationToken cancel, IReadOnlyList<Place>? places = null)
 	{
 		try
 		{
-			await store.AddAsync(result, cancel);
+			await store.AddAsync(result, cancel, places);
 		}
 		finally
 		{
@@ -286,6 +316,10 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 				if (result.Rated)
 				{
 					ranking = null;
+				}
+				if (places is { Count: > 0 })
+				{
+					regions = null;
 				}
 				foreach (var player in result.Players)
 				{
@@ -345,6 +379,28 @@ public class CachedResultStore(IResultStore store, TimeProvider time) : IResultS
 			}
 		}
 		return players;
+	}
+
+	public async Task<IReadOnlyList<PlayRegion>> GetRegionsAsync(CancellationToken cancel)
+	{
+		long before;
+		lock (known)
+		{
+			if (regions is { } found && time.GetUtcNow() - found.At < MaxAge)
+			{
+				return found.Regions;
+			}
+			before = results;
+		}
+		var all = await store.GetRegionsAsync(cancel);
+		lock (known)
+		{
+			if (results == before)
+			{
+				regions = (all, time.GetUtcNow());
+			}
+		}
+		return all;
 	}
 
 	public async Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel)

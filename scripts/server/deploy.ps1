@@ -149,6 +149,7 @@ GRANT SELECT, INSERT ON dbo.MatchPlayers TO [$Name];
 GRANT SELECT, INSERT, UPDATE ON dbo.Players TO [$Name];
 GRANT SELECT, INSERT, UPDATE ON dbo.Replays TO [$Name];
 GRANT SELECT, INSERT, DELETE ON dbo.Clips TO [$Name];
+GRANT SELECT, INSERT, UPDATE ON dbo.PlayRegions TO [$Name];
 "@
         Invoke-StatsSql $Azure ((Get-Content $File -Raw) + $Access) {
             param($Address)
@@ -166,6 +167,7 @@ GRANT SELECT, INSERT, DELETE ON dbo.Clips TO [$Name];
 
 Invoke-Checked "Finding $ServerImage" { docker image inspect $ServerImage --format 'Found {{.Id}}' }
 Invoke-Checked 'Building the match service' {
+    & (Join-Path $PSScriptRoot 'get-places.ps1')
     dotnet publish (Join-Path $Root 'src\MatchService') --nologo --verbosity quiet --os linux --arch x64 /t:PublishContainer "-p:ContainerImageTag=$ServiceTag"
 }
 

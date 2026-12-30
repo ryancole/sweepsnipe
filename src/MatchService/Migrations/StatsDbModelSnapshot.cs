@@ -16,7 +16,7 @@ partial class StatsDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229225650_Clips";
+    public override string LastMigrationId => "20261230054431_PlayRegions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,25 @@ partial class StatsDbModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("MatchService.PlayRegion", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("int");
+
+                b.Property<double>("Latitude")
+                    .HasColumnType("float");
+
+                b.Property<double>("Longitude")
+                    .HasColumnType("float");
+
+                b.Property<long>("Players")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.ToTable("PlayRegions");
+            });
 
         modelBuilder.Entity("MatchService.RatedPlayer", b =>
             {
