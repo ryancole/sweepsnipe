@@ -152,7 +152,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	switch (Page)
 	{
 	case EPage::Root:
-		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
+		Heading = FText::GetEmpty();
 		AddButton(
 			TAttribute<FText>::CreateLambda([this]() { return Travel.IsValid() && Travel->IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Matchmaking", "Matchmaking"); }),
 			LOCTEXT("MatchmakingDetail", "Find a rated duel near your level"),
