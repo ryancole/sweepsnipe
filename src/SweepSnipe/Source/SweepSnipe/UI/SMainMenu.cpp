@@ -106,7 +106,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		[
 			SAssignNew(ProfileButton, SProfileButton).Name(FText::FromString(PlayerName))
 			.Rating_Lambda([this]() { return Rating; })
-			.IsCurrent_Lambda([this]() { return Page == EPage::Stats || Page == EPage::History || Page == EPage::Clips || Page == EPage::Clip; })
+			.IsCurrent_Lambda([this]() { return Page == EPage::Stats || Page == EPage::History || Page == EPage::Clips || Page == EPage::Clip || Page == EPage::Settings; })
 			.OnClicked(WhenIdle([this]() { LoadStats(); }))
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(80.f, 40.f)
@@ -190,7 +190,6 @@ void SMainMenu::ShowPage(EPage NewPage)
 			TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("MatchmakingSearching", "Searching. Open to stop") : LOCTEXT("MatchmakingDetail", "Rated duels and the leaderboard"); }),
 			[this]() { ShowPage(EPage::Matchmaking); });
 		AddButton(LOCTEXT("CustomGames", "Custom games"), LOCTEXT("CustomGamesDetail", "Unrated, with people you invite"), [this]() { ShowPage(EPage::CustomGames); });
-		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
@@ -375,7 +374,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	if (Page != EPage::Root)
 	{
-		AddButton(LOCTEXT("Back", "Back"), Page == EPage::Searching ? LOCTEXT("BackSearching", "The search goes on") : FText::GetEmpty(), [this]() { ShowPage(GetPageAbove()); });
+		AddButton(LOCTEXT("Back", "Back"), Page == EPage::Searching ? LOCTEXT("BackSearching", "The search goes on") : FText::GetEmpty(), [this]() { GoBack(); });
 	}
 	if (const TSharedPtr<SWidget> Focus = FirstFocus.Pin())
 	{
@@ -397,7 +396,21 @@ SMainMenu::EPage SMainMenu::GetPageAbove() const
 	case EPage::Join: return EPage::CustomGames;
 	case EPage::Clip: return EPage::Clips;
 	case EPage::Searching: return EPage::Matchmaking;
+	case EPage::Settings: return EPage::Stats;
 	default: return EPage::Root;
+	}
+}
+
+void SMainMenu::GoBack()
+{
+	const EPage Above = GetPageAbove();
+	if (Above == EPage::Stats)
+	{
+		LoadStats(); // Leaving that page stopped asking for them.
+	}
+	else
+	{
+		ShowPage(Above);
 	}
 }
 
@@ -441,6 +454,7 @@ void SMainMenu::AddProfileTabs()
 	Add(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
 	Add(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last duels again"), [this]() { LoadHistory(); });
 	Add(EPage::Clips, LOCTEXT("Clips", "Clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
+	AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 }
 
 void SMainMenu::AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail)
@@ -840,7 +854,7 @@ FReply SMainMenu::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 	LastBound = EKeys::Invalid;
 	if (InKeyEvent.GetKey() == EKeys::Escape && Page != EPage::Root)
 	{
-		ShowPage(GetPageAbove());
+		GoBack();
 		return FReply::Handled();
 	}
 	return SCompoundWidget::OnPreviewKeyDown(MyGeometry, InKeyEvent);

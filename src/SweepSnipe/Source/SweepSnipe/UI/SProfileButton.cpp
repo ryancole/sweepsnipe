@@ -72,7 +72,7 @@ void SProfileButton::Construct(const FArguments& InArgs)
 						.Text_Lambda([Rating]()
 						{
 							const TOptional<int64> Known = Rating.Get();
-							return Known ? FPlayerRank::Of(*Known).Name : LOCTEXT("Unknown", "Stats, past matches and clips");
+							return Known ? FPlayerRank::Of(*Known).Name : LOCTEXT("Unknown", "Stats, clips and settings");
 						})
 					]
 				]
