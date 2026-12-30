@@ -57,7 +57,7 @@ Get-ChildItem src\SweepSnipe\Source, src\SweepSnipe\Config, src\SweepSnipe\Conte
 
 New matches use the new image without restarting the service. Matches already running keep the old one.
 
-Everyone is let in and nothing is recorded, so *Your stats* stays unavailable. For stats, `run-service.ps1` takes `-Stats`, a local SQL Server and a Steam Web API key, which the user enters: see `etc/design/player-stats.md`.
+Everyone is let in and nothing is recorded, so *Profile* stays empty. For stats, `run-service.ps1` takes `-Stats`, a local SQL Server and a Steam Web API key, which the user enters: see `etc/design/player-stats.md`.
 
 Don't point a dev client at Azure with `-MatchService` unless the user asks.
 

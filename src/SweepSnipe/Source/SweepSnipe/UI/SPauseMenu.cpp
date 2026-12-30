@@ -23,7 +23,7 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 		[
 			SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(MenuStyle::Background.CopyWithNewOpacity(0.75f))
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(80.f, 0.f)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
 		[
 			SNew(SBox).WidthOverride(460.f)
 			[

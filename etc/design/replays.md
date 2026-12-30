@@ -11,7 +11,7 @@
 1. The match's server starts recording when the countdown does, to a file on its own disk, if the match [can count](#whats-recorded).
 2. When the result is final, it stops, and sends the result as it [does now](player-stats.md#reporting-a-result).
 3. Once the result is stored, it asks the match service where to put the replay, gets a link that allows writing that one file, and uploads it to Azure Blob Storage.
-4. *Past matches* in the main menu lists the player's matches. Choosing one downloads its replay with a link of the same kind, for reading, and opens it. Leaving the replay goes back to the list.
+4. *Past matches*, in the main menu's *Profile*, lists the player's matches. Choosing one downloads its replay with a link of the same kind, for reading, and opens it. Leaving the replay goes back to the list.
 5. In the viewer, the player marks a start and an end, and saves that as a clip or exports it as a video.
 
 Playing never depends on any of this. If recording or uploading fails, the match and its result are as they'd be without it.
@@ -83,7 +83,7 @@ They mark the timeline. *Highlight* (**G**) goes through the player's own best f
 
 ## Clips
 
-A clip has a match, a start and end, a camera and who made it (`Replay::FClip`). It lasts from 1 to 60 s. Only its player sees it, under *Past matches*, *Your clips*, where they can also delete it.
+A clip has a match, a start and end, a camera and who made it (`Replay::FClip`). It lasts from 1 to 60 s. Only its player sees it, under *Profile*, *Clips*, where they can also delete it.
 
 | Key | |
 |---|---|
@@ -118,7 +118,7 @@ A replay holds what the game replicated, not what it looked like. After an updat
 - **Raise it only when old replays would be wrong,** so that most updates don't cost players theirs.
 - **A test plays an old match:** `SweepSnipe.Replay.OldOnesPlay` (`Tests/ReplayPlaybackTests.cpp`), with all the others. It's 76 s between two bots on Ropeway, in `Tests/Replays/v1.replay`. The test plays all of it, and compares the kills, shots, pickups and announcements, and every 5 s where both players were and looked, with `v1.txt`. Then it jumps back and looks again. When it fails and the change has to stay, raise the number and [record it anew](#recording-the-tests-match).
 - **It won't notice a wall that has moved,** as it only sees what's in the recording: whoever changes a map has to think of it. Nor does it notice that new recordings lack something, or anything about pictures and sound.
-- **Clips break with their replay.** Only videos last, so *Your clips* shows those of an older version as *Other version*.
+- **Clips break with their replay.** Only videos last, so *Clips* shows those of an older version as *Other version*.
 
 ### Recording the test's match
 

@@ -28,6 +28,8 @@ struct FPlayerStats
 	int64 ShotsHit = 0;
 	/** As in chess: beating better players raises it more. The service works it out. */
 	int64 Rating = 0;
+
+	bool operator==(const FPlayerStats&) const = default;
 };
 
 struct FLeaderboardEntry
@@ -39,6 +41,8 @@ struct FLeaderboardEntry
 	int64 Rating = 0;
 	/** Whether it's this player. */
 	bool bYou = false;
+
+	bool operator==(const FLeaderboardEntry&) const = default;
 };
 
 /** Everyone's place by rating. */
@@ -50,11 +54,15 @@ struct FLeaderboard
 	{
 		int32 Place = 0;
 		int64 Rating = 0;
+
+		bool operator==(const FOwn&) const = default;
 	};
 	/** This player's place, unless they have none yet. */
 	TOptional<FOwn> Own;
 	/** Best first. */
 	TArray<FLeaderboardEntry> Top;
+
+	bool operator==(const FLeaderboard&) const = default;
 };
 
 /** One of this player's matches. */
@@ -78,6 +86,8 @@ struct FPastMatch
 	int32 ReplayVersion = 0;
 	/** This player's own in the replay. */
 	int32 Slot = 0;
+
+	bool operator==(const FPastMatch&) const = default;
 };
 
 /** A clip this player has saved. */
@@ -89,18 +99,25 @@ struct FSavedClip
 	int32 ReplayVersion = 0;
 	/** UTC. */
 	FDateTime CreatedAt;
+
+	/** A clip never changes once it's saved. */
+	bool operator==(const FSavedClip& Other) const { return Clip.Id == Other.Clip.Id; }
 };
 
 /** The latest first. */
 struct FSavedClips
 {
 	TArray<FSavedClip> Clips;
+
+	bool operator==(const FSavedClips&) const = default;
 };
 
 /** The latest first. */
 struct FMatchHistory
 {
 	TArray<FPastMatch> Matches;
+
+	bool operator==(const FMatchHistory&) const = default;
 };
 
 /**

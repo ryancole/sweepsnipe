@@ -732,7 +732,7 @@ void ASweepSnipeReplayController::SaveClip()
 	{
 		if (Weak.IsValid())
 		{
-			Weak->Tell(Error.IsEmpty() ? LOCTEXT("Saved", "Saved. It's under Past matches, Your clips.") : Error);
+			Weak->Tell(Error.IsEmpty() ? LOCTEXT("Saved", "Saved. It's in your profile, under Clips.") : Error);
 		}
 	});
 }

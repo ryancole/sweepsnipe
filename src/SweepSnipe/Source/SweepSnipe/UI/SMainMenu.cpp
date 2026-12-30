@@ -42,19 +42,19 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).Visibility_Lambda([this]() { return SideRows->NumSlots() > 0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			SNew(SBox).Visibility_Lambda([this]() { return HasSide() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			[
 				MenuStyle::LeftFade()
 			]
 		]
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).Visibility_Lambda([this]() { return SideRows->NumSlots() > 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			SNew(SBox).Visibility_Lambda([this]() { return HasSide() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
 				MenuStyle::SideFade()
 			]
 		]
-		+ SOverlay::Slot().VAlign(VAlign_Center).Padding(80.f, 0.f)
+		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
@@ -68,7 +68,11 @@ void SMainMenu::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
 					[
-						SNew(STextBlock).Text_Lambda([this]() { return Heading; }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
+						// As high without a heading, for the rows to stay where they are.
+						SNew(SBox).HeightOverride(26.f)
+						[
+							SNew(STextBlock).Text_Lambda([this]() { return Heading; }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
+						]
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
@@ -169,8 +173,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 				}
 			});
 		AddButton(LOCTEXT("CustomGames", "Custom games"), LOCTEXT("CustomGamesDetail", "Unrated, with people you invite"), [this]() { ShowPage(EPage::CustomGames); });
-		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
-		AddButton(LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last duels again"), [this]() { LoadHistory(); });
+		AddButton(LOCTEXT("Profile", "Profile"), LOCTEXT("ProfileDetail", "Your stats, past matches and clips"), [this]() { LoadStats(); });
 		AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
 		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
@@ -215,7 +218,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 	}
 
 	case EPage::Stats:
-		Heading = LOCTEXT("StatsHeading", "Your stats");
+		AddProfileTabs();
 		if (Stats && Stats->Matches > 0)
 		{
 			SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ StatsTable::Make(*Stats) ];
@@ -231,7 +234,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		break;
 
 	case EPage::History:
-		Heading = LOCTEXT("HistoryHeading", "Past matches");
+		AddProfileTabs();
 		if (History && !History->Matches.IsEmpty())
 		{
 			AddMatches();
@@ -244,11 +247,10 @@ void SMainMenu::ShowPage(EPage NewPage)
 		{
 			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadHistory(); });
 		}
-		AddButton(LOCTEXT("Clips", "Your clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
 		break;
 
 	case EPage::Clips:
-		Heading = LOCTEXT("ClipsHeading", "Your clips");
+		AddProfileTabs();
 		if (Clips && !Clips->Clips.IsEmpty())
 		{
 			AddClips();
@@ -261,14 +263,12 @@ void SMainMenu::ShowPage(EPage NewPage)
 		{
 			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadClips(); });
 		}
-		AddButton(LOCTEXT("History", "Past matches"), FText::GetEmpty(), [this]() { LoadHistory(); });
 		break;
 
 	case EPage::Clip:
 		Heading = MatchHistory::Title(Chosen);
 		AddButton(LOCTEXT("WatchClip", "Watch"), MatchHistory::Detail(Chosen, FDateTime::UtcNow()), [this]() { WatchClip(); });
 		AddButton(LOCTEXT("DeleteClip", "Delete this clip"), LOCTEXT("DeleteDetail", "This can't be undone"), [this]() { DeleteClip(); });
-		AddButton(LOCTEXT("Clips", "Your clips"), FText::GetEmpty(), [this]() { ShowPage(EPage::Clips); });
 		break;
 
 	case EPage::Leaderboard:
@@ -330,9 +330,36 @@ void SMainMenu::ShowPage(EPage NewPage)
 	}
 }
 
+bool SMainMenu::HasSide() const
+{
+	return Page != EPage::Root && Page != EPage::CustomGames && Page != EPage::Clip;
+}
+
 SMainMenu::EPage SMainMenu::GetPageAbove() const
 {
-	return Page == EPage::Host || Page == EPage::Join ? EPage::CustomGames : EPage::Root;
+	switch (Page)
+	{
+	case EPage::Host:
+	case EPage::Join: return EPage::CustomGames;
+	case EPage::Clip: return EPage::Clips;
+	default: return EPage::Root;
+	}
+}
+
+void SMainMenu::AddProfileTabs()
+{
+	Heading = LOCTEXT("ProfileHeading", "Profile");
+	auto Add = [this](EPage TabPage, const FText& Label, const FText& Detail, TFunction<void()> Load)
+	{
+		const TSharedRef<SMenuButton> Button = AddButton(Label, Detail, MoveTemp(Load));
+		if (Page == TabPage)
+		{
+			FirstFocus = Button->GetFocusTarget();
+		}
+	};
+	Add(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
+	Add(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last duels again"), [this]() { LoadHistory(); });
+	Add(EPage::Clips, LOCTEXT("Clips", "Clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
 }
 
 void SMainMenu::AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail)
@@ -465,53 +492,46 @@ void SMainMenu::JoinTyped()
 	}
 }
 
+template <typename T>
+void SMainMenu::Refresh(EPage ItsPage, TOptional<T>& Shown, const FText& Error, const T& New)
+{
+	const bool bChanged = Error.IsEmpty() ? Shown != New : !Shown;
+	if (Error.IsEmpty())
+	{
+		Shown = New;
+	}
+	if (bChanged)
+	{
+		ShowPage(ItsPage);
+	}
+	if (!Error.IsEmpty())
+	{
+		Message = Error;
+	}
+}
+
 void SMainMenu::LoadStats()
 {
-	Stats.Reset();
-	StatsService.Get([this](const FText& Error, const FPlayerStats& NewStats)
-	{
-		if (Error.IsEmpty())
-		{
-			Stats = NewStats;
-		}
-		ShowPage(EPage::Stats);
-		Message = Error;
-	});
+	StatsService.Get([this](const FText& Error, const FPlayerStats& NewStats) { Refresh(EPage::Stats, Stats, Error, NewStats); });
 	ShowPage(EPage::Stats);
 }
 
 void SMainMenu::LoadLeaderboard()
 {
-	Leaderboard.Reset();
-	StatsService.GetLeaderboard([this](const FText& Error, const FLeaderboard& NewLeaderboard)
-	{
-		if (Error.IsEmpty())
-		{
-			Leaderboard = NewLeaderboard;
-		}
-		ShowPage(EPage::Leaderboard);
-		Message = Error;
-	});
+	StatsService.GetLeaderboard([this](const FText& Error, const FLeaderboard& NewLeaderboard) { Refresh(EPage::Leaderboard, Leaderboard, Error, NewLeaderboard); });
 	ShowPage(EPage::Leaderboard);
 }
 
 void SMainMenu::LoadHistory()
 {
-	History.Reset();
-	StatsService.GetHistory([this](const FText& Error, const FMatchHistory& NewHistory)
-	{
-		if (Error.IsEmpty())
-		{
-			History = NewHistory;
-		}
-		ShowPage(EPage::History);
-		Message = Error;
-	});
+	StatsService.GetHistory([this](const FText& Error, const FMatchHistory& NewHistory) { Refresh(EPage::History, History, Error, NewHistory); });
 	ShowPage(EPage::History);
 }
 
-void SMainMenu::BeginList()
+void SMainMenu::BeginList(const FText& Title)
 {
+	AddTo = SideRows;
+	AddSection(Title);
 	TSharedPtr<SVerticalBox> List;
 	SideRows->AddSlot().AutoHeight()
 	[
@@ -530,7 +550,7 @@ void SMainMenu::BeginList()
 
 void SMainMenu::AddMatches()
 {
-	BeginList();
+	BeginList(LOCTEXT("MatchesSection", "PAST MATCHES"));
 	const FDateTime Now = FDateTime::UtcNow();
 	for (const FPastMatch& Match : History->Matches)
 	{
@@ -548,6 +568,7 @@ void SMainMenu::Watch(const FPastMatch& Match)
 		return;
 	}
 	Travel->StopSearch(); // An opponent mustn't cut the replay short.
+	StatsService.Cancel(); // Nor new matches in the list.
 	PageInfo = LOCTEXT("Opening", "Getting the replay.");
 	Replays->Open(Match.Id, Match.Slot, WhenOpened());
 }
@@ -567,24 +588,18 @@ TFunction<void(const FText& Error)> SMainMenu::WhenOpened()
 
 void SMainMenu::LoadClips()
 {
-	Clips.Reset();
 	StatsService.GetClips([this](const FText& Error, const FSavedClips& NewClips) { ShowClips(Error, NewClips); });
 	ShowPage(EPage::Clips);
 }
 
 void SMainMenu::ShowClips(const FText& Error, const FSavedClips& NewClips)
 {
-	if (Error.IsEmpty())
-	{
-		Clips = NewClips;
-	}
-	ShowPage(EPage::Clips);
-	Message = Error;
+	Refresh(EPage::Clips, Clips, Error, NewClips);
 }
 
 void SMainMenu::AddClips()
 {
-	BeginList();
+	BeginList(LOCTEXT("ClipsSection", "CLIPS"));
 	const FDateTime Now = FDateTime::UtcNow();
 	for (const FSavedClip& Clip : Clips->Clips)
 	{

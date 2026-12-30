@@ -16,7 +16,7 @@ class SVerticalBox;
 class UReplayDownloads;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: matchmaking, custom games to host or join by code, see your stats, past matches and the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: matchmaking, custom games to host or join by code, your profile with stats, past matches and clips, the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -61,10 +61,14 @@ private:
 	};
 
 	void ShowPage(EPage NewPage);
+	/** Whether the page has something at the right, also while that's still loading. */
+	bool HasSide() const;
 	/** Where Back and Escape go from this page. */
 	EPage GetPageAbove() const;
 	/** The settings page's button for a tab. */
 	void AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail);
+	/** The profile's pages, at the left of each: stats, past matches and clips. */
+	void AddProfileTabs();
 	void AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows);
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	/** A button for each map. */
@@ -81,7 +85,10 @@ private:
 	/** The key pressed for Binding. Escape leaves it as it was. */
 	void BindKey(const FKey& Key);
 	void JoinTyped();
-	/** Goes to the stats page and asks for them. */
+	/** What the service said for a page. What the page shows stays as it is unless that's new, so that it doesn't flash. */
+	template <typename T>
+	void Refresh(EPage ItsPage, TOptional<T>& Shown, const FText& Error, const T& New);
+	/** Goes to the stats page and asks for them. Those from before show meanwhile. */
 	void LoadStats();
 	/** The same for the leaderboard. */
 	void LoadLeaderboard();
@@ -98,7 +105,7 @@ private:
 	void WatchClip();
 	void DeleteClip();
 	/** At the right, for rows that may not fit: they go there until AddTo is set back. */
-	void BeginList();
+	void BeginList(const FText& Title);
 	/** What to do once a replay has been opened or not. */
 	TFunction<void(const FText& Error)> WhenOpened();
 	UReplayDownloads* GetReplays() const;
@@ -132,7 +139,7 @@ private:
 	/** Until it's released, or another key is pressed. */
 	FKey LastBound;
 	FStatsService StatsService;
-	/** Once they're here. */
+	/** Once they're here. Kept while the menu is open, to show at once. */
 	TOptional<FPlayerStats> Stats;
 	TOptional<FLeaderboard> Leaderboard;
 	TOptional<FMatchHistory> History;

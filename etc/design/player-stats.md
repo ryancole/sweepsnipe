@@ -61,7 +61,7 @@ Every recorded [matchmade](matchmaking.md) match changes both players' rating, b
 - **It changes in the same transaction that stores the match,** so a result sent twice can't count twice. The player's row is locked meanwhile, so two results at once can't lose a change either.
 - **Each match also keeps its change** (`RatingChange`), as a record. The rating isn't worked out from it.
 - **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, those beyond the limit for one opponent, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
-- **Players see their own rating** in *Your stats*, and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
+- **Players see their own rating** in their *Profile*, and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
 - **After a match the lobby shows what it did:** `+20` or `-20` under each player's rating, and for your own an animation with the icon of your rank. See [below](#showing-changes).
 
 ### Ranks
@@ -101,7 +101,7 @@ The match's server takes the difference between the rating it knew and the one i
 - **It comes a moment after the lobby does,** as a win is only final, and sent, [once the result screen ends](#not-losing-results). It takes longer if the database has to wake.
 - **It stays until the next match starts,** also when the opponent leaves.
 - **Nothing shows** if the rating from before the match never arrived, or if it didn't change: beating someone more than 600 points worse can round to 0, and [only so many matches with one opponent count](#rating).
-- **Whoever leaves before it comes** doesn't see it, nor does someone who loses by leaving. *Your stats* has their new rating.
+- **Whoever leaves before it comes** doesn't see it, nor does someone who loses by leaving. Their *Profile* has their new rating.
 
 ### The leaderboard
 
@@ -266,7 +266,7 @@ There's no new server: stats are four more endpoints on the match service, which
 **In the game**
 - `Online/StatsService` (`FStatsService`) asks for the stats or the leaderboard, with a new Steam ticket each time. While the service answers 503 it asks again every 5 s, for up to 2 minutes.
 - `UI/PlayerRank` has the [ranks](#ranks). The stats page and the lobby show them.
-- `UI/StatsTable` is the page's table, with the rates. *Your stats* in the main menu (`SMainMenu`) shows it. `UI/LeaderboardTable` is the same for *Leaderboard*.
+- `UI/StatsTable` is the page's table, with the rates. *Profile* in the main menu (`SMainMenu`) shows it. `UI/LeaderboardTable` is the same for *Leaderboard*.
 
 **In the match service**
 - `StatsDb`: the tables, for Entity Framework Core. `ResultStore`: what the service does with them. The connection string is `Stats:ConnectionString`. Without one there are no stats: results get a 204 and are dropped, and `GET /stats` and `GET /leaderboard` get a 404. With one, the service needs a Steam key to start.

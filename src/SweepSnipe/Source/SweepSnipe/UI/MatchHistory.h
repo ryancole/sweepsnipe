@@ -7,7 +7,7 @@
 struct FPastMatch;
 struct FSavedClip;
 
-/** What the rows of the main menu's Past matches and Your clips pages say. */
+/** What the rows of the main menu's Past matches and Clips pages say. */
 namespace SweepSnipe::MatchHistory
 {
 	/** Such as "Won 5 \u2013 3 against Ann". */

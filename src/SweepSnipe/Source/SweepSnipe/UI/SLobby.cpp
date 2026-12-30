@@ -61,7 +61,7 @@ void SLobby::Construct(const FArguments& InArgs)
 		SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity_Lambda([this]() { return GetCover(); }) ]
 		+ SOverlay::Slot()[ MenuStyle::SideFade() ]
-		+ SOverlay::Slot().VAlign(VAlign_Center).Padding(80.f, 0.f)
+		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
 		[
 			// One row, so the players stay level with the title as the menu under it changes height.
 			SNew(SHorizontalBox)
