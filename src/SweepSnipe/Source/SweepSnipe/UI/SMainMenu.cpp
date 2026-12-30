@@ -13,8 +13,8 @@
 #include "UI/MatchHistory.h"
 #include "UI/MenuStyle.h"
 #include "UI/SettingsRows.h"
+#include "UI/SJoinCodeBox.h"
 #include "UI/StatsTable.h"
-#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -196,25 +196,12 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddSection(LOCTEXT("CodeSection", "JOIN CODE"));
 		Rows->AddSlot().AutoHeight().Padding(20.f, 6.f, 0.f, 10.f)
 		[
-			SAssignNew(AddressBox, SEditableTextBox)
-			.Text(FText::FromString(LastAddress))
-			.HintText(LOCTEXT("AddressHint", "Such as 7K3M-Q2XP"))
-			.Font(MenuStyle::Font(18, false))
-			.Padding(FMargin(12.f, 8.f))
-			.SelectAllTextWhenFocused(true)
-			.ClearKeyboardFocusOnCommit(false) // Escape has to reach the menu while joining.
-			.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type Commit)
-			{
-				if (Commit == ETextCommit::OnEnter)
-				{
-					JoinTyped();
-				}
-			})
+			SAssignNew(AddressBox, SJoinCodeBox).Code(LastAddress).OnEnter(FSimpleDelegate::CreateLambda([this]() { JoinTyped(); }))
 		];
 		Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 14.f)
 		[
 			SNew(STextBlock)
-			.Text(LOCTEXT("CodeHelp", "8 letters and numbers, shown in the host's lobby. Ask the host for it: it isn't a Steam friend code.\n\nInvited on Steam? Accept the invite there, and you won't need a code."))
+			.Text(LOCTEXT("CodeHelp", "8 letters and numbers, such as 7K3M-Q2XP, shown in the host's lobby. Ask the host for it: it isn't a Steam friend code.\n\nInvited on Steam? Accept the invite there, and you won't need a code."))
 			.Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
 		];
 		FirstFocus = AddressBox;

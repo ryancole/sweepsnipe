@@ -7,6 +7,7 @@
 #include "Online/MatchService.h"
 #include "Player/SweepSnipeLocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "UI/SJoinCodeBox.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,6 +32,50 @@ bool FSweepSnipeJoinAddressTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(FString::Printf(TEXT("Rejects '%s'"), Bad), Normalized(Bad), FString(TEXT("invalid")));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJoinCodeBoxTest, "SweepSnipe.Game.JoinCodeBox", TestFlags)
+bool FJoinCodeBoxTest::RunTest(const FString& Parameters)
+{
+	const TSharedRef<SJoinCodeBox> Box = SNew(SJoinCodeBox);
+	TFunction<TSharedPtr<SWidget>(const TSharedRef<SWidget>&)> Find = [&Find](const TSharedRef<SWidget>& Widget) -> TSharedPtr<SWidget>
+	{
+		if (Widget->GetType() == TEXT("SEditableText"))
+		{
+			return Widget;
+		}
+		FChildren* Children = Widget->GetChildren();
+		for (int32 Index = 0; Index < Children->Num(); ++Index)
+		{
+			if (const TSharedPtr<SWidget> Found = Find(Children->GetChildAt(Index)))
+			{
+				return Found;
+			}
+		}
+		return nullptr;
+	};
+	const TSharedPtr<SWidget> Text = Find(Box);
+	if (!TestTrue(TEXT("Has a text"), Text.IsValid()))
+	{
+		return false;
+	}
+	auto Type = [&Text](const TCHAR* Typed)
+	{
+		for (; *Typed; ++Typed)
+		{
+			Text->OnKeyChar(FGeometry(), FCharacterEvent(*Typed, FModifierKeysState(), 0u, false));
+		}
+	};
+	Type(TEXT("7k3m-xp"));
+	TestTrue(TEXT("Types capitals"), Box->GetText().ToString().Equals(TEXT("7K3M-XP"), ESearchCase::CaseSensitive));
+	Box->GoTo(FTextLocation(0, 5));
+	Type(TEXT("q2"));
+	TestTrue(TEXT("Also in the middle, where the cursor stays"), Box->GetText().ToString().Equals(TEXT("7K3M-Q2XP"), ESearchCase::CaseSensitive));
+	Box->SetText(INVTEXT("abcd-efgh"));
+	TestTrue(TEXT("Not only typed ones"), Box->GetText().ToString().Equals(TEXT("ABCD-EFGH"), ESearchCase::CaseSensitive));
+	const TSharedRef<SJoinCodeBox> Filled = SNew(SJoinCodeBox).Code(TEXT("abcd-efgh"));
+	TestTrue(TEXT("The last one joined"), Filled->GetText().ToString().Equals(TEXT("ABCD-EFGH"), ESearchCase::CaseSensitive));
 	return true;
 }
 

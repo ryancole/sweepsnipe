@@ -10,7 +10,7 @@
 #include "Widgets/SCompoundWidget.h"
 
 class APlayerController;
-class SEditableTextBox;
+class SJoinCodeBox;
 class SMenuButton;
 class SVerticalBox;
 class UReplayDownloads;
@@ -114,7 +114,7 @@ private:
 	TSharedPtr<SVerticalBox> SideRows;
 	/** Which of the two new rows go in. */
 	TSharedPtr<SVerticalBox> AddTo;
-	TSharedPtr<SEditableTextBox> AddressBox;
+	TSharedPtr<SJoinCodeBox> AddressBox;
 	/** Takes the focus when the menu gets it. */
 	TWeakPtr<SWidget> FirstFocus;
 	/** The first row of each column. */
