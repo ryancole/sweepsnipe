@@ -11,6 +11,7 @@
 
 class ASweepSnipeCharacter;
 class ASweepSnipePlayerState;
+class FReplayBenchmark;
 class FVideoExport;
 class SReplayViewer;
 class SSweepSnipeHud;
@@ -188,6 +189,8 @@ private:
 	FText Notice;
 	double NoticeTime = -1000.0;
 	bool bSetUp = false;
+	/** Null but for developers measuring the game. */
+	TSharedPtr<FReplayBenchmark> Benchmark;
 
 	bool bSweeps = false;
 	FText ShotText;

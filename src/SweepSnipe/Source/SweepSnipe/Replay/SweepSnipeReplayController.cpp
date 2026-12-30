@@ -26,6 +26,7 @@
 #include "Misc/Paths.h"
 #include "Player/LocalPlayer.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Replay/ReplayBenchmark.h"
 #include "Replay/ReplayDownloads.h"
 #include "Replay/ReplayShot.h"
 #include "Replay/VideoExport.h"
@@ -211,6 +212,7 @@ void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
 	if (!bSetUp && Replay->GetDemoTotalTime() > 0.f && GetPlayer(0))
 	{
 		bSetUp = true;
+		Benchmark = FReplayBenchmark::Create();
 		const UReplayDownloads* Downloads = GetGameInstance()->GetSubsystem<UReplayDownloads>();
 		if (Downloads && Downloads->GetClip())
 		{
@@ -221,6 +223,10 @@ void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
 		{
 			Follow(Downloads->GetOwnSlot()); // As they played it.
 		}
+	}
+	if (Benchmark)
+	{
+		Benchmark->Tick(*this);
 	}
 	UpdateClip();
 	GetWorldSettings()->DemoPlayTimeDilation = Speed;
