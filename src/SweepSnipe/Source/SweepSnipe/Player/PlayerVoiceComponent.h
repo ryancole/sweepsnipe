@@ -6,6 +6,8 @@
 #include "Net/VoiceConfig.h"
 #include "PlayerVoiceComponent.generated.h"
 
+class APlayerController;
+class FUniqueNetId;
 class UAudioComponent;
 struct FSoundAttenuationSettings;
 
@@ -16,6 +18,12 @@ namespace SweepSnipe::Voice
 
 	/** Whether the server passes a voice on. Players without a pawn are nowhere, and only heard when it's for everyone. */
 	SWEEPSNIPE_API bool CanHear(bool bForEveryone, const AActor* Listener, const AActor* Speaker);
+
+	/**
+	 * Whether a voice packet that names Sender may come from this player. Not if someone else has the same id either:
+	 * a player's own game chooses it when joining, and clients couldn't tell whose voice it is.
+	 */
+	SWEEPSNIPE_API bool IsFrom(const FUniqueNetId* Sender, const APlayerController* Player);
 }
 
 /**

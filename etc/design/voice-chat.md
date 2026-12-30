@@ -19,6 +19,7 @@ It uses the engine's own voice chat: the voice interface of the *Null* online su
 
 - `FVoiceChat` (`Online/VoiceChat`) is the local player's end: it opens and closes the microphone. The engine only processes voice during an online session, so it makes one that exists only on that machine. Without a microphone you can still hear others.
 - **The server decides who hears whom.** It passes a packet on only to those in range (`ASweepSnipePlayerController::IsPlayerMuted`), so a modified client can't listen in from across the map. It never decodes the audio.
+- **Nobody can speak as someone else.** The engine believes the speaker's id in a packet, which a modified client can change. Our net driver, `USweepSnipeNetDriver` (the `GameNetDriver` in `DefaultEngine.ini`), has the server drop packets whose id isn't that of the player whose connection they came over (`Voice::IsFrom`). A player's own game chooses that id when joining, so if two players have the same one, neither is heard. That can also happen to someone who rejoins before the server has noticed they were gone, for up to 30 s. `LogSweepSnipeNetDriver Verbose` logs what's dropped.
 - `UPlayerVoiceComponent`, on each player state, is the engine's `UVOIPTalker`: it places the voice at the head and sets how it fades.
 - **It stops while the map changes** (`ASweepSnipePlayerController::PreClientTravel`) and starts again on the new one. The voice engine's playback belongs to the old map, and the game crashes if any of it is left when that goes.
 - Speech is held back 0.15 s against late packets (`voice.JitterBufferDelay` in `DefaultEngine.ini`). How loud counts as speech is `voice.SilenceDetectionThreshold`, still the engine's default.
@@ -27,6 +28,5 @@ It uses the engine's own voice chat: the voice interface of the *Null* online su
 
 ## Before it goes on the internet
 
-- **A modified client can speak as someone else.** The engine takes the speaker's id from the packet. The server should check it against the connection, in a net driver of our own (`UNetDriver::ReplicateVoicePacket`).
 - **Voices aren't encrypted,** like the rest of the game's traffic.
 - **One player can't be muted.** *Off* does that in a duel, but not with more players.

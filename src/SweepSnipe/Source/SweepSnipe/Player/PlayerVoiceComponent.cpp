@@ -39,6 +39,20 @@ bool SweepSnipe::Voice::CanHear(bool bForEveryone, const AActor* Listener, const
 	return bForEveryone || (Listener && Speaker && FVector::DistSquared(Listener->GetActorLocation(), Speaker->GetActorLocation()) <= FMath::Square(Range));
 }
 
+bool SweepSnipe::Voice::IsFrom(const FUniqueNetId* Sender, const APlayerController* Player)
+{
+	const AGameStateBase* State = Player && Player->PlayerState ? Player->GetWorld()->GetGameState() : nullptr;
+	if (!Sender || !Sender->IsValid() || !State)
+	{
+		return false;
+	}
+	auto IsNamed = [Sender](const APlayerState* Who) { return Who && Who->GetUniqueId().IsValid() && *Who->GetUniqueId() == *Sender; };
+	return IsNamed(Player->PlayerState) && !State->PlayerArray.ContainsByPredicate([&](const APlayerState* Other)
+	{
+		return Other != Player->PlayerState && IsNamed(Other);
+	});
+}
+
 UPlayerVoiceComponent::UPlayerVoiceComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
