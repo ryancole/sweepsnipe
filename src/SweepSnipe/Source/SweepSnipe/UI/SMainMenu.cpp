@@ -13,8 +13,10 @@
 #include "UI/MatchHistory.h"
 #include "UI/MenuStyle.h"
 #include "UI/SettingsRows.h"
+#include "UI/SGlobe.h"
 #include "UI/SJoinCodeBox.h"
 #include "UI/StatsTable.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -40,6 +42,10 @@ void SMainMenu::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			SNew(SGlobe).IsShown_Lambda([this]() { return Page == EPage::Searching; })
+		]
 		+ SOverlay::Slot()
 		[
 			SNew(SBox).Visibility_Lambda([this]() { return HasSide() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
@@ -168,6 +174,31 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	case EPage::Matchmaking:
 		AddMatchmakingRows();
+		break;
+
+	case EPage::Searching:
+		Heading = LOCTEXT("MatchmakingHeading", "Matchmaking");
+		// On a panel of its own: the fade other pages have at the right would hide the globe.
+		SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(MenuStyle::Background.CopyWithNewOpacity(0.6f)).Padding(FMargin(20.f, 14.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(this, &SMainMenu::GetSearchStatus).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(this, &SMainMenu::GetSearchTime).Font(MenuStyle::Font(44, false)).ColorAndOpacity(MenuStyle::Accent)
+				]
+			]
+		];
+		AddButton(LOCTEXT("StopSearch", "Stop searching"), FText::GetEmpty(), [this]()
+		{
+			Travel->StopSearch();
+			ShowPage(EPage::Matchmaking);
+		});
 		break;
 
 	case EPage::CustomGames:
@@ -312,7 +343,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	if (Page != EPage::Root)
 	{
-		AddButton(LOCTEXT("Back", "Back"), FText::GetEmpty(), [this]() { ShowPage(GetPageAbove()); });
+		AddButton(LOCTEXT("Back", "Back"), Page == EPage::Searching ? LOCTEXT("BackSearching", "The search goes on") : FText::GetEmpty(), [this]() { ShowPage(GetPageAbove()); });
 	}
 	if (const TSharedPtr<SWidget> Focus = FirstFocus.Pin())
 	{
@@ -323,7 +354,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 bool SMainMenu::HasSide() const
 {
-	return Page != EPage::Root && Page != EPage::Matchmaking && Page != EPage::CustomGames && Page != EPage::Clip;
+	return Page != EPage::Root && Page != EPage::Matchmaking && Page != EPage::Searching && Page != EPage::CustomGames && Page != EPage::Clip;
 }
 
 SMainMenu::EPage SMainMenu::GetPageAbove() const
@@ -333,6 +364,7 @@ SMainMenu::EPage SMainMenu::GetPageAbove() const
 	case EPage::Host:
 	case EPage::Join: return EPage::CustomGames;
 	case EPage::Clip: return EPage::Clips;
+	case EPage::Searching: return EPage::Matchmaking;
 	default: return EPage::Root;
 	}
 }
@@ -346,19 +378,15 @@ void SMainMenu::AddMatchmakingRows()
 {
 	Heading = LOCTEXT("MatchmakingHeading", "Matchmaking");
 	AddButton(
-		TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Find", "Find a match"); }),
-		LOCTEXT("FindDetail", "Against someone near your level"),
+		TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("Searching", "Searching") : LOCTEXT("Find", "Find a match"); }),
+		TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("SearchingDetail", "Open to see how it's going, or to stop") : LOCTEXT("FindDetail", "Against someone near your level"); }),
 		[this]()
 		{
-			Message = FText::GetEmpty();
-			if (Travel->IsSearching())
-			{
-				Travel->StopSearch();
-			}
-			else
+			if (!IsSearching())
 			{
 				Travel->FindOpponent();
 			}
+			ShowPage(EPage::Searching);
 		});
 	const TSharedRef<SMenuButton> Button = AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
 	if (Page == EPage::Leaderboard)
@@ -656,17 +684,38 @@ void SMainMenu::DeleteClip()
 
 FText SMainMenu::GetSearchText() const
 {
-	if (!IsSearching())
+	if (!IsSearching() || Page == EPage::Searching)
 	{
 		return FText::GetEmpty();
 	}
-	const int32 Seconds = FMath::FloorToInt32(Travel->GetSearchSeconds());
-	const FText Time = FText::FromString(FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60));
-	switch (Travel->GetSearchStatus())
+	return FText::Format(LOCTEXT("SearchText", "{0}, {1}"), GetSearchStatus(), GetSearchTime());
+}
+
+FText SMainMenu::GetSearchStatus() const
+{
+	switch (IsSearching() ? Travel->GetSearchStatus() : ESearchStatus::Searching)
 	{
-	case ESearchStatus::Starting: return FText::Format(LOCTEXT("SearchStarting", "Opponent found. Starting a server, {0}"), Time);
-	case ESearchStatus::Full: return FText::Format(LOCTEXT("SearchFull", "Opponent found. Waiting for a free server, {0}"), Time);
-	default: return FText::Format(LOCTEXT("Searching", "Looking for an opponent, {0}"), Time);
+	case ESearchStatus::Starting: return LOCTEXT("SearchStarting", "Opponent found. Starting a server");
+	case ESearchStatus::Full: return LOCTEXT("SearchFull", "Opponent found. Waiting for a free server");
+	default: return LOCTEXT("SearchLooking", "Looking for an opponent");
+	}
+}
+
+FText SMainMenu::GetSearchTime() const
+{
+	const int32 Seconds = IsSearching() ? FMath::FloorToInt32(Travel->GetSearchSeconds()) : 0;
+	return FText::FromString(FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60));
+}
+
+void SMainMenu::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	if (Page == EPage::Searching && !IsSearching() && Travel.IsValid() && !Travel->IsLoading())
+	{
+		// It failed, or the player gave up on joining the match it found.
+		const FText Why = GetMessage();
+		ShowPage(EPage::Matchmaking);
+		Message = Why;
 	}
 }
 

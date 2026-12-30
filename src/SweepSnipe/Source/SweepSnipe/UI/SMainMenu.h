@@ -27,6 +27,7 @@ public:
 
 	void Construct(const FArguments& InArgs);
 
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
 	/** Before the address box, which has its own use for Escape. */
@@ -41,6 +42,8 @@ private:
 		Root,
 		/** To find an opponent, or go to the leaderboard. */
 		Matchmaking,
+		/** How the search is going, in front of the globe. */
+		Searching,
 		/** To host or join one. */
 		CustomGames,
 		Host,
@@ -63,7 +66,7 @@ private:
 	};
 
 	void ShowPage(EPage NewPage);
-	/** Whether the page has something at the right, also while that's still loading. */
+	/** Whether the right of the page is darkened for what it has there, also while that's still loading. */
 	bool HasSide() const;
 	/** Where Back and Escape go from this page. */
 	EPage GetPageAbove() const;
@@ -114,8 +117,11 @@ private:
 	/** What to do once a replay has been opened or not. */
 	TFunction<void(const FText& Error)> WhenOpened();
 	UReplayDownloads* GetReplays() const;
-	/** How the search for an opponent is going. Empty when there's none. */
+	/** How the search for an opponent is going, for the bottom of other pages than its own. Empty when there's none. */
 	FText GetSearchText() const;
+	FText GetSearchStatus() const;
+	/** As in 1:05. */
+	FText GetSearchTime() const;
 	void Quit();
 	FText GetMessage() const;
 

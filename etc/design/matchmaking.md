@@ -5,7 +5,7 @@
 ## What happens
 
 1. The game starts a search with a Steam ticket: `POST /search`. The service answers with a random id for it.
-2. The game asks how it's going every 2 s: `GET /search/<id>`. Meanwhile the player is in the menu and can look at their stats or change settings. Hosting, joining or accepting an invite ends the search.
+2. The game asks how it's going every 2 s: `GET /search/<id>`. Meanwhile the player sees [the search screen](#the-search-screen), or goes on to look at their stats or change settings. Hosting, joining or accepting an invite ends the search.
 3. The service pairs two searches, picks a map at random and starts a server, which takes [about 40 s on Azure](azure-matches.md#to-check-first).
 4. Once the server takes players, both games are told its code and address, and join [like anyone else](match-service.md#accounts), each with a pass.
 5. In the lobby both get ready. After a match they're back in it, where they see [what it did to their ratings](player-stats.md#showing-changes), for a rematch, also rated, or to leave and search again.
@@ -19,6 +19,13 @@
 | `failed` | No server would start, three times in a row |
 
 `404` means the service doesn't know the search, as after a restart. The game then starts another.
+
+## The search screen
+
+*Find a match* leads to a page of its own (`SMainMenu`, `EPage::Searching`): how the search is going, for how long, and *Stop searching*. Behind it the fight fades into a dark blue Earth that turns once in four minutes (`UI/SGlobe`), as opponents can be anywhere. *Back* leaves the search running, and other pages show it at the bottom.
+
+- **The globe is a material for Slate,** `M_Globe`, which works out the whole sphere in its shader. `scripts/editor/create_globe.py` makes it.
+- **Its map is our own,** drawn by `scripts/blender/create_globe_map.py` from two files in the public domain: Natural Earth's outlines of land, and NASA's Blue Marble for the relief. The script says where to get them.
 
 ## Who plays whom
 
