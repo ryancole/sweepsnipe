@@ -1,6 +1,6 @@
 # Matchmaking
 
-*Matchmaking* in the main menu pairs two strangers of about the same [rating](player-stats.md#rating) and starts a server for them. These are the only rated matches.
+*Find a match*, under *Matchmaking* in the main menu, pairs two strangers of about the same [rating](player-stats.md#rating) and starts a server for them. These are the only rated matches.
 
 ## What happens
 

@@ -78,7 +78,7 @@ Logs are in `src/SweepSnipe/Saved/Logs/`: `Client1.log`, `Client2.log`, and `Ser
 - `Bringing World /Game/Maps/<map>` in the client's log: it's in the map, or at the menu. Allow about 10 seconds, or longer after a build.
 - `Fatal` or `Error:` in any of them.
 
-Then tell the user what's running and how to stop it. For local multiplayer, also how to get both windows into one match: *Custom games* > *Host a game* in one and type its code under *Custom games* > *Join a game* in the other, or *Matchmaking* in both. Leave the playing to them.
+Then tell the user what's running and how to stop it. For local multiplayer, also how to get both windows into one match: *Custom games* > *Host a game* in one and type its code under *Custom games* > *Join a game* in the other, or *Matchmaking* > *Find a match* in both. Leave the playing to them.
 
 If a match won't start or a client is dropped, look at `docker logs sweepsnipe-match-service`, and at `docker ps` and `docker logs` for the match's own container.
 

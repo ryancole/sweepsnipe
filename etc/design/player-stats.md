@@ -105,7 +105,7 @@ The match's server takes the difference between the rating it knew and the one i
 
 ### The leaderboard
 
-*Leaderboard* in the main menu shows a player's own place, such as #14 of 230, with their rank, and the 10 best players by name.
+*Leaderboard*, under *Matchmaking* in the main menu, shows a player's own place, such as #14 of 230, with their rank, and the 10 best players by name.
 
 - **Everyone who has finished a rated match has a place,** however few. Players with the same rating share the better one.
 - **It's public to players:** anyone with a Steam ticket sees the names and ratings of the best 10. The answer never holds a Steam ID, and nobody else's place.

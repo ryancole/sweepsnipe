@@ -157,26 +157,17 @@ void SMainMenu::ShowPage(EPage NewPage)
 	{
 	case EPage::Root:
 		Heading = FText::GetEmpty();
-		AddButton(
-			TAttribute<FText>::CreateLambda([this]() { return Travel.IsValid() && Travel->IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Matchmaking", "Matchmaking"); }),
-			LOCTEXT("MatchmakingDetail", "Find a rated duel near your level"),
-			[this]()
-			{
-				Message = FText::GetEmpty();
-				if (Travel->IsSearching())
-				{
-					Travel->StopSearch();
-				}
-				else
-				{
-					Travel->FindOpponent();
-				}
-			});
+		AddButton(LOCTEXT("Matchmaking", "Matchmaking"),
+			TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("MatchmakingSearching", "Searching. Open to stop") : LOCTEXT("MatchmakingDetail", "Rated duels and the leaderboard"); }),
+			[this]() { ShowPage(EPage::Matchmaking); });
 		AddButton(LOCTEXT("CustomGames", "Custom games"), LOCTEXT("CustomGamesDetail", "Unrated, with people you invite"), [this]() { ShowPage(EPage::CustomGames); });
 		AddButton(LOCTEXT("Profile", "Profile"), LOCTEXT("ProfileDetail", "Your stats, past matches and clips"), [this]() { LoadStats(); });
-		AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
 		AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
+		break;
+
+	case EPage::Matchmaking:
+		AddMatchmakingRows();
 		break;
 
 	case EPage::CustomGames:
@@ -272,7 +263,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		break;
 
 	case EPage::Leaderboard:
-		Heading = LOCTEXT("LeaderboardHeading", "Leaderboard");
+		AddMatchmakingRows();
 		if (Leaderboard && !Leaderboard->Top.IsEmpty())
 		{
 			SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ LeaderboardTable::Make(*Leaderboard) ];
@@ -332,7 +323,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 bool SMainMenu::HasSide() const
 {
-	return Page != EPage::Root && Page != EPage::CustomGames && Page != EPage::Clip;
+	return Page != EPage::Root && Page != EPage::Matchmaking && Page != EPage::CustomGames && Page != EPage::Clip;
 }
 
 SMainMenu::EPage SMainMenu::GetPageAbove() const
@@ -343,6 +334,36 @@ SMainMenu::EPage SMainMenu::GetPageAbove() const
 	case EPage::Join: return EPage::CustomGames;
 	case EPage::Clip: return EPage::Clips;
 	default: return EPage::Root;
+	}
+}
+
+bool SMainMenu::IsSearching() const
+{
+	return Travel.IsValid() && Travel->IsSearching();
+}
+
+void SMainMenu::AddMatchmakingRows()
+{
+	Heading = LOCTEXT("MatchmakingHeading", "Matchmaking");
+	AddButton(
+		TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Find", "Find a match"); }),
+		LOCTEXT("FindDetail", "Against someone near your level"),
+		[this]()
+		{
+			Message = FText::GetEmpty();
+			if (Travel->IsSearching())
+			{
+				Travel->StopSearch();
+			}
+			else
+			{
+				Travel->FindOpponent();
+			}
+		});
+	const TSharedRef<SMenuButton> Button = AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
+	if (Page == EPage::Leaderboard)
+	{
+		FirstFocus = Button->GetFocusTarget();
 	}
 }
 
@@ -635,7 +656,7 @@ void SMainMenu::DeleteClip()
 
 FText SMainMenu::GetSearchText() const
 {
-	if (!Travel.IsValid() || !Travel->IsSearching())
+	if (!IsSearching())
 	{
 		return FText::GetEmpty();
 	}

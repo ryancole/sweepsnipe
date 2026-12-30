@@ -16,7 +16,7 @@ class SVerticalBox;
 class UReplayDownloads;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: matchmaking, custom games to host or join by code, your profile with stats, past matches and clips, the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: matchmaking and its leaderboard, custom games to host or join by code, your profile with stats, past matches and clips, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -39,6 +39,8 @@ private:
 	enum class EPage : uint8
 	{
 		Root,
+		/** To find an opponent, or go to the leaderboard. */
+		Matchmaking,
 		/** To host or join one. */
 		CustomGames,
 		Host,
@@ -67,6 +69,9 @@ private:
 	EPage GetPageAbove() const;
 	/** The settings page's button for a tab. */
 	void AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail);
+	/** At the left of the matchmaking page and the leaderboard. */
+	void AddMatchmakingRows();
+	bool IsSearching() const;
 	/** The profile's pages, at the left of each: stats, past matches and clips. */
 	void AddProfileTabs();
 	void AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows);
