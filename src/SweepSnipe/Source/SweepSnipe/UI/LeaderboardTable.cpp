@@ -32,7 +32,7 @@ namespace SweepSnipe::LeaderboardTable
 			{
 				Lines->AddSlot().AutoHeight().Padding(0.f, 2.f)
 				[
-					SNew(STextBlock).Text(LOCTEXT("HowTo", "Find a duel and finish it to get a place.")).Font(MenuStyle::Font(14, false)).ColorAndOpacity(DetailColor)
+					SNew(STextBlock).Text(LOCTEXT("HowTo", "Finish a duel from matchmaking to get a place.")).Font(MenuStyle::Font(14, false)).ColorAndOpacity(DetailColor)
 				];
 				return Lines;
 			}

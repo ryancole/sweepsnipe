@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Runs the match service in Docker on this machine: the game's "Host a duel" then starts servers here.
+    Runs the match service in Docker on this machine: the game's "Host a game" then starts servers here.
 
 .DESCRIPTION
     Builds src\MatchService into an image and starts it as the container sweepsnipe-match-service, replacing one that's

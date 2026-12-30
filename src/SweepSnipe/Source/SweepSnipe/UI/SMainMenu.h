@@ -16,7 +16,7 @@ class SVerticalBox;
 class UReplayDownloads;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: find a duel, host one, join one by code, see your stats, past matches and the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
+/** The main menu: matchmaking, custom games to host or join by code, see your stats, past matches and the leaderboard, change your settings, quit. Escape goes back a page, or stops hosting or joining. */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -39,6 +39,8 @@ private:
 	enum class EPage : uint8
 	{
 		Root,
+		/** To host or join one. */
+		CustomGames,
 		Host,
 		Join,
 		Stats,
@@ -59,6 +61,8 @@ private:
 	};
 
 	void ShowPage(EPage NewPage);
+	/** Where Back and Escape go from this page. */
+	EPage GetPageAbove() const;
 	/** The settings page's button for a tab. */
 	void AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail);
 	void AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows);

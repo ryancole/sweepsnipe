@@ -154,8 +154,8 @@ void SMainMenu::ShowPage(EPage NewPage)
 	case EPage::Root:
 		Heading = LOCTEXT("RootHeading", "One rifle. One duel.");
 		AddButton(
-			TAttribute<FText>::CreateLambda([this]() { return Travel.IsValid() && Travel->IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Find", "Find a duel"); }),
-			LOCTEXT("FindDetail", "Rated, against someone near your level"),
+			TAttribute<FText>::CreateLambda([this]() { return Travel.IsValid() && Travel->IsSearching() ? LOCTEXT("StopSearch", "Stop searching") : LOCTEXT("Matchmaking", "Matchmaking"); }),
+			LOCTEXT("MatchmakingDetail", "Find a rated duel near your level"),
 			[this]()
 			{
 				Message = FText::GetEmpty();
@@ -168,8 +168,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 					Travel->FindOpponent();
 				}
 			});
-		AddButton(LOCTEXT("Host", "Host a duel"), LOCTEXT("HostDetail", "Unrated. Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
-		AddButton(LOCTEXT("Join", "Join a duel"), LOCTEXT("JoinDetail", "With a join code"), [this]() { ShowPage(EPage::Join); });
+		AddButton(LOCTEXT("CustomGames", "Custom games"), LOCTEXT("CustomGamesDetail", "Unrated, with people you invite"), [this]() { ShowPage(EPage::CustomGames); });
 		AddButton(LOCTEXT("Stats", "Your stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
 		AddButton(LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last duels again"), [this]() { LoadHistory(); });
 		AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
@@ -177,22 +176,29 @@ void SMainMenu::ShowPage(EPage NewPage)
 		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
 		break;
 
+	case EPage::CustomGames:
+		Heading = LOCTEXT("CustomGamesHeading", "Custom games");
+		AddButton(LOCTEXT("Host", "Host a game"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
+		AddButton(LOCTEXT("Join", "Join a game"), LOCTEXT("JoinDetail", "With the join code from the host"), [this]() { ShowPage(EPage::Join); });
+		break;
+
 	case EPage::Host:
-		Heading = LOCTEXT("HostHeading", "Host a duel");
+		Heading = LOCTEXT("HostHeading", "Host a custom game");
 		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
 		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map); });
 		break;
 
 	case EPage::Join:
 	{
-		Heading = LOCTEXT("JoinHeading", "Join a duel");
+		Heading = LOCTEXT("JoinHeading", "Join a custom game");
 		FString LastAddress;
 		GConfig->GetString(ConfigSection, LastAddressKey, LastAddress, GGameUserSettingsIni);
-		Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 12.f)
+		AddSection(LOCTEXT("CodeSection", "JOIN CODE"));
+		Rows->AddSlot().AutoHeight().Padding(20.f, 6.f, 0.f, 10.f)
 		[
 			SAssignNew(AddressBox, SEditableTextBox)
 			.Text(FText::FromString(LastAddress))
-			.HintText(LOCTEXT("AddressHint", "Join code"))
+			.HintText(LOCTEXT("AddressHint", "Such as 7K3M-Q2XP"))
 			.Font(MenuStyle::Font(18, false))
 			.Padding(FMargin(12.f, 8.f))
 			.SelectAllTextWhenFocused(true)
@@ -204,6 +210,12 @@ void SMainMenu::ShowPage(EPage NewPage)
 					JoinTyped();
 				}
 			})
+		];
+		Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 14.f)
+		[
+			SNew(STextBlock)
+			.Text(LOCTEXT("CodeHelp", "8 letters and numbers, shown in the host's lobby. Ask the host for it: it isn't a Steam friend code.\n\nInvited on Steam? Accept the invite there, and you won't need a code."))
+			.Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
 		];
 		FirstFocus = AddressBox;
 		AddButton(LOCTEXT("Connect", "Connect"), FText::GetEmpty(), [this]() { JoinTyped(); });
@@ -275,7 +287,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else if (Leaderboard || StatsService.IsBusy())
 		{
-			PageInfo = Leaderboard ? LOCTEXT("NoLeaderboard", "Nobody has a place yet. Find a duel and finish it to be the first.") : LOCTEXT("LoadingLeaderboard", "Loading. This can take a minute.");
+			PageInfo = Leaderboard ? LOCTEXT("NoLeaderboard", "Nobody has a place yet. Finish a duel from matchmaking to be the first.") : LOCTEXT("LoadingLeaderboard", "Loading. This can take a minute.");
 		}
 		else
 		{
@@ -317,13 +329,18 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	if (Page != EPage::Root)
 	{
-		AddButton(LOCTEXT("Back", "Back"), FText::GetEmpty(), [this]() { ShowPage(EPage::Root); });
+		AddButton(LOCTEXT("Back", "Back"), FText::GetEmpty(), [this]() { ShowPage(GetPageAbove()); });
 	}
 	if (const TSharedPtr<SWidget> Focus = FirstFocus.Pin())
 	{
 		// Nothing happens here before the menu is on screen; it then gets the focus and passes it on.
 		FSlateApplication::Get().SetAllUserFocus(Focus, EFocusCause::SetDirectly);
 	}
+}
+
+SMainMenu::EPage SMainMenu::GetPageAbove() const
+{
+	return Page == EPage::Host || Page == EPage::Join ? EPage::CustomGames : EPage::Root;
 }
 
 void SMainMenu::AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail)
@@ -666,7 +683,7 @@ FReply SMainMenu::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 	LastBound = EKeys::Invalid;
 	if (InKeyEvent.GetKey() == EKeys::Escape && Page != EPage::Root)
 	{
-		ShowPage(EPage::Root);
+		ShowPage(GetPageAbove());
 		return FReply::Handled();
 	}
 	return SCompoundWidget::OnPreviewKeyDown(MyGeometry, InKeyEvent);

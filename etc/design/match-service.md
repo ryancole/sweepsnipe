@@ -1,6 +1,6 @@
 # Hosting and the match service
 
-Every match runs on a dedicated server of its own. The game can't run one: *Host a duel* asks the match service to start a server, then joins it like anyone else. So nobody has a host's advantage, a match survives its host leaving, and players need no router setup.
+Every match runs on a dedicated server of its own. The game can't run one: *Host a game* asks the match service to start a server, then joins it like anyone else. So nobody has a host's advantage, a match survives its host leaving, and players need no router setup.
 
 ## What happens
 

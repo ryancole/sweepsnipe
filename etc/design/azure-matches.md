@@ -4,7 +4,7 @@
 
 ## What happens
 
-1. *Host a duel* gets a Steam ticket for this player and sends it with `POST /matches`, over HTTPS.
+1. *Host a game* gets a Steam ticket for this player and sends it with `POST /matches`, over HTTPS.
 2. The service asks Steam who the ticket belongs to, checks the limits, and creates a container for the match. It answers at once with the join code: `202`, status `starting`.
 3. The game asks `GET /matches/<code>` every 2 s until it says `ready`, with the address, or `failed`.
 4. Everyone connects straight to the server's own public address on UDP 7777. The service carries no game traffic.
@@ -73,7 +73,7 @@ The Steam key is in no template: `deploy.ps1` asks for it and puts it in the key
 ## In the game
 
 - `FMatchService` gets a ticket (`FSteamTicket`) for the identity `sweepsnipe-match-service`, sends it as `Authorization: Steam <hexadecimal>`, and polls. It never logs the ticket, and only sends it over HTTPS or to this machine.
-- It sends a ticket whenever Steam is running, and none otherwise. The service says if it needed one, and *Host a duel* then says Steam is needed.
+- It sends a ticket whenever Steam is running, and none otherwise. The service says if it needed one, and *Host a game* then says Steam is needed.
 - It has a message for each refusal: no valid ticket (401), not allowed to host (403), already hosting (409), too many matches (429), Steam isn't answering (502).
 - While a server starts, it puts up with a few lost answers in a row.
 - A player who leaves a match they hosted can host another at once if it's empty: the service deletes the old one. If someone else is still in it, they have to wait until it's empty.

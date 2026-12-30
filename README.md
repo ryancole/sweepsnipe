@@ -37,7 +37,7 @@ Every match runs on a dedicated server; the game can't run one itself. The serve
 .\scripts\server\run-service.ps1  # The match service, in Docker on this machine
 ```
 
-With the service running, *Host a duel* in the game's menu starts a server for the match. See [etc/design/match-service.md](etc/design/match-service.md). It needs the .NET 11 SDK.
+With the service running, *Host a game* in the game's menu starts a server for the match. See [etc/design/match-service.md](etc/design/match-service.md). It needs the .NET 11 SDK.
 
 To put the match service on Azure, where it starts a server for each match:
 
