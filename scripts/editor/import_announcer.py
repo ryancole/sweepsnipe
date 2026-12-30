@@ -17,7 +17,7 @@ import unreal
 PACKAGE = "/Game/SweepSnipe/Audio"
 SOURCE = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "Announcer")
 # As in EAnnouncement: from the least special to the most. The sounds' priorities follow it.
-ANNOUNCEMENTS = ["Stuck", "Headshot", "RocketKill", "LongShot", "NoScope", "Backstab", "StuckKill", "Streak", "Duel", "MatchPoint"]
+ANNOUNCEMENTS = ["Headshot", "RocketKill", "LongShot", "NoScope", "Backstab", "StuckKill", "Streak", "Duel", "MatchPoint"]
 # Of the match cues while a line plays.
 MUSIC_VOLUME = 0.5
 # Of shots and explosions, whose tails are still loud when it starts. They're heard before it, at full volume.
@@ -109,7 +109,7 @@ for task in tasks:
     sound.set_editor_property("looping", False)
     sound.set_editor_property("sound_class_object", voice)
     sound.set_editor_property("concurrency_set", {concurrency})
-    sound.set_editor_property("priority", 10.0 + ANNOUNCEMENTS.index(match[1]))
+    sound.set_editor_property("priority", 11.0 + ANNOUNCEMENTS.index(match[1]))
     # As the other combat sounds: a line has to come right with the kill.
     sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
     save(sound)

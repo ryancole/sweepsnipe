@@ -38,7 +38,7 @@ VOICES = {
 # Full stops: exclamation marks make it shout.
 LINES = {
     "Headshot": "Headshot.",
-    "Stuck": "Stuck.",
+    "StuckKill": "Stuck.",
     "LongShot": "Long shot.",
     "Streak": "On a roll.",
 }

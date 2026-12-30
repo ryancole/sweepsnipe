@@ -7,6 +7,7 @@ A voice that names what a player just did, such as a headshot, and the big momen
 - **Only whoever did it hears it.** Not the victim, nor anyone else. The game mode and match point are everyone's, like their music.
 - **One line per kill,** for the most special thing about it, and one at a time. Lines never queue: a more special one cuts the other off, any other is left out.
 - **An ordinary kill has none:** a body shot, a grenade that wasn't stuck, a melee from the front.
+- **Nor has a grenade that sticks.** Only the kill is announced, if it comes.
 - **Nor has the kill that wins the match.** The result's music starts there.
 - **It waits 0.3 s** (`AnnouncerDelaySeconds`), to come out from under the shot or explosion it's about.
 - **Players set its volume** with *Announcer* in the settings, down to off.
@@ -15,7 +16,6 @@ From the least special to the most:
 
 | Announcement | When |
 |---|---|
-| `Stuck` | Your grenade sticks to someone, or they step on it. Not to yourself |
 | `Headshot` | A rifle kill to the head |
 | `RocketKill` | |
 | `LongShot` | A rifle kill from 80 m or more, head or not. The maps are 112 and 174 m long |
@@ -31,7 +31,6 @@ There's no line for kills in quick succession: with one opponent, who is away fo
 ## How it works
 
 - **Kills:** the server knows what a kill was, from its `FDeathBlow`. `ASweepSnipeGameMode::AnnounceKill` counts streaks and asks `PickAnnouncement` (`Game/AnnouncerRules`, pure logic), then tells the killer's controller with a client RPC. The controller, not the pawn, because the killer may be dead too. A new game mode that overrides `OnPlayerKilled` has to call `AnnounceKill`.
-- **Sticking:** the thrower's own machine already hears of it, so `AStickyGrenade` tells the controller there.
 - **The game mode and match point:** `UMatchMusicSubsystem` knows when their music starts, and has the line follow (`CountdownLineSeconds`, `MatchPointLineSeconds`), also with the music turned off.
 - **In a [replay](replays.md#the-viewer)** whoever looks through a player's eyes hears what they were told. The server records kills' announcements for that (`ASweepSnipePlayerState::RecordAnnouncement`), a bot's too. The rest comes about as in the match.
 - `FAnnouncer` (`Effects/`) picks a line, never the same twice in a row, and plays it 2D, for `ASweepSnipePlayerController::Announce` and the replay's viewer. The lines are in `USweepSnipeSettings::AnnouncerLines`.
@@ -39,11 +38,11 @@ There's no line for kills in quick succession: with one opponent, who is away fo
 
 ## Changing the lines
 
-Name WAVs `S_Announcer<Announcement><take>.wav`, such as `S_AnnouncerHeadshot1.wav`. `scripts/audio/master_announcer.py <their folder>` makes them cut through the gunfire and puts them in `src/SweepSnipe/Saved/Announcer`; then run `scripts/editor/import_announcer.py` in the editor. There are two takes of each; for more, add them to `AnnouncerLines`. `scripts/audio/make_announcer_placeholders.py` makes stand-ins, a run of notes for each, for announcements without a line yet.
+Name WAVs `S_Announcer<Announcement><take>.wav`, such as `S_AnnouncerHeadshot1.wav`. `scripts/audio/master_announcer.py <their folder>` makes them cut through the gunfire and puts them in `src/SweepSnipe/Saved/Announcer`; then run `scripts/editor/import_announcer.py` in the editor. There are two takes of each, and four of `StuckKill`; for more, add them to `AnnouncerLines`. `scripts/audio/make_announcer_placeholders.py` makes stand-ins, a run of notes for each, for announcements without a line yet.
 
 For the voice:
 
-- **Short:** 0.4 to 1.2 s, with no silence before it. `Stuck` shortest of all, as its victim is still alive and may be heard.
+- **Short:** 0.4 to 1.2 s, with no silence before it.
 - Dry. The script sees to the loudness: -6 LUFS in the loudest 300 ms, like the start of the rifle's report. It writes stereo, because the engine plays mono 2D sounds at half volume in each speaker, which made the first ones hard to hear.
 - To hear one in the game: `ss.Announce Headshot` in the console. The log says which line played (`LogSweepSnipeAnnouncer`), and the server's what it picked.
 - **Its own.** Not an imitation of Halo's announcer, nor its names for things.

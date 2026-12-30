@@ -16,14 +16,11 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
-#include "Player/SweepSnipePlayerController.h"
-#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/Rocket.h"
@@ -489,18 +486,6 @@ void AStickyGrenade::HandleState()
 		else
 		{
 			ShotAudio::PlayAt(World, Settings.GrenadeStickSound, Body.Position);
-		}
-		const APawn* Thrower = GetInstigator();
-		if (Thrower && State.Target != Thrower && ASweepSnipeGameState::IsCombatAllowed(World))
-		{
-			ASweepSnipeReplayController::NoteAnnouncement(*World, Thrower->GetPlayerState<ASweepSnipePlayerState>(), EAnnouncement::Stuck);
-		}
-		if (IsLocalPlayer(Thrower) && State.Target != Thrower && ASweepSnipeGameState::IsCombatAllowed(World))
-		{
-			if (ASweepSnipePlayerController* Player = Cast<ASweepSnipePlayerController>(Thrower->GetController()))
-			{
-				Player->Announce(EAnnouncement::Stuck);
-			}
 		}
 	}
 	else if (State.Phase == EGrenadePhase::Flying && !State.Velocity.IsZero() && bDrawn && Before == EGrenadePhase::Flying)

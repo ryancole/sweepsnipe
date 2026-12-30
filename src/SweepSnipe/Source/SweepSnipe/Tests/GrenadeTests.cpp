@@ -368,7 +368,7 @@ bool FSweepSnipeGrenadePickupTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeAnnouncedTest, "SweepSnipe.Grenades.StickAnnounced", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeAnnouncedTest, "SweepSnipe.Grenades.StickNotAnnounced", TestFlags)
 bool FSweepSnipeGrenadeAnnouncedTest::RunTest(const FString& Parameters)
 {
 	FTestWorld Test;
@@ -386,7 +386,6 @@ bool FSweepSnipeGrenadeAnnouncedTest::RunTest(const FString& Parameters)
 		Test.Run(0.1f);
 	}
 	TestTrue(TEXT("Stuck to its thrower"), Own->GetStuckTarget() == Thrower);
-	TestFalse(TEXT("Which is nothing to announce"), Player->GetLastAnnouncement().IsSet());
 
 	const AStickyGrenade* Grenade = AStickyGrenade::Throw(*Test.World, Thrower, FVector(400, 0, 120), FVector(1500, 0, 0));
 	for (float Time = 0.f; Time < 0.5f && !Grenade->GetStuckTarget(); Time += 0.1f)
@@ -394,7 +393,7 @@ bool FSweepSnipeGrenadeAnnouncedTest::RunTest(const FString& Parameters)
 		Test.Run(0.1f);
 	}
 	TestTrue(TEXT("Stuck to someone else"), Grenade->GetStuckTarget() == Dummy);
-	TestTrue(TEXT("The thrower is told"), Player->GetLastAnnouncement() == EAnnouncement::Stuck);
+	TestFalse(TEXT("Only the kill is announced"), Player->GetLastAnnouncement().IsSet());
 	return true;
 }
 

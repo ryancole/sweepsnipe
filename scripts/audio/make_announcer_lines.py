@@ -27,13 +27,12 @@ SHORTEST, LONGEST = 0.35, 1.2
 
 # By EAnnouncement: one text for each take.
 LINES = {
-    "Stuck": ("Stuck.", "Locked on."),
     "Headshot": ("Headshot.", "Clean hit."),
     "RocketKill": ("Direct hit.", "Blown apart."),
     "LongShot": ("Long shot.", "Out of nowhere."),
     "Backstab": ("Backstab.", "From behind."),
     "NoScope": ("No scope.", "From the hip."),
-    "StuckKill": ("Sticky kill.", "Detonated."),
+    "StuckKill": ("Sticky kill.", "Detonated.", "Stuck.", "Locked on."),
     "Streak": ("On a roll.", "Momentum."),
     # Said to everyone: the same words, spoken differently.
     "Duel": ("Duel.", "Duel."),

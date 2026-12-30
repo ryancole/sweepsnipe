@@ -33,7 +33,7 @@ It records what clients other than the owner get, and multicasts. That leaves ga
 | The sweep of each shot | Others only get the bullet's path (`FShotCosmetic`) | `FRecordedShot`: both aims, and where the targets were for the shot |
 | Ammo | Only the owner gets it | `COND_ReplayOrOwner` |
 | Hit markers | They're client RPCs | From `Multicast_HitCue`, which says who shot |
-| Announcements | The same | `FRecordedAnnouncement` for kills, on the player state. A [grenade that sticks](announcer.md#how-it-works), the game mode and match point follow from what's recorded anyway |
+| Announcements | The same | `FRecordedAnnouncement` for kills, on the player state. The game mode and match point follow from what's recorded anyway |
 | Picking something up | The same | `PickedUpTime` on the grenades and the launcher. Counts don't tell: a grenade can be thrown in the same tick |
 | Which kills to mark | Nobody gets that | [Kills](#highlights), as events in the replay |
 | The match's clock | The engine's estimate of the server's time is wrong for a while after a jump | `ReplayStartServerTime` on the game state |

@@ -204,7 +204,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 	for (const EAnnouncement What : TEnumRange<EAnnouncement>())
 	{
 		const FString Name = StaticEnum<EAnnouncement>()->GetNameStringByValue(int64(What));
-		for (int32 Take = 1; Take <= 2; ++Take)
+		const int32 Takes = What == EAnnouncement::StuckKill ? 4 : 2;
+		for (int32 Take = 1; Take <= Takes; ++Take)
 		{
 			AnnouncerLines.FindOrAdd(What).Sounds.Add(Sound(*FString::Printf(TEXT("S_Announcer%s%d"), *Name, Take)));
 		}

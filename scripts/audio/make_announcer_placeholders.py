@@ -23,7 +23,6 @@ LEVEL = -9.0
 
 # Semitones above A3. More special ones are longer and climb higher.
 LINES = {
-    "Stuck": (12, 12),
     "Headshot": (7, 12),
     "RocketKill": (0, 0, 7),
     "LongShot": (0, 7, 14),

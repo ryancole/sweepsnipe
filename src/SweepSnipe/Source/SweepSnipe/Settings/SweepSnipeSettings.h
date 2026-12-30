@@ -8,13 +8,11 @@
 #include "UObject/SoftObjectPtr.h"
 #include "SweepSnipeSettings.generated.h"
 
-/** What the announcer has a line for, from the least special to the most: of several at once, the last here is the one to hear. */
+/** What the announcer has a line for, from the least special to the most: of several at once, the last here is the one to hear. Replays hold the numbers. */
 UENUM()
 enum class EAnnouncement : uint8
 {
-	/** Your grenade stuck to someone. */
-	Stuck,
-	Headshot,
+	Headshot = 1,
 	RocketKill,
 	LongShot,
 	/** A rifle kill without looking through the scope. */
@@ -29,7 +27,7 @@ enum class EAnnouncement : uint8
 	/** Someone needs only one more kill. */
 	MatchPoint,
 };
-ENUM_RANGE_BY_FIRST_AND_LAST(EAnnouncement, EAnnouncement::Stuck, EAnnouncement::MatchPoint);
+ENUM_RANGE_BY_FIRST_AND_LAST(EAnnouncement, EAnnouncement::Headshot, EAnnouncement::MatchPoint);
 
 /** Different ways to say the same thing. */
 USTRUCT()
