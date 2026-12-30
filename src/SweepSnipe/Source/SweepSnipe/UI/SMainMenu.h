@@ -110,7 +110,7 @@ private:
 	TWeakObjectPtr<APlayerController> PlayerController;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
 	TSharedPtr<SVerticalBox> Rows;
-	/** At the right of the screen, for a page's settings, stats or leaderboard. */
+	/** At the right of the screen, for a page's input, settings, stats or leaderboard. */
 	TSharedPtr<SVerticalBox> SideRows;
 	/** Which of the two new rows go in. */
 	TSharedPtr<SVerticalBox> AddTo;

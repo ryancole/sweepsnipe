@@ -184,8 +184,10 @@ void SMainMenu::ShowPage(EPage NewPage)
 
 	case EPage::Host:
 		Heading = LOCTEXT("HostHeading", "Host a custom game");
+		AddTo = SideRows;
 		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
 		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map); });
+		AddTo = Rows;
 		break;
 
 	case EPage::Join:
@@ -193,19 +195,22 @@ void SMainMenu::ShowPage(EPage NewPage)
 		Heading = LOCTEXT("JoinHeading", "Join a custom game");
 		FString LastAddress;
 		GConfig->GetString(ConfigSection, LastAddressKey, LastAddress, GGameUserSettingsIni);
+		AddTo = SideRows;
 		AddSection(LOCTEXT("CodeSection", "JOIN CODE"));
-		Rows->AddSlot().AutoHeight().Padding(20.f, 6.f, 0.f, 10.f)
+		SideRows->AddSlot().AutoHeight().Padding(20.f, 6.f, 0.f, 10.f)
 		[
 			SAssignNew(AddressBox, SJoinCodeBox).Code(LastAddress).OnEnter(FSimpleDelegate::CreateLambda([this]() { JoinTyped(); }))
 		];
-		Rows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 14.f)
+		SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 14.f)
 		[
 			SNew(STextBlock)
 			.Text(LOCTEXT("CodeHelp", "8 letters and numbers, such as 7K3M-Q2XP, shown in the host's lobby. Ask the host for it: it isn't a Steam friend code.\n\nInvited on Steam? Accept the invite there, and you won't need a code."))
 			.Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Text).AutoWrapText(true)
 		];
 		FirstFocus = AddressBox;
+		FirstSetting = AddressBox;
 		AddButton(LOCTEXT("Connect", "Connect"), FText::GetEmpty(), [this]() { JoinTyped(); });
+		AddTo = Rows;
 		break;
 	}
 

@@ -24,6 +24,10 @@ This project is written entirely by AI agents, so **all gameplay logic is C++**.
 - Make behavior configurable through C++ (`UPROPERTY(EditAnywhere)`, config `.ini` files, `UDataAsset`/`UDeveloperSettings`) rather than through Blueprint subclasses.
 - Non-logic content assets (meshes, textures, materials, sounds, maps) are fine; they just shouldn't contain scripted behavior.
 
+## Menus
+
+Navigation goes on the left, and input and settings on the right, on every menu page: the left column has the title and the buttons that lead from page to page, the right one what the player types, picks or reads there. `UI/MenuStyle` has the shared look.
+
 ## Repository layout
 
 - `src/SweepSnipe/` — the Unreal project (`SweepSnipe.uproject`, `Source/`, `Content/`, `Config/`, `Plugins/`). Game code goes in two modules: `Source/SweepSnipe/` is what players get, and what the server shares with it; `Source/SweepSnipeMatch/` is what only the server does (match rules, scoring, spawning, bots) and isn't in the game. `SweepSnipe` must never depend on `SweepSnipeMatch`.

@@ -14,9 +14,9 @@ struct FSlateBrush;
 DECLARE_DELEGATE_OneParam(FOnMenuStep, int32);
 
 /**
- * The look shared by the main menu, the lobby, the pause menu and the loading screen. Menus have their title and buttons in a
- * column on the left, and what belongs to the page, such as its settings, in one on the right. What they have to tell the
- * player, such as what the match is waiting for, is at the bottom center.
+ * The look shared by the main menu, the lobby, the pause menu and the loading screen. Menus have their title and the
+ * buttons that lead from page to page in a column on the left, and a page's input and settings in one on the right. What
+ * they have to tell the player, such as what the match is waiting for, is at the bottom center.
  */
 namespace SweepSnipe::MenuStyle
 {
