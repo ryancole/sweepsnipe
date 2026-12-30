@@ -16,10 +16,15 @@ public:
 	/** Low, medium, high and ultra, as the engine numbers them. */
 	static constexpr int32 NumQualities = 4;
 
+	/** Once, as the game starts: keeps the resolution right for the quality and the window. Not on servers. */
+	static void Initialize();
+
 	/** Unset when the file has a mix of its own. */
 	static TOptional<int32> GetQuality();
 	static void SetQuality(int32 Quality);
 	static FText GetQualityText();
+	/** How much of each side of a window this size it draws, before upscaling. */
+	static float GetScreenPercentage(int32 Quality, FIntPoint Size);
 	/** The one Step further, round and round. */
 	static int32 StepQuality(TOptional<int32> Quality, int32 Step);
 

@@ -77,4 +77,22 @@ bool FSweepSnipeGraphicsStepsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGraphicsPixelsTest, "SweepSnipe.Settings.GraphicsPixels", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeGraphicsPixelsTest::RunTest(const FString& Parameters)
+{
+	for (const FIntPoint Size : { FIntPoint(1280, 720), FIntPoint(1920, 1080), FIntPoint(2560, 1440), FIntPoint(3440, 1440), FIntPoint(3840, 2160) })
+	{
+		float Last = 0.f;
+		for (int32 Quality = 0; Quality < FGraphicsSettings::NumQualities; ++Quality)
+		{
+			const float Percentage = FGraphicsSettings::GetScreenPercentage(Quality, Size);
+			TestTrue(FString::Printf(TEXT("Quality %d draws more than the one below at %d x %d"), Quality, Size.X, Size.Y), Percentage > Last);
+			Last = Percentage;
+		}
+	}
+	TestEqual(TEXT("Ultra draws what the engine would at 1440p"), FGraphicsSettings::GetScreenPercentage(3, { 2560, 1440 }), 60.6f, 0.1f);
+	TestEqual(TEXT("And at 4K"), FGraphicsSettings::GetScreenPercentage(3, { 3840, 2160 }), 50.f, 0.1f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

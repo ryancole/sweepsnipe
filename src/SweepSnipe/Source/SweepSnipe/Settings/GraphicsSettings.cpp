@@ -1,17 +1,53 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Settings/GraphicsSettings.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "LegacyScreenPercentageDriver.h"
 #include "Scalability.h"
+#include "UnrealClient.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeGraphics"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeGraphics, Log, All);
 
 namespace
 {
 	constexpr int32 Ultra = FGraphicsSettings::NumQualities - 1;
 	constexpr float FrameRateLimits[] = { 0.f, 60.f, 90.f, 120.f, 144.f, 165.f, 240.f, 360.f };
 	constexpr EWindowMode::Type Modes[] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
+
+	/**
+	 * How many pixels each quality draws, as part of what the engine picks for the size of the screen, which Ultra draws all of.
+	 * Not the engine's own percentages for the lower ones: they ignore the screen, so High drew more than Ultra and was slower.
+	 */
+	constexpr float PixelParts[] = { 0.5f, 0.64f, 0.81f, 1.f };
+	static_assert(UE_ARRAY_COUNT(PixelParts) == FGraphicsSettings::NumQualities);
+
+	/**
+	 * Sets the resolution for the quality and the window. Here and not in the engine's scalability files, which can't depend on the
+	 * window, and its r.ScreenPercentage.Auto.PixelCountMultiplier does nothing in 5.9 unless there's a fixed percentage.
+	 */
+	void UpdateScreenPercentage()
+	{
+		const UGameViewportClient* Client = GEngine ? GEngine->GameViewport : nullptr;
+		const FIntPoint Size = Client && Client->Viewport ? Client->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+		const Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
+		if (Size.X <= 0 || Size.Y <= 0 || Levels.ResolutionQuality != 0.f) // The file can have a percentage of its own.
+		{
+			return;
+		}
+		static IConsoleVariable* Percentage = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+		const float Wanted = FGraphicsSettings::GetScreenPercentage(Levels.AntiAliasingQuality, Size); // That group does the upscaling.
+		if (Percentage && !FMath::IsNearlyEqual(Percentage->GetFloat(), Wanted, 0.01f))
+		{
+			Percentage->Set(Wanted, ECVF_SetByScalability);
+			UE_LOG(LogSweepSnipeGraphics, Log, TEXT("Drawing %.1f%% of %d x %d"), Percentage->GetFloat(), Size.X, Size.Y);
+		}
+	}
 
 	int32 Wrap(int32 Index, int32 Num)
 	{
@@ -33,10 +69,7 @@ namespace
 	{
 		Scalability::FQualityLevels Levels;
 		Levels.SetFromSingleQualityLevel(Quality);
-		if (Quality == Ultra)
-		{
-			Levels.ResolutionQuality = 0.f; // The engine's own choice for the screen, as when nothing was ever set. Ultra's is all of its pixels.
-		}
+		Levels.ResolutionQuality = 0.f; // The engine's own choice for the screen, as when nothing was ever set. We take a part of it (UpdateScreenPercentage).
 		return Levels;
 	}
 }
@@ -60,6 +93,22 @@ void FGraphicsSettings::SetQuality(int32 Quality)
 {
 	Engine().ScalabilityQuality = GetLevels(FMath::Clamp(Quality, 0, Ultra));
 	ApplyAndSave();
+	UpdateScreenPercentage(); // The engine keeps a fixed percentage from before when it goes back to its own choice.
+}
+
+float FGraphicsSettings::GetScreenPercentage(int32 Quality, FIntPoint Size)
+{
+	FStaticResolutionFractionHeuristic Heuristic;
+	Heuristic.Settings.Mode = EScreenPercentageMode::BasedOnDisplayResolution;
+	Heuristic.Settings.AutoPixelCountMultiplier = PixelParts[FMath::Clamp(Quality, 0, Ultra)];
+	Heuristic.TotalDisplayedPixelCount = Size.X * Size.Y;
+	return Heuristic.ResolveResolutionFraction() * 100.f;
+}
+
+void FGraphicsSettings::Initialize()
+{
+	IConsoleManager::Get().RegisterConsoleVariableSink_Handle(FConsoleCommandDelegate::CreateStatic(&UpdateScreenPercentage));
+	FViewport::ViewportResizedEvent.AddLambda([](FViewport*, uint32) { UpdateScreenPercentage(); });
 }
 
 FText FGraphicsSettings::GetQualityText()

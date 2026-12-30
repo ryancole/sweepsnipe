@@ -4,6 +4,7 @@
 #include "SweepSnipe.h"
 #include "Modules/ModuleManager.h"
 #include "Online/SteamLaunch.h"
+#include "Settings/GraphicsSettings.h"
 #include "UI/HudStyle.h"
 
 class FSweepSnipeModule : public FDefaultGameModuleImpl
@@ -15,6 +16,7 @@ public:
 		{
 			SweepSnipe::RestartInSteamIfNeeded();
 			SweepSnipe::HudStyle::Initialize();
+			FGraphicsSettings::Initialize();
 		}
 	}
 
