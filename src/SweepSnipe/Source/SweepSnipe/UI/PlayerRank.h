@@ -9,6 +9,10 @@ struct SWEEPSNIPE_API FPlayerRank
 {
 	/** "Sergeant, grade 2". No grade for the first, nor for a fourth, which has a name of its own. */
 	FText Name;
+	/** Name without the grade: "Sergeant". */
+	FText Title;
+	/** "Grade 2", to go with Title. Empty where that says it all: for a rank with one grade, and a fourth. */
+	FText GradeText;
 	/** The lowest rating in it. The first takes everything below the second. */
 	int64 From = 0;
 	/** Its icon's, for HudStyle::Brush. */

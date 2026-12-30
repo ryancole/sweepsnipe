@@ -66,12 +66,6 @@ namespace SweepSnipe::StatsTable
 		};
 	}
 
-	FText NextRank(int64 Rating)
-	{
-		const FPlayerRank* Next = FPlayerRank::Of(Rating).GetNext();
-		return Next ? FText::Format(LOCTEXT("NextRank", "{0} at {1}"), Next->Name, Next->From) : FText::GetEmpty();
-	}
-
 	TSharedRef<SWidget> Make(const FPlayerStats& Stats)
 	{
 		const FPlayerRank& Rank = FPlayerRank::Of(Stats.Rating);
@@ -83,12 +77,12 @@ namespace SweepSnipe::StatsTable
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(18.f, 0.f, 0.f, 0.f)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(Rank.Name).Font(MenuStyle::Font(22)).ColorAndOpacity(FLinearColor::White) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(Rank.Title).Font(MenuStyle::Font(22)).ColorAndOpacity(FLinearColor::White) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)
 					[
 						SNew(STextBlock).Text(FText::Format(LOCTEXT("Rating", "Rating {0}"), Stats.Rating)).Font(MenuStyle::Font(14)).ColorAndOpacity(MenuStyle::Accent)
 					]
-					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(NextRank(Stats.Rating)).Font(MenuStyle::Font(12, false)).ColorAndOpacity(LabelColor) ]
+					+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(Rank.GradeText).Visibility(Rank.GradeText.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible).Font(MenuStyle::Font(12, false)).ColorAndOpacity(LabelColor) ]
 				]
 			];
 		auto AddLines = [&Table](const TArray<FLine>& Lines)
@@ -103,6 +97,7 @@ namespace SweepSnipe::StatsTable
 				];
 			}
 		};
+		Table->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)[ MenuStyle::Section(LOCTEXT("Overall", "OVERALL")) ];
 		AddLines(Overall(Stats));
 		Table->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[ MenuStyle::Section(LOCTEXT("ByWeapon", "KILLS BY WEAPON")) ];
 		AddLines(KillsByWeapon(Stats));

@@ -44,6 +44,8 @@ namespace
 			{
 				FPlayerRank& Rank = Ranks.AddDefaulted_GetRef();
 				Rank.Name = Grade == 1 ? Family.Name : Grade == 4 ? Family.FourthName : FText::Format(LOCTEXT("Graded", "{0}, grade {1}"), Family.Name, Grade);
+				Rank.Title = Grade == 4 ? Family.FourthName : Family.Name;
+				Rank.GradeText = Family.Grades == 1 || Grade == 4 ? FText::GetEmpty() : FText::Format(LOCTEXT("Grade", "Grade {0}"), Grade);
 				Rank.From = Ranks.Num() == 1 ? 0 : SecondFrom + Step * (Ranks.Num() - 2);
 				Rank.Icon = FName(FString::Printf(TEXT("%s%d"), Family.Icon, Grade));
 			}

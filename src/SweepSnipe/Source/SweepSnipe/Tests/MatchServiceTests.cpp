@@ -570,8 +570,11 @@ bool FPlayerRankTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(FString::Printf(TEXT("Rank at %lld"), Pair.Key), FPlayerRank::Of(Pair.Key).Name.ToString(), FString(Pair.Value));
 	}
-	TestEqual(TEXT("Shows the next"), SweepSnipe::StatsTable::NextRank(1234).ToString(), FString(TEXT("Sergeant, grade 3 at 1,250")));
-	TestTrue(TEXT("There's none above the top"), SweepSnipe::StatsTable::NextRank(2050).IsEmpty());
+	auto InParts = [](int64 Rating) { return FPlayerRank::Of(Rating).Title.ToString() + TEXT("/") + FPlayerRank::Of(Rating).GradeText.ToString(); };
+	TestEqual(TEXT("The first grade in parts"), InParts(1200), FString(TEXT("Sergeant/Grade 1")));
+	TestEqual(TEXT("A later one"), InParts(1324), FString(TEXT("Gunnery Sergeant/Grade 2")));
+	TestEqual(TEXT("A fourth has its own name"), InParts(1350), FString(TEXT("Master Sergeant/")));
+	TestEqual(TEXT("The only one"), InParts(1000), FString(TEXT("Recruit/")));
 	TestTrue(TEXT("No change"), FPlayerRank::ChangeText(0).IsEmpty());
 	TestEqual(TEXT("Signs"), FPlayerRank::ChangeText(20).ToString() + FPlayerRank::ChangeText(-7).ToString(), FString(TEXT("+20-7")));
 	TestEqual(TEXT("Ranks"), FPlayerRank::GetAll().Num(), 42);
