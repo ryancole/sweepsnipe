@@ -18,6 +18,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/MatchMusicSubsystem.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/FloatingPawnMovement.h"
 #include "GameFramework/SpectatorPawn.h"
@@ -45,8 +46,8 @@ namespace
 	/** Going to a kill goes this long before it. */
 	constexpr float KillLeadSeconds = 3.f;
 	constexpr float RecentKillSeconds = 3.f;
-	/** A shot older than this when it arrives came with a jump in time. */
-	constexpr float MaxShotAge = 0.5f;
+	/** What's older than this when it arrives came with a jump in time. */
+	constexpr float MaxAge = 0.5f;
 
 	/** The camera behind a player: how far back and up (cm), and how far it keeps from walls. */
 	constexpr double BehindCm = 260.0;
@@ -419,6 +420,7 @@ void ASweepSnipeReplayController::Jump(float Time)
 		return;
 	}
 	Target = Time;
+	StopSounds();
 	// It doesn't move while the world is paused.
 	GetWorldSettings()->SetPauserPlayerState(nullptr);
 	Replay->GotoTimeInSeconds(Time, FOnGotoTimeDelegate::CreateWeakLambda(this, [this](bool bSucceeded)
@@ -426,6 +428,7 @@ void ASweepSnipeReplayController::Jump(float Time)
 		UE_CLOG(!bSucceeded, LogSweepSnipeReplay, Warning, TEXT("Couldn't go to %.1f s"), Target.Get(0.f));
 		Target.Reset();
 		ClearEffects();
+		StopSounds();
 		LastHit = FHit();
 		ShotTextTime = -1000.0;
 		if (NextTarget)
@@ -487,6 +490,42 @@ const Replay::FKill* ASweepSnipeReplayController::GetRecentKill() const
 {
 	const Replay::FKill* Kill = Replay::FindKill(Kills, GetTime(), false);
 	return Kill && GetTime() - Kill->Time < RecentKillSeconds ? Kill : nullptr;
+}
+
+void ASweepSnipeReplayController::StopSounds()
+{
+	Announcer.Cancel();
+	if (UMatchMusicSubsystem* Music = GetWorld()->GetSubsystem<UMatchMusicSubsystem>())
+	{
+		Music->HandleJump();
+	}
+}
+
+bool ASweepSnipeReplayController::IsJumping(const UWorld& World)
+{
+	const ASweepSnipeReplayController* Viewer = Get(World);
+	return Viewer && Viewer->Target;
+}
+
+bool ASweepSnipeReplayController::IsNow(const UWorld& World, float Time)
+{
+	const ASweepSnipeReplayController* Viewer = Get(World);
+	return Viewer && !Viewer->Target && Time >= 0.f && FMath::Abs(Viewer->GetTime() - Time) <= MaxAge;
+}
+
+void ASweepSnipeReplayController::NoteAnnouncement(const UWorld& World, const ASweepSnipePlayerState* To, EAnnouncement What)
+{
+	ASweepSnipeReplayController* Viewer = Get(World);
+	if (Viewer && !Viewer->Target && To && Viewer->Camera == EReplayCamera::Eyes && To->GetDuelSlot() == Viewer->FollowedSlot)
+	{
+		// The delay is from the noise of it, which is as long at any speed.
+		Viewer->Announcer.Say(*Viewer, What, USweepSnipeSettings::Get().AnnouncerDelaySeconds * Viewer->Speed);
+	}
+}
+
+void ASweepSnipeReplayController::AnnounceNow(EAnnouncement What)
+{
+	Announcer.Say(*this, What, 0.f);
 }
 
 void ASweepSnipeReplayController::ClearEffects() const
@@ -774,7 +813,7 @@ void ASweepSnipeReplayController::NoteHit(const UWorld& World, const APawn* Shoo
 void ASweepSnipeReplayController::NoteShot(const UWorld& World, const APawn* Shooter, const FRecordedShot& Shot)
 {
 	ASweepSnipeReplayController* Viewer = Get(World);
-	if (!Viewer || !Viewer->bSweeps || Viewer->Target || Shot.Time < 0.f || FMath::Abs(Viewer->GetTime() - Shot.Time) > MaxShotAge)
+	if (!Viewer || !Viewer->bSweeps || !IsNow(World, Shot.Time))
 	{
 		return;
 	}

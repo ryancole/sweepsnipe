@@ -99,6 +99,20 @@ struct FRecordedShot
 	bool bKilled = false;
 };
 
+/** What the announcer told a player about a kill. The rest of what it says, a replay's viewer knows by itself. */
+USTRUCT()
+struct FRecordedAnnouncement
+{
+	GENERATED_BODY()
+
+	/** Seconds into the replay. */
+	UPROPERTY()
+	float Time = -1.f;
+
+	UPROPERTY()
+	EAnnouncement What = EAnnouncement::Headshot;
+};
+
 /** Where whoever watches a replay looks from. */
 enum class EReplayCamera : uint8
 {
@@ -117,6 +131,9 @@ namespace SweepSnipe::Replay
 	 * then lose theirs, so not otherwise. The game only opens those with its own.
 	 */
 	inline constexpr int32 Version = 1;
+
+	/** Seconds into the replay being recorded of this world. Not set if there's none. */
+	SWEEPSNIPE_API TOptional<float> GetRecordingTime(const UWorld& World);
 
 	/** A kill, as an event in the replay. */
 	struct SWEEPSNIPE_API FKill

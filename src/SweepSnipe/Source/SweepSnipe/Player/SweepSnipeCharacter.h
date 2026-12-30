@@ -341,5 +341,5 @@ private:
 	SweepSnipe::Replay::FViewHistory RecordedViews;
 
 	/** The gun's zoom when the camera was last updated, to hear it change when watching through these eyes. */
-	int32 LastZoomIndex = 0;
+	int32 LastZoomIndex = INDEX_NONE;
 };

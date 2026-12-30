@@ -8,10 +8,14 @@
 #include "Misc/Paths.h"
 #include "Net/UnrealNetwork.h"
 #include "Online/StatsService.h"
+#include "Player/SweepSnipeCharacter.h"
 #include "Replay/MatchReplay.h"
 #include "Replay/ReplayDownloads.h"
 #include "Replay/VideoExport.h"
 #include "UI/MatchHistory.h"
+#include "Weapons/GrenadeComponent.h"
+#include "Weapons/RocketLauncherComponent.h"
+#include "Weapons/SniperRifleComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,6 +48,27 @@ bool FSweepSnipeReplayPrivacyTest::RunTest(const FString& Parameters)
 	GetDefault<ASweepSnipePlayerState>()->GetLifetimeReplicatedProps(Properties);
 	const FLifetimeProperty* Lifetime = UniqueId ? Properties.FindByPredicate([UniqueId](const FLifetimeProperty& Property) { return Property.RepIndex == UniqueId->RepIndex; }) : nullptr;
 	TestTrue(TEXT("Replays have no Steam IDs"), Lifetime && Lifetime->Condition == COND_SkipReplay);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeReplayOnlyTest, "SweepSnipe.Replay.OnlyInReplays", TestFlags)
+bool FSweepSnipeReplayOnlyTest::RunTest(const FString& Parameters)
+{
+	// In a match it would tell players about each other.
+	const TPair<UClass*, const TCHAR*> Recorded[] = {
+		{ ASweepSnipeCharacter::StaticClass(), TEXT("RecordedView") }, { USniperRifleComponent::StaticClass(), TEXT("RecordedShot") },
+		{ ASweepSnipePlayerState::StaticClass(), TEXT("RecordedAnnouncement") },
+		{ UGrenadeComponent::StaticClass(), TEXT("PickedUpTime") }, { URocketLauncherComponent::StaticClass(), TEXT("PickedUpTime") },
+	};
+	for (const TPair<UClass*, const TCHAR*>& Pair : Recorded)
+	{
+		Pair.Key->SetUpRuntimeReplicationData();
+		const FProperty* Property = FindFProperty<FProperty>(Pair.Key, Pair.Value);
+		TArray<FLifetimeProperty> Properties;
+		Pair.Key->GetDefaultObject()->GetLifetimeReplicatedProps(Properties);
+		const FLifetimeProperty* Lifetime = Property ? Properties.FindByPredicate([Property](const FLifetimeProperty& Other) { return Other.RepIndex == Property->RepIndex; }) : nullptr;
+		TestTrue(FString::Printf(TEXT("Players don't get %s of %s"), Pair.Value, *Pair.Key->GetName()), Lifetime && Lifetime->Condition == COND_ReplayOnly);
+	}
 	return true;
 }
 

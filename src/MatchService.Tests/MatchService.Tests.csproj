@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatchService\MatchService.csproj" />
+    <ProjectReference Include="..\PlayerDeletion\PlayerDeletion.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 

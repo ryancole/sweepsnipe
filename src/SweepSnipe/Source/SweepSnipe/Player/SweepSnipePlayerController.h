@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Effects/Announcer.h"
 #include "GameFramework/PlayerController.h"
 #include "Online/VoiceChat.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -117,8 +118,7 @@ private:
 	/** How many of them are ready. */
 	int32 OthersReady = 0;
 	TOptional<EAnnouncement> LastAnnouncement;
-	/** Which of each announcement's lines was last, so none comes twice in a row. */
-	TMap<EAnnouncement, int32> LastLines;
+	FAnnouncer Announcer;
 	/** Set while the game is heard without the focus: what to go back to. */
 	TOptional<float> UnfocusedVolume;
 

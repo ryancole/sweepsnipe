@@ -48,3 +48,4 @@ Four short cues, at moments everyone knows about anyway. Each plays once in a ma
 - They're made in monody, one after another in `etc/audio/MatchCues.monody.json`, which began as a copy of the menu's project: the same instruments, hall and 56 bpm. Render it, then run `scripts/audio/cut_match_cues.py` and `scripts/editor/import_match_cues.py`.
 - **The announcer speaks as two of them fade:** the game mode once the countdown's has died away, and match point. See [announcer.md](announcer.md).
 - `UMatchMusicSubsystem` (`Game/`) plays them; `FMatchCues` is the part that decides when.
+- **In a [replay](replays.md#the-viewer)** they come at the same moments. After a jump in time, only a cue whose moment is still to come.

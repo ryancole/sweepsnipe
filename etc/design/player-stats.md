@@ -139,7 +139,26 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 
 - **A Steam ID fits `bigint`:** individual accounts are 17 digits starting 7656, below its limit.
 - **Names aren't stored.** They change, and Steam has the current one.
-- **Deleting a player's data** clears `AccountId` in their rows of `MatchPlayers` and deletes their row of `Players`. The other player's history stays whole, but for the replays of their matches together, [which go too](replays.md#privacy).
+
+### Deleting a player's data
+
+`scripts/server/delete-player.ps1 <Steam ID>`, on this machine, or with `-Azure` there. It shows what there is, asks, and deletes. `-WhatIf` only shows.
+
+| | |
+|---|---|
+| `MatchPlayers` | Their `AccountId` is cleared. The rows stay, so opponents keep their matches and stats |
+| `Players`, `Clips` | Their rows are deleted |
+| `Replays`, and everyone's `Clips` of them | Deleted for every match they played, [as those show them](replays.md#privacy) |
+| `recent/<match id>`, `kept/<match id>` | The same, also if the database doesn't know of a file |
+
+- **The account is cleared last,** once the files are seen to be gone. Until then it says which matches they're of, so after failing halfway, run it again.
+- **The match service is stopped meanwhile,** and started again also if it fails. It remembers what it has read for up to a day (`CachedResultStore`), and could show the player still, or save a clip of a replay that's gone. Restarting makes it forget without giving anyone a way to tell it to. It takes a minute or so on Azure: nobody can host, join or search, but matches go on, and servers try for 3 minutes to send results.
+- **Not within 25 minutes of their last match,** as its server may have a link to upload its replay with. It says when to try again. If they play again later, there's new data.
+- **It runs as the administrator,** and the service gets no more rights than it had. On Azure that's whoever ran `deploy.ps1`: the database's administrator, and since the storage takes no keys, Storage Blob Data Contributor on `replays`, which `resources.bicep` gives them.
+- **What it can't reach:** Azure's backups of the database, kept for 7 days by default, the service's logs, kept for 30, copies of a replay on the opponent's machine, and videos.
+- `src/PlayerDeletion` does the work (`PlayerData`), with tests in `MatchService.Tests`. It isn't part of the service.
+
+Tried with a database, storage and a stand-in for the service on a developer's machine. **Not tried on Azure:** stopping and starting the service there, its roles and the firewall.
 
 ### Where it runs
 
@@ -286,7 +305,7 @@ Recording comes before showing: matches played before step 4 are gone for good.
 
 ## Before the game is released
 
-A Steam ID and a history of matches are personal data. We'll need a privacy policy and a way for players to ask for deletion. We should also decide how long to keep matches.
+A Steam ID and a history of matches are personal data. We'll need a privacy policy and a way for players to ask for [deletion](#deleting-a-players-data). We should also decide how long to keep matches.
 
 ## Not included
 

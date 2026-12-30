@@ -7,7 +7,6 @@
 #include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
-#include "Engine/DemoNetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
@@ -226,13 +225,13 @@ void USniperRifleComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 
 void USniperRifleComponent::RecordShot(const FSweepSurface& Surface, const FShotRecord& Record, TConstArrayView<FSectionCapsule> Capsules, double RewindSeconds)
 {
-	const UDemoNetDriver* Recording = GetWorld()->GetDemoNetDriver();
-	if (!Recording || !Recording->IsRecording())
+	const TOptional<float> Time = SweepSnipe::Replay::GetRecordingTime(*GetWorld());
+	if (!Time)
 	{
 		return;
 	}
 	FRecordedShot Shot;
-	Shot.Time = Recording->GetDemoCurrentTime();
+	Shot.Time = *Time;
 	Shot.PrevOrigin = Surface.Prev.Origin;
 	Shot.PrevDirection = Surface.Prev.Direction;
 	Shot.CurOrigin = Surface.Cur.Origin;

@@ -28,6 +28,7 @@ This project is written entirely by AI agents, so **all gameplay logic is C++**.
 
 - `src/SweepSnipe/` — the Unreal project (`SweepSnipe.uproject`, `Source/`, `Content/`, `Config/`, `Plugins/`). Game code goes in two modules: `Source/SweepSnipe/` is what players get, and what the server shares with it; `Source/SweepSnipeMatch/` is what only the server does (match rules, scoring, spawning, bots) and isn't in the game. `SweepSnipe` must never depend on `SweepSnipeMatch`.
 - `src/MatchService/` — the service that starts a dedicated server per match (C#, ASP.NET Core).
+- `src/PlayerDeletion/` — deletes a player's data, for `scripts/server/delete-player.ps1` (C#).
 - `scripts/` — helper scripts (launching the editor/game, building, packaging).
 - `etc/` — non-game material (design docs, notes, reference art).
 

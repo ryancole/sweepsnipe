@@ -29,6 +29,8 @@ public:
 	bool HasRoom() const;
 	/** Server: take a launcher with this many rockets. With one already, only the rockets. Returns how many there was no room for. */
 	int32 PickUp(int32 Rockets);
+	/** In a replay: when they last did. Negative before the first. */
+	float GetPickedUpTime() const { return PickedUpTime; }
 	/** Server: it's gone, with whatever was in it. */
 	void Lose();
 
@@ -60,6 +62,13 @@ private:
 	UFUNCTION(Client, Unreliable)
 	void Client_PickedUp();
 
+	UFUNCTION()
+	void OnRep_PickedUpTime();
+
 	UPROPERTY(Replicated)
 	bool bCarried = false;
+
+	/** Only replays get this: seconds into the replay when they last took one, or rockets for it. */
+	UPROPERTY(ReplicatedUsing = OnRep_PickedUpTime)
+	float PickedUpTime = -1.f;
 };

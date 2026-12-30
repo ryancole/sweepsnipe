@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -30,9 +31,15 @@ namespace
 	}
 
 	/** The main menu's fight is silent: it would never stop. */
-	bool CanPlay(const UWorld* World)
+	bool IsHeard(const UWorld* World)
 	{
 		return World && World->GetNetMode() != NM_DedicatedServer && !World->GetAuthGameMode<ASweepSnipeMenuGameMode>();
+	}
+
+	/** Nor is a jump in a replay, where everything that has happened by then would sound at once. */
+	bool CanPlay(const UWorld* World)
+	{
+		return IsHeard(World) && !ASweepSnipeReplayController::IsJumping(*World);
 	}
 
 	FSoftObjectPath HitSound(SweepSnipe::EHitCue Cue)
@@ -131,8 +138,10 @@ namespace ShotAudio
 
 	UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component)
 	{
-		USoundBase* Asset = Component && CanPlay(Component->GetWorld()) ? LoadSound(Sound) : nullptr;
-		return Asset ? UGameplayStatics::SpawnSoundAttached(Asset, Component, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true) : nullptr;
+		const UWorld* World = Component ? Component->GetWorld() : nullptr;
+		USoundBase* Asset = IsHeard(World) ? LoadSound(Sound) : nullptr;
+		// What goes on, such as a rocket's flight, is still to be heard after a jump.
+		return Asset && (CanPlay(World) || Asset->IsLooping()) ? UGameplayStatics::SpawnSoundAttached(Asset, Component, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true) : nullptr;
 	}
 
 	UAudioComponent* Start2D(UWorld* World, const FSoftObjectPath& Sound)

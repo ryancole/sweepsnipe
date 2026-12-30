@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Effects/Announcer.h"
 #include "GameFramework/PlayerController.h"
 #include "Replay/MatchReplay.h"
 #include "SweepSnipeReplayController.generated.h"
@@ -40,6 +41,15 @@ public:
 	static void NoteHit(const UWorld& World, const APawn* Shooter, bool bKilled, bool bHeadshot);
 	/** The replay has a rifle shot. */
 	static void NoteShot(const UWorld& World, const APawn* Shooter, const FRecordedShot& Shot);
+
+	/** The announcer told this player something: heard through their eyes, dead or alive. Does nothing in a match. */
+	static void NoteAnnouncement(const UWorld& World, const ASweepSnipePlayerState* To, EAnnouncement What);
+	/** The announcer says something that's for everyone. */
+	void AnnounceNow(EAnnouncement What);
+	/** On its way to another moment: nothing that arrives now has just happened. */
+	static bool IsJumping(const UWorld& World);
+	/** Whether what was recorded at this time has just happened, rather than come with a jump or from the match before. */
+	static bool IsNow(const UWorld& World, float Time);
 
 	/** None, or everyone in the match would see another player. */
 	virtual void InitPlayerState() override {}
@@ -136,6 +146,8 @@ private:
 	void UpdateViewTarget();
 	void UpdatePause();
 	void ReadKills(const FEnumerateEventsResult& Result);
+	/** Before and after a jump in time. */
+	void StopSounds();
 	/** After a jump in time: what machines make for themselves, such as corpses, is from another moment. */
 	void ClearEffects() const;
 	void ChangeFlySpeed(float Factor);
@@ -182,6 +194,7 @@ private:
 	double ShotTextTime = -1000.0;
 	bool bUI = true;
 	FHit LastHit;
+	FAnnouncer Announcer;
 
 	TSharedPtr<SReplayViewer> Viewer;
 	TSharedPtr<SSweepSnipeHud> Hud;

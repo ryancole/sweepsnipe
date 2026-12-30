@@ -17,7 +17,6 @@
 #include "Player/SweepSnipeCameraManager.h"
 #include "Player/SweepSnipeInput.h"
 #include "Settings/PlayerSettings.h"
-#include "TimerManager.h"
 #include "UI/SLobby.h"
 #include "UI/SPauseMenu.h"
 #include "Widgets/SWindow.h"
@@ -276,30 +275,7 @@ void ASweepSnipePlayerController::Announce(EAnnouncement What)
 void ASweepSnipePlayerController::Announce(EAnnouncement What, float DelaySeconds)
 {
 	LastAnnouncement = What;
-	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	const FAnnouncerLines* Lines = Settings.AnnouncerLines.Find(What);
-	if (!Lines || Lines->Sounds.IsEmpty())
-	{
-		return;
-	}
-	const int32 Num = Lines->Sounds.Num();
-	const int32* Last = LastLines.Find(What);
-	// Any but the last one.
-	const int32 Line = Last && Num > 1 ? (*Last + FMath::RandRange(1, Num - 1)) % Num : FMath::RandHelper(Num);
-	LastLines.Add(What, Line);
-	auto Play = [this, Sound = Lines->Sounds[Line]]()
-	{
-		const float Volume = USweepSnipeSettings::Get().AnnouncerVolume * UPlayerSettings::Get().GetAnnouncerVolume();
-		UE_LOG(LogSweepSnipeAnnouncer, Log, TEXT("%s, at volume %.2f"), *Sound.GetAssetName(), Volume);
-		ShotAudio::Play2D(GetWorld(), Sound, Volume);
-	};
-	if (DelaySeconds <= 0.f)
-	{
-		Play();
-		return;
-	}
-	FTimerHandle Handle; // Each its own: when two come together, the sounds' concurrency picks.
-	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, Play), DelaySeconds, false);
+	Announcer.Say(*this, What, DelaySeconds);
 }
 
 void ASweepSnipePlayerController::ClientWasKicked_Implementation(const FText& KickReason)

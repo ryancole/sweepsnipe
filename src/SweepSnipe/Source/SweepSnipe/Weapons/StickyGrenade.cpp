@@ -23,6 +23,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/Rocket.h"
@@ -490,6 +491,10 @@ void AStickyGrenade::HandleState()
 			ShotAudio::PlayAt(World, Settings.GrenadeStickSound, Body.Position);
 		}
 		const APawn* Thrower = GetInstigator();
+		if (Thrower && State.Target != Thrower && ASweepSnipeGameState::IsCombatAllowed(World))
+		{
+			ASweepSnipeReplayController::NoteAnnouncement(*World, Thrower->GetPlayerState<ASweepSnipePlayerState>(), EAnnouncement::Stuck);
+		}
 		if (IsLocalPlayer(Thrower) && State.Target != Thrower && ASweepSnipeGameState::IsCombatAllowed(World))
 		{
 			if (ASweepSnipePlayerController* Player = Cast<ASweepSnipePlayerController>(Thrower->GetController()))

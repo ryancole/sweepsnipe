@@ -10,7 +10,7 @@ param allowedHosts string
 param maxServers int
 param monthlyBudget int
 param budgetStart string
-@description('Who is deploying, and so may set the Steam key.')
+@description('Who is deploying, and so may set the Steam key and delete replays.')
 param deployerId string
 
 // For names that must be unique across Azure.
@@ -229,6 +229,16 @@ resource serviceMayUseReplays 'Microsoft.Authorization/roleAssignments@2022-04-0
   properties: {
     principalId: serviceIdentity.properties.principalId
     principalType: 'ServicePrincipal'
+    roleDefinitionId: storageBlobDataContributor
+  }
+}
+
+// Being the owner isn't enough to read or delete files. For delete-player.ps1.
+resource deployerMayDeleteReplays 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(replays.id, deployerId, storageBlobDataContributor)
+  scope: replays
+  properties: {
+    principalId: deployerId
     roleDefinitionId: storageBlobDataContributor
   }
 }

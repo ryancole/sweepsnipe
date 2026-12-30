@@ -3,6 +3,8 @@
 #include "Replay/MatchReplay.h"
 #include "Algo/BinarySearch.h"
 #include "Combat/VitalsComponent.h"
+#include "Engine/DemoNetDriver.h"
+#include "Engine/World.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeReplay"
 
@@ -29,6 +31,12 @@ namespace
 
 namespace SweepSnipe::Replay
 {
+	TOptional<float> GetRecordingTime(const UWorld& World)
+	{
+		const UDemoNetDriver* Recording = World.GetDemoNetDriver();
+		return Recording && Recording->IsRecording() ? Recording->GetDemoCurrentTime() : TOptional<float>();
+	}
+
 	const FString FKill::EventGroup(TEXT("Kill"));
 
 	FString FKill::ToText() const

@@ -24,7 +24,8 @@ public class SweepSnipe : ModuleRules
 
 		if (Target.bBuildEditor)
 		{
-			PrivateDependencyModuleNames.Add("HTTPServer"); // Tests stand in for the match service with it.
+			// For tests, which stand in for the match service with the first, and play a replay in the editor.
+			PrivateDependencyModuleNames.AddRange(new string[] { "HTTPServer", "NetworkReplayStreaming", "UnrealEd" });
 		}
 
 		// The platforms the engine's Steam plugins support. It's for invites and for proving who starts a match, which a

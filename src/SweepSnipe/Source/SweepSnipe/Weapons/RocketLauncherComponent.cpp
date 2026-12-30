@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/Rocket.h"
 #include "Weapons/WeaponSlotsComponent.h"
@@ -48,6 +49,7 @@ void URocketLauncherComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(URocketLauncherComponent, bCarried);
+	DOREPLIFETIME_CONDITION(URocketLauncherComponent, PickedUpTime, COND_ReplayOnly);
 }
 
 FGunStats URocketLauncherComponent::GetStats() const
@@ -82,8 +84,17 @@ int32 URocketLauncherComponent::PickUp(int32 Rockets)
 	}
 	const int32 Added = FMath::Clamp(Rockets, 0, FMath::Max(Settings.LauncherMaxReserve - ReserveAmmo, 0));
 	ReserveAmmo += Added;
+	PickedUpTime = SweepSnipe::Replay::GetRecordingTime(*GetWorld()).Get(-1.f);
 	Client_PickedUp();
 	return Rockets - Added;
+}
+
+void URocketLauncherComponent::OnRep_PickedUpTime()
+{
+	if (SweepSnipe::IsWatched(GetOwner()) && ASweepSnipeReplayController::IsNow(*GetWorld(), PickedUpTime))
+	{
+		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().LauncherPickupSound);
+	}
 }
 
 void URocketLauncherComponent::Lose()

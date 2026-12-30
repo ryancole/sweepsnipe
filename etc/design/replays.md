@@ -33,7 +33,9 @@ It records what clients other than the owner get, and multicasts. That leaves ga
 | The sweep of each shot | Others only get the bullet's path (`FShotCosmetic`) | `FRecordedShot`: both aims, and where the targets were for the shot |
 | Ammo | Only the owner gets it | `COND_ReplayOrOwner` |
 | Hit markers | They're client RPCs | From `Multicast_HitCue`, which says who shot |
-| Announcements | The same | [Kills](#highlights), as events in the replay |
+| Announcements | The same | `FRecordedAnnouncement` for kills, on the player state. A [grenade that sticks](announcer.md#how-it-works), the game mode and match point follow from what's recorded anyway |
+| Picking something up | The same | `PickedUpTime` on the grenades and the launcher. Counts don't tell: a grenade can be thrown in the same tick |
+| Which kills to mark | Nobody gets that | [Kills](#highlights), as events in the replay |
 | The match's clock | The engine's estimate of the server's time is wrong for a while after a jump | `ReplayStartServerTime` on the game state |
 
 What only replays need has the condition `COND_ReplayOnly`, so players never get it.
@@ -66,7 +68,10 @@ That's why a shot is recorded with the targets' positions as they were judged. W
 - **The view is a tick late** (`FViewHistory`). It moves evenly between recorded views, which come 30 times a second, and so needs the next one.
 - **Jumping in time** loads the engine's nearest checkpoint and runs on from there, without effects. Corpses, blood and bullet marks are cleared, as they'd be from another moment, so those from before are missing.
 - **What each client simulates for itself,** such as casings, corpses and [dropped weapons](knocking.md), may land differently from in the match.
-- **Left out:** the sounds of picking something up, the announcer and the match's music.
+- **What only a player hears,** such as picking something up and what the [announcer](announcer.md) tells them about a kill, is heard through their eyes and with no other camera.
+- **The match's [music](ambience.md#music-in-matches)** and what the announcer says with it are everyone's, so they're heard with every camera. Victory or defeat is that of the player the camera is, or was last, with.
+- **Sound isn't stretched.** At another speed, music and announcer still start when they should, but take as long as ever. Faster than about 1.5x there's no time for the countdown's music, so it's left out with its line.
+- **A jump in time is silent** (`ShotAudio`, `UMatchMusicSubsystem::HandleJump`): what's playing stops, and what had happened by then isn't heard. Only sounds that go on, such as a rocket's flight, and the countdown's music are joined part way in. Whatever is recorded for its sound needs the time it happened, for `ASweepSnipeReplayController::IsNow` to check.
 - **The viewer's controller is in the recording.** The engine makes it on the server when recording starts, from the game mode's `ReplaySpectatorPlayerControllerClass`. So its class, `ASweepSnipeReplayController`, has to be in `SweepSnipe`, as the game doesn't have the [match's module](match-service.md). It has no player state: with one, the server took it for a third player and ended the match.
 - **Leaving waits for the end of the frame.** Loading the menu while the replay's world ticks crashes the engine.
 
@@ -111,8 +116,17 @@ A replay holds what the game replicated, not what it looked like. After an updat
 
 - **Replays have a version of our own,** a number in the code (`Replay::Version`), stored with each. The game only opens those with its own number. The others still show in *Past matches*, as *Other version*.
 - **Raise it only when old replays would be wrong,** so that most updates don't cost players theirs.
-- **Not built: a test that plays a small recorded match** and compares its kills. When it fails, raise the number and record it anew. It won't notice a wall that has moved: whoever changes a map has to think of it.
+- **A test plays an old match:** `SweepSnipe.Replay.OldOnesPlay` (`Tests/ReplayPlaybackTests.cpp`), with all the others. It's 76 s between two bots on Ropeway, in `Tests/Replays/v1.replay`. The test plays all of it, and compares the kills, shots, pickups and announcements, and every 5 s where both players were and looked, with `v1.txt`. Then it jumps back and looks again. When it fails and the change has to stay, raise the number and [record it anew](#recording-the-tests-match).
+- **It won't notice a wall that has moved,** as it only sees what's in the recording: whoever changes a map has to think of it. Nor does it notice that new recordings lack something, or anything about pictures and sound.
 - **Clips break with their replay.** Only videos last, so *Your clips* shows those of an older version as *Other version*.
+
+### Recording the test's match
+
+After raising `Replay::Version`, with the code as it will be released:
+
+1. `.\scripts\launch.ps1 -Duel -Map Ropeway -Bots 2 -Clients 0 -RecordReplays`, until the server's log says `Recorded`. Only bots, so that nobody's name is in the repository. For a short one, set `DuelKillsToWin` to 3 meanwhile.
+2. Copy it from `Saved/Demos` to `Tests/Replays/v<version>.replay`, which Git LFS keeps, and delete the old one.
+3. Run the test with `-WriteReplayTest`, which writes `v<version>.txt`. Compare its kills with the server's log.
 
 ## Storage
 
@@ -158,7 +172,7 @@ New tables, with a [migration](player-stats.md#changing-it) and the rights for t
 
 - **Only the two players can open a replay,** as it shows all the other did.
 - **The file holds names, but no Steam IDs.** The engine replicates an ID with each player, so `ASweepSnipePlayerState` keeps it out of replays (`COND_SkipReplay`). Do the same with anything else that names an account.
-- **Deleting a player's data** has to delete the replays of their matches (`recent/<match id>` and `kept/<match id>`, and the rows of `Clips` and `Replays`), and with them the opponent's clips of those. A name can't be taken out of a file afterwards.
+- **Deleting a player's data** deletes the replays of their matches (`recent/<match id>` and `kept/<match id>`, and the rows of `Clips` and `Replays`), and with them the opponent's clips of those. A name can't be taken out of a file afterwards. [A script does it](player-stats.md#deleting-a-players-data).
 - **Players' machines keep** a replay they've watched for 7 days, in `Saved/Demos`. Then the next one they watch deletes it.
 - **An exported video is out of our hands,** and shows the opponent's name. *Hide opponent's name* (**T**), on by default, shows *Opponent* instead.
 
@@ -199,8 +213,11 @@ On the same day, storage: two clients on a local server, then on a Shipping one 
 
 Then clips: a Shipping game wrote 8 s of 1920 x 1080 with all of its 481 frames, evenly, and sound. In another, a shot was heard within 0.03 s of being seen. That was on a developer's machine.
 
+Then sounds: on replays of bot matches, what's heard through each player's eyes over a whole match, after jumps, paused and at half speed, by the log. In two exported videos, the announcer, both pickups and match point's music were found in the sound, where they should be.
+
 Not checked:
 
+- **Deleting a player's data on Azure:** see [there](player-stats.md#deleting-a-players-data).
 - **Azure's storage.** Links are made another way there than for Azurite, which only a test with a made-up answer covers. Nor whether the service may copy a file from `recent` to `kept` there.
 - **Real Steam accounts** in *Past matches*.
 - **Two people playing.** The viewer was also tried on matches between a bot and a scripted stand-in for a person, on a client of its own on the same machine: their view plays back smoothly, and files are a third larger. Real mice and networks are still to come.

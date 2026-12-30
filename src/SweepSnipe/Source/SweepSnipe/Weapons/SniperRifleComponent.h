@@ -39,6 +39,8 @@ public:
 	/** Server: a shot's first tick is done, with everyone's sections as they were judged. For the replay, if there is one. */
 	void RecordShot(const SweepSnipe::Ballistics::FSweepSurface& Surface, const SweepSnipe::Ballistics::FShotRecord& Record,
 		TConstArrayView<SweepSnipe::Ballistics::FSectionCapsule> Capsules, double RewindSeconds);
+	/** In a replay: the last one. */
+	const FRecordedShot& GetRecordedShot() const { return RecordedShot; }
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	FOnHitConfirmed OnHitConfirmed;

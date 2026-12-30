@@ -448,6 +448,11 @@ TOptional<EAnnouncement> ASweepSnipeGameMode::AnnounceKill(const ASweepSnipeChar
 		UE_LOG(LogSweepSnipeGame, Log, TEXT("Announcer to %s: %s"), *GetNameSafe(Player->PlayerState), *UEnum::GetValueAsString(*What));
 		Player->Client_Announce(*What);
 	}
+	// A bot's too: a replay can be watched through its eyes.
+	if (ASweepSnipePlayerState* State = What && !bWonMatch ? Killer->GetPlayerState<ASweepSnipePlayerState>() : nullptr)
+	{
+		State->RecordAnnouncement(*What);
+	}
 	return What;
 }
 

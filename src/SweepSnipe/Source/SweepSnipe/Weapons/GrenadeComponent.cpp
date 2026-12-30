@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/MeleeComponent.h"
 #include "Weapons/GunComponent.h"
@@ -42,6 +43,7 @@ void UGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UGrenadeComponent, Count);
+	DOREPLIFETIME_CONDITION(UGrenadeComponent, PickedUpTime, COND_ReplayOnly);
 }
 
 void UGrenadeComponent::BeginPlay()
@@ -208,7 +210,16 @@ bool UGrenadeComponent::HasRoom() const
 void UGrenadeComponent::PickUp()
 {
 	++Count;
+	PickedUpTime = SweepSnipe::Replay::GetRecordingTime(*GetWorld()).Get(-1.f);
 	Client_PickedUp();
+}
+
+void UGrenadeComponent::OnRep_PickedUpTime()
+{
+	if (SweepSnipe::IsWatched(GetOwner()) && ASweepSnipeReplayController::IsNow(*GetWorld(), PickedUpTime))
+	{
+		ShotAudio::Play2D(GetWorld(), USweepSnipeSettings::Get().GrenadePickupSound);
+	}
 }
 
 void UGrenadeComponent::Client_PickedUp_Implementation()

@@ -33,7 +33,8 @@ There's no line for kills in quick succession: with one opponent, who is away fo
 - **Kills:** the server knows what a kill was, from its `FDeathBlow`. `ASweepSnipeGameMode::AnnounceKill` counts streaks and asks `PickAnnouncement` (`Game/AnnouncerRules`, pure logic), then tells the killer's controller with a client RPC. The controller, not the pawn, because the killer may be dead too. A new game mode that overrides `OnPlayerKilled` has to call `AnnounceKill`.
 - **Sticking:** the thrower's own machine already hears of it, so `AStickyGrenade` tells the controller there.
 - **The game mode and match point:** `UMatchMusicSubsystem` knows when their music starts, and has the line follow (`CountdownLineSeconds`, `MatchPointLineSeconds`), also with the music turned off.
-- `ASweepSnipePlayerController::Announce` picks a line, never the same twice in a row, and plays it 2D. The lines are in `USweepSnipeSettings::AnnouncerLines`.
+- **In a [replay](replays.md#the-viewer)** whoever looks through a player's eyes hears what they were told. The server records kills' announcements for that (`ASweepSnipePlayerState::RecordAnnouncement`), a bot's too. The rest comes about as in the match.
+- `FAnnouncer` (`Effects/`) picks a line, never the same twice in a row, and plays it 2D, for `ASweepSnipePlayerController::Announce` and the replay's viewer. The lines are in `USweepSnipeSettings::AnnouncerLines`.
 - **The engine does the rest.** The lines share a sound concurrency, `SC_Announcer`, with room for one, and their priorities follow the table. Their sound class, `SCL_Announcer`, has a passive sound mix, `SMX_Announcer`, that turns two other classes down while a line plays: the match cues to half (match point always comes with a kill), and gunfire, `SCL_Gunfire`, to 0.4. Footsteps and reloads stay as they are, so it hides no player.
 
 ## Changing the lines

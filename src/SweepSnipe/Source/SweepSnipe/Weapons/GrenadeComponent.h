@@ -38,6 +38,8 @@ public:
 	bool HasRoom() const;
 	/** Server: take one off the ground. */
 	void PickUp();
+	/** In a replay: when they last did. Negative before the first. */
+	float GetPickedUpTime() const { return PickedUpTime; }
 
 	/** Hands busy throwing, so the rifle can't be used. Known to the owning client and the server. */
 	bool IsThrowing() const;
@@ -84,8 +86,15 @@ private:
 	UFUNCTION(Client, Unreliable)
 	void Client_PickedUp();
 
+	UFUNCTION()
+	void OnRep_PickedUpTime();
+
 	UPROPERTY(Replicated)
 	int32 Count = 0;
+
+	/** Only replays get this: seconds into the replay when they last took one. The count doesn't tell, as one can be thrown at the same time. */
+	UPROPERTY(ReplicatedUsing = OnRep_PickedUpTime)
+	float PickedUpTime = -1.f;
 
 	// Owning client
 	double ThrowStartTime = -1000.0;

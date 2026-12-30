@@ -85,8 +85,9 @@ public record ReplayRequest(Guid Match, int Version)
 /// <summary>Azure Blob Storage, or Azurite, which stands in for it on a developer's machine.</summary>
 public class BlobReplayStore : IReplayStore
 {
-	const string ContainerName = "replays";
-	static readonly TimeSpan LinkLife = TimeSpan.FromMinutes(10);
+	public const string ContainerName = "replays";
+	/// <summary>Of the links it hands out.</summary>
+	public static readonly TimeSpan LinkLife = TimeSpan.FromMinutes(10);
 	/// <summary>Links are signed with a key the account gives out, for up to 7 days.</summary>
 	static readonly TimeSpan KeyLife = TimeSpan.FromDays(1);
 	/// <summary>Clocks differ.</summary>
@@ -119,7 +120,9 @@ public class BlobReplayStore : IReplayStore
 	}
 
 	/// <summary>The storage account deletes what's old in recent/ (resources.bicep).</summary>
-	BlobClient Blob(Guid match, bool isKept = false) => container.GetBlobClient($"{(isKept ? "kept" : "recent")}/{match:D}");
+	public static string NameOf(Guid match, bool isKept) => $"{(isKept ? "kept" : "recent")}/{match:D}";
+
+	BlobClient Blob(Guid match, bool isKept = false) => container.GetBlobClient(NameOf(match, isKept));
 
 	public Task<Uri> GetUploadLinkAsync(Guid match, CancellationToken cancel) => LinkAsync(Blob(match), BlobSasPermissions.Create | BlobSasPermissions.Write, cancel);
 

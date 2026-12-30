@@ -453,6 +453,10 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	{
 		UpdateCamera(DeltaSeconds);
 	}
+	else
+	{
+		LastZoomIndex = INDEX_NONE;
+	}
 	UpdateBody(DeltaSeconds);
 	UpdateRifle();
 	UpdateBodyThrow();
@@ -553,7 +557,7 @@ void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
 		// The body is where the engine has it, a little ahead: the legs would run off from under the view.
 		OwnerBody->SetRelativeLocation(FVector(0.f, -OwnerBodyBackOffset, 0.f));
 		OwnerBody->AddWorldOffset(FVector(Eye.X - GetActorLocation().X, Eye.Y - GetActorLocation().Y, 0.0));
-		if (const int32 Zoom = GetHeldGun()->GetZoomIndex(); Zoom != LastZoomIndex)
+		if (const int32 Zoom = GetHeldGun()->GetZoomIndex(); LastZoomIndex != INDEX_NONE && Zoom != LastZoomIndex)
 		{
 			const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 			ShotAudio::Play2D(GetWorld(), Zoom > 0 ? Settings.ZoomInSound : Settings.ZoomOutSound);

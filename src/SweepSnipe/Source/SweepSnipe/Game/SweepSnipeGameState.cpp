@@ -6,6 +6,7 @@
 #include "GameFramework/Controller.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/PlayerVoiceComponent.h"
+#include "Replay/SweepSnipeReplayController.h"
 
 using namespace SweepSnipe;
 
@@ -118,6 +119,7 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(ASweepSnipePlayerState, bChangingMap);
 	DOREPLIFETIME(ASweepSnipePlayerState, Deaths);
 	DOREPLIFETIME(ASweepSnipePlayerState, Assists);
+	DOREPLIFETIME_CONDITION(ASweepSnipePlayerState, RecordedAnnouncement, COND_ReplayOnly);
 	// Their Steam ID isn't for whoever watches a replay.
 	FDoRepLifetimeParams NotInReplays;
 	NotInReplays.Condition = COND_SkipReplay;
@@ -170,6 +172,24 @@ void ASweepSnipePlayerState::CopyProperties(APlayerState* Other)
 		State->Rating = Rating;
 		State->RatingChange = RatingChange;
 		State->bHost = bHost;
+	}
+}
+
+void ASweepSnipePlayerState::RecordAnnouncement(EAnnouncement What)
+{
+	if (const TOptional<float> Time = Replay::GetRecordingTime(*GetWorld()))
+	{
+		RecordedAnnouncement.Time = *Time;
+		RecordedAnnouncement.What = What;
+		ForceNetUpdate();
+	}
+}
+
+void ASweepSnipePlayerState::OnRep_RecordedAnnouncement()
+{
+	if (ASweepSnipeReplayController::IsNow(*GetWorld(), RecordedAnnouncement.Time))
+	{
+		ASweepSnipeReplayController::NoteAnnouncement(*GetWorld(), this, RecordedAnnouncement.What);
 	}
 }
 

@@ -187,6 +187,28 @@ bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
 	Now.Phase = EDuelPhase::MatchOver;
 	Now.Winner = 1;
 	Is(TEXT("Won"), EMatchCue::Victory);
+
+	Now = FMatchMoment();
+	Now.KillsToWin = 3;
+	Now.MySlot = 1;
+	Now.Phase = EDuelPhase::Playing;
+	Now.MostKills = 2;
+	Cues.Jump();
+	Is(TEXT("A replay that jumps past match point leaves it out"), EMatchCue::None);
+	Is(TEXT("Also later"), EMatchCue::None);
+	Cues.Jump();
+	Now.MostKills = 1;
+	Is(TEXT("Jumping back before it"), EMatchCue::None);
+	Now.MostKills = 2;
+	Is(TEXT("It comes again"), EMatchCue::MatchPoint);
+	Now.Phase = EDuelPhase::MatchOver;
+	Now.Winner = 1;
+	Cues.Jump();
+	Is(TEXT("Nor the result, if it's past"), EMatchCue::None);
+	Now.Phase = EDuelPhase::Countdown;
+	Now.TimeLeft = 2.5f;
+	Cues.Jump();
+	Is(TEXT("A countdown can be joined"), EMatchCue::Countdown);
 	return true;
 }
 

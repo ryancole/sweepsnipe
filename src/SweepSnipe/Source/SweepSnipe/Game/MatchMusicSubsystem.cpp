@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/PlayerSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundBase.h"
@@ -41,7 +42,21 @@ namespace
 	}
 }
 
+void FMatchCues::Jump()
+{
+	*this = FMatchCues();
+	bJumped = true;
+}
+
 EMatchCue FMatchCues::Update(const FMatchMoment& Now, float LeadSeconds)
+{
+	const EMatchCue Cue = Next(Now, LeadSeconds);
+	const bool bLate = bJumped && Cue != EMatchCue::Countdown;
+	bJumped = false;
+	return bLate ? EMatchCue::None : Cue;
+}
+
+EMatchCue FMatchCues::Next(const FMatchMoment& Now, float LeadSeconds)
 {
 	if (Now.Phase != Phase)
 	{
@@ -125,21 +140,41 @@ void UMatchMusicSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+void UMatchMusicSubsystem::HandleJump()
+{
+	if (IsValid(Music))
+	{
+		Music->Stop();
+	}
+	Music = nullptr;
+	Line.Reset();
+	Cues.Jump();
+}
+
 void UMatchMusicSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	const UGameInstance* GameInstance = GetWorldRef().GetGameInstance();
 	APlayerController* Player = GameInstance ? GameInstance->GetFirstLocalPlayerController() : nullptr;
-	const ASweepSnipePlayerState* Mine = Player ? Player->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
+	// In a replay, from the side of the player the camera is with, wherever it is.
+	ASweepSnipeReplayController* Viewer = Cast<ASweepSnipeReplayController>(Player);
+	if (Viewer && ASweepSnipeReplayController::IsJumping(GetWorldRef()))
+	{
+		return;
+	}
+	const ASweepSnipePlayerState* Mine = Viewer ? Viewer->GetPlayer(Viewer->GetFollowed()) : Player ? Player->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
 	const ASweepSnipeGameState* State = GetWorldRef().GetGameState<ASweepSnipeGameState>();
 	if (Sounds.IsEmpty() || !Mine || !State || !State->HasActorBegunPlay() || !State->IsDuel())
 	{
 		return;
 	}
 
+	// Music is as long at any speed, so it goes by how long things take to watch.
+	const float Speed = Viewer ? Viewer->GetSpeed() : 1.f;
+	DeltaTime /= Speed;
 	FMatchMoment Now;
 	Now.Phase = State->GetDuelPhase();
-	Now.TimeLeft = State->GetPhaseTimeLeft();
+	Now.TimeLeft = State->GetPhaseTimeLeft() / Speed;
 	Now.KillsToWin = State->GetKillsToWin();
 	Now.Winner = State->GetWinnerSlot();
 	Now.MySlot = Mine->GetDuelSlot();
@@ -183,6 +218,10 @@ void UMatchMusicSubsystem::Tick(float DeltaTime)
 		{
 			Listener->AnnounceNow(*Line);
 		}
+		else if (Viewer)
+		{
+			Viewer->AnnounceNow(*Line);
+		}
 		Line.Reset();
 	}
 	if (IsValid(Music) && Volume != GetVolume())
@@ -203,6 +242,7 @@ void UMatchMusicSubsystem::Play(EMatchCue Cue, float SkipSeconds)
 	Music = UGameplayStatics::CreateSound2D(this, Sound);
 	if (Music) // Null without an audio device.
 	{
+		Music->bIsUISound = !GetWorldRef().IsPlayingReplay(); // So that it pauses with the replay.
 		Volume = GetVolume();
 		Music->FadeIn(SkipSeconds > 0.f ? SkipFadeSeconds : 0.f, Volume, SkipSeconds);
 		UE_LOG(LogSweepSnipeMatchMusic, Log, TEXT("%s, from %.2f s in"), *Sound->GetName(), SkipSeconds);

@@ -6,6 +6,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Game/DuelPhase.h"
+#include "Replay/MatchReplay.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeGameState.generated.h"
 
@@ -179,6 +180,10 @@ public:
 	/** Server only: another match has ended, and what it did isn't known yet. */
 	void ClearRatingChange();
 
+	/** Server: the announcer tells them this about a kill. It's for whoever watches the replay through their eyes. */
+	void RecordAnnouncement(EAnnouncement What);
+	const FRecordedAnnouncement& GetRecordedAnnouncement() const { return RecordedAnnouncement; }
+
 	int32 GetKills() const { return FMath::RoundToInt(GetScore()); }
 	int32 GetDeaths() const { return Deaths; }
 	int32 GetAssists() const { return Assists; }
@@ -228,4 +233,11 @@ private:
 
 	UPROPERTY(Replicated)
 	int32 Assists = 0;
+
+	UFUNCTION()
+	void OnRep_RecordedAnnouncement();
+
+	/** Only replays get this. */
+	UPROPERTY(ReplicatedUsing = OnRep_RecordedAnnouncement)
+	FRecordedAnnouncement RecordedAnnouncement;
 };

@@ -41,11 +41,17 @@ namespace SweepSnipe
 	public:
 		/** Call it often, with how long before play the countdown's cue starts. */
 		EMatchCue Update(const FMatchMoment& Now, float LeadSeconds);
+		/** The match goes on from another moment, as in a replay. What had its cue by then gets none, but for a countdown, which can be joined. */
+		void Jump();
 
 	private:
+		EMatchCue Next(const FMatchMoment& Now, float LeadSeconds);
+
 		EDuelPhase Phase = EDuelPhase::Lobby;
 		/** The phase's cue has come, or its time has passed. */
 		bool bDone = false;
+		/** Hasn't looked at the match since a jump. */
+		bool bJumped = false;
 	};
 }
 
@@ -65,6 +71,9 @@ public:
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
+
+	/** A replay goes to another moment: no music from this one, nor any whose moment had passed by then. */
+	void HandleJump();
 
 private:
 	/** The game's volume for it times the player's. */
