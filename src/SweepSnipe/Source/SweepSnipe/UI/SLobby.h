@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/DuelPhase.h"
 #include "UI/SMatchMenu.h"
 
 class ASweepSnipeGameState;
@@ -12,7 +13,9 @@ class SRatingChange;
 
 /**
  * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
- * its title, who is here and the maps, for the host to pick from. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once both are ready.
+ * its title, the two teams side by side, each with a way to join it. Below them the host picks the map and sets bots and the
+ * score. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once everyone is ready.
+ * A matchmade match has only the two players, and nothing to pick.
  *
  * It stays up while the map changes, hiding the level until the new one is there. The player gets a new controller on the way.
  */
@@ -31,16 +34,26 @@ protected:
 	virtual void AddMainRows() override;
 
 private:
-	TSharedRef<SWidget> MakePlayers() const;
+	/** One of a team's rows, from 0. */
+	struct FPlace
+	{
+		int32 Team = 0;
+		int32 Row = 0;
+	};
+
+	/** A team's players, and under them the ways to join it and to give it bots. */
+	TSharedRef<SWidget> MakeTeam(int32 Team);
 	/** Every map. Only the host sees them. */
 	TSharedRef<SWidget> MakeMaps();
-	TSharedRef<SWidget> MakePlayerRow(int32 Slot) const;
+	/** Kills to win and how good bots are. Only the host sees them. */
+	TSharedRef<SWidget> MakeRules();
+	TSharedRef<SWidget> MakePlayerRow(FPlace Place) const;
 	/** Whether they're this player, the host or a bot. Empty for none of these. */
-	FText GetPlayerTag(int32 Slot) const;
+	FText GetPlayerTag(FPlace Place) const;
 	/** Not set for a free place either. This player's own counts along with the animation. */
-	TOptional<int32> GetRating(int32 Slot) const;
+	TOptional<int32> GetRating(FPlace Place) const;
 	/** What the last match did to it. 0 for a free place, and until the animation has told this player. */
-	int32 GetRatingChange(int32 Slot) const;
+	int32 GetRatingChange(FPlace Place) const;
 	/** Null while the map changes. */
 	const ASweepSnipeGameState* GetState() const;
 	/** Until the new map is loaded and the match state and this player have arrived in it. */
@@ -50,8 +63,18 @@ private:
 	/** Opaque while the map changes, then fades out. */
 	FSlateColor GetCover();
 	/** Null while that place is free. */
-	const ASweepSnipePlayerState* GetPlayer(int32 Slot) const;
+	const ASweepSnipePlayerState* GetPlayer(FPlace Place) const;
+	/** By slot. */
+	TArray<const ASweepSnipePlayerState*> GetTeam(int32 Team) const;
 	const ASweepSnipePlayerState* GetMine() const;
+	bool IsMatchmade() const;
+	/** This player isn't on the team, and it has room beside its humans. */
+	bool CanJoin(int32 Team) const;
+	int32 CountHumans(int32 Team) const;
+	/** How many bots the host has given a team, as far as there's room. */
+	int32 GetBots(int32 Team) const;
+	/** What to focus in a team's column, or null if there's nothing to press in it. */
+	TSharedPtr<SWidget> GetTeamFocus(int32 Team) const;
 	bool IsHost() const;
 	/** The map, the score to reach and the join code, if there is one. */
 	FText GetMatchText() const;
@@ -67,8 +90,11 @@ private:
 	double ChangingTime = 0.0;
 	/** What to go by while the player state is being replaced. */
 	mutable bool bWasHost = false;
-	/** Takes the focus when it comes over from the menu. */
+	/** What takes the focus when it comes over from another column. */
+	TWeakPtr<SWidget> JoinRows[SweepSnipe::NumTeams];
+	TWeakPtr<SWidget> BotRows[SweepSnipe::NumTeams];
 	TWeakPtr<SWidget> FirstMap;
+	TWeakPtr<SWidget> FirstRule;
 	/** What the last match did to this player's rating and rank, in the middle of the screen. */
 	TSharedPtr<SRatingChange> RatingChange;
 };

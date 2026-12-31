@@ -17,14 +17,15 @@ Playing never depends on any of this. If the service or the database is down, ma
 
 | Match ends by | Recorded as |
 |---|---|
-| Someone reaching the kills to win | A win and a loss |
-| A person leaving during play, whatever the score | A loss for them, a win for the other |
-| Both people dropping out within 2 s | Nothing: more likely our server or network than them |
+| A team reaching the kills to win | A win for those on it, a loss for the others |
+| A team having nobody left during play, whatever the score | A loss for them, a win for the others |
+| Everyone dropping out within 2 s of that | Nothing: more likely our server or network than them |
 | Someone leaving during the countdown | Nothing |
-| Anything, if one of the players is a bot | Nothing |
+| Anything, if there was a bot in it at any time during play | Nothing |
 | The server crashing or reaching its four hours | Nothing |
 
 - **The 2 s are short on purpose** (`BothLeftSeconds`). Someone whose opponent has left may well leave next, and that mustn't undo their win.
+- **In a match with [teammates](teams.md),** whoever leaves during play has lost, even if their team goes on to win. Whoever joins late counts like the others.
 - **Leaving and losing the connection look the same** to the server, so both are a loss. Otherwise pulling the plug would save a losing player's record.
 - **Only matches between people count.** The server doesn't count those with a bot, and the service refuses a result without two accounts.
 - **Players without an account aren't recorded,** so neither is anything on a server that lets anyone in.
@@ -38,13 +39,14 @@ For each player, only while the match is in play:
 | Stat | Meaning |
 |---|---|
 | Kills | As the score counts them |
-| Deaths | Including by their own doing |
+| Friendly kills | Teammates killed. They aren't among the kills. A team's points are its kills less these |
+| Deaths | Including by their own doing and by teammates |
 | Kills by weapon | Rifle, grenade, rocket, melee. They add up to the kills |
 | Headshot kills | Rifle kills to the head |
 | Shots fired | Rifle shots the server accepted |
 | Shots hit | Rifle shots that hit at least one player. Hitting two is still one. The winning shot counts, though it hits just after the match is won |
 
-Accuracy, kills per death and win rate are calculated, never stored. Assists are left out: a duel can't have any. The [rating](#rating) is worked out by the service.
+Accuracy, kills per death and win rate are calculated, never stored. Assists aren't stored, though matches with teammates have them. The [rating](#rating) is worked out by the service.
 
 Anything not counted now can't be worked out for old matches later. Anything that is can be shown whenever we like.
 
@@ -117,7 +119,7 @@ The match's server takes the difference between the rating it knew and the one i
 Six tables. There is none of totals such as wins and kills: adding up one player's rows is quick with the index, however many others there are. But **deleting matches takes them out of those totals**. Before doing that, store the totals in `Players` as well.
 
 - **`Matches`**, one row each: when, mode, map, seconds in play, kills to win, how it ended.
-- **`MatchPlayers`**, two rows per match: the account, who won, [what's counted](#whats-counted), and the change to their [rating](#rating).
+- **`MatchPlayers`**, a row for each player of a match: the account, their team, who won, [what's counted](#whats-counted), and the change to their [rating](#rating).
 - **`Players`**, one row for each player who has played a rated match: their account, rating and number of rated matches. Anyone else is at 1200.
 - **`Replays`**, one row for each match whose [replay](replays.md) was stored.
 - **`Clips`**, one row for each [clip](replays.md#clips) a player has saved.
@@ -181,9 +183,9 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 {
   "id": "0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11", "mode": "Duel", "map": "Drydock", "seconds": 312, "killsToWin": 5, "endedBy": "score", "rated": true,
   "players": [
-    {"slot": 0, "account": "76561198000000001", "won": true, "kills": 5, "deaths": 3, "rifleKills": 4, "headshotKills": 3,
+    {"slot": 0, "team": 0, "account": "76561198000000001", "won": true, "kills": 5, "friendlyKills": 0, "deaths": 3, "rifleKills": 4, "headshotKills": 3,
      "grenadeKills": 0, "rocketKills": 0, "meleeKills": 1, "shotsFired": 21, "shotsHit": 9},
-    {"slot": 1, "account": "76561198000000002", "won": false, ...}
+    {"slot": 1, "team": 1, "account": "76561198000000002", "won": false, ...}
   ]
 }
 ```
@@ -198,7 +200,7 @@ X-SweepSnipe-Signature: <hexadecimal HMAC-SHA1 of the body>
 - **The key** is the match's own, `SWEEPSNIPE_PASS_KEY`. The service works it out from the code again, so it still remembers nothing, and it doesn't matter if the container is already gone. A result is JSON and a pass signs only digits, so neither signature can stand in for the other. HMAC-SHA1 is what the engine has, as for passes.
 - **`rated` is the server's word** that the match was [matchmade](matchmaking.md#a-matchmade-server). Without it, as from an older server, a result isn't rated.
 - **The match ID makes retries harmless.** One server hosts many matches under one code, so the code can't be the ID. Both tables are written in one transaction, and an ID that's already there counts as stored.
-- **The service checks** that the map and mode are plain names, there are two different slots, exactly one won, the accounts differ, numbers are in a sensible range, the weapons add up to the kills, and both players have an account.
+- **The service checks** that the map and mode are plain names, there are at least two players in different slots, on two teams, the winners are all on one, only a duel is rated, numbers are in a sensible range, the weapons add up to the kills, and all players have an account. `mode` is `Duel` for two players, else `Teams`.
 - **A server is trusted beyond that.** Someone who took one over could invent results. They couldn't touch stored ones: the service may only add and read matches.
 
 ### Not losing results

@@ -29,12 +29,13 @@ A player's account is their Steam ID. There are no passwords or accounts of our 
 
 ## The lobby
 
-Hosting or joining takes you to a lobby, never into a match in progress. It isn't a level or server of its own: it's a phase of the match's server (`EDuelPhase::Lobby`) in which nobody has a pawn, and the client shows `SLobby` over the level.
+Hosting or joining takes you to a lobby, unless a match is already being played. It isn't a level or server of its own: it's a phase of the match's server (`EDuelPhase::Lobby`) in which nobody has a pawn, and the client shows `SLobby` over the level.
 
-- **The match starts once both players are ready.** Bots always are.
+- **Players pick their [team](teams.md)** and the host sets bots and the kills to win.
+- **The match starts once everyone is ready** and both teams have somebody. Bots always are ready.
 - **When it ends,** the result shows for 8 s (`DuelMatchOverSeconds`) and everyone goes back to the lobby, to get ready for another. It says who won the last one.
-- **When someone leaves,** in the lobby or a match, whoever is left is back in the lobby and no longer ready.
-- **A duel between two people takes nobody else.** Someone joining one with a [bot](bots.md), on a server for testing, takes the bot's place.
+- **When a person leaves the lobby,** whoever is left is no longer ready. A match goes on until a team has nobody left, which takes everyone back to the lobby.
+- **Someone who joins during a match** plays at once: see [teams](teams.md#rules). Up to eight people fit.
 - **Each player's [rating](player-stats.md#rating)** is at the right of their row, with the icon of their rank. After a rated match it also says [what that did to it](player-stats.md#showing-changes).
 - **Behind it** is a fixed view of the map, set per map in `USweepSnipeSettings::Maps` (`LobbyView...`) and shown by `ASweepSnipeCameraManager`. The menu is on the left and the players and maps on the right, where the view is darkened, so frame what matters in the middle.
 - **The host can change the map,** in the column on the right, where every map is listed. That's whoever has been there longest. A new map keeps the server, and so the join code and address, and the host stays host (`ASweepSnipeGameMode::ChangeMap`).
@@ -42,7 +43,7 @@ Hosting or joining takes you to a lobby, never into a match in progress. It isn'
     - Everyone gets a new controller and player state on the new map. What a player keeps is in `ASweepSnipePlayerState::CopyProperties` (they have to get ready again), and what their game keeps, such as the lobby screen, in `ASweepSnipePlayerController::TakeOverFrom`. Bots don't come along: the new map gets its own.
     - The engine still makes everyone reconnect in the editor's play mode, unless `net.AllowPIESeamlessTravel` is 1, and on a server that has been up for two days. The host stays host then too.
     - Joining a match and leaving one do have a loading screen: they're a change of server, which can't be seamless.
-- **Keeping someone waiting** has a limit: once one player is ready, the other has 60 s (`DuelReadySeconds`) before they're removed. Someone alone with a bot can take as long as they like.
+- **Keeping someone waiting** has a limit: once only one person isn't ready, they have 60 s (`DuelReadySeconds`) before they're removed. Someone alone with a bot can take as long as they like.
 - **A [matchmade](matchmaking.md#a-matchmade-server) lobby** has no host or join code, and sends home whoever is left alone in it.
 - **Joining, getting ready and the start** play a sound, also in the background, and flash the window if it doesn't have the focus.
 - **Readiness** is on the player state (`ASweepSnipePlayerState::IsReady`), set through `ASweepSnipePlayerController::Server_SetReady`. `ASweepSnipeDuelGameMode` starts the match.

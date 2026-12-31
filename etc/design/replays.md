@@ -18,7 +18,7 @@ Playing never depends on any of this. If recording or uploading fails, the match
 
 ## What's recorded
 
-**Only matches that [count in the stats](player-stats.md#what-counts),** so between two people with accounts. A replay belongs to a row in `Matches`. Those with a bot are never uploaded, but a developer can record one locally with `-RecordReplays`.
+**Only matches that [count in the stats](player-stats.md#what-counts),** so between people with accounts. A replay belongs to a row in `Matches`. Those with a bot are never uploaded, but a developer can record one locally with `-RecordReplays`.
 
 One file per match. The lobby isn't in it, nor a change of map. A match both players dropped out of is recorded too, but deleted when the server begins the next.
 
@@ -61,8 +61,9 @@ That's why a shot is recorded with the targets' positions as they were judged. W
 
 *Show sweeps* is the part that is ours alone: it shows players why a shot hit, and teaches the mechanic. It's seen best from the side, as through the shooter's own eyes the area is edge-on.
 
-- **It starts through the player's own eyes,** as the service says which of the two they were.
-- **The player the camera is with is blue,** as in their own game, and the other one red.
+- **It starts through the player's own eyes,** as the service says which of them they were.
+- **The player the camera is with is blue,** as in their own game, their teammates are green and opponents red.
+- **The keys from 1 to 8** go to each player, team by team. With more than two, their buttons are at the top.
 - **Every button has a key,** which it names (`ASweepSnipeReplayController::SetupInputComponent`). The pointer stays on screen for the timeline, so the free camera turns while the right button is held.
 - **`SweepSnipe::IsFirstPerson`** is what makes the view through a player's eyes: whether what's on screen is what this pawn sees. In a match that's `IsLocalHuman`. Use it for anything only the player sees or hears, or replays won't have it. `IsLocalHuman` is for what they see or hear early because they pressed the key: a replay gets that from the server, like other players. The engine shows what's marked `SetOnlyOwnerSee` by itself, as the pawn is the view target.
 - **The view is a tick late** (`FViewHistory`). It moves evenly between recorded views, which come 30 times a second, and so needs the next one.

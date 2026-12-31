@@ -43,6 +43,11 @@ namespace
 	/** How often to note where players are. At a run that's 1.5 m. */
 	constexpr double PresenceInterval = 0.25;
 
+	/** Between teammates who start a match side by side. */
+	constexpr double BesideCm = 160.0;
+	/** How much higher or lower than the starting point they may stand. */
+	constexpr double BesideStepCm = 60.0;
+
 	/** Before looking again for somewhere to spawn, when everything is taken. */
 	constexpr float NoRoomRetrySeconds = 0.25f;
 
@@ -88,11 +93,11 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs BotsCommand(
 		TEXT("ss.Bots"),
-		TEXT("ss.Bots <count> [Easy|Normal|Hard]: how many bots to keep in the match. Only where the match runs."),
+		TEXT("ss.Bots <count> [Easy|Normal|Hard]: how many bots to keep in the match, or by team, as in 1v3. Only where the match runs."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			ASweepSnipeGameMode* GameMode = World ? World->GetAuthGameMode<ASweepSnipeGameMode>() : nullptr;
-			if (!GameMode || Args.IsEmpty() || !Args[0].IsNumeric())
+			if (!GameMode || Args.IsEmpty() || !FChar::IsDigit(Args[0][0]))
 			{
 				UE_LOG(LogSweepSnipeGame, Display, TEXT("ss.Bots <count> [Easy|Normal|Hard], on the server"));
 				return;
@@ -103,7 +108,7 @@ namespace
 				UE_LOG(LogSweepSnipeGame, Display, TEXT("Unknown difficulty '%s'"), *Args[1]);
 				return;
 			}
-			GameMode->SetBots(FCString::Atoi(*Args[0]), Difficulty);
+			GameMode->SetBots(Args[0], Difficulty);
 		}));
 }
 
@@ -125,12 +130,12 @@ void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Option
 	SpawnRandom.GenerateNewSeed();
 	MatchedPlayers = SweepSnipe::FMatchedPlayers::FromEnvironment();
 	FParse::Value(FCommandLine::Get(), TEXT("EmptyExitSeconds="), EmptyExitSeconds);
-	WantedBots = UGameplayStatics::GetIntOption(Options, TEXT("Bots"), 0);
 	const FString Difficulty = UGameplayStatics::ParseOption(Options, TEXT("BotDifficulty"));
 	if (!Difficulty.IsEmpty() && !SweepSnipe::Bots::ParseDifficulty(Difficulty, BotDifficulty))
 	{
 		UE_LOG(LogSweepSnipeGame, Warning, TEXT("Unknown BotDifficulty '%s'"), *Difficulty);
 	}
+	SetBots(UGameplayStatics::ParseOption(Options, TEXT("Bots")), BotDifficulty);
 }
 
 void ASweepSnipeGameMode::InitGameState()
@@ -142,6 +147,8 @@ void ASweepSnipeGameMode::InitGameState()
 		State->SetLastResult(ResultToKeep);
 		ResultToKeep = FDuelResult();
 		State->OnMapRequested.BindUObject(this, &ASweepSnipeGameMode::ChangeMap);
+		State->OnBotsRequested.BindUObject(this, &ASweepSnipeGameMode::SetTeamBots);
+		State->OnBotDifficultyRequested.BindUObject(this, &ASweepSnipeGameMode::SetBotDifficulty);
 	}
 	if (UResultReporterSubsystem* Service = GetGameInstance()->GetSubsystem<UResultReporterSubsystem>())
 	{
@@ -203,7 +210,7 @@ void ASweepSnipeGameMode::ChangeMap(const FPlayableMap& Map)
 	}
 	const ASweepSnipeGameState* Match = GetGameState<ASweepSnipeGameState>();
 	ResultToKeep = Match ? Match->GetLastResult() : FDuelResult();
-	GetWorld()->ServerTravel(FString::Printf(TEXT("%s?Bots=%d?BotDifficulty=%s"), *Map.Map.GetLongPackageName(), WantedBots, *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(BotDifficulty))));
+	GetWorld()->ServerTravel(Map.Map.GetLongPackageName() + GetTravelOptions());
 	if (!GetWorld()->IsInSeamlessTravel())
 	{
 		return;
@@ -217,6 +224,12 @@ void ASweepSnipeGameMode::ChangeMap(const FPlayableMap& Map)
 			State->SetChangingMap(true);
 		}
 	}
+}
+
+FString ASweepSnipeGameMode::GetTravelOptions() const
+{
+	const FString Bots = FString::JoinBy(WantedBots, TEXT("v"), [](int32 Count) { return FString::FromInt(Count); });
+	return FString::Printf(TEXT("?Bots=%s?BotDifficulty=%s"), *Bots, *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(BotDifficulty)));
 }
 
 void ASweepSnipeGameMode::HandleSeamlessTravelPlayer(AController*& Player)
@@ -308,11 +321,11 @@ FString ASweepSnipeGameMode::InitNewPlayer(APlayerController* NewPlayerControlle
 
 void ASweepSnipeGameMode::PostLogin(APlayerController* NewPlayer)
 {
-	UpdateBots(false); // The newcomer counts already, so this frees a place for them.
 	if (NewPlayer)
 	{
 		OnPlayerJoining(*NewPlayer);
 	}
+	UpdateBots(false); // The newcomer counts already, on the team they've got, so this frees a place for them.
 	Super::PostLogin(NewPlayer);
 	if (NewPlayer)
 	{
@@ -549,7 +562,7 @@ void ASweepSnipeGameMode::StartOver()
 	Streaks.Reset();
 }
 
-bool ASweepSnipeGameMode::IsStartFree(const APlayerStart& Start) const
+bool ASweepSnipeGameMode::IsSpotFree(const FVector& Location, const AActor* Ignored) const
 {
 	// A little smaller than a player, so touching the ground or a wall beside it is fine.
 	const UCapsuleComponent* Capsule = GetDefault<ASweepSnipeCharacter>()->GetCapsuleComponent();
@@ -558,13 +571,68 @@ bool ASweepSnipeGameMode::IsStartFree(const APlayerStart& Start) const
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	Objects.AddObjectTypesToQuery(ECC_Pawn);
 	TArray<FOverlapResult> Overlaps;
-	GetWorld()->OverlapMultiByObjectType(Overlaps, Start.GetActorLocation(), FQuat::Identity, Objects, Shape, FCollisionQueryParams(SCENE_QUERY_STAT(SweepSnipeSpawn), false, &Start));
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Location, FQuat::Identity, Objects, Shape, FCollisionQueryParams(SCENE_QUERY_STAT(SweepSnipeSpawn), false, Ignored));
 	return !Overlaps.ContainsByPredicate([](const FOverlapResult& Overlap)
 	{
 		// Pickups, grenades and the like can be walked through.
 		const UPrimitiveComponent* Component = Overlap.GetComponent();
 		return Component && Component->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block;
 	});
+}
+
+bool ASweepSnipeGameMode::IsStartFree(const APlayerStart& Start) const
+{
+	return IsSpotFree(Start.GetActorLocation(), &Start);
+}
+
+bool ASweepSnipeGameMode::FindSpotBesideStart(const AController& Player, FTransform& OutTransform) const
+{
+	if (GetNumTeams() == 0)
+	{
+		return false;
+	}
+	TArray<const APlayerStart*> Own;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag != RespawnTag && IsStartFor(**It, Player))
+		{
+			if (IsStartFree(**It))
+			{
+				return false;
+			}
+			Own.Add(*It);
+		}
+	}
+	const UCapsuleComponent* Capsule = GetDefault<ASweepSnipeCharacter>()->GetCapsuleComponent();
+	const double HalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeSpawnBeside), false);
+	FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	Solid.AddObjectTypesToQuery(ECC_WorldDynamic);
+	// Beside it first, then in front and behind.
+	const FVector2D Places[] = { { 0, 1 }, { 0, -1 }, { 0, 2 }, { 0, -2 }, { 1, 0 }, { -1, 0 }, { -1, 1 }, { -1, -1 }, { 1, 1 }, { 1, -1 }, { 2, 0 }, { -2, 0 }, { 0, 3 }, { 0, -3 } };
+	for (const APlayerStart* Start : Own)
+	{
+		const FRotator Facing(0.0, Start->GetActorRotation().Yaw, 0.0);
+		const FVector From = Start->GetActorLocation();
+		for (const FVector2D& Place : Places)
+		{
+			const FVector Level = From + Facing.RotateVector(FVector(Place, 0.0) * BesideCm);
+			// Nothing between the two, so it isn't behind a wall. Then the ground, so it isn't over an edge.
+			FHitResult Ground;
+			if (GetWorld()->SweepTestByObjectType(From, Level, FQuat::Identity, Solid, FCollisionShape::MakeSphere(Capsule->GetUnscaledCapsuleRadius() * 0.8f), Params)
+				|| !GetWorld()->LineTraceSingleByObjectType(Ground, Level, Level - FVector(0.0, 0.0, HalfHeight + BesideStepCm), Solid, Params))
+			{
+				continue;
+			}
+			const FVector Spot = Ground.Location + FVector(0.0, 0.0, HalfHeight + 5.0);
+			if (FMath::Abs(Spot.Z - From.Z) <= BesideStepCm && IsSpotFree(Spot))
+			{
+				OutTransform = FTransform(Facing, Spot);
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 APlayerStart* ASweepSnipeGameMode::PickStart(const AController& Player, TConstArrayView<APlayerStart*> Starts)
@@ -634,38 +702,67 @@ int32 ASweepSnipeGameMode::GetMaxPlayers(int32 Humans) const
 	return Humans + USweepSnipeMatchSettings::Get().MaxBots;
 }
 
-void ASweepSnipeGameMode::SetBots(int32 Count, EBotDifficulty Difficulty)
+void ASweepSnipeGameMode::SetBots(const FString& Bots, EBotDifficulty Difficulty)
 {
-	WantedBots = FMath::Max(Count, 0);
+	WantedBots = GetNumTeams() > 0 ? SweepSnipe::Bots::ParseTeamBots(Bots, GetMaxPlayers(0)) : TArray<int32>({ FMath::Max(FCString::Atoi(*Bots), 0) });
 	BotDifficulty = Difficulty;
+	OnBotsChanged();
+}
+
+void ASweepSnipeGameMode::SetTeamBots(int32 Team, int32 Count)
+{
+	if (WantedBots.IsValidIndex(Team))
+	{
+		WantedBots[Team] = FMath::Clamp(Count, 0, GetMaxPlayers(0));
+		OnBotsChanged();
+	}
+}
+
+void ASweepSnipeGameMode::SetBotDifficulty(EBotDifficulty Difficulty)
+{
+	BotDifficulty = Difficulty;
+	OnBotsChanged();
 }
 
 void ASweepSnipeGameMode::UpdateBots(bool bMayAdd)
 {
-	TArray<ASweepSnipeBotController*> Bots;
-	int32 Humans = 0;
-	for (AController* Player : GetPlayers())
+	int32 Lacking = INDEX_NONE;
+	for (int32 Team = 0; Team < WantedBots.Num(); ++Team)
 	{
-		if (ASweepSnipeBotController* Bot = Cast<ASweepSnipeBotController>(Player))
+		TArray<ASweepSnipeBotController*> Bots;
+		int32 Humans = 0;
+		for (AController* Player : GetPlayers())
 		{
-			Bots.Add(Bot);
+			const ASweepSnipePlayerState* State = Player->GetPlayerState<ASweepSnipePlayerState>();
+			if (GetNumTeams() > 0 && (!State || State->GetTeam() != Team))
+			{
+				continue;
+			}
+			if (ASweepSnipeBotController* Bot = Cast<ASweepSnipeBotController>(Player))
+			{
+				Bots.Add(Bot);
+			}
+			else
+			{
+				++Humans;
+			}
 		}
-		else
-		{
-			++Humans;
-		}
-	}
 
-	const int32 Keep = SweepSnipe::Bots::BotsToKeep(WantedBots, Humans, GetMaxPlayers(Humans));
-	for (int32 Index = Bots.Num() - 1; Index >= 0; --Index)
-	{
-		if (Bots.Num() > Keep || Bots[Index]->GetDifficulty() != BotDifficulty)
+		const int32 Keep = SweepSnipe::Bots::BotsToKeep(WantedBots[Team], Humans, GetMaxPlayers(Humans));
+		for (int32 Index = Bots.Num() - 1; Index >= 0; --Index)
 		{
-			RemoveBot(*Bots[Index]);
-			Bots.RemoveAt(Index);
+			if (Bots.Num() > Keep || Bots[Index]->GetDifficulty() != BotDifficulty)
+			{
+				RemoveBot(*Bots[Index]);
+				Bots.RemoveAt(Index);
+			}
+		}
+		if (Bots.Num() < Keep && Lacking == INDEX_NONE)
+		{
+			Lacking = Team;
 		}
 	}
-	if (!bMayAdd || Bots.Num() >= Keep)
+	if (!bMayAdd || Lacking == INDEX_NONE)
 	{
 		return;
 	}
@@ -674,12 +771,12 @@ void ASweepSnipeGameMode::UpdateBots(bool bMayAdd)
 		Navigation->Build();
 		if (Navigation->IsReady())
 		{
-			AddBot();
+			AddBot(Lacking);
 		}
 	}
 }
 
-void ASweepSnipeGameMode::AddBot()
+void ASweepSnipeGameMode::AddBot(int32 Team)
 {
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
@@ -693,6 +790,10 @@ void ASweepSnipeGameMode::AddBot()
 	ChangeName(Bot, Names.IsEmpty() ? FString(TEXT("Bot")) : Names[NextBotName++ % Names.Num()], false);
 	UE_LOG(LogSweepSnipeGame, Log, TEXT("Bot %s joins (%s)"), *Bot->PlayerState->GetPlayerName(), *StaticEnum<EBotDifficulty>()->GetNameStringByValue(int64(BotDifficulty)));
 
+	if (GetNumTeams() > 0)
+	{
+		Bot->GetPlayerState<ASweepSnipePlayerState>()->SetTeam(Team);
+	}
 	OnPlayerJoining(*Bot);
 	RestartPlayer(Bot);
 	OnPlayerJoined(*Bot);
@@ -727,7 +828,11 @@ void ASweepSnipeGameMode::RestartPlayer(AController* NewPlayer)
 		return;
 	}
 	FTransform Spawn;
-	if (!NewPlayer->GetPawn() && NewPlayer->IsA<ASweepSnipeBotController>() && Starts < GetPlayers().Num() && FindBotSpawn(Spawn))
+	if (!NewPlayer->GetPawn() && !Entered.Contains(NewPlayer) && FindSpotBesideStart(*NewPlayer, Spawn))
+	{
+		RestartPlayerAtTransform(NewPlayer, Spawn);
+	}
+	else if (!NewPlayer->GetPawn() && NewPlayer->IsA<ASweepSnipeBotController>() && Starts < GetPlayers().Num() && FindBotSpawn(Spawn))
 	{
 		RestartPlayerAtTransform(NewPlayer, Spawn);
 	}

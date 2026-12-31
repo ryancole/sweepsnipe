@@ -227,6 +227,41 @@ void ASweepSnipePlayerController::Server_ChangeMap_Implementation(const FString&
 	}
 }
 
+void ASweepSnipePlayerController::Server_SetTeam_Implementation(int32 Team)
+{
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	const ASweepSnipePlayerState* Mine = GetPlayerState<ASweepSnipePlayerState>();
+	if (State && State->IsInLobby() && Mine && !Mine->IsChangingMap())
+	{
+		State->OnTeamRequested.ExecuteIfBound(*this, Team);
+	}
+}
+
+void ASweepSnipePlayerController::Server_SetBots_Implementation(int32 Team, int32 Count)
+{
+	if (const ASweepSnipeGameState* State = GetStateToChange())
+	{
+		State->OnBotsRequested.ExecuteIfBound(Team, Count);
+	}
+}
+
+void ASweepSnipePlayerController::Server_SetBotDifficulty_Implementation(EBotDifficulty Difficulty)
+{
+	const ASweepSnipeGameState* State = GetStateToChange();
+	if (State && StaticEnum<EBotDifficulty>()->IsValidEnumValue(int64(Difficulty)) && Difficulty <= EBotDifficulty::Hard)
+	{
+		State->OnBotDifficultyRequested.ExecuteIfBound(Difficulty);
+	}
+}
+
+void ASweepSnipePlayerController::Server_SetKillsToWin_Implementation(int32 Kills)
+{
+	if (const ASweepSnipeGameState* State = GetStateToChange())
+	{
+		State->OnKillsToWinRequested.ExecuteIfBound(Kills);
+	}
+}
+
 void ASweepSnipePlayerController::Server_SetHearsVoice_Implementation(bool bHears)
 {
 	bHearsVoice = bHears;

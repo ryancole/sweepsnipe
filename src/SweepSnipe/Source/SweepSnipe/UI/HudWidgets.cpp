@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/HudWidgets.h"
+#include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
 #include "Player/KeyBinds.h"
@@ -121,6 +122,7 @@ int32 SHudReticle::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 			PaintCrosshair(AllottedGeometry, OutDrawElements, LayerId + 1);
 		}
 	}
+	PaintTeammates(AllottedGeometry, OutDrawElements, LayerId + 2);
 	PaintHitMarker(AllottedGeometry, OutDrawElements, LayerId + 3);
 	return LayerId + 3;
 }
@@ -230,7 +232,7 @@ void SHudReticle::PaintScope(const FGeometry& Geometry, FSlateWindowElementList&
 	// Hollow, so it never covers what it's on.
 	constexpr float AimRadius = 9.f;
 	DrawRing(Out, Layer + 1, Scope, FVector2f::ZeroVector, AimRadius, HudStyle::Shadow, 4.5f);
-	DrawRing(Out, Layer + 2, Scope, FVector2f::ZeroVector, AimRadius, State->bOnTarget ? HudStyle::Foe : HudStyle::Text, 2.5f);
+	DrawRing(Out, Layer + 2, Scope, FVector2f::ZeroVector, AimRadius, AimColor(HudStyle::Text), 2.5f);
 
 	// The magazine as a stack of cartridges lying on their sides. The top one goes first. Reloading leaves the scope.
 	constexpr float RoundLength = 48.f;
@@ -274,7 +276,7 @@ void SHudReticle::PaintCrosshair(const FGeometry& Geometry, FSlateWindowElementL
 		constexpr float ArcRadius = 30.f;
 		constexpr float HalfArcDegrees = 27.f;
 		constexpr int32 Segments = 8;
-		const FLinearColor ArcColor = State->bOnTarget ? HudStyle::Foe : HudStyle::Main;
+		const FLinearColor ArcColor = AimColor(HudStyle::Main);
 		for (const float Center : { 0.f, 90.f, 180.f, 270.f })
 		{
 			TArray<FVector2f> Arc;
@@ -294,11 +296,43 @@ void SHudReticle::PaintCrosshair(const FGeometry& Geometry, FSlateWindowElementL
 	constexpr float MinRadius = 14.f;
 	const FVector2f Size(Geometry.GetLocalSize());
 	const FVector2f& Center = Middle;
-	const FLinearColor Color = State->bOnTarget ? HudStyle::Foe : HudStyle::Main;
+	const FLinearColor Color = AimColor(HudStyle::Main);
 	const float Radius = FMath::Max(MinRadius, SpreadRadius(State->SpreadDegrees, State->FieldOfView, Size.X));
 	DrawRing(Out, Layer, Geometry, Center, Radius, HudStyle::Shadow.CopyWithNewOpacity(0.35f), 4.f);
 	DrawRing(Out, Layer, Geometry, Center, Radius, Color, 2.f);
 	DrawDisc(Out, Layer, Geometry, Center, 2.f, Color);
+}
+
+FLinearColor SHudReticle::AimColor(const FLinearColor& Otherwise) const
+{
+	return State->bOnTarget ? HudStyle::Foe : State->bOnTeammate ? HudStyle::Good : Otherwise;
+}
+
+void SHudReticle::PaintTeammates(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
+{
+	constexpr float HalfWidth = 8.f;
+	constexpr float Depth = 7.f;
+	const FVector2f Size(Geometry.GetLocalSize());
+	const FSlateFontInfo Font = MenuStyle::Font(12);
+	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	for (const FHudState::FTeammate& Mate : State->Teammates)
+	{
+		const FVector2f Tip = FVector2f(Mate.Place) * Size;
+		const TArray<FVector2f> Chevron = { Tip + FVector2f(-HalfWidth, -Depth), Tip, Tip + FVector2f(HalfWidth, -Depth) };
+		DrawLines(Out, Layer, Geometry, Chevron, HudStyle::Shadow, 5.f);
+		DrawLines(Out, Layer + 1, Geometry, Chevron, HudStyle::Good, 2.5f);
+		if (State->IsInScope())
+		{
+			continue; // Names would cover what's in it.
+		}
+		const FVector2f TextSize(Measure->Measure(Mate.Name, Font));
+		const FVector2f At = Tip + FVector2f(-0.5f * TextSize.X, -Depth - 4.f - TextSize.Y);
+		for (const bool bShadow : { true, false })
+		{
+			FSlateDrawElement::MakeText(Out, Layer + (bShadow ? 0 : 1), Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(At + (bShadow ? FVector2f(1.f, 1.f) : FVector2f::ZeroVector))),
+				Mate.Name, Font, ESlateDrawEffect::None, bShadow ? HudStyle::Shadow : HudStyle::Good);
+		}
+	}
 }
 
 void SHudReticle::PaintHitMarker(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const

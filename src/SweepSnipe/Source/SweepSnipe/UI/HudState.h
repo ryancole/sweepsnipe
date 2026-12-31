@@ -41,6 +41,8 @@ struct SWEEPSNIPE_API FHudState
 	float FieldOfView = 90.f;
 	/** The aim is on a living opponent, in plain sight and within hitscan range. */
 	bool bOnTarget = false;
+	/** The same for a teammate, who can be hurt too. */
+	bool bOnTeammate = false;
 	/** From the eye to whatever the aim is on (cm), or negative when that's beyond the rifle's range. Only while scoped. */
 	float AimDistance = -1.f;
 	/** Degrees above level. */
@@ -84,15 +86,25 @@ struct SWEEPSNIPE_API FHudState
 	FText Mode;
 	int32 KillsToWin = 1;
 
-	/** One player's row on the score board. */
+	/** One team's row on the score board. */
 	struct FScore
 	{
 		int32 Kills = 0;
 		bool bMine = false;
 		bool bPresent = false;
 	};
-	/** You first, whoever leads, as on the score screen. */
+	/** Yours first, whoever leads, as on the score screen. */
 	FScore Scores[2];
+
+	/** A living teammate, whom the HUD marks wherever they are, also behind walls. */
+	struct FTeammate
+	{
+		FText Name;
+		/** Just above their head, as a fraction of the screen. */
+		FVector2D Place = FVector2D::ZeroVector;
+	};
+	/** Those on screen. */
+	TArray<FTeammate> Teammates;
 
 	// ---- Score screen ----
 	bool bScoresShown = false;
@@ -121,6 +133,7 @@ private:
 	void UpdateNotices(const APlayerController& PC);
 	void UpdateVoices(const APlayerController& PC);
 	void UpdateDuel(const APlayerController& PC, const FSubject& Subject);
+	void UpdateTeammates(const APlayerController& PC, const FSubject& Subject);
 	void UpdateScoreLines(const APlayerController& PC);
 
 	TWeakObjectPtr<const ASweepSnipeCharacter> LastCharacter;

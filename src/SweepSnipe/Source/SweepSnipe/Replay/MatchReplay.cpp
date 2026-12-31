@@ -193,7 +193,7 @@ namespace SweepSnipe::Replay
 		}
 		if (Kind == TEXT("eyes") || Kind == TEXT("behind"))
 		{
-			if (Rest != TEXT("0") && Rest != TEXT("1"))
+			if (Rest.Len() > 2 || !Rest.IsNumeric() || !FChar::IsDigit(Rest[0]))
 			{
 				return false;
 			}

@@ -22,7 +22,7 @@ struct FPlayableMap;
  * Every mode builds on this, and gets bots from it. A bot is a player like any other: modes work with GetPlayers() and
  * OnPlayerJoining / OnPlayerJoined / Logout, which cover both, and say with GetMaxPlayers how many fit. A match asks for
  * bots with ?Bots=N?BotDifficulty=Easy|Normal|Hard in its URL, or later with ss.Bots. That many are kept in it, as far as
- * there's room: humans take their places, and they come back when humans leave.
+ * there's room: humans take their places, and they come back when humans leave. In a mode with teams each has bots of its own.
  *
  * Players first appear at a starting point, a PlayerStart. After that they respawn at one of the PlayerStarts tagged
  * Respawn, chosen by weight: see SpawnWeights.h.
@@ -61,8 +61,12 @@ public:
 	/** Everyone in the match, humans and bots. */
 	TArray<AController*> GetPlayers() const;
 
-	/** How many bots to keep in the match from now on, and how good. Ones of another difficulty are replaced. */
-	void SetBots(int32 Count, EBotDifficulty Difficulty);
+	/** How many bots to keep in the match from now on, and how good. Ones of another difficulty are replaced. With teams, they're shared out, or it's told by team, as in "1v3". */
+	void SetBots(const FString& Bots, EBotDifficulty Difficulty);
+	/** The same for one team. */
+	void SetTeamBots(int32 Team, int32 Count);
+	void SetBotDifficulty(EBotDifficulty Difficulty);
+	int32 GetWantedBots(int32 Team) const { return WantedBots.IsValidIndex(Team) ? WantedBots[Team] : 0; }
 	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
 
 	/**
@@ -93,6 +97,9 @@ protected:
 	/** A new match: the next spawns are at starting points, and nothing that happened before matters to them. */
 	void StartOver();
 
+	/** They're in the match already: they appear at a respawn point, not at a starting point. */
+	void SkipStartingPoint(const AController& Player) { Entered.Add(&Player); }
+
 	/** Whether a player may use this starting point when they first appear. */
 	virtual bool IsStartFor(const APlayerStart& Start, const AController& Player) const { return true; }
 	/** Whether anyone may appear in the level now, first or again. A mode that says no brings them in itself later. */
@@ -106,8 +113,14 @@ protected:
 	/** Shows everyone a line of text. Joining and leaving are announced already. */
 	void Announce(const FText& Message);
 
-	/** The most players the mode takes, given how many of them are human. */
+	/** 0 for a mode without teams. */
+	virtual int32 GetNumTeams() const { return 0; }
+	/** The most players the mode takes, or each team if it has them, given how many of them are human. */
 	virtual int32 GetMaxPlayers(int32 Humans) const;
+	/** What to add to the URL of the next map, to go on there as here. */
+	virtual FString GetTravelOptions() const;
+	/** How many bots there should be, or how good, has changed. */
+	virtual void OnBotsChanged() {}
 
 private:
 	/** Ends the process once no human has been here for long enough, if the command line asks for that. */
@@ -121,15 +134,18 @@ private:
 
 	/** Bots leave at once to make room, but join one at a time and only once they can find their way around. */
 	void UpdateBots(bool bMayAdd);
-	void AddBot();
+	void AddBot(int32 Team);
 	void RemoveBot(ASweepSnipeBotController& Bot);
 	/** Open ground away from everyone, for a bot in a level with too few player starts. */
 	bool FindBotSpawn(FTransform& OutTransform) const;
 
 	/** Note where everyone alive is. */
 	void RecordPresence();
-	/** Nobody stands on it and nothing solid is in it. */
+	/** Nobody stands there and nothing solid is in it. */
+	bool IsSpotFree(const FVector& Location, const AActor* Ignored = nullptr) const;
 	bool IsStartFree(const APlayerStart& Start) const;
+	/** Ground beside a starting point, for a player whose teammates have taken all of theirs: maps have one for each team. */
+	bool FindSpotBesideStart(const AController& Player, FTransform& OutTransform) const;
 	/** The free one with the most weight for the player, or null. */
 	APlayerStart* PickStart(const AController& Player, TConstArrayView<APlayerStart*> Starts);
 
@@ -150,7 +166,8 @@ private:
 	/** What the match service was last told. */
 	TOptional<bool> SaidEmpty;
 
-	int32 WantedBots = 0;
+	/** By team, or one number without teams. */
+	TArray<int32> WantedBots;
 	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
 	int32 NextBotName = 0;
 };

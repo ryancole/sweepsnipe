@@ -38,6 +38,28 @@ static class Sample
 	public static MatchResult Parsed(Guid? id = null, string winner = Ann, string loser = Bob) =>
 		MatchResult.Parse(Encoding.UTF8.GetBytes(Result(id, winner, loser).ToJsonString()), out _)!;
 
+	/// <summary>Ann and Cat beat Bob, 5 to 3: Cat killed Ann once, and came for Dan, who left.</summary>
+	public static MatchResult Teams(Guid id, string ann = Ann, string bob = Bob, string cat = "76561198000000003", string dan = "76561198000000004")
+	{
+		var json = Result(id, ann, bob);
+		json["rated"] = false;
+		json["mode"] = "Teams";
+		var players = json["players"]!.AsArray();
+		(players[0]!["team"], players[1]!["team"]) = (0, 1);
+		foreach (var (slot, account, kills, friendlyKills, won) in ((int, string, int, int, bool)[])[(2, dan, 0, 0, false), (3, cat, 1, 1, true)])
+		{
+			var player = players[0]!.DeepClone();
+			foreach (var count in (string[])["rifleKills", "headshotKills", "shotsFired", "shotsHit"])
+			{
+				player[count] = 0;
+			}
+			(player["slot"], player["account"], player["won"]) = (slot, account, won);
+			(player["kills"], player["meleeKills"], player["friendlyKills"]) = (kills, kills, friendlyKills);
+			players.Add(player);
+		}
+		return MatchResult.Parse(Encoding.UTF8.GetBytes(json.ToJsonString()), out var problem) ?? throw new Exception(problem);
+	}
+
 	public static readonly PlayerStats AnnsWin = new(1, 1, 312, 5, 3, 4, 3, 0, 0, 1, 21, 9, 1220);
 	public static readonly PlayerStats BobsLoss = new(1, 0, 312, 3, 5, 1, 0, 1, 1, 0, 30, 6, 1180);
 }
@@ -106,7 +128,7 @@ class FakeStore : IResultStore
 		var matches = Added.Where(result => result.Players.Any(player => player.AccountId == account)).Select(result =>
 		{
 			var own = result.Players.Single(player => player.AccountId == account);
-			var opponent = result.Players.Single(player => player.AccountId != account);
+			var opponent = result.Players.First(player => player.Side != own.Side);
 			return new PastMatch(result.Id, EndedAt, result.Mode, result.Map, result.Seconds, result.EndedBy, own.Won, own.Kills, opponent.Kills, opponent.AccountId, own.Won ? 20 : -20,
 				Replays.TryGetValue(result.Id, out var version) ? version : null, Clips.Any(clip => clip.Clip.Match == result.Id), own.Slot);
 		}).ToList();
@@ -170,10 +192,10 @@ public class MatchResultTests
 	public void ReadsAndChecksWhatTheGameMakes()
 	{
 		var json = """
-			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","rated":true,"players":[{"slot":0,"account":"76561198000000001","won":true,"kills":2,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"account":"76561198000000002","won":false,"kills":1,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
+			{"id":"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11","mode":"Duel","map":"Drydock","seconds":312,"killsToWin":2,"endedBy":"score","rated":true,"players":[{"slot":0,"team":0,"account":"76561198000000001","won":true,"kills":2,"friendlyKills":0,"deaths":1,"rifleKills":1,"headshotKills":1,"grenadeKills":0,"rocketKills":0,"meleeKills":1,"shotsFired":3,"shotsHit":1},{"slot":1,"team":1,"account":"76561198000000002","won":false,"kills":1,"friendlyKills":0,"deaths":2,"rifleKills":0,"headshotKills":0,"grenadeKills":0,"rocketKills":1,"meleeKills":0,"shotsFired":0,"shotsHit":0}]}
 			"""u8;
 		Assert.Equal(2, MatchResult.Parse(json, out _)!.Players[0].Kills);
-		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "75703D119445EFB31BF6527D8DE98E5CA32049AA"));
+		Assert.True(new PassSigner("secret").IsSigned("AAAA-2222", json, "AA1C3D719E8118567D2E582DC358E65582082700"));
 	}
 
 	/// <summary>As from servers from before there was matchmaking.</summary>
@@ -220,7 +242,11 @@ public class MatchResultTests
 
 	[Theory]
 	[InlineData("slot", 1)]
-	[InlineData("slot", 2)]
+	[InlineData("slot", 64)]
+	[InlineData("team", 1)]
+	[InlineData("team", 2)]
+	[InlineData("friendlyKills", 1)]
+	[InlineData("friendlyKills", -1)]
 	[InlineData("won", false)]
 	[InlineData("account", Sample.Bob)]
 	[InlineData("account", "1")]
@@ -238,6 +264,46 @@ public class MatchResultTests
 		var result = Sample.Result();
 		result["players"]![0]![field] = JsonValue.Create(value);
 		Assert.Null(Parse(result));
+	}
+
+	[Fact]
+	public void ReadsTeams()
+	{
+		var result = Sample.Teams(Guid.NewGuid());
+		Assert.Equal([(0, 0, true), (1, 1, false), (2, 0, false), (3, 0, true)], result.Players.Select(player => (player.Slot, player.Side, player.Won)));
+	}
+
+	[Fact]
+	public void AsManyAsCanPlayFitInARequest()
+	{
+		var result = Sample.Result();
+		result["rated"] = false;
+		var players = result["players"]!.AsArray();
+		(players[0]!["team"], players[1]!["team"]) = (0, 1);
+		for (var slot = 2; slot < PlayerResult.MaxSlots; ++slot)
+		{
+			var player = players[1]!.DeepClone();
+			(player["slot"], player["account"], player["friendlyKills"]) = (slot, $"{76561198000000000 + slot}", 0);
+			players.Add(player);
+		}
+		// The most kills for the winners, as everyone else on the losing team has some.
+		(players[0]!["kills"], players[0]!["meleeKills"], result["killsToWin"]) = (900, 896, 255);
+		Assert.NotNull(Parse(result));
+		Assert.InRange(result.ToJsonString().Length, 0, MatchResult.MaxBytes);
+	}
+
+	[Fact]
+	public void OnlyDuelsAreRated()
+	{
+		var result = Sample.Teams(Guid.NewGuid());
+		var json = Sample.Result();
+		var third = json["players"]![1]!.DeepClone();
+		(third["slot"], third["team"], third["account"]) = (2, 0, "76561198000000003");
+		json["players"]!.AsArray().Add(third);
+		Assert.Null(Parse(json));
+		json["rated"] = false;
+		Assert.NotNull(Parse(json));
+		Assert.False(result.Rated);
 	}
 
 	[Fact]
@@ -854,6 +920,46 @@ public class SqlResultStoreTests(Database database) : IClassFixture<Database>
 			SELECT CONCAT_WS(' ', m.Mode, m.Map, m.Seconds, m.KillsToWin, m.EndedBy, CONVERT(varchar(19), m.EndedAt, 120), p.AccountId)
 			FROM dbo.Matches m JOIN dbo.MatchPlayers p ON p.MatchId = m.Id AND p.Slot = 1 WHERE m.Id = '{id}'
 			"""));
+	}
+
+	[SqlFact]
+	public async Task RemembersTeams()
+	{
+		var id = Guid.NewGuid();
+		var (cat, dan) = (ann + 6_000_000, bob + 6_000_000);
+		var store = Create();
+		await store.AddAsync(Sample.Teams(id, $"{ann}", $"{bob}", $"{cat}", $"{dan}"), default);
+		var own = Assert.Single(await store.GetHistoryAsync(ann, default));
+		Assert.Equal((true, 5, 5, 3, 3, 1, null), (own.Won, own.Kills, own.TeamKills, own.OpponentKills, own.TeamSize, own.Opponents, own.Opponent));
+		var theirs = Assert.Single(await store.GetHistoryAsync(bob, default));
+		Assert.Equal((false, 3, 3, 5, 1, 3, null), (theirs.Won, theirs.Kills, theirs.TeamKills, theirs.OpponentKills, theirs.TeamSize, theirs.Opponents, theirs.Opponent));
+		Assert.Equal((1, 0, 1200), ((await store.GetStatsAsync(dan, default)).Matches, (await store.GetStatsAsync(dan, default)).Wins, (await store.GetStatsAsync(dan, default)).Rating));
+		await store.AddAsync(Result(), default);
+		var duel = (await store.GetHistoryAsync(ann, default)).Single(match => match.Id != id);
+		Assert.True(duel.IsDuel);
+		Assert.Equal((bob, 5, 3), (duel.Opponent, duel.TeamKills, duel.OpponentKills));
+	}
+
+	[SqlFact]
+	public async Task OldPlayersGetTheTeamOfTheirSlot()
+	{
+		var old = new Database();
+		await old.MigrateAsync("20261230054431_PlayRegions");
+		try
+		{
+			await Database.RunAsync(old.ConnectionString, """
+				DECLARE @id uniqueidentifier = NEWID();
+				INSERT dbo.Matches (Id, EndedAt, Mode, Map, Seconds, KillsToWin, EndedBy) VALUES (@id, SYSUTCDATETIME(), 'Duel', 'Drydock', 60, 5, 'Score');
+				INSERT dbo.MatchPlayers (MatchId, Slot, Won, Kills, Deaths, RifleKills, HeadshotKills, GrenadeKills, RocketKills, MeleeKills, ShotsFired, ShotsHit)
+				VALUES (@id, 0, 1, 5, 0, 0, 0, 0, 0, 5, 0, 0), (@id, 1, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0);
+				""");
+			await old.MigrateAsync();
+			Assert.Equal("0 1", await Database.RunAsync(old.ConnectionString, "SELECT STRING_AGG(Team, ' ') WITHIN GROUP (ORDER BY Slot) FROM dbo.MatchPlayers"));
+		}
+		finally
+		{
+			await old.DisposeAsync();
+		}
 	}
 
 	[SqlFact]

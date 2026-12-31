@@ -6,6 +6,7 @@
 #include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 #include "Online/ReplayUploader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -25,8 +26,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeDuel, Log, All);
 namespace
 {
 	/**
-	 * Both players dropping out within this many seconds is more likely our network than them. Short, as someone whose
-	 * opponent has left may well leave next, which mustn't undo their win.
+	 * Everyone dropping out within this many seconds is more likely our network than them. Short, as someone whose
+	 * opponents have left may well leave next, which mustn't undo their win.
 	 */
 	constexpr double BothLeftSeconds = 2.0;
 
@@ -54,17 +55,62 @@ namespace
 	}
 }
 
+void ASweepSnipeDuelGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	HostKillsToWin = FMath::Clamp(UGameplayStatics::GetIntOption(Options, TEXT("KillsToWin"), 0), 0, MaxKillsToWin);
+}
+
 void ASweepSnipeDuelGameMode::InitGameState()
 {
 	Super::InitGameState();
 	Rules = FDuelRules(ParamsFromSettings());
+	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
+	{
+		State->SetHostKillsToWin(HostKillsToWin);
+		State->OnTeamRequested.BindUObject(this, &ASweepSnipeDuelGameMode::ChangeTeam);
+		State->OnKillsToWinRequested.BindUObject(this, &ASweepSnipeDuelGameMode::SetHostKillsToWin);
+	}
+	OnBotsChanged();
+	UpdateKillsToWin();
 	PublishState();
+}
+
+FString ASweepSnipeDuelGameMode::GetTravelOptions() const
+{
+	return Super::GetTravelOptions() + FString::Printf(TEXT("?KillsToWin=%d"), HostKillsToWin);
+}
+
+void ASweepSnipeDuelGameMode::OnBotsChanged()
+{
+	ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>();
+	if (!State)
+	{
+		return; // Not yet: it's told in InitGameState.
+	}
+	for (int32 Team = 0; Team < NumTeams; ++Team)
+	{
+		State->SetWantedBots(Team, GetWantedBots(Team));
+	}
+	State->SetBotDifficulty(GetBotDifficulty());
+	UnreadyEveryone(); // It isn't the match they were ready for.
 }
 
 int32 ASweepSnipeDuelGameMode::SlotOf(const AController* Controller)
 {
 	const ASweepSnipePlayerState* State = Controller ? Controller->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
 	return State ? State->GetDuelSlot() : INDEX_NONE;
+}
+
+int32 ASweepSnipeDuelGameMode::TeamOf(const AController* Controller)
+{
+	const ASweepSnipePlayerState* State = Controller ? Controller->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
+	return State ? State->GetTeam() : INDEX_NONE;
+}
+
+bool ASweepSnipeDuelGameMode::IsHuman(const AController* Controller)
+{
+	return Controller && Controller->PlayerState && !Controller->PlayerState->IsABot();
 }
 
 TArray<AController*> ASweepSnipeDuelGameMode::GetDuelists() const
@@ -74,65 +120,194 @@ TArray<AController*> ASweepSnipeDuelGameMode::GetDuelists() const
 	return Duelists;
 }
 
+int32 ASweepSnipeDuelGameMode::CountHumans(int32 Team) const
+{
+	return GetDuelists().FilterByPredicate([Team](const AController* Player) { return IsHuman(Player) && TeamOf(Player) == Team; }).Num();
+}
+
+int32 ASweepSnipeDuelGameMode::PickTeam() const
+{
+	int32 Humans[NumTeams];
+	int32 Sizes[NumTeams];
+	for (int32 Team = 0; Team < NumTeams; ++Team)
+	{
+		Humans[Team] = CountHumans(Team);
+		Sizes[Team] = FMath::Min(Humans[Team] + GetWantedBots(Team), GetMaxPlayers(Humans[Team]));
+	}
+	// Equal ones can both be full, of bots too, which make way.
+	return Sizes[0] != Sizes[1] ? (Sizes[0] < Sizes[1] ? 0 : 1) : Humans[0] <= Humans[1] ? 0 : 1;
+}
+
+int32 ASweepSnipeDuelGameMode::PickSlot() const
+{
+	const TArray<AController*> Duelists = GetDuelists();
+	int32 Slot = 0;
+	while (Duelists.ContainsByPredicate([Slot](const AController* Duelist) { return SlotOf(Duelist) == Slot; })
+		|| (Record && Record->Players.ContainsByPredicate([Slot](const FMatchRecord::FPlayer& Player) { return Player.Slot == Slot; })))
+	{
+		++Slot;
+	}
+	return Slot;
+}
+
+void ASweepSnipeDuelGameMode::CountTeams()
+{
+	int32 Sizes[NumTeams] = {};
+	for (const AController* Duelist : GetDuelists())
+	{
+		const int32 Team = TeamOf(Duelist);
+		if (Team >= 0 && Team < NumTeams)
+		{
+			++Sizes[Team];
+		}
+	}
+	Rules.SetTeamSizes(Sizes[0], Sizes[1]);
+}
+
+void ASweepSnipeDuelGameMode::UpdateKillsToWin()
+{
+	if (Rules.GetPhase() != EDuelPhase::Lobby)
+	{
+		return;
+	}
+	int32 Largest = 1;
+	for (int32 Team = 0; Team < NumTeams; ++Team)
+	{
+		const int32 Humans = CountHumans(Team);
+		Largest = FMath::Max(Largest, FMath::Min(Humans + GetWantedBots(Team), GetMaxPlayers(Humans)));
+	}
+	const int32 Kills = HostKillsToWin > 0 ? HostKillsToWin : FMath::Min(USweepSnipeMatchSettings::Get().DuelKillsToWin * Largest, MaxKillsToWin);
+	if (Kills != Rules.GetParams().KillsToWin)
+	{
+		Rules.SetKillsToWin(Kills);
+		PublishState();
+	}
+}
+
+void ASweepSnipeDuelGameMode::SetHostKillsToWin(int32 Kills)
+{
+	if (Rules.GetPhase() != EDuelPhase::Lobby || IsMatchmade())
+	{
+		return;
+	}
+	HostKillsToWin = FMath::Clamp(Kills, 0, MaxKillsToWin);
+	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
+	{
+		State->SetHostKillsToWin(HostKillsToWin);
+	}
+	UnreadyEveryone();
+	UpdateKillsToWin();
+}
+
+void ASweepSnipeDuelGameMode::ChangeTeam(AController& Player, int32 Team)
+{
+	ASweepSnipePlayerState* State = Player.GetPlayerState<ASweepSnipePlayerState>();
+	if (!State || Rules.GetPhase() != EDuelPhase::Lobby || IsMatchmade() || SlotOf(&Player) == INDEX_NONE || Team < 0 || Team >= NumTeams
+		|| State->GetTeam() == Team || CountHumans(Team) >= MaxTeamSize)
+	{
+		return;
+	}
+	State->SetTeam(Team);
+	State->SetReady(false);
+	UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s goes to team %d"), *State->GetPlayerName(), Team);
+	CountTeams();
+}
+
 void ASweepSnipeDuelGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
 {
 	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
-	// A bot gives up its place.
-	const int32 Humans = GetDuelists().FilterByPredicate([](const AController* Player) { return !Player->PlayerState->IsABot(); }).Num();
-	if (ErrorMessage.IsEmpty() && Humans >= 2)
+	// Bots give up their places.
+	if (ErrorMessage.IsEmpty() && CountHumans(0) + CountHumans(1) >= NumTeams * GetMaxPlayers(0))
 	{
-		ErrorMessage = TEXT("This duel already has two players.");
+		ErrorMessage = TEXT("This match is full.");
 	}
 }
 
 void ASweepSnipeDuelGameMode::OnPlayerJoining(AController& Player)
 {
-	// The slot picks the end they start at, so it's set before the pawn spawns.
+	// The team picks the end they start at, so it's set before the pawn spawns.
 	if (ASweepSnipePlayerState* State = Player.GetPlayerState<ASweepSnipePlayerState>())
 	{
 		if (State->GetDuelSlot() == INDEX_NONE) // From another map they come with one.
 		{
-			const bool bFirstTaken = GetDuelists().ContainsByPredicate([](const AController* Duelist) { return SlotOf(Duelist) == 0; });
-			State->SetDuelSlot(bFirstTaken ? 1 : 0);
+			// Whoever comes back goes on where they left off, if there's still room.
+			const FMatchRecord::FPlayer* Back = Record ? Record->FindLeft(State->GetAccountId()) : nullptr;
+			Back = Back && CountHumans(Back->Team) < GetMaxPlayers(0) ? Back : nullptr;
+			if (State->GetTeam() == INDEX_NONE) // A bot comes for one.
+			{
+				State->SetTeam(Back ? Back->Team : PickTeam());
+			}
+			State->SetDuelSlot(Back ? Back->Slot : PickSlot());
 		}
-		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s joined as slot %d"), *State->GetPlayerName(), State->GetDuelSlot());
+		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s joined team %d as slot %d"), *State->GetPlayerName(), State->GetTeam(), State->GetDuelSlot());
 		State->ResetScores();
+		if (Rules.GetPhase() == EDuelPhase::Playing)
+		{
+			SkipStartingPoint(Player);
+		}
 	}
 }
 
 void ASweepSnipeDuelGameMode::OnPlayerJoined(AController& Player)
 {
-	Rules.SetPlayerCount(GetDuelists().Num());
+	if (Record && IsHuman(&Player))
+	{
+		Record->Join(SlotOf(&Player), TeamOf(&Player), Player.GetPlayerState<ASweepSnipePlayerState>()->GetAccountId());
+	}
+	else if (Record)
+	{
+		UE_LOG(LogSweepSnipeDuel, Log, TEXT("A bot has come in: the match doesn't count"));
+		Record.Reset(); // Only matches between people do.
+	}
+	CountTeams();
+	UpdateKillsToWin();
 	PublishState();
 }
 
 void ASweepSnipeDuelGameMode::Logout(AController* Exiting)
 {
-	if (SlotOf(Exiting) != INDEX_NONE)
-	{
-		// If everyone has to reconnect as the map changes, that isn't leaving.
-		if (LeftRecord && !Exiting->PlayerState->IsABot() && GetWorld()->NextURL.IsEmpty())
-		{
-			UE_LOG(LogSweepSnipeDuel, Log, TEXT("Both players are gone: the match doesn't count"));
-			LeftRecord.Reset();
-		}
-		EndRecord(Exiting);
-	}
+	const int32 Slot = SlotOf(Exiting);
+	const int32 Team = TeamOf(Exiting);
+	const bool bHuman = IsHuman(Exiting);
+	const bool bWasLobby = Rules.GetPhase() == EDuelPhase::Lobby;
 	if (ASweepSnipePlayerState* State = Exiting ? Exiting->GetPlayerState<ASweepSnipePlayerState>() : nullptr)
 	{
 		State->SetDuelSlot(INDEX_NONE);
+		State->SetTeam(INDEX_NONE);
+	}
+	if (Slot != INDEX_NONE)
+	{
+		if (Record && Rules.GetWinner() == INDEX_NONE)
+		{
+			Record->Leave(Slot);
+		}
+		const TArray<AController*> Left = GetDuelists();
+		if (!Left.ContainsByPredicate([Team](const AController* Duelist) { return TeamOf(Duelist) == Team; }))
+		{
+			EndRecord(Team);
+		}
+		// If everyone has to reconnect as the map changes, that isn't leaving.
+		if (LeftRecord && bHuman && GetWorld()->NextURL.IsEmpty() && !Left.ContainsByPredicate([](const AController* Duelist) { return IsHuman(Duelist); }))
+		{
+			UE_LOG(LogSweepSnipeDuel, Log, TEXT("Everyone is gone: the match doesn't count"));
+			LeftRecord.Reset();
+		}
 	}
 	Super::Logout(Exiting);
 
-	Rules.SetPlayerCount(GetDuelists().Num());
-	EnterLobby(); // Even from the lobby: whoever is left was ready to play someone else.
+	CountTeams();
+	if (Rules.GetPhase() == EDuelPhase::Lobby && (bHuman || !bWasLobby))
+	{
+		EnterLobby(); // Even from the lobby: whoever is left was ready to play with someone else.
+	}
+	UpdateKillsToWin();
 	PublishState();
 }
 
 bool ASweepSnipeDuelGameMode::IsStartFor(const APlayerStart& Start, const AController& Player) const
 {
-	const int32 Slot = SlotOf(&Player);
-	return Slot == INDEX_NONE || Start.PlayerStartTag == FName(*FString::Printf(TEXT("Slot%d"), Slot));
+	const int32 Team = TeamOf(&Player);
+	return Team == INDEX_NONE || Start.PlayerStartTag == FName(*FString::Printf(TEXT("Slot%d"), Team));
 }
 
 bool ASweepSnipeDuelGameMode::MaySpawn() const
@@ -143,7 +318,7 @@ bool ASweepSnipeDuelGameMode::MaySpawn() const
 bool ASweepSnipeDuelGameMode::IsEveryoneReady() const
 {
 	const TArray<AController*> Duelists = GetDuelists();
-	return Duelists.Num() == 2 && !Duelists.ContainsByPredicate([](const AController* Duelist) { return !Duelist->GetPlayerState<ASweepSnipePlayerState>()->IsReady(); });
+	return Rules.HasBothTeams() && !Duelists.ContainsByPredicate([](const AController* Duelist) { return !Duelist->GetPlayerState<ASweepSnipePlayerState>()->IsReady(); });
 }
 
 void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
@@ -159,6 +334,7 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 		SendRecord(*LeftRecord);
 		LeftRecord.Reset();
 	}
+	UpdateKillsToWin();
 	const EDuelPhase Before = Rules.GetPhase();
 	Rules.Tick(DeltaSeconds);
 	if (Before == EDuelPhase::Lobby)
@@ -179,7 +355,7 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 	}
 	else if (Rules.GetPhase() == EDuelPhase::Lobby)
 	{
-		EndRecord(nullptr); // Only now is a win final: until the result has shown, a blow that crossed the last one can undo it.
+		EndRecord(INDEX_NONE); // Only now is a win final: until the result has shown, a blow that crossed the last one can undo it.
 		EnterLobby();
 	}
 	if (Rules.GetPhase() != Before)
@@ -191,17 +367,20 @@ void ASweepSnipeDuelGameMode::Tick(float DeltaSeconds)
 void ASweepSnipeDuelGameMode::WatchIdlePlayers()
 {
 	APlayerController* Idle = nullptr;
+	int32 NumIdle = 0;
 	bool bSomeoneWaits = false;
+	bool bSomeoneLoads = false;
 	for (AController* Duelist : GetDuelists())
 	{
 		const ASweepSnipePlayerState* State = Duelist->GetPlayerState<ASweepSnipePlayerState>();
 		if (State->IsChangingMap())
 		{
-			continue; // Their time starts once they've loaded it.
+			bSomeoneLoads = true; // Nobody's time starts before they've loaded it.
 		}
-		if (!State->IsReady())
+		else if (!State->IsReady())
 		{
 			Idle = Cast<APlayerController>(Duelist);
+			++NumIdle;
 		}
 		else if (!State->IsABot()) // Bots don't mind.
 		{
@@ -209,10 +388,10 @@ void ASweepSnipeDuelGameMode::WatchIdlePlayers()
 		}
 	}
 	const float Before = Rules.GetPhaseTimeLeft();
-	Rules.SetWaiting(Idle && bSomeoneWaits);
+	Rules.SetWaiting(Idle && NumIdle == 1 && bSomeoneWaits && !bSomeoneLoads && Rules.HasBothTeams());
 	if (Rules.IsWaitOver())
 	{
-		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s kept the other player waiting too long"), *Idle->PlayerState->GetPlayerName());
+		UE_LOG(LogSweepSnipeDuel, Log, TEXT("%s kept the others waiting too long"), *Idle->PlayerState->GetPlayerName());
 		Rules.SetWaiting(false);
 		GameSession->KickPlayer(Idle, LOCTEXT("NotReady", "You were removed from the lobby for not getting ready."));
 	}
@@ -248,11 +427,20 @@ void ASweepSnipeDuelGameMode::OnPlayerKilled(ASweepSnipeCharacter* Victim, ACont
 	const AController* VictimController = Victim->GetController();
 	const int32 VictimSlot = SlotOf(VictimController);
 	const int32 KillerSlot = Killer && Killer != VictimController ? SlotOf(Killer) : INDEX_NONE;
+	const int32 KillerTeam = KillerSlot != INDEX_NONE ? TeamOf(Killer) : INDEX_NONE;
+	const int32 VictimTeam = TeamOf(VictimController);
+	const bool bFriendly = KillerTeam != INDEX_NONE && KillerTeam == VictimTeam;
 	const bool bAnswer = Victim->GetVitals()->GetDeathBlow().bAnswer;
-	if (Rules.OnKill(KillerSlot, VictimSlot, bAnswer))
+	if (Rules.OnKill(KillerTeam, VictimTeam, bAnswer))
 	{
-		CountKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr);
-		const TOptional<EAnnouncement> Special = AnnounceKill(*Victim, KillerSlot != INDEX_NONE ? Killer : nullptr, Rules.GetWinner() != INDEX_NONE);
+		AController* Credited = KillerSlot != INDEX_NONE && !bFriendly ? Killer : nullptr;
+		CountKill(*Victim, Credited);
+		const TOptional<EAnnouncement> Special = AnnounceKill(*Victim, Credited, Rules.GetWinner() != INDEX_NONE);
+		if (bFriendly)
+		{
+			Announce(FText::Format(LOCTEXT("FriendlyKill", "{0} killed their teammate {1}"), FText::FromString(Killer->PlayerState->GetPlayerName()),
+				FText::FromString(VictimController->PlayerState->GetPlayerName())));
+		}
 		SweepSnipe::Replay::FKill Kill;
 		Kill.Killer = KillerSlot;
 		Kill.Victim = VictimSlot;
@@ -311,11 +499,11 @@ void ASweepSnipeDuelGameMode::BeginRecord()
 	Record->KillsToWin = Rules.GetParams().KillsToWin;
 	for (const AController* Duelist : Duelists)
 	{
-		Record->Players[SlotOf(Duelist)].AccountId = Duelist->GetPlayerState<ASweepSnipePlayerState>()->GetAccountId();
+		Record->Join(SlotOf(Duelist), TeamOf(Duelist), Duelist->GetPlayerState<ASweepSnipePlayerState>()->GetAccountId());
 	}
 }
 
-void ASweepSnipeDuelGameMode::EndRecord(const AController* Leaver)
+void ASweepSnipeDuelGameMode::EndRecord(int32 LeftTeam)
 {
 	if (!Record)
 	{
@@ -334,10 +522,10 @@ void ASweepSnipeDuelGameMode::EndRecord(const AController* Leaver)
 		Result.EndedBy = EEndedBy::Score; // Whoever leaves now, it was won.
 		SendRecord(Result);
 	}
-	else if (Leaver)
+	else if (LeftTeam != INDEX_NONE)
 	{
 		Result.EndedBy = EEndedBy::Leaving;
-		Result.Winner = 1 - SlotOf(Leaver);
+		Result.Winner = 1 - LeftTeam;
 		LeftRecord = MoveTemp(Result);
 		LeftRecordTime = GetWorld()->GetTimeSeconds() + BothLeftSeconds;
 	}
@@ -399,6 +587,11 @@ void ASweepSnipeDuelGameMode::EnterLobby()
 	Recorder.Stop(*GetWorld());
 	ClearLevel();
 	ResetScores();
+	UnreadyEveryone();
+}
+
+void ASweepSnipeDuelGameMode::UnreadyEveryone()
+{
 	for (const AController* Duelist : GetDuelists())
 	{
 		Duelist->GetPlayerState<ASweepSnipePlayerState>()->SetReady(false);
@@ -422,21 +615,21 @@ void ASweepSnipeDuelGameMode::ClearLevel()
 void ASweepSnipeDuelGameMode::PublishState()
 {
 	UE_LOG(LogSweepSnipeDuel, Log, TEXT("Phase %s, score %d - %d"), PhaseName(Rules.GetPhase()), Rules.GetScore(0), Rules.GetScore(1));
-	for (const AController* Duelist : GetDuelists())
-	{
-		Duelist->PlayerState->SetScore(float(Rules.GetScore(SlotOf(Duelist))));
-	}
 	if (ASweepSnipeGameState* State = GetGameState<ASweepSnipeGameState>())
 	{
 		if (Rules.GetPhase() == EDuelPhase::MatchOver)
 		{
+			const int32 Winner = Rules.GetWinner();
 			FDuelResult Result;
-			for (const AController* Duelist : GetDuelists())
+			Result.WinnerTeam = int8(Winner);
+			Result.WinnerKills = Rules.GetScore(Winner);
+			Result.LoserKills = Rules.GetScore(1 - Winner);
+			const TArray<const ASweepSnipePlayerState*> Winners = State->GetTeamPlayers(Winner);
+			const TArray<const ASweepSnipePlayerState*> Losers = State->GetTeamPlayers(1 - Winner);
+			if (Winners.Num() == 1 && Losers.Num() == 1)
 			{
-				const int32 Slot = SlotOf(Duelist);
-				const bool bWon = Slot == Rules.GetWinner();
-				(bWon ? Result.Winner : Result.Loser) = Duelist->PlayerState->GetPlayerName();
-				(bWon ? Result.WinnerKills : Result.LoserKills) = Rules.GetScore(Slot);
+				Result.Winner = Winners[0]->GetPlayerName();
+				Result.Loser = Losers[0]->GetPlayerName();
 			}
 			State->SetLastResult(Result);
 		}
@@ -444,7 +637,7 @@ void ASweepSnipeDuelGameMode::PublishState()
 		{
 			State->SetLastResult(FDuelResult()); // Another match, or this one goes on after all.
 		}
-		State->SetDuelState({ Rules.GetPhase(), Rules.GetPhaseTimeLeft(), Rules.GetParams().KillsToWin, Rules.GetWinner() });
+		State->SetDuelState({ Rules.GetPhase(), Rules.GetPhaseTimeLeft(), Rules.GetParams().KillsToWin, Rules.GetWinner(), { Rules.GetScore(0), Rules.GetScore(1) } });
 	}
 }
 

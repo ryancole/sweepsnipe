@@ -177,7 +177,7 @@ bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
 	FMatchCues Cues;
 	FMatchMoment Now;
 	Now.KillsToWin = 3;
-	Now.MySlot = 1;
+	Now.MyTeam = 1;
 	auto Is = [&](const TCHAR* What, EMatchCue Expected) { TestTrue(What, Cues.Update(Now, 3.f) == Expected); };
 	Is(TEXT("Nothing in the lobby"), EMatchCue::None);
 	Now.Phase = EDuelPhase::Countdown;
@@ -204,7 +204,7 @@ bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
 	Now = FMatchMoment();
 	Cues.Update(Now, 3.f);
 	Now.KillsToWin = 1;
-	Now.MySlot = 1;
+	Now.MyTeam = 1;
 	Now.Phase = EDuelPhase::Countdown;
 	Now.TimeLeft = 1.f;
 	Is(TEXT("Too late to join the countdown"), EMatchCue::None);
@@ -216,7 +216,7 @@ bool FSweepSnipeMatchCuesTest::RunTest(const FString& Parameters)
 
 	Now = FMatchMoment();
 	Now.KillsToWin = 3;
-	Now.MySlot = 1;
+	Now.MyTeam = 1;
 	Now.Phase = EDuelPhase::Playing;
 	Now.MostKills = 2;
 	Cues.Jump();

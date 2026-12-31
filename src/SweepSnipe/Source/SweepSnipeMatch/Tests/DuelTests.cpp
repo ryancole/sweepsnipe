@@ -1,7 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Combat/VitalsComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Player.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Game/DuelRules.h"
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "Game/SweepSnipeGameState.h"
@@ -10,6 +13,7 @@
 #include "Net/OnlineEngineInterface.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Player/SweepSnipePlayerController.h"
+#include "Settings/SweepSnipeMatchSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Tests/TestWorld.h"
 #include "UI/HudState.h"
@@ -48,9 +52,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeDuelFlowTest, "SweepSnipe.Game.DuelF
 bool FSweepSnipeDuelFlowTest::RunTest(const FString& Parameters)
 {
 	FDuelRules Rules(Params());
-	Rules.SetPlayerCount(1);
+	Rules.SetTeamSizes(1, 0);
 	TestFalse(TEXT("One player can't start"), Rules.Start());
-	Rules.SetPlayerCount(2);
+	Rules.SetTeamSizes(1, 1);
 	Rules.Tick(100.f);
 	TestTrue(TEXT("Two wait in the lobby until they start"), Rules.GetPhase() == EDuelPhase::Lobby);
 	TestFalse(TEXT("No firing in the lobby"), Rules.IsCombatAllowed());
@@ -99,7 +103,7 @@ bool FSweepSnipeDuelTradeTest::RunTest(const FString& Parameters)
 	FDuelParams Params;
 	Params.KillsToWin = 2;
 	FDuelRules Rules(Params);
-	Rules.SetPlayerCount(2);
+	Rules.SetTeamSizes(1, 1);
 	Rules.Start();
 	auto Trade = [&Rules]() { return Rules.OnKill(0, 1) && Rules.OnKill(1, 0, true); };
 	Rules.Tick(10.f);
@@ -110,22 +114,201 @@ bool FSweepSnipeDuelTradeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeTeamRulesTest, "SweepSnipe.Game.Teams.Rules", TestFlags)
+bool FSweepSnipeTeamRulesTest::RunTest(const FString& Parameters)
+{
+	FDuelRules Rules(Params());
+	Rules.SetTeamSizes(4, 0);
+	TestFalse(TEXT("Everyone on one side can't start"), Rules.Start());
+	Rules.SetTeamSizes(2, 4);
+	Rules.SetKillsToWin(3);
+	TestTrue(TEXT("Teams needn't be as large"), Rules.Start());
+	Rules.SetKillsToWin(1);
+	TestEqual(TEXT("The score to reach is settled once it starts"), Rules.GetParams().KillsToWin, 3);
+	Rules.Tick(3.5f);
+	Rules.OnKill(0, 1);
+	TestTrue(TEXT("A teammate's death counts"), Rules.OnKill(0, 0));
+	TestEqual(TEXT("And costs a point"), Rules.GetScore(0), 0);
+	Rules.OnKill(0, 0);
+	TestEqual(TEXT("Below nothing too"), Rules.GetScore(0), -1);
+	Rules.SetTeamSizes(1, 4);
+	TestTrue(TEXT("Goes on while both have someone"), Rules.GetPhase() == EDuelPhase::Playing && Rules.GetScore(0) == -1);
+	Rules.SetTeamSizes(0, 4);
+	TestTrue(TEXT("Not after"), Rules.GetPhase() == EDuelPhase::Lobby);
+	return true;
+}
+
+namespace SweepSnipeDuelTests
+{
+	/** A lobby anyone can join, on flat ground with a starting point for each team. */
+	struct FTeams
+	{
+		SweepSnipeTests::FTestWorld Test{ ASweepSnipeDuelGameMode::StaticClass() };
+		ASweepSnipeDuelGameMode* GameMode = Test.World->GetAuthGameMode<ASweepSnipeDuelGameMode>();
+		const ASweepSnipeGameState* State = Test.World->GetGameState<ASweepSnipeGameState>();
+		APlayerStart* Starts[2];
+		TArray<ASweepSnipePlayerController*> Players;
+
+		explicit FTeams(int32 Count)
+		{
+			AStaticMeshActor* Ground = Test.World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator);
+			Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Ground->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Ground->SetActorScale3D(FVector(100.0, 100.0, 1.0));
+			for (int32 Team = 0; Team < 2; ++Team)
+			{
+				Starts[Team] = Test.World->SpawnActor<APlayerStart>(FVector(Team * 4000.0 - 2000.0, 0.0, 100.0), FRotator::ZeroRotator);
+				Starts[Team]->PlayerStartTag = FName(*FString::Printf(TEXT("Slot%d"), Team));
+			}
+			for (int32 Index = 0; Index < 8; ++Index)
+			{
+				Test.World->SpawnActor<APlayerStart>(FVector(Index * 500.0 - 1750.0, 3000.0, 100.0), FRotator::ZeroRotator)->PlayerStartTag = TEXT("Respawn");
+			}
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				Join();
+			}
+		}
+
+		ASweepSnipePlayerController* Join(const FString& Account = FString())
+		{
+			ASweepSnipePlayerController* Player = Test.World->SpawnActor<ASweepSnipePlayerController>();
+			Player->Player = NewObject<UPlayer>(Player);
+			Player->GetPlayerState<ASweepSnipePlayerState>()->SetAccountId(Account.IsEmpty() ? FString::Printf(TEXT("Account%d"), Players.Num()) : Account);
+			GameMode->PostLogin(Player);
+			Players.Add(Player);
+			return Player;
+		}
+		ASweepSnipePlayerState* StateOf(int32 Index) const { return Players[Index]->GetPlayerState<ASweepSnipePlayerState>(); }
+		FString TeamText() const
+		{
+			return FString::JoinBy(Players, TEXT(""), [](const ASweepSnipePlayerController* Player) { return FString::FromInt(Player->GetPlayerState<ASweepSnipePlayerState>()->GetTeam()); });
+		}
+		bool Play()
+		{
+			StartMatch(Test, Players);
+			for (float Time = 0.f; Time < 10.f && State->GetDuelPhase() == EDuelPhase::Countdown; Time += 0.1f)
+			{
+				Test.Run(0.1f);
+			}
+			return State->GetDuelPhase() == EDuelPhase::Playing;
+		}
+		void Kill(int32 Victim, int32 Killer)
+		{
+			CastChecked<ASweepSnipeCharacter>(Players[Victim]->GetPawn())->GetVitals()->ApplyBlast(0.f, true, Players[Killer], FVector::ZeroVector, FVector::ForwardVector, EWeaponKind::Grenade);
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeTeamLobbyTest, "SweepSnipe.Game.Teams.Lobby", TestFlags)
+bool FSweepSnipeTeamLobbyTest::RunTest(const FString& Parameters)
+{
+	FTeams Teams(3);
+	const int32 PerPlayer = USweepSnipeMatchSettings::Get().DuelKillsToWin;
+	TestEqual(TEXT("Newcomers go to the smaller team"), Teams.TeamText(), FString(TEXT("010")));
+	TestEqual(TEXT("The score goes by the larger one"), Teams.State->GetKillsToWin(), 2 * PerPlayer);
+	Teams.Players[2]->Server_SetTeam(1);
+	Teams.Players[0]->Server_SetTeam(2);
+	TestEqual(TEXT("Players pick their team, of those there are"), Teams.TeamText(), FString(TEXT("011")));
+	Teams.Players[0]->Server_SetTeam(1);
+	StartMatch(Teams.Test, Teams.Players);
+	TestTrue(TEXT("Everyone on one team can't play"), Teams.State->IsInLobby() && Teams.State->GetPhaseTimeLeft() == 0.f);
+	Teams.Players[0]->Server_SetTeam(0);
+	TestFalse(TEXT("Whoever changes sides has to get ready again"), Teams.StateOf(0)->IsReady());
+
+	Teams.Players[1]->Server_SetBots(0, 2);
+	Teams.Players[1]->Server_SetKillsToWin(7);
+	TestTrue(TEXT("Only the host sets anything"), Teams.State->GetWantedBots(0) == 0 && Teams.State->GetHostKillsToWin() == 0);
+	Teams.Players[0]->Server_SetBots(0, 9);
+	Teams.Players[0]->Server_SetKillsToWin(7);
+	TestTrue(TEXT("The host does"), Teams.State->GetWantedBots(0) == MaxTeamSize && Teams.State->GetKillsToWin() == 7);
+	TestFalse(TEXT("Everyone has to get ready for that"), Teams.StateOf(1)->IsReady());
+	Teams.Players[0]->Server_SetKillsToWin(0);
+	TestEqual(TEXT("Back to the size of the teams, bots included"), Teams.State->GetKillsToWin(), 4 * PerPlayer);
+	Teams.Players[0]->Server_SetBots(0, 0);
+
+	for (int32 Index = 3; Index < 8; ++Index)
+	{
+		FString Error;
+		Teams.GameMode->PreLogin(FString(), TEXT("1.2.3.4"), FUniqueNetIdRepl(), Error);
+		TestTrue(TEXT("There's room"), !Error.Contains(TEXT("full")));
+		Teams.Join();
+	}
+	TestEqual(TEXT("Four on each side"), Teams.TeamText(), FString(TEXT("01100101")));
+	FString Error;
+	Teams.GameMode->PreLogin(FString(), TEXT("1.2.3.4"), FUniqueNetIdRepl(), Error);
+	TestTrue(TEXT("No more"), !Error.IsEmpty());
+	Teams.Players[0]->Server_SetTeam(1);
+	TestEqual(TEXT("Nor on a full team"), Teams.StateOf(0)->GetTeam(), 0);
+
+	StartMatch(Teams.Test, Teams.Players);
+	TestTrue(TEXT("Four against four"), Teams.State->GetDuelPhase() == EDuelPhase::Countdown);
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		const APawn* Pawn = Teams.Players[Index]->GetPawn();
+		TestTrue(TEXT("Side by side at their own end"), Pawn && FVector::Dist2D(Pawn->GetActorLocation(), Teams.Starts[Teams.StateOf(Index)->GetTeam()]->GetActorLocation()) < 500.0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeTeamMatchTest, "SweepSnipe.Game.Teams.Match", TestFlags)
+bool FSweepSnipeTeamMatchTest::RunTest(const FString& Parameters)
+{
+	FTeams Teams(3); // 0 and 2 against 1.
+	TArray<FMatchRecord> Records;
+	Teams.GameMode->OnMatchRecorded.AddLambda([&Records](const FMatchRecord& Record) { Records.Add(Record); });
+	Teams.Players[0]->Server_SetKillsToWin(2);
+	if (!TestTrue(TEXT("Starts"), Teams.Play()))
+	{
+		return false;
+	}
+	const float RespawnSeconds = USweepSnipeSettings::Get().RespawnSeconds + 0.5f;
+	Teams.Kill(1, 2);
+	TestTrue(TEXT("A kill is the team's"), Teams.State->GetTeamScore(0) == 1 && Teams.StateOf(2)->GetKills() == 1 && Teams.StateOf(0)->GetKills() == 0);
+	Teams.Kill(0, 2);
+	TestTrue(TEXT("A teammate costs a point, and isn't a kill"), Teams.State->GetTeamScore(0) == 0 && Teams.StateOf(2)->GetKills() == 1 && Teams.StateOf(0)->GetDeaths() == 1);
+	Teams.Test.Run(RespawnSeconds);
+
+	ASweepSnipePlayerController* Late = Teams.Join();
+	TestTrue(TEXT("Someone who joins plays at once, on the smaller team"), Teams.StateOf(3)->GetTeam() == 1 && Late->GetPawn() && Teams.State->GetDuelPhase() == EDuelPhase::Playing);
+	Teams.Kill(0, 3);
+	Late->Destroy();
+	TestTrue(TEXT("The match goes on without them"), Teams.State->GetDuelPhase() == EDuelPhase::Playing && Teams.State->GetTeamScore(1) == 1);
+	Teams.Players.RemoveAt(3);
+	Teams.Join(TEXT("Account3"));
+	TestEqual(TEXT("Whoever comes back is who they were"), Teams.StateOf(3)->GetDuelSlot(), 3);
+	Teams.Players[2]->Destroy();
+	Teams.Test.Run(RespawnSeconds);
+	Teams.Kill(0, 1);
+	TestTrue(TEXT("Won"), Teams.State->GetDuelPhase() == EDuelPhase::MatchOver && Teams.State->GetWinnerTeam() == 1);
+	TestTrue(TEXT("By a team"), Teams.State->GetLastResult().Winner.IsEmpty() && Teams.State->GetLastResult().WinnerTeam == 1);
+	Teams.Test.Run(USweepSnipeMatchSettings::Get().DuelMatchOverSeconds + 0.5f);
+	if (!TestTrue(TEXT("Recorded"), Teams.State->IsInLobby() && Records.Num() == 1 && Records[0].Players.Num() == 4))
+	{
+		return false;
+	}
+	FMatchRecord& Record = Records[0];
+	TestTrue(TEXT("Who won"), Record.HasWon(*Record.Find(1)) && Record.HasWon(*Record.Find(3)) && !Record.HasWon(*Record.Find(0)));
+	TestTrue(TEXT("Who left"), Record.Find(2)->bLeft && Record.Find(2)->Kills == 1 && Record.Find(2)->FriendlyKills == 1);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeDuelLeaveTest, "SweepSnipe.Game.DuelPlayerLeaves", TestFlags)
 bool FSweepSnipeDuelLeaveTest::RunTest(const FString& Parameters)
 {
 	FDuelRules Rules(Params());
-	Rules.SetPlayerCount(2);
+	Rules.SetTeamSizes(1, 1);
 	Rules.Start();
 	Rules.Tick(3.5f);
 	Rules.OnKill(0, 1);
 	TestEqual(TEXT("Scored"), Rules.GetScore(0), 1);
 
-	Rules.SetPlayerCount(2);
+	Rules.SetTeamSizes(1, 1);
 	TestTrue(TEXT("The same count changes nothing"), Rules.GetPhase() == EDuelPhase::Playing);
-	Rules.SetPlayerCount(1);
+	Rules.SetTeamSizes(1, 0);
 	TestTrue(TEXT("Back to the lobby"), Rules.GetPhase() == EDuelPhase::Lobby);
 	TestEqual(TEXT("Scores reset"), Rules.GetScore(0), 0);
-	Rules.SetPlayerCount(2);
+	Rules.SetTeamSizes(1, 1);
 	TestTrue(TEXT("Rejoining doesn't start anything"), Rules.GetPhase() == EDuelPhase::Lobby);
 	return true;
 }
@@ -229,7 +412,7 @@ bool FSweepSnipeMapChangeTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		TestFalse(TEXT("Loaded"), Mine->IsChangingMap());
-		TestEqual(TEXT("Same place"), Mine->GetDuelSlot(), Index);
+		TestTrue(TEXT("Same place"), Mine->GetDuelSlot() == Index && Mine->GetTeam() == Index);
 		TestEqual(TEXT("Same host"), Mine->IsHost(), Index == 0);
 		TestEqual(TEXT("Same name"), Mine->GetPlayerName(), FString::Printf(TEXT("Player%d"), Index));
 		TestEqual(TEXT("Same account"), Mine->GetAccountId(), FString::Printf(TEXT("Account%d"), Index));
@@ -258,7 +441,7 @@ bool FSweepSnipeLobbyWaitTest::RunTest(const FString& Parameters)
 	FDuelParams P = Params();
 	P.ReadySeconds = 10.f;
 	FDuelRules Rules(P);
-	Rules.SetPlayerCount(2);
+	Rules.SetTeamSizes(1, 1);
 	Rules.Tick(100.f);
 	TestFalse(TEXT("No limit while nobody waits"), Rules.IsWaitOver());
 	Rules.SetWaiting(true);
@@ -277,7 +460,7 @@ bool FSweepSnipeLobbyWaitTest::RunTest(const FString& Parameters)
 
 	P.ReadySeconds = 0.f;
 	FDuelRules Patient(P);
-	Patient.SetPlayerCount(2);
+	Patient.SetTeamSizes(1, 1);
 	Patient.SetWaiting(true);
 	Patient.Tick(1000.f);
 	TestFalse(TEXT("0 is no limit"), Patient.IsWaitOver());
@@ -592,7 +775,7 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("Match over"), State->GetDuelPhase() == EDuelPhase::MatchOver);
-	TestEqual(TEXT("Winner"), State->GetWinnerSlot(), 1);
+	TestEqual(TEXT("Winner"), State->GetWinnerTeam(), 1);
 	TestEqual(TEXT("Loser's scores stay up"), Kda(0), FString::Printf(TEXT("1/%d/1"), KillsToWin));
 	TestEqual(TEXT("Winner's scores stay up"), Kda(1), FString::Printf(TEXT("%d/2/0"), KillsToWin));
 
@@ -610,7 +793,7 @@ bool FSweepSnipeFullMatchTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The lobby still knows who won"), Result.IsSet() && Result.Winner == Players[1]->PlayerState->GetPlayerName() && Result.WinnerKills == KillsToWin && Result.LoserKills == 1);
 	StartMatch(Test, Players);
 	TestFalse(TEXT("Until another match begins"), Result.IsSet());
-	TestEqual(TEXT("No winner yet"), State->GetWinnerSlot(), int32(INDEX_NONE));
+	TestEqual(TEXT("No winner yet"), State->GetWinnerTeam(), int32(INDEX_NONE));
 	TestEqual(TEXT("Loser starts from nothing"), Kda(0), FString(TEXT("0/0/0")));
 	TestEqual(TEXT("Winner starts from nothing"), Kda(1), FString(TEXT("0/0/0")));
 

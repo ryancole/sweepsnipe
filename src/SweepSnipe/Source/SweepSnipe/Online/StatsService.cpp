@@ -304,6 +304,10 @@ bool FStatsService::Parse(const FString& Json, FMatchHistory& OutHistory)
 		(*Row)->TryGetStringField(TEXT("opponent"), Match.Opponent);
 		(*Row)->TryGetNumberField(TEXT("replay"), Match.ReplayVersion);
 		(*Row)->TryGetNumberField(TEXT("slot"), Match.Slot);
+		Match.TeamKills = Match.Kills;
+		(*Row)->TryGetNumberField(TEXT("teamKills"), Match.TeamKills); // This and the next only come for matches with teammates.
+		(*Row)->TryGetNumberField(TEXT("teamSize"), Match.TeamSize);
+		(*Row)->TryGetNumberField(TEXT("opponents"), Match.Opponents);
 		if (int32 Change = 0; (*Row)->TryGetNumberField(TEXT("ratingChange"), Change))
 		{
 			Match.RatingChange = Change;

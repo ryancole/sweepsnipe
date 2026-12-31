@@ -83,9 +83,11 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 			Players = [.. result.Players.Select(player => new StoredPlayer
 			{
 				Slot = checked((byte)player.Slot),
+				Team = checked((byte)player.Side),
 				AccountId = player.AccountId,
 				Won = player.Won,
 				Kills = checked((short)player.Kills),
+				FriendlyKills = checked((short)player.FriendlyKills),
 				Deaths = checked((short)player.Deaths),
 				RifleKills = checked((short)player.RifleKills),
 				HeadshotKills = checked((short)player.HeadshotKills),
@@ -200,14 +202,24 @@ public class SqlResultStore(StatsOptions options, TimeProvider time) : IResultSt
 		await db.PlayRegions.AsNoTracking().OrderByDescending(region => region.Players).ThenBy(region => region.Id).ToListAsync(cancel), cancel);
 
 	public Task<IReadOnlyList<PastMatch>> GetHistoryAsync(long account, CancellationToken cancel) => UseAsync<IReadOnlyList<PastMatch>>(async db =>
-		await (from player in db.MatchPlayers
-			where player.AccountId == account
-			orderby player.Match.EndedAt descending, player.MatchId
-			let opponent = player.Match.Players.First(other => other.Slot != player.Slot)
-			select new PastMatch(player.MatchId, player.Match.EndedAt, player.Match.Mode, player.Match.Map, player.Match.Seconds, player.Match.EndedBy, player.Won, player.Kills,
-				opponent.Kills, opponent.AccountId, player.RatingChange, player.Match.Replay == null ? null : player.Match.Replay.Version,
-				player.Match.Replay != null && player.Match.Replay.Kept, player.Slot))
-			.Take(History.MaxMatches).ToListAsync(cancel), cancel);
+	{
+		var rows = await db.MatchPlayers.Where(player => player.AccountId == account).OrderByDescending(player => player.Match.EndedAt).ThenBy(player => player.MatchId).ThenBy(player => player.Slot)
+			.Take(History.MaxMatches).Select(player => new
+			{
+				Own = player,
+				player.Match,
+				Replay = player.Match.Replay,
+				Players = player.Match.Players.OrderBy(other => other.Slot).Select(other => new { other.Team, other.AccountId, other.Kills, other.FriendlyKills }).ToList(),
+			}).AsNoTracking().ToListAsync(cancel);
+		return [.. rows.Select(row =>
+		{
+			var own = row.Players.Where(player => player.Team == row.Own.Team).ToList();
+			var others = row.Players.Where(player => player.Team != row.Own.Team).ToList();
+			return new PastMatch(row.Own.MatchId, row.Match.EndedAt, row.Match.Mode, row.Match.Map, row.Match.Seconds, row.Match.EndedBy, row.Own.Won, row.Own.Kills,
+				others.Sum(player => player.Kills - player.FriendlyKills), own.Count == 1 && others.Count == 1 ? others[0].AccountId : null, row.Own.RatingChange, row.Replay?.Version,
+				row.Replay is { Kept: true }, row.Own.Slot, own.Sum(player => player.Kills - player.FriendlyKills), own.Count, others.Count);
+		})];
+	}, cancel);
 
 	public Task<(DateTimeOffset EndedAt, bool HasReplay)?> FindMatchAsync(Guid match, CancellationToken cancel) => UseAsync<(DateTimeOffset, bool)?>(async db =>
 		await db.Matches.Where(stored => stored.Id == match).Select(stored => new { stored.EndedAt, HasReplay = stored.Replay != null }).SingleOrDefaultAsync(cancel) is { } found

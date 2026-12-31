@@ -4,17 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "Game/BotDifficulty.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeMatchSettings.generated.h"
-
-/** How well a bot plays. */
-UENUM(BlueprintType)
-enum class EBotDifficulty : uint8
-{
-	Easy,
-	Normal,
-	Hard,
-};
 
 /** What makes one bot better than another. Angles are as seen unscoped; zooming in makes them that many times smaller. */
 USTRUCT(BlueprintType)
@@ -125,11 +117,11 @@ public:
 	// ---- Duel ----
 	// Initial values, to tune by play; the design doc doesn't set match rules yet.
 
-	/** Kills to win a duel. */
+	/** Kills to win a duel. A match of larger teams takes this many for each player of the larger one, unless the host picks another number. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "1"))
 	int32 DuelKillsToWin = 5;
 
-	/** Before a match both players are at their own ends and can move, but not fire. */
+	/** Before a match both teams are at their own ends and can move, but not fire. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelCountdownSeconds = 3.f;
 
@@ -137,7 +129,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelMatchOverSeconds = 8.f;
 
-	/** In the lobby, how long a player can keep one who is ready waiting before they're removed. 0 for ever. */
+	/** In the lobby, how long the last player to get ready can keep the others waiting before they're removed. 0 for ever. */
 	UPROPERTY(Config, EditAnywhere, Category = "Duel", meta = (ClampMin = "0", Units = "s"))
 	float DuelReadySeconds = 60.f;
 

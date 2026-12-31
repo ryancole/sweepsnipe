@@ -40,11 +40,11 @@ namespace SweepSnipeResultTests
 	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
 
 	/** The match service's tests read the same result and check the same signature, with the same key (StatsTests.cs). */
-	const TCHAR* Key = TEXT("B3E083823F51170DC52D221D03D6C12C84EFAB9810C3C25F853753C6F7CAD3F2");
+	const TCHAR* SigningKey = TEXT("B3E083823F51170DC52D221D03D6C12C84EFAB9810C3C25F853753C6F7CAD3F2");
 	const TCHAR* Json = TEXT("{\"id\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"mode\":\"Duel\",\"map\":\"Drydock\",\"seconds\":312,\"killsToWin\":2,\"endedBy\":\"score\",\"rated\":true,\"players\":[")
-		TEXT("{\"slot\":0,\"account\":\"76561198000000001\",\"won\":true,\"kills\":2,\"deaths\":1,\"rifleKills\":1,\"headshotKills\":1,\"grenadeKills\":0,\"rocketKills\":0,\"meleeKills\":1,\"shotsFired\":3,\"shotsHit\":1},")
-		TEXT("{\"slot\":1,\"account\":\"76561198000000002\",\"won\":false,\"kills\":1,\"deaths\":2,\"rifleKills\":0,\"headshotKills\":0,\"grenadeKills\":0,\"rocketKills\":1,\"meleeKills\":0,\"shotsFired\":0,\"shotsHit\":0}]}");
-	const TCHAR* Signature = TEXT("75703D119445EFB31BF6527D8DE98E5CA32049AA");
+		TEXT("{\"slot\":0,\"team\":0,\"account\":\"76561198000000001\",\"won\":true,\"kills\":2,\"friendlyKills\":0,\"deaths\":1,\"rifleKills\":1,\"headshotKills\":1,\"grenadeKills\":0,\"rocketKills\":0,\"meleeKills\":1,\"shotsFired\":3,\"shotsHit\":1},")
+		TEXT("{\"slot\":1,\"team\":1,\"account\":\"76561198000000002\",\"won\":false,\"kills\":1,\"friendlyKills\":0,\"deaths\":2,\"rifleKills\":0,\"headshotKills\":0,\"grenadeKills\":0,\"rocketKills\":1,\"meleeKills\":0,\"shotsFired\":0,\"shotsHit\":0}]}");
+	const TCHAR* Signature = TEXT("AA1C3D719E8118567D2E582DC358E65582082700");
 
 	/** A duel between two people with accounts, or one and a bot in slot 0. */
 	struct FDuel
@@ -67,9 +67,10 @@ namespace SweepSnipeResultTests
 			if (bBot)
 			{
 				// Without a way to find its way around, the game mode wouldn't add one itself.
-				GameMode->SetBots(1, EBotDifficulty::Hard);
+				GameMode->SetBots(TEXT("1v0"), EBotDifficulty::Hard);
 				ASweepSnipeBotController* Bot = Test.World->SpawnActor<ASweepSnipeBotController>();
 				Bot->SetDifficulty(EBotDifficulty::Hard);
+				Bot->GetPlayerState<ASweepSnipePlayerState>()->SetTeam(0);
 				Bot->GetPlayerState<ASweepSnipePlayerState>()->SetDuelSlot(0);
 				Players[0] = Bot;
 			}
@@ -159,8 +160,8 @@ bool FMatchRecordTest::RunTest(const FString& Parameters)
 	Record.Seconds = 312;
 	Record.KillsToWin = 2;
 	Record.bRated = true;
-	Record.Players[0].AccountId = TEXT("76561198000000001");
-	Record.Players[1].AccountId = TEXT("76561198000000002");
+	Record.Join(0, 0, TEXT("76561198000000001"));
+	Record.Join(1, 1, TEXT("76561198000000002"));
 
 	Record.OnShotFired(0, 1);
 	Record.OnShotFired(0, 2);
@@ -174,7 +175,7 @@ bool FMatchRecordTest::RunTest(const FString& Parameters)
 	Record.OnKill(0, 1, EWeaponKind::Melee, false);
 	Record.Winner = 0;
 	TestEqual(TEXT("What the match service takes"), Record.ToJson(), FString(Json));
-	TestEqual(TEXT("Signed as it expects"), FResultReporter::Sign(Json, Key), FString(Signature));
+	TestEqual(TEXT("Signed as it expects"), FResultReporter::Sign(Json, SigningKey), FString(Signature));
 
 	Record.OnKill(INDEX_NONE, 1, EWeaponKind::Grenade, false);
 	Record.OnKill(1, 1, EWeaponKind::Grenade, false);
@@ -318,7 +319,7 @@ bool FBotMatchTest::RunTest(const FString& Parameters)
 		Duel.Start();
 		Duel.Join();
 		Duel.Test.Run(3.f);
-		TestTrue(TEXT("Taking the bot's place ends it without a result"), Duel.State->IsInLobby() && Duel.Records.IsEmpty());
+		TestTrue(TEXT("Someone who joins plays along, without a result"), Duel.State->GetDuelPhase() == EDuelPhase::Playing && Duel.State->HasTeammates() && Duel.Records.IsEmpty());
 	}
 	return true;
 }
@@ -443,7 +444,7 @@ namespace SweepSnipeResultTests
 				return true;
 			}));
 			FHttpServerModule::Get().StartAllListeners();
-			Reporter = MakeUnique<FResultReporter>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, GiveUpSeconds });
+			Reporter = MakeUnique<FResultReporter>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), SigningKey, 0.2, GiveUpSeconds });
 			Reporter->Add(Json);
 			Reporter->Add(TEXT("{}"));
 		}
@@ -488,7 +489,7 @@ bool FResultReporterTest::RunTest(const FString& Parameters)
 	ExpectSent(this, { 400, 204 }, 10.0, 2, 2, true); // Doesn't.
 	ExpectSent(this, { 503 }, 1.0, 2, 8, false); // Not forever.
 
-	FResultReporter Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), Key });
+	FResultReporter Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), SigningKey });
 	Nowhere.Add(Json);
 	TestFalse(TEXT("Without a service there's nothing to do"), Nowhere.IsBusy());
 	return true;
@@ -520,7 +521,7 @@ namespace SweepSnipeResultTests
 			Bind(2, TEXT("/matches/AAAA-2222/replays/done"), EHttpServerRequestVerbs::VERB_POST);
 			FHttpServerModule::Get().StartAllListeners();
 			FFileHelper::SaveArrayToFile(TArray<uint8>{ 1, 0, 255, 7 }, *File);
-			Uploader = MakeUnique<FReplayUploader>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, GiveUpSeconds });
+			Uploader = MakeUnique<FReplayUploader>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), SigningKey, 0.2, GiveUpSeconds });
 			Uploader->IsReady = [this](const FString&) { return bReady; };
 			Uploader->Add(FGuid(TEXT("0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11")), File);
 		}
@@ -553,7 +554,7 @@ namespace SweepSnipeResultTests
 					const FUTF8ToTCHAR Body(reinterpret_cast<const ANSICHAR*>(Request.Body.GetData()), Request.Body.Num());
 					// The service's tests read the same (ReplayTests.cs).
 					const FString Expected = TEXT("{\"match\":\"0f8b1c62-5a55-4c0e-9a51-6b1f5d9a7c11\",\"version\":") + FString::FromInt(Replay::Version) + TEXT("}");
-					bSigned &= FString::ConstructFromPtrSize(Body.Get(), Body.Length()) == Expected && Has(TEXT("X-SweepSnipe-Signature"), FResultReporter::Sign(Expected, Key));
+					bSigned &= FString::ConstructFromPtrSize(Body.Get(), Body.Length()) == Expected && Has(TEXT("X-SweepSnipe-Signature"), FResultReporter::Sign(Expected, SigningKey));
 				}
 				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(FString(TEXT("{\"url\":\"http://127.0.0.1:18094/storage?sig=a%2Bb\"}")), TEXT("application/json"));
 				Response->Code = EHttpServerResponseCodes(Answers[Step][FMath::Min(Asked[Step]++, Answers[Step].Num() - 1)]);
@@ -607,11 +608,11 @@ bool FReplayUploaderTest::RunTest(const FString& Parameters)
 	ExpectUpload(this, TEXT("Refused in the end"), { 200 }, { 201 }, { 413 }, 10.0, { 1, 1, 1 });
 	ExpectUpload(this, TEXT("Not forever"), { 200 }, { 500 }, { 204 }, 1.0, { 2, 2, 0 }, true);
 
-	FReplayUploader Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), Key });
+	FReplayUploader Nowhere(FResultReporter::FParams{ FString(), TEXT("AAAA-2222"), SigningKey });
 	Nowhere.Add(FGuid::NewGuid(), TEXT("Nothing.replay"));
 	TestFalse(TEXT("Without a service there's nothing to do"), Nowhere.IsBusy() || Nowhere.IsEnabled());
 
-	FReplayUploader Waiting(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, 0.0 });
+	FReplayUploader Waiting(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), SigningKey, 0.2, 0.0 });
 	Waiting.IsReady = [](const FString&) { return false; };
 	Waiting.Add(FGuid::NewGuid(), TEXT("Nothing.replay"));
 	FTSTicker::GetCoreTicker().Tick(0.2f);
@@ -643,7 +644,7 @@ namespace SweepSnipeResultTests
 				Bodies.Add(FString::ConstructFromPtrSize(Body.Get(), Body.Length()));
 				bSigned &= Request.Headers.Array().ContainsByPredicate([this](const TPair<FString, TArray<FString>>& Header)
 				{
-					return Header.Key.Equals(TEXT("X-SweepSnipe-Signature"), ESearchCase::IgnoreCase) && Header.Value.Contains(FResultReporter::Sign(Bodies.Last(), Key));
+					return Header.Key.Equals(TEXT("X-SweepSnipe-Signature"), ESearchCase::IgnoreCase) && Header.Value.Contains(FResultReporter::Sign(Bodies.Last(), SigningKey));
 				});
 				const TPair<int32, FString>& Answer = Answers[FMath::Min(Bodies.Num(), Answers.Num()) - 1];
 				TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(Answer.Value, TEXT("application/json"));
@@ -652,7 +653,7 @@ namespace SweepSnipeResultTests
 				return true;
 			}));
 			FHttpServerModule::Get().StartAllListeners();
-			Reader = MakeUnique<FRatingReader>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), Key, 0.2, GiveUpSeconds });
+			Reader = MakeUnique<FRatingReader>(FResultReporter::FParams{ TEXT("http://127.0.0.1:18094/"), TEXT("AAAA-2222"), SigningKey, 0.2, GiveUpSeconds });
 			Reader->OnRating = [this](const FString&, int32 Rating) { Ratings.Add(Rating); };
 			Reader->Ask(TEXT("76561198000000001"));
 			Reader->Ask(TEXT("76561198000000001")); // Once is enough.

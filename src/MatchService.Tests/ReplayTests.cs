@@ -489,8 +489,8 @@ public class SqlReplayTests(Database database) : IClassFixture<Database>
 
 		var now = clock.Now.UtcDateTime;
 		Assert.Equal([
-			new PastMatch(newer.Id, now, "Duel", "Drydock", 312, EndedBy.Leaving, false, 3, 5, long.Parse(Bob), null, null, false, 1),
-			new PastMatch(older.Id, now.AddHours(-1), "Duel", "Drydock", 312, EndedBy.Score, true, 5, 3, long.Parse(Bob), 20, 3, false, 0),
+			new PastMatch(newer.Id, now, "Duel", "Drydock", 312, EndedBy.Leaving, false, 3, 5, long.Parse(Bob), null, null, false, 1, 3),
+			new PastMatch(older.Id, now.AddHours(-1), "Duel", "Drydock", 312, EndedBy.Score, true, 5, 3, long.Parse(Bob), 20, 3, false, 0, 5),
 		], await store.GetHistoryAsync(long.Parse(Ann), default));
 		Assert.Empty(await store.GetHistoryAsync(76561198000000009, default));
 

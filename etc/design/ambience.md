@@ -39,7 +39,7 @@ Four short cues, at moments everyone knows about anyway. Each plays once in a ma
 | Cue | When | |
 |---|---|---|
 | Countdown | The last 3 s before play | A drum on each second and the strings climbing; its last beat is the start of play |
-| Match point | The first time someone needs only one more kill. Not in a duel to 1 | Quiet, and it doesn't resolve |
+| Match point | The first time a team needs only one more kill. Not in a match to 1 | Quiet, and it doesn't resolve |
 | Victory | The result, for the winner | The leap that opens the menu's chant, and home, in major |
 | Defeat | The result, for the loser | The same leap, low voices only, left open |
 

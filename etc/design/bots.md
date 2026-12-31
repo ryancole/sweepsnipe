@@ -4,16 +4,18 @@ A bot is a player whose decisions are made on the server. It has a player state,
 
 ## Using them
 
-For testing only: the game's menus don't offer them, and the match service starts its servers without any. In the [lobby](match-service.md#the-lobby) they're always ready.
+The host gives each [team](teams.md) up to four, and picks how good they are, in the lobby. The match service starts its servers without any. In the [lobby](match-service.md#the-lobby) they're always ready.
 
 - **Server:** `?Bots=1?BotDifficulty=Hard` after the map, or `scripts/launch.ps1 -Duel -Map Drydock -Bots 1 -BotDifficulty Hard`.
+- **By team:** `3v4` in place of the number. A number is shared out to make the teams as even as can be with one human.
 - **While playing,** where the match runs: `ss.Bots <count> [Easy|Normal|Hard]`. `LogSweepSnipeBot Verbose` logs what they see and shoot at.
 
 ## Rules
 
-- **The number asked for is kept, as far as there's room.** Humans come first: one joining a full duel takes a bot's place, which ends its match and takes both players to the lobby. When a human leaves, a bot comes back.
-- **Every mode has them.** `ASweepSnipeGameMode` adds and removes them. A new mode works with `GetPlayers()` and overrides `OnPlayerJoining`, `OnPlayerJoined`, `Logout` and `GetMaxPlayers`; iterating player controllers would miss bots.
+- **The number asked for is kept, as far as there's room.** Humans come first: one joining a full team takes a bot's place, and the match goes on. When a human leaves, a bot comes back.
+- **Every mode has them.** `ASweepSnipeGameMode` adds and removes them. A new mode works with `GetPlayers()` and overrides `OnPlayerJoining`, `OnPlayerJoined`, `Logout`, `GetMaxPlayers` and, with teams, `GetNumTeams`; iterating player controllers would miss bots.
 - **They only know what a player there could:** what's in their field of view (narrower when scoped) and not behind cover or grenade smoke, and gunfire, roughly where from.
+- **They mind their teammates:** they don't shoot while one is in the way, nor send a rocket or grenade near one. Where teammates are, they always know, as people do from the marks over their heads.
 - **No aim help.** They miss for the same reasons people do.
 
 ## How they shoot

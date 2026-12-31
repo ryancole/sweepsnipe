@@ -56,10 +56,14 @@ public class StoredPlayer
 	public Guid MatchId { get; set; }
 	public StoredMatch Match { get; set; } = null!;
 	public byte Slot { get; set; }
+	/// <summary>0 or 1. In a duel, the slot.</summary>
+	public byte Team { get; set; }
 	/// <summary>Their Steam ID. Null once a player's data is deleted.</summary>
 	public long? AccountId { get; set; }
 	public bool Won { get; set; }
 	public short Kills { get; set; }
+	/// <summary>Teammates they killed, which are not among the kills. A team's points are its kills less these.</summary>
+	public short FriendlyKills { get; set; }
 	public short Deaths { get; set; }
 	public short RifleKills { get; set; }
 	public short HeadshotKills { get; set; }

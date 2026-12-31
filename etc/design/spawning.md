@@ -4,7 +4,7 @@ Where players come back after dying. It works like Halo 3's, as measured in play
 
 ## Rules
 
-- **Starting points and respawn points are separate.** A player first appears at a starting point: in a duel, their own end, for each new match. After that they only use respawn points.
+- **Starting points and respawn points are separate.** A player first appears at a starting point: their team's end, for each new match. Someone who joins during play uses respawn points at once. After that they only use respawn points.
 - **The heaviest respawn point wins,** equals at random. All start at **1000**, and each player and death near one changes that for whoever is about to respawn:
 
 | Near the point | Weight | Full within | Nothing from |
@@ -31,17 +31,17 @@ The writeup is measurements from outside, and says itself that the engine's valu
 - **Heaviest or weighted dice.** It uses the language of both. In its worked examples the heavier point always wins.
 - **Your own whereabouts.** Its examples count your last position in favour of the point you died at until you respawn. That would mostly cancel the death, whose purpose is to send you elsewhere.
 
-## When we add team games
+## Team games
 
-Reread [the writeup](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) first: much of it is about teams. The teammate weight above is already in and follows `ASweepSnipePlayerState::GetTeam()`. Left out so far, as no mode has a use for it (weights are the author's estimates):
+Much of [the writeup](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) is about teams. The teammate weight above follows `ASweepSnipePlayerState::GetTeam()`. Left out so far (weights are the author's estimates):
 
 - **Respawn areas** mark which points belong to a team. In Team Slayer they add 300 to their team's points but don't enforce anything: a team can still get the other side's. In objective modes they are enforced. Standing in one changes nothing.
 - **Areas can hurt small Slayer maps,** where they lead to spawn camping. The writeup advises leaving them out there.
 - **Your own flag on its post** adds 700 to points within 3 to 3.5 tiles. Areas can also be active only while the flag is home, or only while it's away.
 - **A captured territory** adds 300 to the points in it for the team that holds it.
 - **Free-for-all** uses only the neutral area.
-- **More points for more players** (minimum / best): 2v2 10 / 25, 3v3 25 / 40, 4v4 Slayer 40 / 55-60, 4v4 objective 50 / 70, 8v8 75-80 / 90-100. Our maps have 22 to 24.
-- **One starting point per team** is enough in Halo 3, whose other players then spawn around the first. Ours takes one player each, so a team needs several.
+- **More points for more players** (minimum / best): 2v2 10 / 25, 3v3 25 / 40, 4v4 Slayer 40 / 55-60, 4v4 objective 50 / 70, 8v8 75-80 / 90-100. Our maps have 22 to 24, which is few for 4v4.
+- **One starting point per team** is enough in Halo 3, whose other players then spawn around the first. Ours does the same: teammates start beside it, on the nearest free ground (`FindSpotBesideStart`).
 
 ## Maps
 

@@ -68,6 +68,10 @@ namespace
 	/** It goes further out of its way for a launcher than for a grenade. */
 	constexpr float FetchLauncherDistanceCm = 7000.f;
 
+	/** A teammate this near the line of a shot is in the way of it, and one this near where a rocket or grenade goes too close. */
+	constexpr double TeammateClearanceCm = 90.0;
+	constexpr float TeammateBlastCm = 700.f;
+
 	/** The aim is near enough to press the melee key. */
 	constexpr float MeleeAimDegrees = 8.f;
 	/** This close it goes for a melee instead of backing off. */
@@ -221,7 +225,7 @@ void ASweepSnipeBotController::UpdateContacts()
 	for (TActorIterator<ASweepSnipeCharacter> It(GetWorld()); It; ++It)
 	{
 		ASweepSnipeCharacter* Other = *It;
-		if (Other == Me || Other->GetVitals()->IsDead())
+		if (Other == Me || Other->GetVitals()->IsDead() || ASweepSnipePlayerState::AreTeammates(Me, Other))
 		{
 			continue;
 		}
@@ -277,6 +281,28 @@ void ASweepSnipeBotController::UpdateContacts()
 			}
 		}
 	}
+}
+
+bool ASweepSnipeBotController::WouldHitTeammate(const FVector& To, float BlastCm) const
+{
+	const ASweepSnipeCharacter* Me = GetLivingCharacter();
+	const FVector Eye = Me->GetPawnViewLocation();
+	for (TActorIterator<ASweepSnipeCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->GetVitals()->IsDead() || !ASweepSnipePlayerState::AreTeammates(Me, *It))
+		{
+			continue;
+		}
+		const FVector Middle = It->GetActorLocation();
+		const FVector Up(0.0, 0.0, It->GetSimpleCollisionHalfHeight());
+		FVector OnShot, OnBody;
+		FMath::SegmentDistToSegmentSafe(Eye, To, Middle - Up, Middle + Up, OnShot, OnBody);
+		if (FVector::Dist(OnShot, OnBody) < TeammateClearanceCm || FVector::Dist(To, Middle) < BlastCm)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 const ASweepSnipeBotController::FContact* ASweepSnipeBotController::ChooseTarget() const
@@ -359,7 +385,7 @@ void ASweepSnipeBotController::UpdateControlRotation(float DeltaSeconds, bool bU
 		// No sweep: a rocket goes where the reticle is, and only has to land near them.
 		NewGoal = Bots::OffsetAim((RocketAimPoint(*Target) - Eye).GetSafeNormal(), float(AimError.X), float(AimError.Y));
 		if (Now >= SteadyTime && Me->GetLauncher()->IsReadyToFire() && Bots::AngleBetween(From, NewGoal) < RocketAimDegrees
-			&& FVector::Dist(Eye, Target->Location) >= MinRocketCm - RocketSlackCm)
+			&& FVector::Dist(Eye, Target->Location) >= MinRocketCm - RocketSlackCm && !WouldHitTeammate(Target->Location, TeammateBlastCm))
 		{
 			Me->GetLauncher()->PressTrigger();
 			UE_LOG(LogSweepSnipeBot, Verbose, TEXT("%s fires a rocket at %s, %.0f m"), *GetNameSafe(PlayerState), *GetNameSafe(Target->Who.Get()), FVector::Dist(Eye, Target->Location) / 100.0);
@@ -384,7 +410,7 @@ void ASweepSnipeBotController::UpdateControlRotation(float DeltaSeconds, bool bU
 				DegreesPerTick, SweepSide, BellRandom(Random, Skill.TimingErrorSeconds));
 			NewGoal = Bots::OffsetAim(Direction, Plan.StartOffset() + float(Error.X), float(Error.Y));
 			const bool bZoomed = Me->GetRifle()->GetZoomIndex() == Bots::ZoomFor(float(FVector::Dist(Eye, Target->Location)), USweepSnipeSettings::Get().ZoomLevels.Num());
-			if (bZoomed && Now >= SteadyTime && Me->GetRifle()->IsReadyToFire() && Bots::AngleBetween(From, NewGoal) < Plan.HalfWidth * SettledFraction)
+			if (bZoomed && Now >= SteadyTime && !WouldHitTeammate(Target->Location) && Me->GetRifle()->IsReadyToFire() && Bots::AngleBetween(From, NewGoal) < Plan.HalfWidth * SettledFraction)
 			{
 				Sweep = Plan;
 				bPressed = false;
@@ -424,7 +450,11 @@ void ASweepSnipeBotController::UpdateControlRotation(float DeltaSeconds, bool bU
 	if (bSweeping)
 	{
 		const USweepSnipeSimSubsystem* Sim = GetWorld()->GetSubsystem<USweepSnipeSimSubsystem>();
-		if (!bPressed && Sweep->ShouldPress(Sim->GetTickIndex()))
+		if (!bPressed && Sweep->ShouldPress(Sim->GetTickIndex()) && Target && WouldHitTeammate(Target->Location))
+		{
+			StartAiming(0.0); // Someone stepped in between.
+		}
+		else if (!bPressed && Sweep->ShouldPress(Sim->GetTickIndex()))
 		{
 			bPressed = true;
 			Me->GetRifle()->PressTrigger();
@@ -580,7 +610,7 @@ bool ASweepSnipeBotController::ThrowGrenadeAt(const FContact& Target)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const ASweepSnipeCharacter* Me = GetLivingCharacter();
-	if (Me->GetGrenades()->GetCount() <= 0 || !ASweepSnipeGameState::IsCombatAllowed(GetWorld()))
+	if (Me->GetGrenades()->GetCount() <= 0 || WouldHitTeammate(Target.Location, TeammateBlastCm) || !ASweepSnipeGameState::IsCombatAllowed(GetWorld()))
 	{
 		return false;
 	}

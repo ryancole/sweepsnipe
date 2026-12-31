@@ -32,7 +32,7 @@ namespace SweepSnipe
 		/** Of whoever has the most. */
 		int32 MostKills = 0;
 		int32 Winner = INDEX_NONE;
-		int32 MySlot = INDEX_NONE;
+		int32 MyTeam = INDEX_NONE;
 	};
 
 	/** Which cue it's time for. Each comes once in a match. */

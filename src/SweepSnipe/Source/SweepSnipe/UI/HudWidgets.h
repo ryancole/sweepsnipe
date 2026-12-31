@@ -23,7 +23,7 @@ protected:
 	const FHudState* State = nullptr;
 };
 
-/** The view's own marks: the scope overlay, the crosshair (red when on a target) and hit markers. Fills the screen. */
+/** The view's own marks: the scope overlay, the crosshair (red when on an opponent, green on a teammate), hit markers, and a name over each teammate. Fills the screen. */
 class SHudReticle : public SHudPart
 {
 public:
@@ -34,6 +34,9 @@ public:
 private:
 	void PaintScope(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
 	void PaintCrosshair(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
+	void PaintTeammates(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
+	/** Of the crosshair, or the scope's ring. */
+	FLinearColor AimColor(const FLinearColor& Otherwise) const;
 	void PaintHitMarker(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
 };
 
@@ -68,7 +71,7 @@ public:
 	void Construct(const FArguments& InArgs);
 };
 
-/** The match clock, the mode and a bar per player with their kills, yours on top with an arrow by it. */
+/** The match clock, the mode and a bar per team with its score, yours on top with an arrow by it. */
 class SHudScoreboard : public SCompoundWidget
 {
 public:

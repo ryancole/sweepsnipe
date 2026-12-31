@@ -11,6 +11,13 @@ namespace SweepSnipe::Bots
 	/** How many bots to keep in a match that wants some and has room for a limited number of players. Humans come first. */
 	SWEEPSNIPEMATCH_API int32 BotsToKeep(int32 Wanted, int32 Humans, int32 MaxPlayers);
 
+	/**
+	 * How many bots each team should have, from "?Bots=": "1v3" says it by team, and a number is shared out so that the teams
+	 * are as even as can be with one human on the first. None for anything else.
+	 */
+	SWEEPSNIPEMATCH_API TArray<int32> ParseTeamBots(const FString& Text, int32 MaxTeamSize);
+	SWEEPSNIPEMATCH_API TArray<int32> ShareBots(int32 Count, int32 MaxTeamSize);
+
 	/** "easy", "Normal"... False, leaving Out alone, for anything else. */
 	SWEEPSNIPEMATCH_API bool ParseDifficulty(const FString& Text, EBotDifficulty& Out);
 

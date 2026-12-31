@@ -72,6 +72,10 @@ public:
 	const ASweepSnipePlayerState* GetPlayer(int32 Slot) const;
 	/** The player the camera is with is blue, as in their own game, and the other one red. */
 	FLinearColor GetColor(int32 Slot) const;
+	/** Everyone's slots now, team by team: the keys from 1 follow them in this order. */
+	TArray<int32> GetSlots() const;
+	/** The one of these, or INDEX_NONE. */
+	int32 GetSlotAt(int32 Index) const;
 	/** What to call them on screen: in a video, their opponent has no name unless the player wants it. */
 	FText GetPlayerText(int32 Slot) const;
 

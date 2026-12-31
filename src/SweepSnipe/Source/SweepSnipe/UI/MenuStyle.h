@@ -56,8 +56,8 @@ namespace SweepSnipe::MenuStyle
 	};
 	/** An overlay slot's content: lines at the bottom center of the screen, on a dark panel. Empty ones take no room. */
 	TSharedRef<SWidget> Info(const TArray<FInfoLine>& Lines);
-	/** Goes behind a menu with a column at each side, over the level. */
-	TSharedRef<SWidget> SideFade();
+	/** Goes behind a menu with a column at each side, over the level. RightWidth is how much of the right side has text, margin included. */
+	TSharedRef<SWidget> SideFade(float RightWidth = 540.f);
 	/** Goes behind a menu with only the left column, over the level. */
 	TSharedRef<SWidget> LeftFade();
 	/**

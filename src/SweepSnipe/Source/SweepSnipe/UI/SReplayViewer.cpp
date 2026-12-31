@@ -181,6 +181,10 @@ void SReplayViewer::Construct(const FArguments& InArgs)
 				Line(Read([](const ASweepSnipeReplayController& Viewer) { return Viewer.GetShotText(); }, FText()), 13)
 			]
 		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top)
+		[
+			MakeTeamButtons()
+		]
 		+ SOverlay::Slot().VAlign(VAlign_Bottom)
 		[
 			SNew(SBox).HeightOverride(Height)
@@ -224,8 +228,8 @@ void SReplayViewer::Construct(const FArguments& InArgs)
 						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("NextKill", "Next kill"), LOCTEXT("NKey", "N"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.GoToKill(true); })]
 						+ SHorizontalBox::Slot().FillWidth(1.f)[SNew(SSpacer)]
 						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("FreeCamera", "Free camera"), LOCTEXT("ZeroKey", "0"), Camera(EReplayCamera::Free), Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.SetCamera(EReplayCamera::Free); })]
-						+ SHorizontalBox::Slot().AutoWidth()[MakePlayerButton(0)]
-						+ SHorizontalBox::Slot().AutoWidth()[MakePlayerButton(1)]
+						+ SHorizontalBox::Slot().AutoWidth()[MakePlayerButton(0, true)]
+						+ SHorizontalBox::Slot().AutoWidth()[MakePlayerButton(1, true)]
 						+ SHorizontalBox::Slot().AutoWidth()
 						[
 							MakeButton(Read([](const ASweepSnipeReplayController& Viewer) { return Viewer.GetCamera() == EReplayCamera::Eyes ? LOCTEXT("FromBehind", "From behind") : LOCTEXT("ThroughEyes", "Through their eyes"); }, FText()),
@@ -253,7 +257,7 @@ void SReplayViewer::Construct(const FArguments& InArgs)
 						+ SHorizontalBox::Slot().AutoWidth()[MakeButton(LOCTEXT("Export", "Make video"), LOCTEXT("XKey", "X"), Never, Plain, [](ASweepSnipeReplayController& Viewer) { Viewer.ExportClip(); })]
 						+ SHorizontalBox::Slot().AutoWidth()
 						[
-							MakeButton(LOCTEXT("HideNames", "Hide opponent's name in it"), LOCTEXT("TKey", "T"), Read([](const ASweepSnipeReplayController& Viewer) { return Viewer.AreNamesHidden(); }, false), Plain,
+							MakeButton(LOCTEXT("HideNames", "Hide others' names in it"), LOCTEXT("TKey", "T"), Read([](const ASweepSnipeReplayController& Viewer) { return Viewer.AreNamesHidden(); }, false), Plain,
 								[](ASweepSnipeReplayController& Viewer) { Viewer.ToggleNames(); })
 						]
 					]
@@ -311,14 +315,43 @@ TSharedRef<SWidget> SReplayViewer::MakeButton(TAttribute<FText> Label, TAttribut
 		];
 }
 
-TSharedRef<SWidget> SReplayViewer::MakePlayerButton(int32 Slot) const
+TSharedRef<SWidget> SReplayViewer::MakePlayerButton(int32 Index, bool bInBar) const
 {
-	return MakeButton(
-		TAttribute<FText>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? Weak->GetPlayerText(Slot) : FText(); }),
-		FText::AsNumber(Slot + 1),
-		TAttribute<bool>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() && Weak->GetCamera() != EReplayCamera::Free && Weak->GetFollowed() == Slot; }),
-		TAttribute<FLinearColor>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? Weak->GetColor(Slot) : MenuStyle::Text; }),
-		[Slot](ASweepSnipeReplayController& Viewer) { Viewer.Follow(Slot); });
+	const auto Slot = [Weak = Controller, Index]() { return Weak.IsValid() ? Weak->GetSlotAt(Index) : INDEX_NONE; };
+	return SNew(SBox)
+		.Visibility_Lambda([Weak = Controller, Slot, bInBar]()
+		{
+			const bool bBar = Weak.IsValid() && Weak->GetSlots().Num() <= NumTeams;
+			return Slot() != INDEX_NONE && bBar == bInBar ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+		})
+		[
+			MakeButton(
+				TAttribute<FText>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? Weak->GetPlayerText(Slot()) : FText(); }),
+				FText::AsNumber(Index + 1),
+				TAttribute<bool>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() && Weak->GetCamera() != EReplayCamera::Free && Weak->GetFollowed() == Slot(); }),
+				TAttribute<FLinearColor>::CreateLambda([Weak = Controller, Slot]() { return Weak.IsValid() ? Weak->GetColor(Slot()) : MenuStyle::Text; }),
+				[Slot](ASweepSnipeReplayController& Viewer)
+				{
+					if (const int32 Whom = Slot(); Whom != INDEX_NONE)
+					{
+						Viewer.Follow(Whom);
+					}
+				})
+		];
+}
+
+TSharedRef<SWidget> SReplayViewer::MakeTeamButtons() const
+{
+	const TSharedRef<SHorizontalBox> Buttons = SNew(SHorizontalBox);
+	for (int32 Index = 0; Index < NumTeams * MaxTeamSize; ++Index)
+	{
+		Buttons->AddSlot().AutoWidth()[ MakePlayerButton(Index, false) ];
+	}
+	return SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(MenuStyle::Background.CopyWithNewOpacity(0.78f)).Padding(FMargin(12.f, 4.f))
+		.Visibility_Lambda([Weak = Controller]() { return Weak.IsValid() && Weak->GetSlots().Num() > NumTeams ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+		[
+			Buttons
+		];
 }
 
 FText SReplayViewer::GetNews() const

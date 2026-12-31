@@ -37,7 +37,7 @@ protected:
 	virtual void OnPossess(APawn* InPawn) override;
 
 private:
-	/** What it knows about another player. */
+	/** What it knows about an opponent. */
 	struct FContact
 	{
 		TWeakObjectPtr<ASweepSnipeCharacter> Who;
@@ -73,6 +73,8 @@ private:
 	void UpdateContacts();
 	bool HasClearView(const FVector& From, const FVector& To, const AActor* Target) const;
 	const FContact* ChooseTarget() const;
+	/** A living teammate is in the way of a shot at To, or within BlastCm of it. Everyone knows where their teammates are. */
+	bool WouldHitTeammate(const FVector& To, float BlastCm = 0.f) const;
 
 	// ---- Hands ----
 	void UpdateWeapon(const FContact* Target);

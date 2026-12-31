@@ -5,11 +5,13 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "Game/BotDifficulty.h"
 #include "Game/DuelPhase.h"
 #include "Replay/MatchReplay.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "SweepSnipeGameState.generated.h"
 
+class ASweepSnipePlayerState;
 class UPlayerVoiceComponent;
 
 /** Something the server told everyone, such as who joined. */
@@ -20,17 +22,21 @@ struct FServerMessage
 	double Time = 0.0;
 };
 
-/** How a duel ended. */
+/** How a match ended. */
 USTRUCT()
 struct FDuelResult
 {
 	GENERATED_BODY()
 
+	/** The players' names, if there was one on each side. Else they're empty, and WinnerTeam says who won. */
 	UPROPERTY()
 	FString Winner;
 
 	UPROPERTY()
 	FString Loser;
+
+	UPROPERTY()
+	int8 WinnerTeam = INDEX_NONE;
 
 	UPROPERTY()
 	int32 WinnerKills = 0;
@@ -61,15 +67,23 @@ public:
 	/** Players are gathering for a match: nobody has a pawn, and SLobby is on screen. */
 	bool IsInLobby() const { return bIsDuel && GetDuelPhase() == SweepSnipe::EDuelPhase::Lobby; }
 	SweepSnipe::EDuelPhase GetDuelPhase() const { return static_cast<SweepSnipe::EDuelPhase>(DuelPhase); }
-	/** Seconds left in a timed phase (countdown, match over), or for whoever keeps the other waiting in the lobby; 0 if nobody does. */
+	/** Seconds left in a timed phase (countdown, match over), or for whoever keeps the others waiting in the lobby; 0 if nobody does. */
 	float GetPhaseTimeLeft() const;
 	/** Everyone hears everyone: before and after a match. During one, a voice only carries so far. */
 	bool IsVoiceForEveryone() const { return IsInLobby() || (bIsDuel && GetDuelPhase() == SweepSnipe::EDuelPhase::MatchOver); }
 	/** Seconds since play began in the match. Stops when the match is won; 0 before it starts. */
 	float GetMatchSeconds() const;
 	int32 GetKillsToWin() const { return KillsToWin; }
-	/** The match winner's slot during MatchOver, else INDEX_NONE. */
-	int32 GetWinnerSlot() const { return WinnerSlot; }
+	/** The team that won, during MatchOver, else INDEX_NONE. */
+	int32 GetWinnerTeam() const { return WinnerSlot; }
+	/** Its kills, less one for each teammate they killed. */
+	int32 GetTeamScore(int32 Team) const;
+	/** Everyone on a team, by slot. */
+	TArray<const ASweepSnipePlayerState*> GetTeamPlayers(int32 Team) const;
+	/** Someone has a teammate. If not, it's a duel. */
+	bool HasTeammates() const;
+	/** Such as "Alpha team". */
+	static FText GetTeamText(int32 Team);
 
 	/** The match service paired the players: nobody else can join, there's no host, and it's rated. */
 	bool IsMatchmade() const { return bMatchmade; }
@@ -81,8 +95,23 @@ public:
 	/** Server only. */
 	void SetLastResult(const FDuelResult& Result) { LastResult = Result; }
 
+	/** What the host has set. 0 kills for a number that goes by the size of the teams. */
+	int32 GetHostKillsToWin() const { return HostKillsToWin; }
+	int32 GetWantedBots(int32 Team) const { return Team >= 0 && Team < SweepSnipe::NumTeams ? WantedBots[Team] : 0; }
+	EBotDifficulty GetBotDifficulty() const { return BotDifficulty; }
+	/** Server only. */
+	void SetHostKillsToWin(int32 Kills);
+	void SetWantedBots(int32 Team, int32 Count);
+	void SetBotDifficulty(EBotDifficulty Difficulty);
+
 	/** Server: the host asked for this in the lobby. The game mode, which this module doesn't know, listens. */
 	TDelegate<void(const FPlayableMap&)> OnMapRequested;
+	TDelegate<void(int32 /*Team*/, int32 /*Count*/)> OnBotsRequested;
+	TDelegate<void(EBotDifficulty)> OnBotDifficultyRequested;
+	/** 0 to go by the size of the teams. */
+	TDelegate<void(int32)> OnKillsToWinRequested;
+	/** Server: a player asked for it, for themselves. */
+	TDelegate<void(AController&, int32 /*Team*/)> OnTeamRequested;
 
 	/** Server: publish the duel's state. */
 	void SetDuelState(const SweepSnipe::FDuelStatus& Status);
@@ -121,8 +150,24 @@ private:
 	UPROPERTY(Replicated)
 	int32 KillsToWin = 0;
 
+	/** The winning team. It has kept the name from when every match was a duel, so that replays from then still have it. */
 	UPROPERTY(Replicated)
 	int8 WinnerSlot = INDEX_NONE;
+
+	/** Replays from before there were teams don't have these. */
+	static constexpr int32 NoScore = MIN_int32;
+
+	UPROPERTY(Replicated)
+	int32 TeamScores[SweepSnipe::NumTeams] = { NoScore, NoScore };
+
+	UPROPERTY(Replicated)
+	int32 HostKillsToWin = 0;
+
+	UPROPERTY(Replicated)
+	int32 WantedBots[SweepSnipe::NumTeams] = {};
+
+	UPROPERTY(Replicated)
+	EBotDifficulty BotDifficulty = EBotDifficulty::Normal;
 
 	UPROPERTY(Replicated)
 	FDuelResult LastResult;
@@ -132,7 +177,7 @@ private:
 	double ReplayStartServerTime = 0.0;
 };
 
-/** A player's duel slot (0 or 1, which also picks the end they start at), whether they're ready, and their kills, deaths and assists. APlayerState's score is the kills. */
+/** A player's team (which also picks the end they start at), their slot, whether they're ready, and their kills, deaths and assists. APlayerState's score is the kills. */
 UCLASS()
 class SWEEPSNIPE_API ASweepSnipePlayerState : public APlayerState
 {
@@ -146,11 +191,18 @@ public:
 	/** What others hear them say. */
 	UPlayerVoiceComponent* GetVoice() const { return Voice; }
 
+	/** Which player of the match they are, for replays and results: a number nobody else has, from 0. INDEX_NONE while they're on their way in or out. */
 	int32 GetDuelSlot() const { return DuelSlot; }
 	void SetDuelSlot(int32 Slot) { DuelSlot = int8(Slot); }
 
-	/** Players with the same team are on the same side. INDEX_NONE without teams. In a duel, each is a team of one. */
-	int32 GetTeam() const { return DuelSlot; }
+	/** 0 or 1. INDEX_NONE without teams. In a duel, each is a team of one. */
+	int32 GetTeam() const { return Team != INDEX_NONE || DuelSlot >= SweepSnipe::NumTeams ? Team : DuelSlot; } // Replays from before there were teams only have the slot, which was the same.
+	/** Server only. */
+	void SetTeam(int32 NewTeam);
+	/** Whether they're on the same side. Not of oneself, nor without teams. */
+	bool IsTeammate(const APlayerState* Other) const;
+	/** The same of whoever controls or controlled these pawns. */
+	static bool AreTeammates(const AActor* One, const AActor* Other);
 
 	/** In the lobby: wants the match to start. Bots always do. */
 	bool IsReady() const { return bReady || IsABot(); }
@@ -193,7 +245,7 @@ public:
 
 	/**
 	 * Server: a death for Victim, a kill for Killer unless that's nobody or the victim, and an assist for each of the other
-	 * Attackers. Any of them may be null or have no player state.
+	 * Attackers. Any of them may be null or have no player state. Hurting or killing a teammate earns nothing.
 	 */
 	static void CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers);
 
@@ -210,6 +262,9 @@ private:
 
 	UPROPERTY(Replicated)
 	int8 DuelSlot = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	int8 Team = INDEX_NONE;
 
 	static constexpr int32 NoRating = MIN_int32;
 

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Effects/Announcer.h"
+#include "Game/BotDifficulty.h"
 #include "GameFramework/PlayerController.h"
 #include "Online/VoiceChat.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -43,6 +44,22 @@ public:
 	/** In the lobby, from the host: play on another map, given its package. Does nothing otherwise. */
 	UFUNCTION(Server, Reliable)
 	void Server_ChangeMap(const FString& Map);
+
+	/** In the lobby: change sides, if there's room and it isn't a matchmade match. */
+	UFUNCTION(Server, Reliable)
+	void Server_SetTeam(int32 Team);
+
+	/** In the lobby, from the host: how many bots a team has, as far as there's room beside its humans. */
+	UFUNCTION(Server, Reliable)
+	void Server_SetBots(int32 Team, int32 Count);
+
+	/** In the lobby, from the host. */
+	UFUNCTION(Server, Reliable)
+	void Server_SetBotDifficulty(EBotDifficulty Difficulty);
+
+	/** In the lobby, from the host. 0 for a number that goes by the size of the teams. */
+	UFUNCTION(Server, Reliable)
+	void Server_SetKillsToWin(int32 Kills);
 
 	/** From this player's voice chat, once it can play what others say. */
 	UFUNCTION(Server, Reliable)

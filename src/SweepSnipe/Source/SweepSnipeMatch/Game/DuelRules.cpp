@@ -23,19 +23,28 @@ namespace SweepSnipe
 		Winner = INDEX_NONE;
 	}
 
-	void FDuelRules::SetPlayerCount(int32 Count)
+	void FDuelRules::SetTeamSizes(int32 First, int32 Second)
 	{
-		PlayerCount = Count;
-		if (Count < 2 && Phase != EDuelPhase::Lobby)
+		TeamSizes[0] = First;
+		TeamSizes[1] = Second;
+		if (!HasBothTeams() && Phase != EDuelPhase::Lobby)
 		{
 			ResetScores();
 			Enter(EDuelPhase::Lobby);
 		}
 	}
 
+	void FDuelRules::SetKillsToWin(int32 Kills)
+	{
+		if (Phase == EDuelPhase::Lobby)
+		{
+			Params.KillsToWin = FMath::Max(1, Kills);
+		}
+	}
+
 	bool FDuelRules::Start()
 	{
-		if (Phase != EDuelPhase::Lobby || PlayerCount < 2)
+		if (Phase != EDuelPhase::Lobby || !HasBothTeams())
 		{
 			return false;
 		}
@@ -53,16 +62,16 @@ namespace SweepSnipe
 		}
 	}
 
-	bool FDuelRules::OnKill(int32 KillerSlot, int32 VictimSlot, bool bAnswer)
+	bool FDuelRules::OnKill(int32 KillerTeam, int32 VictimTeam, bool bAnswer)
 	{
 		const bool bCounts = Phase == EDuelPhase::Playing || (bAnswer && Phase == EDuelPhase::MatchOver);
-		if (!bCounts || VictimSlot < 0 || VictimSlot > 1)
+		if (!bCounts || VictimTeam < 0 || VictimTeam >= NumTeams)
 		{
 			return false;
 		}
-		if ((KillerSlot == 0 || KillerSlot == 1) && KillerSlot != VictimSlot)
+		if (KillerTeam >= 0 && KillerTeam < NumTeams)
 		{
-			++Scores[KillerSlot];
+			Scores[KillerTeam] += KillerTeam == VictimTeam ? -1 : 1;
 		}
 		const int32 Leader = Scores[0] > Scores[1] ? 0 : 1;
 		const bool bWon = Scores[0] != Scores[1] && Scores[Leader] >= Params.KillsToWin;

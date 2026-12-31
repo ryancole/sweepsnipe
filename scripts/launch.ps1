@@ -22,7 +22,11 @@
 
 .EXAMPLE
     .\scripts\launch.ps1 -Duel -Map Drydock -Bots 1 -BotDifficulty Hard
-    A duel against a bot: one client. A second one would take the bot's place.
+    A duel against a bot: one client.
+
+.EXAMPLE
+    .\scripts\launch.ps1 -Duel -Map Drydock -Bots 3v4
+    Four against four, with one human on the first team.
 
 .EXAMPLE
     .\scripts\launch.ps1 -Roam -Map Spillway
@@ -61,9 +65,9 @@ param(
     # Run around the map with no lobby, score or end: the base game mode, not the map's own.
     [switch] $Roam,
 
-    # Bots the server keeps in the match, as far as there's room.
-    [ValidateRange(0, 32)]
-    [int] $Bots = 0,
+    # Bots the server keeps in the match, as far as there's room: how many, or how many on each team, as in 3v4.
+    [ValidatePattern('^\d{1,2}(v\d)?$')]
+    [string] $Bots = '0',
 
     [ValidateSet('Easy', 'Normal', 'Hard')]
     [string] $BotDifficulty = 'Normal',
@@ -89,7 +93,7 @@ $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'restore-epic-content.ps1') -Check
 
 if ($Duel) {
-    if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = if ($Bots -gt 0) { 1 } else { 2 } }
+    if (-not $PSBoundParameters.ContainsKey('Clients')) { $Clients = if ($Bots -ne '0') { 1 } else { 2 } }
 }
 if ($Replay) {
     $Menu = $true
@@ -108,7 +112,7 @@ if (-not $Menu) {
     $Map = "/Game/Maps/$Name"
 }
 if ($Roam) { $Map += '?game=/Script/SweepSnipeMatch.SweepSnipeGameMode' }
-if ($Bots -gt 0) { $Map += "?Bots=$Bots`?BotDifficulty=$BotDifficulty" }
+if ($Bots -ne '0') { $Map += "?Bots=$Bots`?BotDifficulty=$BotDifficulty" }
 
 $ProjectFile = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe\SweepSnipe.uproject')).Path
 

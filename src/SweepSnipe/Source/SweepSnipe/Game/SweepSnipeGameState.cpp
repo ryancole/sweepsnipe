@@ -4,9 +4,12 @@
 #include "Engine/DemoNetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/PlayerVoiceComponent.h"
 #include "Replay/SweepSnipeReplayController.h"
+
+#define LOCTEXT_NAMESPACE "SweepSnipeGame"
 
 using namespace SweepSnipe;
 
@@ -25,6 +28,10 @@ void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(ASweepSnipeGameState, MatchEndServerTime);
 	DOREPLIFETIME(ASweepSnipeGameState, KillsToWin);
 	DOREPLIFETIME(ASweepSnipeGameState, WinnerSlot);
+	DOREPLIFETIME(ASweepSnipeGameState, TeamScores);
+	DOREPLIFETIME(ASweepSnipeGameState, HostKillsToWin);
+	DOREPLIFETIME(ASweepSnipeGameState, WantedBots);
+	DOREPLIFETIME(ASweepSnipeGameState, BotDifficulty);
 	DOREPLIFETIME(ASweepSnipeGameState, LastResult);
 	DOREPLIFETIME_CONDITION(ASweepSnipeGameState, ReplayStartServerTime, COND_ReplayOnly);
 }
@@ -90,6 +97,82 @@ void ASweepSnipeGameState::SetDuelState(const FDuelStatus& Status)
 	}
 	KillsToWin = Status.KillsToWin;
 	WinnerSlot = int8(Status.Winner);
+	for (int32 Team = 0; Team < NumTeams; ++Team)
+	{
+		TeamScores[Team] = Status.Scores[Team];
+	}
+	ForceNetUpdate();
+}
+
+int32 ASweepSnipeGameState::GetTeamScore(int32 Team) const
+{
+	if (Team < 0 || Team >= NumTeams)
+	{
+		return 0;
+	}
+	if (TeamScores[Team] != NoScore)
+	{
+		return TeamScores[Team];
+	}
+	int32 Kills = 0;
+	for (const ASweepSnipePlayerState* Player : GetTeamPlayers(Team))
+	{
+		Kills += Player->GetKills();
+	}
+	return Kills;
+}
+
+TArray<const ASweepSnipePlayerState*> ASweepSnipeGameState::GetTeamPlayers(int32 Team) const
+{
+	TArray<const ASweepSnipePlayerState*> Players;
+	for (const APlayerState* Someone : PlayerArray)
+	{
+		const ASweepSnipePlayerState* Player = Cast<ASweepSnipePlayerState>(Someone);
+		if (Player && Player->GetDuelSlot() != INDEX_NONE && Player->GetTeam() == Team)
+		{
+			Players.Add(Player);
+		}
+	}
+	Players.Sort([](const ASweepSnipePlayerState& A, const ASweepSnipePlayerState& B) { return A.GetDuelSlot() < B.GetDuelSlot(); });
+	return Players;
+}
+
+bool ASweepSnipeGameState::HasTeammates() const
+{
+	for (int32 Team = 0; Team < NumTeams; ++Team)
+	{
+		if (GetTeamPlayers(Team).Num() > 1)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FText ASweepSnipeGameState::GetTeamText(int32 Team)
+{
+	return Team == 0 ? LOCTEXT("AlphaTeam", "Alpha team") : LOCTEXT("BravoTeam", "Bravo team");
+}
+
+void ASweepSnipeGameState::SetHostKillsToWin(int32 Kills)
+{
+	HostKillsToWin = Kills;
+	ForceNetUpdate();
+}
+
+void ASweepSnipeGameState::SetWantedBots(int32 Team, int32 Count)
+{
+	if (Team >= 0 && Team < NumTeams)
+	{
+		WantedBots[Team] = Count;
+		ForceNetUpdate();
+	}
+}
+
+void ASweepSnipeGameState::SetBotDifficulty(EBotDifficulty Difficulty)
+{
+	BotDifficulty = Difficulty;
+	ForceNetUpdate();
 }
 
 void ASweepSnipeGameState::Multicast_ServerMessage_Implementation(const FText& Text)
@@ -112,6 +195,7 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASweepSnipePlayerState, DuelSlot);
+	DOREPLIFETIME(ASweepSnipePlayerState, Team);
 	DOREPLIFETIME(ASweepSnipePlayerState, Rating);
 	DOREPLIFETIME(ASweepSnipePlayerState, RatingChange);
 	DOREPLIFETIME(ASweepSnipePlayerState, bReady);
@@ -125,6 +209,26 @@ void ASweepSnipePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	NotInReplays.Condition = COND_SkipReplay;
 	NotInReplays.bIsPushBased = true; // As APlayerState has it.
 	ResetReplicatedLifetimeProperty(StaticClass(), APlayerState::StaticClass(), TEXT("UniqueId"), NotInReplays, OutLifetimeProps);
+}
+
+void ASweepSnipePlayerState::SetTeam(int32 NewTeam)
+{
+	Team = int8(NewTeam);
+	ForceNetUpdate();
+}
+
+bool ASweepSnipePlayerState::IsTeammate(const APlayerState* Other) const
+{
+	const ASweepSnipePlayerState* Player = Cast<ASweepSnipePlayerState>(Other);
+	return Player && Player != this && GetTeam() != INDEX_NONE && Player->GetTeam() == GetTeam();
+}
+
+bool ASweepSnipePlayerState::AreTeammates(const AActor* One, const AActor* Other)
+{
+	const APawn* First = Cast<APawn>(One);
+	const APawn* Second = Cast<APawn>(Other);
+	const ASweepSnipePlayerState* State = First ? First->GetPlayerState<ASweepSnipePlayerState>() : nullptr;
+	return State && Second && State->IsTeammate(Second->GetPlayerState());
 }
 
 void ASweepSnipePlayerState::SetReady(bool bNewReady)
@@ -169,6 +273,7 @@ void ASweepSnipePlayerState::CopyProperties(APlayerState* Other)
 	{
 		State->AccountId = AccountId;
 		State->DuelSlot = DuelSlot;
+		State->Team = Team;
 		State->Rating = Rating;
 		State->RatingChange = RatingChange;
 		State->bHost = bHost;
@@ -204,12 +309,14 @@ void ASweepSnipePlayerState::ResetScores()
 void ASweepSnipePlayerState::CountKill(const AController* Victim, const AController* Killer, TConstArrayView<AController*> Attackers)
 {
 	auto StateOf = [](const AController* Player) { return Player ? Player->GetPlayerState<ASweepSnipePlayerState>() : nullptr; };
+	const ASweepSnipePlayerState* Dead = StateOf(Victim);
+	auto IsFriend = [Dead](const ASweepSnipePlayerState* Player) { return Dead && Dead->IsTeammate(Player); };
 	if (ASweepSnipePlayerState* State = StateOf(Victim))
 	{
 		++State->Deaths;
 		State->ForceNetUpdate();
 	}
-	if (ASweepSnipePlayerState* State = Killer != Victim ? StateOf(Killer) : nullptr)
+	if (ASweepSnipePlayerState* State = Killer != Victim ? StateOf(Killer) : nullptr; State && !IsFriend(State))
 	{
 		State->SetScore(State->GetScore() + 1.f);
 		State->ForceNetUpdate();
@@ -217,10 +324,12 @@ void ASweepSnipePlayerState::CountKill(const AController* Victim, const AControl
 	for (const AController* Attacker : Attackers)
 	{
 		ASweepSnipePlayerState* State = Attacker != Victim && Attacker != Killer ? StateOf(Attacker) : nullptr;
-		if (State)
+		if (State && !IsFriend(State))
 		{
 			++State->Assists;
 			State->ForceNetUpdate();
 		}
 	}
 }
+
+#undef LOCTEXT_NAMESPACE

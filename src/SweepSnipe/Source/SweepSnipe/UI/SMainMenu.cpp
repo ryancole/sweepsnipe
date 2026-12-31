@@ -278,7 +278,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else if (Stats || StatsService.IsBusy())
 		{
-			PageInfo = Stats ? LOCTEXT("NoStats", "No matches yet. Finish a duel against another player and it shows up here.") : LOCTEXT("LoadingStats", "Loading. This can take a minute.");
+			PageInfo = Stats ? LOCTEXT("NoStats", "No matches yet. Finish one against other players and it shows up here.") : LOCTEXT("LoadingStats", "Loading. This can take a minute.");
 		}
 		else
 		{
@@ -294,7 +294,7 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else if (History || StatsService.IsBusy())
 		{
-			PageInfo = History ? LOCTEXT("NoHistory", "No matches yet. Finish a duel against another player and it shows up here.") : LOCTEXT("LoadingHistory", "Loading. This can take a minute.");
+			PageInfo = History ? LOCTEXT("NoHistory", "No matches yet. Finish one against other players and it shows up here.") : LOCTEXT("LoadingHistory", "Loading. This can take a minute.");
 		}
 		else
 		{
@@ -451,8 +451,8 @@ void SMainMenu::AddProfileTabs()
 			FirstFocus = Button->GetFocusTarget();
 		}
 	};
-	Add(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From duels against other players"), [this]() { LoadStats(); });
-	Add(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last duels again"), [this]() { LoadHistory(); });
+	Add(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From matches against other players"), [this]() { LoadStats(); });
+	Add(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last matches again"), [this]() { LoadHistory(); });
 	Add(EPage::Clips, LOCTEXT("Clips", "Clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
 	AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 }

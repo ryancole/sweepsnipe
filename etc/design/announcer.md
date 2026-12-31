@@ -23,7 +23,7 @@ From the least special to the most:
 | `Backstab` | A melee kill from behind |
 | `StuckKill` | The grenade stuck to them kills them. Not someone standing by |
 | `Streak` | Every third kill without dying |
-| `Duel` | The game mode's name, 2 s into play, once the countdown's music has died away. A new mode needs its own |
+| `Duel` | The game mode's name, 2 s into play, once the countdown's music has died away. A new mode needs its own. Matches with [teammates](teams.md) don't have one yet |
 | `MatchPoint` | 3.2 s into match point's music, as it fades. Over before the 4.5 s after which footsteps count |
 
 There's no line for kills in quick succession: with one opponent, who is away for 5 s, there are none. The distance and the streak are initial values (`USweepSnipeMatchSettings`, category *Announcer*), to tune by play.

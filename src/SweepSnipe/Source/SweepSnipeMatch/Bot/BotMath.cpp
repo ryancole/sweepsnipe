@@ -25,6 +25,27 @@ namespace SweepSnipe::Bots
 		return FMath::Clamp(Wanted, 0, FMath::Max(MaxPlayers - Humans, 0));
 	}
 
+	TArray<int32> ShareBots(int32 Count, int32 MaxTeamSize)
+	{
+		TArray<int32> Bots = { 0, 0 };
+		for (int32 Bot = 0; Bot < FMath::Min(Count, 2 * MaxTeamSize); ++Bot)
+		{
+			const int32 First = Bots[0] + 1; // With the human.
+			++Bots[(First <= Bots[1] || Bots[1] >= MaxTeamSize) && Bots[0] < MaxTeamSize ? 0 : 1];
+		}
+		return Bots;
+	}
+
+	TArray<int32> ParseTeamBots(const FString& Text, int32 MaxTeamSize)
+	{
+		FString First, Second;
+		if (!Text.Split(TEXT("v"), &First, &Second, ESearchCase::IgnoreCase))
+		{
+			return ShareBots(FCString::Atoi(*Text), MaxTeamSize);
+		}
+		return { FMath::Clamp(FCString::Atoi(*First), 0, MaxTeamSize), FMath::Clamp(FCString::Atoi(*Second), 0, MaxTeamSize) };
+	}
+
 	bool ParseDifficulty(const FString& Text, EBotDifficulty& Out)
 	{
 		const int64 Value = StaticEnum<EBotDifficulty>()->GetValueByNameString(Text.TrimStartAndEnd());

@@ -32,9 +32,14 @@ namespace
 	{
 	public:
 		SLATE_BEGIN_ARGS(SSideFade) {}
+			SLATE_ARGUMENT(float, RightWidth)
 		SLATE_END_ARGS()
 
-		void Construct(const FArguments& InArgs) { SetVisibility(EVisibility::HitTestInvisible); }
+		void Construct(const FArguments& InArgs)
+		{
+			RightWidth = InArgs._RightWidth;
+			SetVisibility(EVisibility::HitTestInvisible);
+		}
 
 		virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override { return FVector2D::ZeroVector; }
 
@@ -43,20 +48,23 @@ namespace
 		{
 			const FVector2f Size(Geometry.GetLocalSize());
 			const FLinearColor Color = MenuStyle::Background * WidgetStyle.GetColorAndOpacityTint();
-			// Stops across a vertical line run along the box. The text at each side is 540 wide with its margin.
-			const float ClearFrom = 0.53f * Size.X;
-			const float ClearTo = 0.57f * Size.X;
+			// Stops across a vertical line run along the box. The text at the left is 540 wide with its margin.
+			const float ClearTo = FMath::Clamp(Size.X - RightWidth - 120.f, 0.38f * Size.X, 0.57f * Size.X);
+			const float ClearFrom = ClearTo - 0.04f * Size.X;
 			FSlateDrawElement::MakeGradient(Out, LayerId, Geometry.ToPaintGeometry(),
 				{
 					FSlateGradientStop(FVector2f::ZeroVector, Color.CopyWithNewOpacity(0.94f * Color.A)),
 					FSlateGradientStop(FVector2f(FMath::Min(540.f, ClearFrom), 0.f), Color.CopyWithNewOpacity(0.9f * Color.A)),
 					FSlateGradientStop(FVector2f(ClearFrom, 0.f), Color.CopyWithNewOpacity(0.2f * Color.A)),
 					FSlateGradientStop(FVector2f(ClearTo, 0.f), Color.CopyWithNewOpacity(0.2f * Color.A)),
-					FSlateGradientStop(FVector2f(FMath::Max(Size.X - 540.f, ClearTo), 0.f), Color.CopyWithNewOpacity(0.72f * Color.A)),
+					FSlateGradientStop(FVector2f(FMath::Max(Size.X - RightWidth, ClearTo), 0.f), Color.CopyWithNewOpacity(0.72f * Color.A)),
 					FSlateGradientStop(FVector2f(Size.X, 0.f), Color.CopyWithNewOpacity(0.85f * Color.A)),
 				}, Orient_Vertical);
 			return LayerId;
 		}
+
+	private:
+		float RightWidth = 540.f;
 	};
 }
 
@@ -95,9 +103,9 @@ TSharedRef<SWidget> MenuStyle::LeftFade()
 	return SNew(SLeftFade);
 }
 
-TSharedRef<SWidget> MenuStyle::SideFade()
+TSharedRef<SWidget> MenuStyle::SideFade(float RightWidth)
 {
-	return SNew(SSideFade);
+	return SNew(SSideFade).RightWidth(RightWidth);
 }
 
 void MenuStyle::LinkColumn(const TSharedRef<SWidget>& Column, EUINavigation Direction, TFunction<TSharedPtr<SWidget>()> GetTarget)

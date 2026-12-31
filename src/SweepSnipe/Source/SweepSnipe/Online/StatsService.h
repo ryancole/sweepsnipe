@@ -89,12 +89,19 @@ struct FPastMatch
 	/** Its name, as in Drydock. */
 	FString Map;
 	bool bWon = false;
-	/** Someone left, and so lost. */
+	/** Everyone on a team left, which so lost. */
 	bool bLeft = false;
+	/** This player's own. */
 	int32 Kills = 0;
+	/** The other team's points. */
 	int32 OpponentKills = 0;
-	/** Their name on Steam. Empty if Steam didn't say. */
+	/** Their name on Steam. Empty if Steam didn't say, or there were several. */
 	FString Opponent;
+	/** The points of this player's team. In a duel, their kills. */
+	int32 TeamKills = 0;
+	/** How many played on this player's team, them included, and on the other. */
+	int32 TeamSize = 1;
+	int32 Opponents = 1;
 	/** Unless it wasn't rated. */
 	TOptional<int32> RatingChange;
 	/** SweepSnipe::Replay::Version of its replay, or 0 if there's none. */
@@ -102,6 +109,7 @@ struct FPastMatch
 	/** This player's own in the replay. */
 	int32 Slot = 0;
 
+	bool IsDuel() const { return TeamSize == 1 && Opponents == 1; }
 	bool operator==(const FPastMatch&) const = default;
 };
 

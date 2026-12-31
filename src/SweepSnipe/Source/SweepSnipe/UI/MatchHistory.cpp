@@ -37,14 +37,27 @@ namespace SweepSnipe::MatchHistory
 
 	FText Title(const FPastMatch& Match)
 	{
-		return FText::Format(LOCTEXT("Title", "{0} {1} \u2013 {2} against {3}"), Match.bWon ? LOCTEXT("Won", "Won") : LOCTEXT("Lost", "Lost"), Match.Kills, Match.OpponentKills,
+		const FText Result = Match.bWon ? LOCTEXT("Won", "Won") : LOCTEXT("Lost", "Lost");
+		if (!Match.IsDuel())
+		{
+			return FText::Format(LOCTEXT("TeamTitle", "{0} {1} \u2013 {2}, {3} against {4}"), Result, Match.TeamKills, Match.OpponentKills, Match.TeamSize, Match.Opponents);
+		}
+		return FText::Format(LOCTEXT("Title", "{0} {1} \u2013 {2} against {3}"), Result, Match.Kills, Match.OpponentKills,
 			Match.Opponent.IsEmpty() ? LOCTEXT("Unnamed", "someone") : FText::FromString(Match.Opponent));
 	}
 
 	FText Detail(const FPastMatch& Match, const FDateTime& UtcNow)
 	{
 		TArray<FText> Parts = { MapName(Match.Map), Ago(UtcNow - Match.EndedAt) };
-		if (Match.bLeft)
+		if (!Match.IsDuel())
+		{
+			Parts.Add(FText::Format(LOCTEXT("OwnKills", "{0} {0}|plural(one=kill,other=kills)"), Match.Kills));
+		}
+		if (Match.bLeft && !Match.IsDuel())
+		{
+			Parts.Add(LOCTEXT("TeamLeft", "a team left"));
+		}
+		else if (Match.bLeft)
 		{
 			Parts.Add(Match.bWon ? LOCTEXT("TheyLeft", "they left") : LOCTEXT("YouLeft", "you left"));
 		}

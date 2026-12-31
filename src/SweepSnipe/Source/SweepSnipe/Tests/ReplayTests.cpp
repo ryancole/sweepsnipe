@@ -106,6 +106,13 @@ bool FSweepSnipeMatchHistoryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("When"), MatchHistory::Detail(Won, Now).ToString(), FString(TEXT("Drydock, 2 hours ago, rating +20")));
 	TestEqual(TEXT("Lost"), MatchHistory::Title(Left).ToString(), FString(TEXT("Lost 0 \u2013 1 against someone")));
 	TestEqual(TEXT("Left"), MatchHistory::Detail(Left, Now).ToString(), FString(TEXT("Gone, 2 days ago, you left")));
+	FPastMatch Teams = Won;
+	Teams.TeamKills = 20;
+	Teams.OpponentKills = 13;
+	Teams.TeamSize = 4;
+	Teams.Opponents = 3;
+	TestEqual(TEXT("With teammates"), MatchHistory::Title(Teams).ToString(), FString(TEXT("Won 20 \u2013 13, 4 against 3")));
+	TestTrue(TEXT("Own kills"), MatchHistory::Detail(Teams, Now).ToString().Contains(TEXT("5 kills")));
 	TestTrue(TEXT("No replay"), MatchHistory::Replay(Left.ReplayVersion).IsEmpty() && !MatchHistory::WhyNot(Left.ReplayVersion).IsEmpty());
 	Won.ReplayVersion = Version;
 	TestTrue(TEXT("One to watch"), MatchHistory::Replay(Won.ReplayVersion).ToString() == TEXT("Watch") && MatchHistory::WhyNot(Won.ReplayVersion).IsEmpty());
@@ -171,7 +178,7 @@ bool FSweepSnipeClipTest::RunTest(const FString& Parameters)
 	FClip Same;
 	TestTrue(TEXT("Comes back"), Same.CameraFromText(Text) && Same.Camera == EReplayCamera::Free && Same.Points.Num() == FClip::MaxPoints
 		&& Same.Points[1].Time == 3001.f && Same.Points[1].Location.Equals(FVector(-12346.0, 23457.0, -3456.0)) && FMath::IsNearlyEqual(Same.Points[1].Rotation.Yaw, -179.5, 0.06));
-	for (const TCHAR* Nonsense : { TEXT(""), TEXT("eyes"), TEXT("eyes:2"), TEXT("nose:1"), TEXT("path:"), TEXT("path:1,2,3"), TEXT("path:1,2,3,4,5,x"), TEXT("path:5,0,0,0,0,0;5,0,0,0,0,0") })
+	for (const TCHAR* Nonsense : { TEXT(""), TEXT("eyes"), TEXT("eyes:100"), TEXT("nose:1"), TEXT("path:"), TEXT("path:1,2,3"), TEXT("path:1,2,3,4,5,x"), TEXT("path:5,0,0,0,0,0;5,0,0,0,0,0") })
 	{
 		TestFalse(FString::Printf(TEXT("Refuses %s"), Nonsense), Same.CameraFromText(Nonsense));
 	}

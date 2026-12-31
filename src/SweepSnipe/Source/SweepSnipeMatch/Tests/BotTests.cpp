@@ -32,6 +32,13 @@ bool FSweepSnipeBotPlacesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("One leaves for a human"), BotsToKeep(2, 1, 2), 1);
 	TestEqual(TEXT("No more than wanted"), BotsToKeep(3, 1, 9), 3);
 	TestEqual(TEXT("Never negative"), BotsToKeep(-1, 3, 2), 0);
+	auto Shared = [](const TCHAR* Text) { return FString::JoinBy(ParseTeamBots(Text, 4), TEXT("v"), [](int32 Count) { return FString::FromInt(Count); }); };
+	TestEqual(TEXT("None"), Shared(TEXT("")), FString(TEXT("0v0")));
+	TestEqual(TEXT("One is the opponent"), Shared(TEXT("1")), FString(TEXT("0v1")));
+	TestEqual(TEXT("Two bots can duel"), Shared(TEXT("2")), FString(TEXT("1v1")));
+	TestEqual(TEXT("Beside one human, even teams"), Shared(TEXT("7")), FString(TEXT("3v4")));
+	TestEqual(TEXT("As many as fit"), Shared(TEXT("20")), FString(TEXT("4v4")));
+	TestEqual(TEXT("By team"), Shared(TEXT("2v9")), FString(TEXT("2v4")));
 	return true;
 }
 

@@ -8,6 +8,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeSteam, Log, All);
 
 #if WITH_SWEEPSNIPE_STEAM
 
+#include "Game/DuelPhase.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "Misc/CommandLine.h"
 #include "Misc/NetworkVersion.h"
@@ -29,8 +30,8 @@ namespace
 	const char* CodeKey = "code";
 	const char* AddressKey = "address";
 
-	/** Above the two duelists, so someone turned away by the game doesn't keep an invited player out of the lobby. */
-	constexpr int32 MaxLobbyMembers = 4;
+	/** Above the most players a match takes, so someone turned away by the game doesn't keep an invited player out of the lobby. */
+	constexpr int32 MaxLobbyMembers = SweepSnipe::NumTeams * SweepSnipe::MaxTeamSize + 2;
 
 	FString LocalVersion()
 	{

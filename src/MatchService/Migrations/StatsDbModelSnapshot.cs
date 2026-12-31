@@ -16,7 +16,7 @@ partial class StatsDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230054431_PlayRegions";
+    public override string LastMigrationId => "20261231224506_Teams";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -161,6 +161,9 @@ partial class StatsDbModelSnapshot : ModelSnapshot
                 b.Property<short>("Deaths")
                     .HasColumnType("smallint");
 
+                b.Property<short>("FriendlyKills")
+                    .HasColumnType("smallint");
+
                 b.Property<short>("GrenadeKills")
                     .HasColumnType("smallint");
 
@@ -187,6 +190,9 @@ partial class StatsDbModelSnapshot : ModelSnapshot
 
                 b.Property<int>("ShotsHit")
                     .HasColumnType("int");
+
+                b.Property<byte>("Team")
+                    .HasColumnType("tinyint");
 
                 b.Property<bool>("Won")
                     .HasColumnType("bit");

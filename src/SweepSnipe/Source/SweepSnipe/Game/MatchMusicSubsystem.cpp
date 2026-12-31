@@ -86,10 +86,10 @@ EMatchCue FMatchCues::Next(const FMatchMoment& Now, float LeadSeconds)
 		}
 		break;
 	case EDuelPhase::MatchOver:
-		if (Now.Winner != INDEX_NONE && Now.MySlot != INDEX_NONE)
+		if (Now.Winner != INDEX_NONE && Now.MyTeam != INDEX_NONE)
 		{
 			bDone = true;
-			return Now.Winner == Now.MySlot ? EMatchCue::Victory : EMatchCue::Defeat;
+			return Now.Winner == Now.MyTeam ? EMatchCue::Victory : EMatchCue::Defeat;
 		}
 		break;
 	default:
@@ -176,12 +176,11 @@ void UMatchMusicSubsystem::Tick(float DeltaTime)
 	Now.Phase = State->GetDuelPhase();
 	Now.TimeLeft = State->GetPhaseTimeLeft() / Speed;
 	Now.KillsToWin = State->GetKillsToWin();
-	Now.Winner = State->GetWinnerSlot();
-	Now.MySlot = Mine->GetDuelSlot();
-	for (const APlayerState* Other : State->PlayerArray)
+	Now.Winner = State->GetWinnerTeam();
+	Now.MyTeam = Mine->GetTeam();
+	for (int32 Team = 0; Team < NumTeams; ++Team)
 	{
-		const ASweepSnipePlayerState* Duelist = Cast<ASweepSnipePlayerState>(Other);
-		Now.MostKills = FMath::Max(Now.MostKills, Duelist ? Duelist->GetKills() : 0);
+		Now.MostKills = FMath::Max(Now.MostKills, State->GetTeamScore(Team));
 	}
 
 	const float LeadSeconds = USweepSnipeSettings::Get().CountdownCueLeadSeconds;
@@ -196,9 +195,9 @@ void UMatchMusicSubsystem::Tick(float DeltaTime)
 		// Also without the music, which has a volume of its own. A cue without a line does away with the last one's.
 		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 		Line.Reset();
-		if (Cue == EMatchCue::Countdown)
+		if (Cue == EMatchCue::Countdown && !State->HasTeammates()) // There's no line for matches between teams.
 		{
-			Line = EAnnouncement::Duel; // The only mode there is.
+			Line = EAnnouncement::Duel;
 			LineSeconds = Settings.CountdownLineSeconds - SkipSeconds;
 		}
 		else if (Cue == EMatchCue::MatchPoint)

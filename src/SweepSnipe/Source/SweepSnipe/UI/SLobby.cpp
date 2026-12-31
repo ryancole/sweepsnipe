@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Game/SweepSnipeGameState.h"
 #include "Game/SweepSnipeTravelSubsystem.h"
 #include "HAL/PlatformTime.h"
@@ -36,9 +37,23 @@ void SLobby::Construct(const FArguments& InArgs)
 {
 	PlayerController = InArgs._PlayerController;
 	const TSharedRef<SWidget> Menu = MakeRows();
+	const TSharedRef<SWidget> Teams[NumTeams] = { MakeTeam(0), MakeTeam(1) };
 	const TSharedRef<SWidget> Maps = MakeMaps();
-	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return IsHost() ? FirstMap.Pin() : nullptr; });
+	const TSharedRef<SWidget> MatchRules = MakeRules();
+	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]()
+	{
+		const TSharedPtr<SWidget> First = GetTeamFocus(0);
+		return First ? First : GetTeamFocus(1);
+	});
+	MenuStyle::LinkColumn(Teams[0], EUINavigation::Left, [this]() { return GetFirstFocus(); });
+	MenuStyle::LinkColumn(Teams[0], EUINavigation::Right, [this]() { return GetTeamFocus(1); });
+	MenuStyle::LinkColumn(Teams[1], EUINavigation::Left, [this]()
+	{
+		const TSharedPtr<SWidget> First = GetTeamFocus(0);
+		return First ? First : GetFirstFocus();
+	});
 	MenuStyle::LinkColumn(Maps, EUINavigation::Left, [this]() { return GetFirstFocus(); });
+	MenuStyle::LinkColumn(Maps, EUINavigation::Right, [this]() { return FirstRule.Pin(); });
 	SAssignNew(RatingChange, SRatingChange)
 		.Rating_Lambda([this]() { return GetMine() ? GetMine()->GetRating().Get(0) : 0; })
 		.Change_Lambda([this]() { return GetMine() ? GetMine()->GetRatingChange() : 0; });
@@ -56,7 +71,7 @@ void SLobby::Construct(const FArguments& InArgs)
 	Build(InArgs._Travel, Tell(&ASweepSnipePlayerController::Leave),
 		SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity_Lambda([this]() { return GetCover(); }) ]
-		+ SOverlay::Slot()[ MenuStyle::SideFade() ]
+		+ SOverlay::Slot()[ MenuStyle::SideFade(960.f) ]
 		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
 		[
 			// One row, so the players stay level with the title as the menu under it changes height.
@@ -68,7 +83,7 @@ void SLobby::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock).Text(LOCTEXT("LobbyTitle", "DUEL LOBBY")).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
+						SNew(STextBlock).Text_Lambda([this]() { return IsMatchmade() ? LOCTEXT("LobbyTitle", "DUEL LOBBY") : LOCTEXT("MatchLobbyTitle", "LOBBY"); }).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
 					[
@@ -82,11 +97,21 @@ void SLobby::Construct(const FArguments& InArgs)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 16.f, 0.f, 0.f) // The title has room above its letters.
 			[
-				SNew(SBox).WidthOverride(480.f) // Rows start with a mark, 20 wide, before the text.
+				SNew(SBox).WidthOverride(860.f)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ MakePlayers() ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ Maps ]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)[ Teams[0] ]
+						+ SHorizontalBox::Slot().FillWidth(1.f)[ Teams[1] ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)[ Maps ]
+						+ SHorizontalBox::Slot().FillWidth(1.f)[ MatchRules ]
+					]
 				]
 			]
 		]
@@ -102,12 +127,107 @@ void SLobby::Construct(const FArguments& InArgs)
 		]);
 }
 
-TSharedRef<SWidget> SLobby::MakePlayers() const
+TSharedRef<SWidget> SLobby::MakeTeam(int32 Team)
 {
+	// Rows that can be pressed start with a mark, 20 wide, before the text.
+	constexpr float Mark = 20.f;
+	const TSharedRef<SVerticalBox> Column = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(Mark, 0.f, 0.f, 6.f)[ MenuStyle::Section(ASweepSnipeGameState::GetTeamText(Team).ToUpper()) ];
+	for (int32 Row = 0; Row < MaxTeamSize; ++Row)
+	{
+		Column->AddSlot().AutoHeight().Padding(Mark, 2.f, 0.f, 2.f)
+		[
+			SNew(SBox)
+			.Visibility_Lambda([this, Row]() { return Row > 0 && IsMatchmade() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+			[
+				MakePlayerRow({ Team, Row })
+			]
+		];
+	}
+	const TSharedRef<SMenuButton> Join = SNew(SMenuButton)
+		.Label(FText::Format(LOCTEXT("JoinTeam", "Join {0}"), ASweepSnipeGameState::GetTeamText(Team)))
+		.IsCurrent(false)
+		// Hidden rather than collapsed, so nothing below moves.
+		.Visibility_Lambda([this, Team]() { return IsMatchmade() ? EVisibility::Collapsed : CanJoin(Team) ? EVisibility::Visible : EVisibility::Hidden; })
+		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this, Team]()
+		{
+			if (PlayerController.IsValid() && !IsChangingMap())
+			{
+				PlayerController->Server_SetTeam(Team);
+				const TSharedPtr<SWidget> Next = GetFirstFocus(); // This row goes away.
+				if (Next)
+				{
+					FSlateApplication::Get().SetAllUserFocus(Next, EFocusCause::SetDirectly);
+				}
+			}
+		}));
+	const TSharedRef<SMenuButton> Bots = SNew(SMenuButton)
+		.Label(LOCTEXT("Bots", "Bots"))
+		.Value_Lambda([this, Team]() { return FText::AsNumber(GetBots(Team)); })
+		.Visibility_Lambda([this]() { return IsHost() ? EVisibility::Visible : EVisibility::Collapsed; })
+		.OnStep_Lambda([this, Team](int32 Step)
+		{
+			if (PlayerController.IsValid() && !IsChangingMap())
+			{
+				const int32 Room = MaxTeamSize - CountHumans(Team);
+				PlayerController->Server_SetBots(Team, (GetBots(Team) + Step + Room + 1) % (Room + 1));
+			}
+		});
+	JoinRows[Team] = Join->GetFocusTarget();
+	BotRows[Team] = Bots->GetFocusTarget();
+	Column->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ Join ];
+	Column->AddSlot().AutoHeight()[ Bots ];
+	return Column;
+}
+
+TSharedRef<SWidget> SLobby::MakeRules()
+{
+	auto Read = [this]() { return GetState(); };
+	const TSharedRef<SMenuButton> Kills = SNew(SMenuButton)
+		.Label(LOCTEXT("KillsToWin", "Kills to win"))
+		.Value_Lambda([Read]()
+		{
+			const ASweepSnipeGameState* State = Read();
+			return !State ? FText::GetEmpty() : State->GetHostKillsToWin() > 0 ? FText::AsNumber(State->GetHostKillsToWin())
+				: FText::Format(LOCTEXT("KillsBySize", "{0}, by team size"), State->GetKillsToWin());
+		})
+		.OnStep_Lambda([this, Read](int32 Step)
+		{
+			// The first is for a number that goes by the size of the teams.
+			static const TArray<int32> Choices = { 0, 1, 3, 5, 10, 15, 20, 25, 30, 40, MaxKillsToWin };
+			if (Read() && !IsChangingMap())
+			{
+				const int32 Now = FMath::Max(0, Choices.Find(Read()->GetHostKillsToWin()));
+				PlayerController->Server_SetKillsToWin(Choices[(Now + Step + Choices.Num()) % Choices.Num()]);
+			}
+		});
+	FirstRule = Kills->GetFocusTarget();
 	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("PlayersSection", "PLAYERS")) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[ MakePlayerRow(0) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[ MakePlayerRow(1) ];
+		.Visibility_Lambda([this]() { return IsHost() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("RulesSection", "MATCH")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Kills ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SMenuButton)
+			.Label(LOCTEXT("BotDifficulty", "Bots play"))
+			.Value_Lambda([Read]()
+			{
+				switch (Read() ? Read()->GetBotDifficulty() : EBotDifficulty::Normal)
+				{
+				case EBotDifficulty::Easy: return LOCTEXT("EasyBots", "Easy");
+				case EBotDifficulty::Hard: return LOCTEXT("HardBots", "Hard");
+				default: return LOCTEXT("NormalBots", "Normal");
+				}
+			})
+			.OnStep_Lambda([this, Read](int32 Step)
+			{
+				if (Read() && !IsChangingMap())
+				{
+					constexpr int32 Count = int32(EBotDifficulty::Hard) + 1;
+					PlayerController->Server_SetBotDifficulty(EBotDifficulty((int32(Read()->GetBotDifficulty()) + Step + Count) % Count));
+				}
+			})
+		];
 }
 
 TSharedRef<SWidget> SLobby::MakeMaps()
@@ -131,7 +251,7 @@ TSharedRef<SWidget> SLobby::MakeMaps()
 		+ SVerticalBox::Slot().AutoHeight()[ Maps ];
 }
 
-TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
+TSharedRef<SWidget> SLobby::MakePlayerRow(FPlace Place) const
 {
 	return SNew(SBox).HeightOverride(MenuStyle::PlayerRowHeight)
 		[
@@ -139,9 +259,9 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			[
 				SNew(SBorder).BorderImage(MenuStyle::White()).Padding(14.f, 0.f).VAlign(VAlign_Center)
-				.BorderBackgroundColor_Lambda([this, Slot]()
+				.BorderBackgroundColor_Lambda([this, Place]()
 				{
-					const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+					const ASweepSnipePlayerState* Player = GetPlayer(Place);
 					return FSlateColor(!Player ? OpenPlate : Player == GetMine() ? MenuStyle::MyPlate : Plate);
 				})
 				[
@@ -152,41 +272,41 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 						+ SVerticalBox::Slot().AutoHeight()
 						[
 							SNew(STextBlock).Font(MenuStyle::Font(16)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-							.Text_Lambda([this, Slot]()
+							.Text_Lambda([this, Place]()
 							{
-								const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+								const ASweepSnipePlayerState* Player = GetPlayer(Place);
 								return Player ? FText::FromString(Player->GetPlayerName()) : LOCTEXT("OpenSlot", "Open");
 							})
-							.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetPlayer(Slot) ? MenuStyle::Text : MenuStyle::Dim); })
+							.ColorAndOpacity_Lambda([this, Place]() { return FSlateColor(GetPlayer(Place) ? MenuStyle::Text : MenuStyle::Dim); })
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
 							SNew(STextBlock).Font(MenuStyle::Font(11, false)).ColorAndOpacity(MenuStyle::PlateLabel)
-							.Text_Lambda([this, Slot]() { return GetPlayerTag(Slot); })
-							.Visibility_Lambda([this, Slot]() { return GetPlayerTag(Slot).IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							.Text_Lambda([this, Place]() { return GetPlayerTag(Place); })
+							.Visibility_Lambda([this, Place]() { return GetPlayerTag(Place).IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
 					[
 						SNew(SImage).Image(HudStyle::Brush("Speaker")).ColorAndOpacity(MenuStyle::Accent)
 						// Hidden rather than collapsed, so nothing moves when they talk.
-						.Visibility_Lambda([this, Slot]()
+						.Visibility_Lambda([this, Place]()
 						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							const ASweepSnipePlayerState* Player = GetPlayer(Place);
 							return Player && PlayerController.IsValid() && PlayerController->IsTalking(*Player) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
 						})
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
 					[
 						SNew(STextBlock).Font(MenuStyle::Font(14))
-						.Text_Lambda([this, Slot]()
+						.Text_Lambda([this, Place]()
 						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							const ASweepSnipePlayerState* Player = GetPlayer(Place);
 							return !Player ? FText::GetEmpty() : IsChangingMap() || Player->IsChangingMap() ? LOCTEXT("IsLoading", "Loading") : Player->IsReady() ? LOCTEXT("IsReady", "Ready") : LOCTEXT("NotReady", "Not ready");
 						})
-						.ColorAndOpacity_Lambda([this, Slot]()
+						.ColorAndOpacity_Lambda([this, Place]()
 						{
-							const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+							const ASweepSnipePlayerState* Player = GetPlayer(Place);
 							return FSlateColor(Player && Player->IsReady() ? MenuStyle::Accent : MenuStyle::PlateLabel);
 						})
 					]
@@ -200,14 +320,14 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 					SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(MenuStyle::RatingPlate).Padding(10.f, 0.f).VAlign(VAlign_Center)
 					[
 						SNew(SHorizontalBox)
-						.Visibility_Lambda([this, Slot]() { return GetRating(Slot) ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+						.Visibility_Lambda([this, Place]() { return GetRating(Place) ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 						[
 							SNew(SBox).WidthOverride(MenuStyle::RankIconSize).HeightOverride(MenuStyle::RankIconSize)
 							[
-								SNew(SImage).Image_Lambda([this, Slot]()
+								SNew(SImage).Image_Lambda([this, Place]()
 								{
-									const TOptional<int32> Rating = GetRating(Slot);
+									const TOptional<int32> Rating = GetRating(Place);
 									return Rating ? HudStyle::Brush(FPlayerRank::Of(*Rating).Icon) : FStyleDefaults::GetNoBrush();
 								})
 							]
@@ -218,18 +338,18 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 								SNew(STextBlock).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
-								.Text_Lambda([this, Slot]()
+								.Text_Lambda([this, Place]()
 								{
-									const TOptional<int32> Rating = GetRating(Slot);
+									const TOptional<int32> Rating = GetRating(Place);
 									return Rating ? FText::AsNumber(*Rating) : FText::GetEmpty();
 								})
 							]
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 								SNew(STextBlock).Font(MenuStyle::Font(11))
-								.Text_Lambda([this, Slot]() { return FPlayerRank::ChangeText(GetRatingChange(Slot)); })
-								.ColorAndOpacity_Lambda([this, Slot]() { return FSlateColor(GetRatingChange(Slot) < 0 ? MenuStyle::Error : MenuStyle::Accent); })
-								.Visibility_Lambda([this, Slot]() { return GetRatingChange(Slot) == 0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+								.Text_Lambda([this, Place]() { return FPlayerRank::ChangeText(GetRatingChange(Place)); })
+								.ColorAndOpacity_Lambda([this, Place]() { return FSlateColor(GetRatingChange(Place) < 0 ? MenuStyle::Error : MenuStyle::Accent); })
+								.Visibility_Lambda([this, Place]() { return GetRatingChange(Place) == 0 ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 							]
 						]
 					]
@@ -238,9 +358,9 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(int32 Slot) const
 		];
 }
 
-FText SLobby::GetPlayerTag(int32 Slot) const
+FText SLobby::GetPlayerTag(FPlace Place) const
 {
-	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	const ASweepSnipePlayerState* Player = GetPlayer(Place);
 	if (!Player)
 	{
 		return FText::GetEmpty();
@@ -252,9 +372,9 @@ FText SLobby::GetPlayerTag(int32 Slot) const
 	return Player->IsABot() ? LOCTEXT("Bot", "bot") : Player->IsHost() ? LOCTEXT("Host", "host") : FText::GetEmpty();
 }
 
-TOptional<int32> SLobby::GetRating(int32 Slot) const
+TOptional<int32> SLobby::GetRating(FPlace Place) const
 {
-	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	const ASweepSnipePlayerState* Player = GetPlayer(Place);
 	if (Player && Player == GetMine())
 	{
 		if (const TOptional<int64> Shown = RatingChange->GetShownRating())
@@ -265,9 +385,9 @@ TOptional<int32> SLobby::GetRating(int32 Slot) const
 	return Player ? Player->GetRating() : TOptional<int32>();
 }
 
-int32 SLobby::GetRatingChange(int32 Slot) const
+int32 SLobby::GetRatingChange(FPlace Place) const
 {
-	const ASweepSnipePlayerState* Player = GetPlayer(Slot);
+	const ASweepSnipePlayerState* Player = GetPlayer(Place);
 	return !Player || (Player == GetMine() && RatingChange->IsCounting()) ? 0 : Player->GetRatingChange();
 }
 
@@ -289,7 +409,7 @@ FText SLobby::GetMatchText() const
 {
 	const ASweepSnipeGameState* State = GetState();
 	const FText Map = USweepSnipeTravelSubsystem::GetMapTitle(GetMap());
-	const FText Match = State ? FText::Format(State->IsMatchmade() ? LOCTEXT("LobbyRated", "{0}, rated duel to {1}") : LOCTEXT("LobbyMatch", "{0}, duel to {1}"), Map, State->GetKillsToWin()) : Map;
+	const FText Match = State ? FText::Format(State->IsMatchmade() ? LOCTEXT("LobbyRated", "{0}, rated duel to {1}") : State->HasTeammates() ? LOCTEXT("LobbyTeams", "{0}, teams to {1}") : LOCTEXT("LobbyMatch", "{0}, duel to {1}"), Map, State->GetKillsToWin()) : Map;
 	const FString Code = Travel.IsValid() ? Travel->GetJoinCode() : FString();
 	return Code.IsEmpty() ? Match : FText::Format(LOCTEXT("LobbyMatchCode", "{0}. Join code {1}"), Match, FText::FromString(Code));
 }
@@ -301,8 +421,9 @@ void SLobby::ChangeMap(const FString& Map)
 	{
 		return;
 	}
-	const ASweepSnipePlayerState* Players[] = { GetPlayer(0), GetPlayer(1) };
-	if (IsChangingMap() || Algo::AnyOf(Players, [](const ASweepSnipePlayerState* Player) { return Player && Player->IsChangingMap(); }))
+	TArray<const ASweepSnipePlayerState*> Players = GetTeam(0);
+	Players.Append(GetTeam(1));
+	if (IsChangingMap() || Algo::AnyOf(Players, [](const ASweepSnipePlayerState* Player) { return Player->IsChangingMap(); }))
 	{
 		SetNotice(LOCTEXT("StillLoading", "You can change the map again once everyone has loaded this one."));
 		return;
@@ -343,31 +464,57 @@ FSlateColor SLobby::GetCover()
 	return MenuStyle::Background.CopyWithNewOpacity(Opacity);
 }
 
-const ASweepSnipePlayerState* SLobby::GetPlayer(int32 Slot) const
+TArray<const ASweepSnipePlayerState*> SLobby::GetTeam(int32 Team) const
 {
 	if (const ASweepSnipeGameState* State = GetState())
 	{
-		for (const APlayerState* Player : State->PlayerArray)
-		{
-			const ASweepSnipePlayerState* Duelist = Cast<ASweepSnipePlayerState>(Player);
-			if (Duelist && Duelist->GetDuelSlot() == Slot)
-			{
-				return Duelist;
-			}
-		}
+		return State->GetTeamPlayers(Team);
 	}
-	else if (PlayerController.IsValid())
+	TArray<const ASweepSnipePlayerState*> Players;
+	if (PlayerController.IsValid())
 	{
 		// While the map changes the players are here without it.
 		for (TActorIterator<ASweepSnipePlayerState> It(PlayerController->GetWorld()); It; ++It)
 		{
-			if (It->GetDuelSlot() == Slot)
+			if (It->GetDuelSlot() != INDEX_NONE && It->GetTeam() == Team)
 			{
-				return *It;
+				Players.Add(*It);
 			}
 		}
+		Players.Sort([](const ASweepSnipePlayerState& A, const ASweepSnipePlayerState& B) { return A.GetDuelSlot() < B.GetDuelSlot(); });
 	}
-	return nullptr;
+	return Players;
+}
+
+const ASweepSnipePlayerState* SLobby::GetPlayer(FPlace Place) const
+{
+	const TArray<const ASweepSnipePlayerState*> Players = GetTeam(Place.Team);
+	return Players.IsValidIndex(Place.Row) ? Players[Place.Row] : nullptr;
+}
+
+bool SLobby::IsMatchmade() const
+{
+	return GetState() && GetState()->IsMatchmade();
+}
+
+int32 SLobby::CountHumans(int32 Team) const
+{
+	return GetTeam(Team).FilterByPredicate([](const ASweepSnipePlayerState* Player) { return !Player->IsABot(); }).Num();
+}
+
+bool SLobby::CanJoin(int32 Team) const
+{
+	return GetMine() && GetMine()->GetTeam() != Team && CountHumans(Team) < MaxTeamSize && !IsMatchmade();
+}
+
+int32 SLobby::GetBots(int32 Team) const
+{
+	return GetState() ? FMath::Clamp(GetState()->GetWantedBots(Team), 0, MaxTeamSize - CountHumans(Team)) : 0;
+}
+
+TSharedPtr<SWidget> SLobby::GetTeamFocus(int32 Team) const
+{
+	return CanJoin(Team) ? JoinRows[Team].Pin() : IsHost() ? BotRows[Team].Pin() : nullptr;
 }
 
 const ASweepSnipePlayerState* SLobby::GetMine() const
@@ -387,6 +534,10 @@ bool SLobby::IsHost() const
 FText SLobby::GetLastResult() const
 {
 	const FDuelResult Result = GetState() ? GetState()->GetLastResult() : FDuelResult();
+	if (Result.IsSet() && Result.Winner.IsEmpty())
+	{
+		return FText::Format(LOCTEXT("LastTeamResult", "Last match: {0} won, {1} to {2}"), ASweepSnipeGameState::GetTeamText(Result.WinnerTeam), Result.WinnerKills, Result.LoserKills);
+	}
 	return Result.IsSet()
 		? FText::Format(LOCTEXT("LastResult", "Last match: {0} beat {1}, {2} to {3}"), FText::FromString(Result.Winner), FText::FromString(Result.Loser), Result.WinnerKills, Result.LoserKills)
 		: FText::GetEmpty();
@@ -399,29 +550,52 @@ FText SLobby::GetStatus() const
 		return FText::Format(LOCTEXT("LoadingMap", "Loading {0}"), USweepSnipeTravelSubsystem::GetMapTitle(GetMap()));
 	}
 	const ASweepSnipePlayerState* Mine = GetMine();
-	const ASweepSnipePlayerState* Other = GetPlayer(0) == Mine ? GetPlayer(1) : GetPlayer(0);
-	if (!Other && GetState()->IsMatchmade())
+	const TArray<const ASweepSnipePlayerState*> Teams[NumTeams] = { GetTeam(0), GetTeam(1) };
+	if (IsMatchmade() && Teams[0].Num() + Teams[1].Num() < 2)
 	{
 		return LOCTEXT("OpponentGone", "Your opponent isn't here. If they don't come, leave and search again");
 	}
-	if (!Other)
+	// Whoever is still to get ready, but for this player.
+	TArray<const ASweepSnipePlayerState*> Others;
+	for (const TArray<const ASweepSnipePlayerState*>& Team : Teams)
 	{
-		return LOCTEXT("WaitingForOpponent", "Waiting for an opponent to join");
+		for (const ASweepSnipePlayerState* Player : Team)
+		{
+			if (Player->IsChangingMap())
+			{
+				return FText::Format(LOCTEXT("TheyLoad", "{0} is still loading the map"), FText::FromString(Player->GetPlayerName()));
+			}
+			if (Player != Mine && !Player->IsReady())
+			{
+				Others.Add(Player);
+			}
+		}
 	}
-	if (Other->IsChangingMap())
+	for (int32 Team = 0; Team < NumTeams; ++Team)
 	{
-		return FText::Format(LOCTEXT("TheyLoad", "{0} is still loading the map"), FText::FromString(Other->GetPlayerName()));
+		if (!Teams[Team].IsEmpty())
+		{
+			continue;
+		}
+		return Teams[1 - Team].Num() > 1 ? FText::Format(LOCTEXT("EmptyTeam", "{0} needs a player"), ASweepSnipeGameState::GetTeamText(Team))
+			: IsHost() ? LOCTEXT("WaitingForOpponentHost", "Waiting for someone to join. You can also play against bots") : LOCTEXT("WaitingForOpponent", "Waiting for an opponent to join");
 	}
 	const bool bReady = Mine && Mine->IsReady();
 	const float Left = GetState()->GetPhaseTimeLeft();
-	if (Left > 0.f)
+	if (Left > 0.f && !bReady && Others.IsEmpty())
 	{
-		return FText::Format(bReady ? LOCTEXT("TheyHave", "{0} has {1} s to get ready") : LOCTEXT("YouHave", "{0} is ready. Get ready within {1} s, or you'll be removed"),
-			FText::FromString(Other->GetPlayerName()), FMath::CeilToInt(Left));
+		return FText::Format(LOCTEXT("YouHave", "Everyone else is ready. Get ready within {0} s, or you'll be removed"), FMath::CeilToInt(Left));
 	}
-	return bReady
-		? FText::Format(LOCTEXT("WaitingForThem", "Waiting for {0}"), FText::FromString(Other->GetPlayerName()))
-		: LOCTEXT("StartsWhenReady", "The match starts once you're both ready");
+	if (Left > 0.f && bReady && Others.Num() == 1)
+	{
+		return FText::Format(LOCTEXT("TheyHave", "{0} has {1} s to get ready"), FText::FromString(Others[0]->GetPlayerName()), FMath::CeilToInt(Left));
+	}
+	if (!bReady)
+	{
+		return LOCTEXT("StartsWhenReady", "The match starts once everyone is ready");
+	}
+	return Others.Num() == 1 ? FText::Format(LOCTEXT("WaitingForThem", "Waiting for {0}"), FText::FromString(Others[0]->GetPlayerName()))
+		: Others.IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("WaitingForSome", "Waiting for {0} players to get ready"), Others.Num());
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -26,7 +26,10 @@ public:
 private:
 	/** Lit is for the one in use. */
 	TSharedRef<SWidget> MakeButton(TAttribute<FText> Label, TAttribute<FText> Key, TAttribute<bool> Lit, TAttribute<FLinearColor> Color, TFunction<void(ASweepSnipeReplayController&)> Do) const;
-	TSharedRef<SWidget> MakePlayerButton(int32 Slot) const;
+	/** Index is into the viewer's GetSlots. Nothing while there aren't as many players. */
+	TSharedRef<SWidget> MakePlayerButton(int32 Index, bool bInBar) const;
+	/** Of everyone, when there are more than two: they wouldn't fit between the other buttons. */
+	TSharedRef<SWidget> MakeTeamButtons() const;
 	FText GetNews() const;
 
 	TWeakObjectPtr<ASweepSnipeReplayController> Controller;

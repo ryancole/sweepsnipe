@@ -2,9 +2,11 @@
 
 #include "UI/HudState.h"
 #include "Combat/BallisticsMath.h"
+#include "Combat/DamageSectionsComponent.h"
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Combat/VitalsComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -33,14 +35,15 @@ namespace
 
 	/**
 	 * Follows a shot straight down the aim to the first thing it would reach within Range. Returns the distance, or -1 for
-	 * nothing; bOutPlayer says whether it's someone alive. Without bWantWorld, only someone in plain sight counts.
+	 * nothing; OutPlayer is whoever alive it is, if anyone. Without bWantWorld, only someone in plain sight counts.
 	 */
-	float FindAimDistance(const UWorld& World, const ASweepSnipeCharacter& Character, const FVector& Direction, float Range, bool bWantWorld, bool& bOutPlayer)
+	float FindAimDistance(const UWorld& World, const ASweepSnipeCharacter& Character, const FVector& Direction, float Range, bool bWantWorld, const AActor*& OutPlayer)
 	{
-		bOutPlayer = false;
+		OutPlayer = nullptr;
 		const FVector Eye = Character.GetPawnViewLocation();
 		TArray<Ballistics::FSectionHit> Hits;
-		if (const USweepSnipeSimSubsystem* Sim = World.GetSubsystem<USweepSnipeSimSubsystem>())
+		const USweepSnipeSimSubsystem* Sim = World.GetSubsystem<USweepSnipeSimSubsystem>();
+		if (Sim)
 		{
 			TArray<Ballistics::FSectionCapsule> Capsules;
 			Sim->GatherCapsules(-1.0, &Character, Capsules);
@@ -62,8 +65,13 @@ namespace
 		{
 			return Blocker.Distance;
 		}
-		bOutPlayer = !Hits.IsEmpty();
-		return bOutPlayer ? Hits[0].Distance : -1.f;
+		if (Hits.IsEmpty())
+		{
+			return -1.f;
+		}
+		const UDamageSectionsComponent* Target = Sim->GetTarget(Hits[0].TargetIndex);
+		OutPlayer = Target ? Target->GetOwner() : nullptr;
+		return Hits[0].Distance;
 	}
 }
 
@@ -147,6 +155,7 @@ void FHudState::Update(const APlayerController& PC)
 	UpdateNotices(PC);
 	UpdateVoices(PC);
 	UpdateDuel(PC, Subject);
+	UpdateTeammates(PC, Subject);
 	UpdateScoreLines(PC);
 }
 
@@ -185,10 +194,12 @@ void FHudState::UpdateCharacter(const FSubject& Subject, const ASweepSnipeCharac
 	// The scope reads the range to anything a bullet could reach; the crosshair only cares about hitscan range.
 	const FRotator Aim = Subject.Aim;
 	AimPitch = Aim.Pitch;
-	bool bPlayer = false;
+	const AActor* Player = nullptr;
 	const float Reach = bScoped ? Settings.MaxRangeCm() : Settings.HitscanRangeCm();
-	AimDistance = FindAimDistance(*Character.GetWorld(), Character, Aim.Vector(), Reach, bScoped, bPlayer);
-	bOnTarget = bPlayer && AimDistance <= Settings.HitscanRangeCm();
+	AimDistance = FindAimDistance(*Character.GetWorld(), Character, Aim.Vector(), Reach, bScoped, Player);
+	const bool bOnPlayer = Player && AimDistance <= Settings.HitscanRangeCm();
+	bOnTeammate = bOnPlayer && ASweepSnipePlayerState::AreTeammates(&Character, Player);
+	bOnTarget = bOnPlayer && !bOnTeammate;
 }
 
 void FHudState::UpdateNotices(const APlayerController& PC)
@@ -239,27 +250,17 @@ void FHudState::UpdateDuel(const APlayerController& PC, const FSubject& Subject)
 		return;
 	}
 
-	FScore Me;
-	Me.Kills = Mine->GetKills();
-	Me.bMine = Me.bPresent = true;
-	FScore Them;
-	for (const APlayerState* Other : State->PlayerArray)
-	{
-		const ASweepSnipePlayerState* Duelist = Cast<ASweepSnipePlayerState>(Other);
-		if (Duelist && Duelist != Mine && Duelist->GetDuelSlot() != INDEX_NONE)
-		{
-			Them.Kills = Duelist->GetKills();
-			Them.bPresent = true;
-		}
-	}
-	Scores[0] = Me;
-	Scores[1] = Them;
+	const int32 MyTeam = Mine->GetTeam();
+	const int32 TheirTeam = 1 - MyTeam;
+	const bool bTeams = State->HasTeammates();
+	Scores[0] = { State->GetTeamScore(MyTeam), true, true };
+	Scores[1] = { State->GetTeamScore(TheirTeam), false, !State->GetTeamPlayers(TheirTeam).IsEmpty() };
 	KillsToWin = FMath::Max(1, State->GetKillsToWin());
-	Mode = FText::Format(LOCTEXT("Mode", "Duel to {0}"), KillsToWin);
+	Mode = bTeams ? FText::Format(LOCTEXT("TeamMode", "{0} v {1} to {2}"), State->GetTeamPlayers(MyTeam).Num(), State->GetTeamPlayers(TheirTeam).Num(), KillsToWin)
+		: FText::Format(LOCTEXT("Mode", "Duel to {0}"), KillsToWin);
 
 	Clock = FText::AsCultureInvariant(FormatClock(State->GetMatchSeconds()));
 
-	const int32 MySlot = Mine->GetDuelSlot();
 	const int32 Seconds = FMath::Max(1, FMath::CeilToInt(State->GetPhaseTimeLeft()));
 	switch (State->GetDuelPhase())
 	{
@@ -275,21 +276,49 @@ void FHudState::UpdateDuel(const APlayerController& PC, const FSubject& Subject)
 		break;
 	case EDuelPhase::MatchOver:
 	{
-		const bool bWon = State->GetWinnerSlot() == MySlot;
+		const int32 WinnerTeam = State->GetWinnerTeam();
+		const bool bWon = WinnerTeam == MyTeam;
 		if (Subject.Replay)
 		{
-			const ASweepSnipePlayerState* Winner = Subject.Replay->GetPlayer(State->GetWinnerSlot());
-			Message = Winner ? FText::Format(LOCTEXT("Winner", "{0} WINS"), Subject.Replay->GetPlayerText(State->GetWinnerSlot())) : FText::GetEmpty();
+			const TArray<const ASweepSnipePlayerState*> Winners = State->GetTeamPlayers(WinnerTeam);
+			Message = Winners.IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Winner", "{0} WINS"),
+				bTeams ? ASweepSnipeGameState::GetTeamText(WinnerTeam).ToUpper() : Subject.Replay->GetPlayerText(Winners[0]->GetDuelSlot()));
 			MessageColor = bWon ? HudStyle::Good : HudStyle::Foe;
 			break;
 		}
-		Message = bWon ? LOCTEXT("Win", "YOU WIN") : LOCTEXT("Lose", "YOU LOSE");
+		Message = bTeams ? (bWon ? LOCTEXT("TeamWin", "YOUR TEAM WINS") : LOCTEXT("TeamLose", "YOUR TEAM LOSES")) : bWon ? LOCTEXT("Win", "YOU WIN") : LOCTEXT("Lose", "YOU LOSE");
 		MessageColor = bWon ? HudStyle::Good : HudStyle::Foe;
 		Detail = FText::Format(LOCTEXT("BackToLobby", "Back to the lobby in {0}"), Seconds);
 		break;
 	}
 	default:
 		break;
+	}
+}
+
+void FHudState::UpdateTeammates(const APlayerController& PC, const FSubject& Subject)
+{
+	Teammates.Reset();
+	int32 Width = 0;
+	int32 Height = 0;
+	PC.GetViewportSize(Width, Height);
+	if (!Subject.Player || (Subject.Replay && !Subject.Character) || Width <= 0 || Height <= 0)
+	{
+		return;
+	}
+	for (TActorIterator<ASweepSnipeCharacter> It(PC.GetWorld()); It; ++It)
+	{
+		const APlayerState* Player = It->GetPlayerState();
+		if (!Player || It->GetVitals()->IsDead() || !Subject.Player->IsTeammate(Player))
+		{
+			continue;
+		}
+		constexpr double AboveHeadCm = 34.0;
+		FVector2D Pixels;
+		if (PC.ProjectWorldLocationToScreen(It->GetHeadCenter() + FVector(0.0, 0.0, AboveHeadCm), Pixels, true))
+		{
+			Teammates.Add({ FText::FromString(Player->GetPlayerName()), Pixels / FVector2D(Width, Height) });
+		}
 	}
 }
 
@@ -310,7 +339,7 @@ void FHudState::UpdateScoreLines(const APlayerController& PC)
 		// In a duel, someone without a slot is on their way in or out.
 		if (Player && (!State->IsDuel() || Player->GetDuelSlot() != INDEX_NONE))
 		{
-			const bool bSameTeam = Mine && Player->GetTeam() != INDEX_NONE && Player->GetTeam() == Mine->GetTeam();
+			const bool bSameTeam = Mine && Mine->IsTeammate(Player);
 			ScoreLines.Add({ Player->GetPlayerName(), Player->GetKills(), Player->GetDeaths(), Player->GetAssists(), Player == Mine, Player == Mine || bSameTeam, Player->GetTeam() });
 		}
 	}

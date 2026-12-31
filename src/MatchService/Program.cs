@@ -58,7 +58,7 @@ const string ClipChanges = "clips";
 const string SignatureHeader = "X-SweepSnipe-Signature";
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 4096);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 4096); // Results of matches may be larger.
 builder.Services.ConfigureHttpJsonOptions(json =>
 {
 	json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
@@ -269,7 +269,7 @@ app.MapPost("/matches/{code}/results", async (string code, HttpRequest http, ISe
 	{
 		return Unavailable(error, log);
 	}
-}).RequireRateLimiting(ResultLimit);
+}).RequireRateLimiting(ResultLimit).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MatchResult.MaxBytes));
 
 app.MapPost("/matches/{code}/ratings", async (string code, HttpRequest http, IServiceProvider services, ILogger<Program> log, CancellationToken cancel) =>
 {

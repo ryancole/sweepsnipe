@@ -153,8 +153,17 @@ void ASweepSnipeReplayController::SetupInputComponent()
 	};
 	// Not those the engine's spectator flies with: W, A, S, D, Q, E and C. SReplayViewer lists these.
 	Bind(EKeys::Zero, [this]() { SetCamera(EReplayCamera::Free); });
-	Bind(EKeys::One, [this]() { Follow(0); });
-	Bind(EKeys::Two, [this]() { Follow(1); });
+	const FKey PlayerKeys[NumTeams * MaxTeamSize] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(PlayerKeys); ++Index)
+	{
+		Bind(PlayerKeys[Index], [this, Index]()
+		{
+			if (const int32 Slot = GetSlotAt(Index); Slot != INDEX_NONE)
+			{
+				Follow(Slot);
+			}
+		});
+	}
 	Bind(EKeys::V, [this]() { SetCamera(Camera == EReplayCamera::Eyes ? EReplayCamera::Behind : EReplayCamera::Eyes); });
 	Bind(EKeys::SpaceBar, [this]() { TogglePause(); });
 	Bind(EKeys::Left, [this]() { Skip(-SkipSeconds); });
@@ -209,9 +218,13 @@ void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
 	{
 		bWantPause = true; // Over.
 	}
-	if (!bSetUp && Replay->GetDemoTotalTime() > 0.f && GetPlayer(0))
+	if (!bSetUp && Replay->GetDemoTotalTime() > 0.f && GetSlotAt(0) != INDEX_NONE)
 	{
 		bSetUp = true;
+		if (!GetPlayer(FollowedSlot))
+		{
+			FollowedSlot = GetSlotAt(0);
+		}
 		Benchmark = FReplayBenchmark::Create();
 		const UReplayDownloads* Downloads = GetGameInstance()->GetSubsystem<UReplayDownloads>();
 		if (Downloads && Downloads->GetClip())
@@ -335,7 +348,34 @@ void ASweepSnipeReplayController::ChangeFlySpeed(float Factor)
 
 FLinearColor ASweepSnipeReplayController::GetColor(int32 Slot) const
 {
-	return Slot == INDEX_NONE ? HudStyle::Empty.CopyWithNewOpacity(1.f) : Slot == FollowedSlot ? HudStyle::Text : HudStyle::Foe;
+	if (Slot == INDEX_NONE)
+	{
+		return HudStyle::Empty.CopyWithNewOpacity(1.f);
+	}
+	const ASweepSnipePlayerState* Who = GetPlayer(Slot);
+	return Slot == FollowedSlot ? HudStyle::Text : Who && Who->IsTeammate(GetPlayer(FollowedSlot)) ? HudStyle::Good : HudStyle::Foe;
+}
+
+TArray<int32> ASweepSnipeReplayController::GetSlots() const
+{
+	TArray<int32> Slots;
+	if (const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>())
+	{
+		for (int32 Team = 0; Team < NumTeams; ++Team)
+		{
+			for (const ASweepSnipePlayerState* Someone : State->GetTeamPlayers(Team))
+			{
+				Slots.Add(Someone->GetDuelSlot());
+			}
+		}
+	}
+	return Slots;
+}
+
+int32 ASweepSnipeReplayController::GetSlotAt(int32 Index) const
+{
+	const TArray<int32> Slots = GetSlots();
+	return Slots.IsValidIndex(Index) ? Slots[Index] : INDEX_NONE;
 }
 
 void ASweepSnipeReplayCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
@@ -775,7 +815,8 @@ FText ASweepSnipeReplayController::GetPlayerText(int32 Slot) const
 	const int32 Own = Downloads ? Downloads->GetOwnSlot() : INDEX_NONE;
 	if (Export && bHideNames && Slot != (Own != INDEX_NONE ? Own : FollowedSlot))
 	{
-		return LOCTEXT("Opponent", "Opponent");
+		const ASweepSnipePlayerState* Hidden = GetPlayer(Slot);
+		return Hidden && Hidden->IsTeammate(GetPlayer(Own != INDEX_NONE ? Own : FollowedSlot)) ? LOCTEXT("Teammate", "Teammate") : LOCTEXT("Opponent", "Opponent");
 	}
 	const ASweepSnipePlayerState* Who = GetPlayer(Slot);
 	return Who ? FText::FromString(Who->GetPlayerName()) : FText::Format(LOCTEXT("Player", "Player {0}"), Slot + 1);
