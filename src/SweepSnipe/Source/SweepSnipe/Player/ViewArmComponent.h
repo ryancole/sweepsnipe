@@ -27,8 +27,11 @@ public:
 	/** Takes the first frame of Stance. InRifleInHand is the rifle's transform relative to InRifleHandBone in third person. */
 	void Setup(USkeletalMesh* InMesh, UAnimationAsset* Stance, FName InRifleHandBone, const FTransform& InRifleInHand);
 
-	/** Moves the hands (rifle space). Costs nothing while both stay where the stance has them. */
-	void SetHands(const FHand& Left, const FHand& Right);
+	/**
+	 * Moves the hands (rifle space). InElbowLag moves both elbows, bending the arms at the wrists and elbows. Costs nothing
+	 * while everything stays where the stance has it.
+	 */
+	void SetHands(const FHand& Left, const FHand& Right, const FVector& InElbowLag);
 
 	/** Whether the left hand wraps around the rifle's handguard (see ForeEndGrip.h), rather than being where the stance has it. */
 	void SetForeEndGrip(bool bInForeEndGrip);
@@ -62,6 +65,7 @@ private:
 
 	FHand LeftHand;
 	FHand RightHand;
+	FVector ElbowLag = FVector::ZeroVector;
 	bool bForeEndGrip = true;
 	bool bReady = false;
 };

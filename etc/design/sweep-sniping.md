@@ -74,6 +74,7 @@ Halo 3's sniper rifle numbers are the defaults; every value is config.
 - Prefer UE 5.9's built-in first-person rendering support (first-person primitives with their own field of view, and a world-space body for the owner) over a hand-rolled setup. Confirm the exact 5.9 API before building it.
 - The body is cosmetic for the owner. Hit detection uses the damage sections, never the first-person mesh.
 - **The damage sections follow the body others see, on the server too:** crouching, reloading and running all move them. Crouched, the top of the head stays at 115 cm whether still or moving (180 cm standing). The eye is 20 cm below that in both stances, so a player who can't see over cover isn't showing their head above it. Under a ceiling too low for that, the eye and the body (with its hitboxes) both duck.
+- **The rifle kicks as it fires** (`Player/RecoilAnimation`): hard back with the muzzle rising, then pushed home and still in under half a second, before the next shot. The arms give with it, and others see the shoulder take it. It's only for show: the aim moves by the recoil below and nothing else, and the head others shoot at stays put.
 - **Others see where a player aims:** the body keeps the rifle's stock against the right shoulder in every stance, running included (the chest turns to stand behind it), and points it along the player's look, up and down. The head turns with it, up to 50°, so the arm and head hitboxes move with the aim.
 
 ## Shields and health

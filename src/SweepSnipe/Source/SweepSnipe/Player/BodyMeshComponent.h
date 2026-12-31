@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Player/MeleeAnimation.h"
+#include "Player/RecoilAnimation.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/ThrowAnimation.h"
 #include "BodyMeshComponent.generated.h"
@@ -19,6 +20,7 @@ class UStaticMeshComponent;
  * - stoops under a height, so a crouched player is no taller moving than still;
  * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold;
  * - throws grenades with the left hand, along the aim, with the rifle lowered in the right;
+ * - takes the kick of a shot in the right shoulder;
  * - swings the rifle's stock round in a melee attack, with both hands on it.
  * It works on the finished pose, so the damage sections follow, on the server as on every client.
  */
@@ -63,6 +65,9 @@ public:
 	/** From MeleeAnimation::EvaluateBody; its rest pose for no attack. Shown from the next time the pose updates. */
 	void SetMelee(const SweepSnipe::MeleeAnimation::FPose& InMelee) { Melee = InMelee; }
 
+	/** From RecoilAnimation::EvaluateBody; its rest pose for no shot. Shown from the next time the pose updates. */
+	void SetRecoil(const SweepSnipe::RecoilAnimation::FPose& InRecoil) { Recoil = InRecoil; }
+
 	/** From LauncherAnimation::EvaluateSwitch; its rest pose for no change of weapons. */
 	void SetSwitch(const FVector& Offset, const FRotator& Turn) { SwitchOffset = Offset; SwitchTurn = Turn; }
 
@@ -102,6 +107,7 @@ private:
 
 	SweepSnipe::ThrowAnimation::FPose Throw;
 	SweepSnipe::MeleeAnimation::FPose Melee;
+	SweepSnipe::RecoilAnimation::FPose Recoil;
 	FVector SwitchOffset = FVector::ZeroVector;
 	FRotator SwitchTurn = FRotator::ZeroRotator;
 };

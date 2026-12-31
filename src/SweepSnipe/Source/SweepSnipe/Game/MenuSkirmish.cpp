@@ -388,6 +388,7 @@ void AMenuSkirmish::Fire(const FMenuShot& Shot)
 	}
 
 	SpawnMuzzleBlast(*GetWorld(), From, Direction);
+	Shooter->GetRifle()->OnShotShown.Broadcast();
 	FTimerHandle Handle;
 	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(Shooter, [Shooter]() { Shooter->GetRifle()->OnActionCycled.Broadcast(); }), CycleDelaySeconds, false);
 }

@@ -215,7 +215,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		return FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X));
 	};
 	const float Squaring = FMath::Clamp(float(FMath::FindDeltaAngleDegrees(ShoulderYaw(Pose), ShoulderYaw(Stance))), -FurthestSquaring, FurthestSquaring);
-	LimbPose::TwistTorso(Skeleton, Pose, Squaring + Throw.TorsoTwist + Melee.TorsoTwist);
+	LimbPose::TwistTorso(Skeleton, Pose, Squaring + Throw.TorsoTwist + Melee.TorsoTwist + Recoil.TorsoTwist);
 
 	// Held as in the stance from the right shoulder, where the stock rests, whichever way the shoulders lean. It turns to the
 	// aim about the point midway between them, and the hands and elbows turn with it, so they stay in reach.
@@ -243,6 +243,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 
 	// At rest these change nothing. A throw is never during a reload.
 	NewRifle = FTransform(Throw.RifleTurn * RifleMovement, Throw.RifleOffset * RifleMovement) * NewRifle;
+	NewRifle = FTransform(Recoil.RifleTurn, Recoil.RifleOffset) * NewRifle;
 	NewRifle = FTransform(Melee.RifleTurn, Melee.RifleOffset) * NewRifle;
 	NewRifle = FTransform(SwitchTurn * RifleMovement, SwitchOffset * RifleMovement) * NewRifle;
 	// Along the aim, X forward and Y right, from between the shoulders.

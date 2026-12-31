@@ -38,12 +38,13 @@ void UViewArmComponent::Setup(USkeletalMesh* InMesh, UAnimationAsset* Stance, FN
 	bReady = true;
 }
 
-void UViewArmComponent::SetHands(const FHand& Left, const FHand& Right)
+void UViewArmComponent::SetHands(const FHand& Left, const FHand& Right, const FVector& InElbowLag)
 {
-	const bool bWasAtRest = LeftHand.Weight <= 0.f && RightHand.Weight <= 0.f;
-	const bool bAtRest = Left.Weight <= 0.f && Right.Weight <= 0.f;
+	const bool bWasAtRest = LeftHand.Weight <= 0.f && RightHand.Weight <= 0.f && ElbowLag.IsZero();
+	const bool bAtRest = Left.Weight <= 0.f && Right.Weight <= 0.f && InElbowLag.IsZero();
 	LeftHand = Left;
 	RightHand = Right;
+	ElbowLag = InElbowLag;
 	if (bReady && !(bWasAtRest && bAtRest))
 	{
 		RefreshPose();
@@ -113,6 +114,8 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 			NewHand.SetRotation(FQuat::Slerp(NewHand.GetRotation(), Held.GetRotation(), Hold.Weight));
 			ToElbow = FMath::Lerp(ToElbow, Hold.ForearmDirection.GetSafeNormal(), Hold.Weight).GetSafeNormal();
 		}
+		// The forearm keeps its length, so an elbow that lags only swings about the wrist.
+		ToElbow = (ToElbow * FVector::Dist(OldElbow, OldHand.GetLocation()) + ElbowLag).GetSafeNormal();
 		ToElbow = RifleInMesh.TransformVectorNoScale(ToElbow);
 		const FVector ToShoulder = RifleInMesh.TransformVectorNoScale(UpperArmDirection.GetSafeNormal());
 

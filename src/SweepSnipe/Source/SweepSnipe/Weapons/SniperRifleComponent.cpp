@@ -102,6 +102,7 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 			Sim->FireCosmeticShot(GetOwner(), Surface, true);
 		}
 		PlayOwnSound(NextFireSound());
+		OnShotShown.Broadcast();
 		StartActionCycle();
 	}
 
@@ -342,6 +343,7 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 	{
 		ShotAudio::PlayAt(World, Report, Start);
 	}
+	OnShotShown.Broadcast();
 	StartActionCycle();
 	ShotAudio::PlayNearMiss(World, Path, GetOwner());
 	ACorpse::PushAlongPath(World, Path);

@@ -27,6 +27,7 @@
 #include "Player/BodyMeshComponent.h"
 #include "Player/LauncherAnimation.h"
 #include "Player/MeleeAnimation.h"
+#include "Player/RecoilAnimation.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/SweepSnipeInput.h"
 #include "Player/LocalPlayer.h"
@@ -345,6 +346,8 @@ void ASweepSnipeCharacter::BeginPlay()
 		Gun->OnReloadInterrupted.AddUObject(this, &ASweepSnipeCharacter::StopReload);
 	}
 	Launcher->OnShotShown.AddUObject(this, &ASweepSnipeCharacter::ShowLauncherShot);
+	Rifle->OnShotShown.AddUObject(this, &ASweepSnipeCharacter::StartRecoil);
+	Rifle->OnShotAccepted.AddWeakLambda(this, [this](int32) { StartRecoil(); }); // On the server too: the damage sections follow the arms.
 	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::CycleBolt);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
 }
@@ -620,6 +623,11 @@ void ASweepSnipeCharacter::CycleBolt()
 	EjectCasing();
 }
 
+void ASweepSnipeCharacter::StartRecoil()
+{
+	RecoilStartTime = GetWorld()->GetTimeSeconds();
+}
+
 void ASweepSnipeCharacter::ShowLauncherShot()
 {
 	BoltCycleStartTime = GetWorld()->GetTimeSeconds();
@@ -632,6 +640,7 @@ void ASweepSnipeCharacter::UpdateShownGun()
 	{
 		bLauncherShown = bShowLauncher;
 		BoltCycleStartTime = -1.0;
+		RecoilStartTime = -1.0;
 		SplitWorldRifle(false);
 		// Both are held alike but for the left hand, so the arms move from one to the other.
 		ViewArms->AttachToComponent(bLauncherShown ? ViewLauncher : ViewRifle, FAttachmentTransformRules::KeepRelativeTransform);
@@ -718,9 +727,17 @@ void ASweepSnipeCharacter::UpdateRifle()
 		WorldBolt->SetRelativeTransform(Pose.Bolt);
 		WorldMagazine->SetRelativeTransform(Pose.Magazine);
 	}
+
+	const float SinceShot = RecoilStartTime >= 0.0 ? float(GetWorld()->GetTimeSeconds() - RecoilStartTime) : 0.f;
+	if (SinceShot >= RecoilAnimation::RecoilSeconds || Vitals->IsDead())
+	{
+		RecoilStartTime = -1.0;
+	}
+	const float RecoilTime = RecoilStartTime >= 0.0 ? SinceShot : 0.f;
+	BodyMesh->SetRecoil(RecoilAnimation::EvaluateBody(RecoilTime));
 	if (SweepSnipe::IsFirstPerson(this))
 	{
-		UpdateViewRifle(Pose);
+		UpdateViewRifle(Pose, RecoilAnimation::Evaluate(RecoilTime));
 	}
 }
 
@@ -761,7 +778,7 @@ void ASweepSnipeCharacter::SplitWorldRifle(bool bSplit)
 	WorldMagazine->SetStaticMesh(bSplit ? ViewMagazine->GetStaticMesh().Get() : nullptr);
 }
 
-void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose)
+void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose, const SweepSnipe::RecoilAnimation::FPose& Recoil)
 {
 	using namespace SweepSnipe;
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
@@ -773,8 +790,8 @@ void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FP
 	const LauncherAnimation::FSwitchPose Switch = LauncherAnimation::EvaluateSwitch(Vitals->IsDead() ? 1.f : WeaponSlots->GetSwitchFraction());
 
 	const FTransform& Rest = bLauncherShown ? ViewLauncherRest : ViewRifleRest;
-	const FTransform InView((Switch.Turn.Quaternion() * Throw.RifleTurn.Quaternion() * Swing.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * Rest.GetRotation()).GetNormalized(),
-		Rest.GetLocation() + Switch.Offset + Throw.RifleOffset + Swing.RifleOffset + Pose.RifleOffset, Rest.GetScale3D());
+	const FTransform InView((Switch.Turn.Quaternion() * Throw.RifleTurn.Quaternion() * Swing.RifleTurn.Quaternion() * Recoil.RifleTurn.Quaternion() * Pose.RifleTurn.Quaternion() * Rest.GetRotation()).GetNormalized(),
+		Rest.GetLocation() + Switch.Offset + Throw.RifleOffset + Swing.RifleOffset + Recoil.RifleOffset + Pose.RifleOffset, Rest.GetScale3D());
 	if (bLauncherShown)
 	{
 		ViewLauncher->SetRelativeTransform(InView);
@@ -795,7 +812,7 @@ void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FP
 		LeftHand.Grip = LeftHand.Grip.GetRelativeTransform(InView);
 		LeftHand.ForearmDirection = InView.InverseTransformVectorNoScale(LeftHand.ForearmDirection);
 	}
-	ViewArms->SetHands(LeftHand, Pose.RightHand);
+	ViewArms->SetHands(LeftHand, Pose.RightHand, Recoil.ElbowLag);
 
 	ViewGrenade->SetVisibility(Throw.bHoldingGrenade);
 	if (Throw.bHoldingGrenade)

@@ -28,6 +28,7 @@ class ULensReflectionComponent;
 class UViewArmComponent;
 struct FInputActionValue;
 
+namespace SweepSnipe::RecoilAnimation { struct FPose; }
 namespace SweepSnipe::ReloadAnimation
 {
 	struct FPose;
@@ -116,6 +117,7 @@ private:
 	void StopReload();
 	void CycleBolt();
 	void ShowLauncherShot();
+	void StartRecoil();
 	void UpdateBody(float DeltaSeconds);
 	/** Puts the gun to show in the hands. */
 	void UpdateShownGun();
@@ -127,7 +129,7 @@ private:
 
 	/** Keeps the crouched eye and head, which are above the capsule, out of low ceilings. */
 	void UpdateDuck(float DeltaSeconds);
-	void UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose);
+	void UpdateViewRifle(const SweepSnipe::ReloadAnimation::FPose& Pose, const SweepSnipe::RecoilAnimation::FPose& Recoil);
 
 	/** Shows WorldRifle in pieces, for a reload or the bolt to move, or whole. */
 	void SplitWorldRifle(bool bSplit);
@@ -320,6 +322,9 @@ private:
 
 	/** When the bolt last began to cycle after a shot, or the launcher last fired; negative for none. */
 	double BoltCycleStartTime = -1.0;
+
+	/** When the rifle last fired; negative once it has settled from the kick. */
+	double RecoilStartTime = -1.0;
 
 	/** Someone else's reload, as the local player hears it. */
 	TWeakObjectPtr<UAudioComponent> ReloadAudio;

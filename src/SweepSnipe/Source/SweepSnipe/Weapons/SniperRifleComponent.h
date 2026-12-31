@@ -44,6 +44,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	FOnHitConfirmed OnHitConfirmed;
+	/** A shot, as it's fired, on every client that sees it. */
+	FSimpleMulticastDelegate OnShotShown;
 	/** The bolt opened after a shot, on every client that saw it: time for the spent casing to come out. */
 	FOnActionCycled OnActionCycled;
 	/** Server: a shot was accepted. Before it's simulated, so before anything it does. */
