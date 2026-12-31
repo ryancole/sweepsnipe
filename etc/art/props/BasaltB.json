@@ -1,0 +1,17 @@
+{
+ "surfaces": {
+  "Basalt": [
+   [
+    0.085,
+    0.085,
+    0.095
+   ],
+   0.0,
+   0.75,
+   "Basalt",
+   0
+  ]
+ },
+ "paints": {},
+ "collides": true
+}

@@ -4,11 +4,14 @@ Run inside the editor (Python), after scripts/blender/create_farfield.py has wri
 everything; run place_pickups.py and place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights and two
 player starts tagged Slot0 and Slot1, and its World Settings select ASweepSnipeDuelGameMode.
 
+Its props come from create_props.py, which has to run first, and so do the materials of rock and of what's built (M_Prop, M_PropRock).
+
 - /Game/SweepSnipe/Maps/Farfield/SM_Farfield_*: the modules (Nanite). Each collides with its plain *_Collision version, for
-  players and shots alike. Leaves and grass stop neither.
-- M_Farfield, with an instance per surface (MI_Farfield_*): tone, wear, roughness and normal from the shared textures.
-- M_FarfieldGround: turf, track and heather from the painted top-down texture, and bare rock wherever the ground is steep.
-- M_FarfieldLeaf: two-sided needles and grass, lit through by the sun.
+  players and shots alike. The ground is one hidden mesh for that (Solid), and drawn in pieces. A *_Collision
+  mesh alone won't do there: navigation overlooks it, and bots find no way across. Leaves and grass stop neither.
+- M_FarfieldGround: turf, track and the floor under heather from the painted top-down texture, and bare rock wherever it's steep.
+- M_FarfieldLeaf: two-sided needles, grass and heather, lit through by the sun.
+- Grass, heather and pebbles are clumps, placed as instances: Farfield_Plants.json says where.
 
 The layout comes from Farfield.json. Blender's +Y is Unreal's -Y.
 """
@@ -21,6 +24,8 @@ import unreal
 MAP_PATH = "/Game/Maps/Farfield"
 FOLDER = "/Game/SweepSnipe/Maps/Farfield"
 SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "farfield"))
+PROPS = "/Game/SweepSnipe/Props"
+DRYDOCK, SPILLWAY = "/Game/SweepSnipe/Maps/Drydock", "/Game/SweepSnipe/Maps/Spillway"
 M = 100.0  # cm per metre
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
@@ -35,13 +40,16 @@ NORMAL = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
 
 with open(os.path.join(SOURCE, "Farfield.json")) as layout_file:
     LAYOUT = json.load(layout_file)
+with open(os.path.join(SOURCE, "Farfield_Plants.json")) as plants_file:
+    PLANTS = json.load(plants_file)
 
-# Surface: how much of the wear mask shows (lichen on stone, rust on steel).
-WEAR = {"Basalt": 0.55, "Concrete": 0.5, "ConcreteDark": 0.3, "PanelWhite": 0.45, "Bark": 0.3}
-# How much of the normal map shows: the stone one is cut for rock.
-RELIEF = {"Concrete": 0.35, "ConcreteDark": 0.35, "PanelWhite": 0.5, "PanelGrey": 0.5}
-LICHEN = (0.23, 0.21, 0.12)
-RUST = (0.15, 0.06, 0.025)
+# Surface: how much of it is worn, wetness, streaks running down it, how much its pieces differ, contrast of its texture.
+FINISH = {"Concrete": (0.45, 0.35, 0.5, 0.08, 0.45), "ConcreteDark": (0.45, 0.5, 0.5, 0.08, 0.45), "Board": (0.35, 0.0, 0.85, 0.09, 0.45),
+          "PanelWhite": (0.93, 0.0, 0.6, 0.06, 0.22), "PanelGrey": (0.95, 0.0, 0.5, 0.08, 0.3), "SteelDark": (0.75, 0.0, 0.0, 0.12, 0.4),
+          "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4), "Black": (0.0, 0.0, 0.0, 0.0, 0.2), "Marking": (0.8, 0.0, 0.3, 0.0, 0.3), "Bark": (0.3, 0.0, 0.0, 0.2, 0.8)}
+PAINTED = (0.97, 0.0, 0.3, 0.06, 0.3)
+LICHEN = (0.20, 0.185, 0.10)
+RUST = (0.10, 0.045, 0.02)
 
 
 # ---------------------------------------------------------------- Import
@@ -123,11 +131,8 @@ def custom(material, y, code, inputs, output_type):
     return node
 
 
-def sample(material, name, texture, tiling, sampler, y):
-    uv = expression(material, unreal.MaterialExpressionTextureCoordinate, -1300, y, u_tiling=tiling, v_tiling=tiling)
-    node = expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler)
-    connect(uv, "", node, "UVs")
-    return node
+def texture_object(material, name, texture, sampler, y):
+    return expression(material, unreal.MaterialExpressionTextureObjectParameter, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler), ""
 
 
 def finish(material, outputs, inputs):
@@ -135,75 +140,82 @@ def finish(material, outputs, inputs):
         node = custom(material, 250 * i, code, inputs, kind)
         lib.connect_material_property(node, "", getattr(unreal.MaterialProperty, name))
     lib.set_material_usage(material, unreal.MaterialUsage.MATUSAGE_NANITE)
+    lib.set_material_usage(material, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)  # Or instances turn grey, in the game only.
     lib.recompile_material(material)
     eal.save_loaded_asset(material)
     return material
 
 
-def surface_material(textures):
-    material = fresh_material("M_Farfield")
-    inputs = {"Near": (sample(material, "Mask", textures["Mask"], 0.3, MASKS, 0), "RGB"),
-              "Far": (sample(material, "Mask", textures["Mask"], 0.037, MASKS, 300), "RGB"),
-              "Bump": (sample(material, "Normal", textures["Normal"], 0.3, NORMAL, 600), "RGB")}
-    for i, (name, default) in enumerate((("Color", (0.3, 0.3, 0.3)), ("WornColor", RUST))):
-        inputs[name] = (expression(material, unreal.MaterialExpressionVectorParameter, -700, 200 * i, parameter_name=name,
-                                   default_value=unreal.LinearColor(*default, 1.0)), "")
-    for i, (name, default) in enumerate((("Metallic", 0.0), ("Roughness", 0.5), ("Wear", 1.0), ("Relief", 1.0))):
-        inputs[name] = (expression(material, unreal.MaterialExpressionScalarParameter, -700, 450 + 100 * i, parameter_name=name, default_value=default), "")
-    worn = "float Worn = saturate(Near.g * Wear * smoothstep(0.3, 0.6, Far.r));\n"
-    return finish(material, (
-        ("MP_BASE_COLOR", worn + "return lerp(Color.rgb * lerp(0.6, 1.4, Near.r) * lerp(0.75, 1.25, Far.r), WornColor.rgb, Worn);", FLOAT3),
-        ("MP_METALLIC", worn + "return Metallic * (1.0 - Worn);", FLOAT1),
-        ("MP_ROUGHNESS", worn + "return lerp(saturate(Roughness + (Near.b - 0.5) * 0.35), 0.9, Worn);", FLOAT1),
-        ("MP_NORMAL", "return normalize(lerp(float3(0.0, 0.0, 1.0), Bump, Relief));", FLOAT3)), inputs)
-
-
-def ground_material(turf, stone, paint):
+def ground_material(textures, rock, paint):
     material = fresh_material("M_FarfieldGround")
+    material.set_editor_property("tangent_space_normal", False)
     # The paint covers a square around the centre. Its bottom row is Blender's -Y, Unreal's +Y, as is the image's last row.
-    position = expression(material, unreal.MaterialExpressionWorldPosition, -1700, 1500)
-    where = custom(material, 1500, f"return saturate(P.xy / {2 * LAYOUT['splat_half'] * M:.1f} + 0.5);", {"P": (position, "")},
-                   unreal.CustomMaterialOutputType.CMOT_FLOAT2)
-    painted = expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1050, 1500, parameter_name="Paint", texture=paint, sampler_type=MASKS)
-    connect(where, "", painted, "UVs")
-    inputs = {"Turf": (sample(material, "TurfMask", turf["Mask"], 0.4, MASKS, 0), "RGB"),
-              "TurfFar": (sample(material, "TurfMask", turf["Mask"], 0.043, MASKS, 250), "RGB"),
-              "Stone": (sample(material, "StoneMask", stone["Mask"], 0.16, MASKS, 500), "RGB"),
-              "StoneFar": (sample(material, "StoneMask", stone["Mask"], 0.021, MASKS, 750), "RGB"),
-              "TurfBump": (sample(material, "TurfNormal", turf["Normal"], 0.4, NORMAL, 1000), "RGB"),
-              "StoneBump": (sample(material, "StoneNormal", stone["Normal"], 0.16, NORMAL, 1250), "RGB"),
-              "Paint": (painted, "RGB"),
-              "P": (position, ""),
-              "Up": (expression(material, unreal.MaterialExpressionVertexNormalWS, -700, 1500), "")}
-    blend = f"""
-float Inside = step(max(abs(P.x), abs(P.y)), {LAYOUT['splat_half'] * M:.1f});  // Past the paint, the turf's own noise takes over.
+    inputs = {"World": (expression(material, unreal.MaterialExpressionWorldPosition, -1700, 1500), ""),
+              "N": (expression(material, unreal.MaterialExpressionVertexNormalWS, -700, 1500), ""),
+              "Paints": (expression(material, unreal.MaterialExpressionVertexColor, -700, 1300), ""),
+              "Painted": texture_object(material, "Painted", paint, MASKS, 1800)}
+    for i, (name, maps) in enumerate((("Turf", textures["Turf"]), ("Dirt", textures["Dirt"]), ("Rock", rock))):
+        inputs[name] = texture_object(material, name, maps["Mask"], MASKS, 600 * i)
+        inputs[name + "Bump"] = texture_object(material, name + "Bump", maps["Normal"], NORMAL, 600 * i + 300)
+    facts = f"""
+float3 P = World * 0.01;
+float2 Across = P.xy, Turned = float2(P.x * 0.8 - P.y * 0.6, P.x * 0.6 + P.y * 0.8);
+float Inside = 1.0 - smoothstep({LAYOUT['splat_half'] - 24:.1f}, {LAYOUT['splat_half'] - 2:.1f}, max(abs(P.x), abs(P.y)));  // Past the paint, noise takes over.
+float3 Paint = Texture2DSampleLevel(Painted, PaintedSampler, saturate(P.xy / {2 * LAYOUT['splat_half']:.1f} + 0.5), 0).rgb;
 """ + """
-float Rock = 1.0 - smoothstep(0.66, 0.82, Up.z + (Turf.r - 0.5) * 0.25);
-float Track = smoothstep(0.25, 0.65, Paint.r + (Turf.r - 0.5) * 0.7) * (1.0 - Rock) * Inside;
-float Bloom = smoothstep(0.2, 0.9, lerp(TurfFar.g * 0.6, Paint.g, Inside) + (Turf.r - 0.5) * 0.9);
+float3 G = Texture2DSample(Turf, TurfSampler, Across * 0.36).rgb;
+float3 GMid = Texture2DSample(Turf, TurfSampler, Turned * 0.071).rgb;
+float3 GFar = Texture2DSample(Dirt, DirtSampler, Across * 0.019).rgb;
+float3 D = Texture2DSample(Dirt, DirtSampler, Turned * 0.34).rgb;
+float3 W = pow(abs(N), 5.0);
+W /= W.x + W.y + W.z;
+float2 Ux = float2(P.y, -P.z), Uy = float2(P.x, -P.z);
+float3 S = Texture2DSample(Rock, RockSampler, Ux * 0.27).rgb * W.x + Texture2DSample(Rock, RockSampler, Uy * 0.27).rgb * W.y + Texture2DSample(Rock, RockSampler, Across * 0.27).rgb * W.z;
+float3 SFar = Texture2DSample(Rock, RockSampler, Ux * 0.017).rgb * W.x + Texture2DSample(Rock, RockSampler, Uy * 0.017).rgb * W.y + Texture2DSample(Rock, RockSampler, Across * 0.017).rgb * W.z;
+float3 SMid = Texture2DSample(Rock, RockSampler, Ux * 0.058 + 0.3).rgb * W.x + Texture2DSample(Rock, RockSampler, Uy * 0.058 + 0.3).rgb * W.y + Texture2DSample(Rock, RockSampler, Turned * 0.058).rgb * W.z;
+float High = smoothstep(35.0, 130.0, P.z);
+float Bare = 1.0 - smoothstep(0.64, 0.80, N.z - High * 0.13 - (1.0 - Inside) * 0.10 + (GMid.r - 0.5) * 0.16 + (SFar.r - 0.58) * 0.9 + (SMid.r - 0.58) * 0.9 - Paints.r * 0.10);
+float Scree = (1.0 - Bare) * smoothstep(0.44, 0.66, 1.0 - N.z + High * 0.34 + (SFar.r - 0.58) * 1.4 + (SMid.r - 0.58) * 1.2) * (1.0 - Inside);
+float Track = smoothstep(0.32, 0.56, Paint.r + (D.r - 0.5) * 0.35 - (G.r - 0.4) * 0.45) * (1.0 - Bare) * Inside;
+float Heath = smoothstep(0.25, 0.8, lerp(smoothstep(0.5, 0.7, GFar.r) * 0.7, Paint.g, Inside) + (G.r - 0.5) * 0.7) * (1.0 - Track);
 """
     return finish(material, (
-        ("MP_BASE_COLOR", blend + """
-float3 Grass = lerp(float3(0.085, 0.08, 0.036), float3(0.20, 0.155, 0.07), saturate(TurfFar.r * 1.5 - 0.25));
-Grass = lerp(Grass, float3(0.085, 0.05, 0.062), Bloom * 0.7) * lerp(0.55, 1.45, Turf.r);
-float3 Dirt = float3(0.19, 0.145, 0.10) * lerp(0.65, 1.35, Turf.r);
-float3 Cliff = lerp(float3(0.10, 0.10, 0.108) * lerp(0.6, 1.5, Stone.r) * lerp(0.65, 1.35, StoneFar.r), float3(0.20, 0.18, 0.10), Stone.g * 0.35);
-return lerp(lerp(Grass, Dirt, Track), Cliff, Rock) * lerp(1.0, Paint.b, 0.8 * Inside);""", FLOAT3),
-        ("MP_ROUGHNESS", blend + "return lerp(0.95, 0.72 + Stone.b * 0.2, Rock);", FLOAT1),
-        ("MP_NORMAL", blend + "return normalize(lerp(TurfBump, StoneBump, Rock));", FLOAT3)), inputs)
+        ("MP_BASE_COLOR", facts + """
+float3 Grass = lerp(float3(0.125, 0.094, 0.036), float3(0.30, 0.205, 0.078), saturate(GMid.r * 1.0 + GFar.r * 0.9 - 0.40)) * lerp(0.22, 1.75, G.r);
+Grass = lerp(Grass, float3(0.062, 0.072, 0.024) * lerp(0.4, 1.7, G.r), smoothstep(0.52, 0.7, GFar.b + (GMid.r - 0.5) * 0.4) * 0.35);  // Greener hollows.
+float3 Floor = float3(0.078, 0.052, 0.040) * lerp(0.45, 1.6, G.r);
+Grass = lerp(Grass, lerp(float3(0.115, 0.058, 0.080) * lerp(0.4, 1.6, G.r), Floor, Inside), Heath * 0.8);
+float3 Earth = lerp(float3(0.150, 0.112, 0.076), float3(0.19, 0.175, 0.16), D.g) * lerp(0.5, 1.5, D.r) * lerp(0.8, 1.2, GMid.r);
+float3 Cliff = lerp(float3(0.034, 0.035, 0.040), float3(0.160, 0.148, 0.138), saturate(0.20 + (S.r - 0.58) * 0.8 + (SMid.r - 0.58) * 2.6 + (SFar.r - 0.58) * 3.2 + (Paints.r - Paints.b) * 0.45));
+Cliff = lerp(Cliff, float3(0.20, 0.18, 0.10), S.g * 0.4 * smoothstep(0.4, 0.6, SFar.r)) * lerp(1.0, 1.12, High) * lerp(1.0, 0.45, Paints.b);
+float3 Loose = float3(0.090, 0.082, 0.074) * lerp(0.5, 1.5, D.r) * clamp(1.0 + (SMid.r - 0.58) * 3.0 + (SFar.r - 0.58) * 3.0 + Paints.r * 0.4, 0.45, 1.7) * lerp(1.0, 0.55, Paints.b);
+return lerp(lerp(lerp(Grass, Loose, Scree), Earth, Track), Cliff, Bare) * lerp(1.0, Paint.b, 0.8 * Inside);""", FLOAT3),
+        ("MP_ROUGHNESS", facts + "return lerp(lerp(0.96, 0.86, Track), 0.70 + S.b * 0.2, Bare);", FLOAT1),
+        ("MP_NORMAL", facts + """
+float2 T = UnpackNormalMap(Texture2DSample(TurfBump, TurfBumpSampler, Across * 0.36)).xy;
+float2 E = UnpackNormalMap(Texture2DSample(DirtBump, DirtBumpSampler, Turned * 0.34)).xy;
+E = float2(E.x * 0.8 + E.y * 0.6, -E.x * 0.6 + E.y * 0.8);
+float2 Flat = lerp(T, E, max(Track, Scree));
+float2 Bx = UnpackNormalMap(Texture2DSample(RockBump, RockBumpSampler, Ux * 0.27)).xy + 1.3 * UnpackNormalMap(Texture2DSample(RockBump, RockBumpSampler, Ux * 0.045)).xy;
+float2 By = UnpackNormalMap(Texture2DSample(RockBump, RockBumpSampler, Uy * 0.27)).xy + 1.3 * UnpackNormalMap(Texture2DSample(RockBump, RockBumpSampler, Uy * 0.045)).xy;
+float3 Stony = float3(0.0, Bx.x, -Bx.y) * W.x + float3(By.x, 0.0, -By.y) * W.y;
+return normalize(N + lerp(float3(Flat, 0.0) * 1.6, Stony * 1.4, Bare));""", FLOAT3)), inputs)
 
 
 def leaf_material():
     material = fresh_material("M_FarfieldLeaf")
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     material.set_editor_property("two_sided", True)
-    position = expression(material, unreal.MaterialExpressionWorldPosition, -1000, 0)
     tint = expression(material, unreal.MaterialExpressionVectorParameter, -700, 0, parameter_name="Color", default_value=unreal.LinearColor(0.5, 0.3, 0.05, 1))
-    vary = "float V = 0.5 + 0.25 * (sin(P.x * 0.0071 + P.y * 0.0043) + sin(P.y * 0.031 - P.x * 0.023 + P.z * 0.019));\n"
+    inputs = {"P": (expression(material, unreal.MaterialExpressionWorldPosition, -1000, 0), ""), "Color": (tint, ""),
+              "Paint": (expression(material, unreal.MaterialExpressionVertexColor, -1000, 300), ""),
+              "Side": (expression(material, unreal.MaterialExpressionTwoSidedSign, -1000, 600), "")}
+    vary = "float V = saturate(0.5 + 0.2 * (sin(P.x * 0.0071 + P.y * 0.0043) + sin(P.y * 0.0031 - P.x * 0.0052)) + (Paint.g - 0.5) * 0.8);\n"
     return finish(material, (
-        ("MP_BASE_COLOR", vary + "return Color.rgb * lerp(float3(0.62, 0.75, 0.9), float3(1.25, 1.1, 1.0), V);", FLOAT3),
-        ("MP_SUBSURFACE_COLOR", "return Color.rgb * 0.6;", FLOAT3),
-        ("MP_ROUGHNESS", "return 0.85;", FLOAT1)), {"P": (position, ""), "Color": (tint, "")})
+        ("MP_BASE_COLOR", vary + "return Color.rgb * lerp(float3(0.52, 0.66, 0.70), float3(1.35, 1.15, 1.0), V);", FLOAT3),
+        ("MP_SUBSURFACE_COLOR", vary + "return Color.rgb * lerp(0.35, 0.75, V);", FLOAT3),
+        ("MP_ROUGHNESS", "return 0.85;", FLOAT1),
+        ("MP_NORMAL", "return float3(0.0, 0.0, Side);", FLOAT3)), inputs)  # The meshes' own normals, whichever side is seen.
 
 
 def instance(slot, parent, vectors, scalars, textures):
@@ -223,20 +235,30 @@ def instance(slot, parent, vectors, scalars, textures):
 
 
 def build_materials():
-    textures = {}
-    for kind in ("Stone", "Turf", "Steel"):
-        textures[kind] = {
-            "Mask": import_texture(f"T_Farfield_{kind}_Mask", unreal.TextureCompressionSettings.TC_MASKS, False),
-            "Normal": import_texture(f"T_Farfield_{kind}_Normal", unreal.TextureCompressionSettings.TC_NORMALMAP, True)}
-    paint = import_texture("T_Farfield_Paint", unreal.TextureCompressionSettings.TC_MASKS, False)
-    surface, leaf = surface_material(textures["Stone"]), leaf_material()
-    result = {"Ground": ground_material(textures["Turf"], textures["Stone"], paint)}
-    for slot, (tint, metallic, roughness, texture) in LAYOUT["surfaces"].items():
-        if texture is None:
+    masks, normals = unreal.TextureCompressionSettings.TC_MASKS, unreal.TextureCompressionSettings.TC_NORMALMAP
+    textures = {kind: {"Mask": import_texture(f"T_Farfield_{kind}_Mask", masks, False), "Normal": import_texture(f"T_Farfield_{kind}_Normal", normals, True)}
+                for kind in ("Stone", "Turf", "Dirt")}
+    paint = import_texture("T_Farfield_Paint", masks, False)
+    for kind, home in (("Concrete", DRYDOCK), ("Steel", DRYDOCK), ("Wood", DRYDOCK), ("Board", SPILLWAY)):
+        textures[kind] = {use: unreal.load_asset(f"{home}/T_{home.split('/')[-1]}_{kind}_{use}") for use in ("Mask", "Normal")}
+    basalt = {use: unreal.load_asset(f"{PROPS}/T_Prop_Basalt_{use}") for use in ("Mask", "Normal")}
+    surface, lamp, leaf = (unreal.load_asset(f"{PROPS}/M_Prop"), unreal.load_asset(f"{PROPS}/M_PropLamp"), leaf_material())
+    result = {"Ground": ground_material(textures, basalt, paint), "Basalt": unreal.load_asset(f"{PROPS}/MI_Prop_Basalt"),
+              "Pebble": instance("Pebble", unreal.load_asset(f"{PROPS}/M_PropRock"), {"Dark": (0.07, 0.066, 0.062), "Light": (0.27, 0.255, 0.235)}, {"Rust": 1.0}, basalt)}
+    for slot, (tint, metallic, roughness, texture, glow) in LAYOUT["surfaces"].items():
+        if slot in result:
+            continue
+        if texture == "Leaf":
             result[slot] = instance(slot, leaf, {"Color": tint}, {}, {})
-        elif slot != "Ground":
-            result[slot] = instance(slot, surface, {"Color": tint, "WornColor": RUST if texture == "Steel" else LICHEN},
-                                    {"Metallic": metallic, "Roughness": roughness, "Wear": WEAR.get(slot, 1.0), "Relief": RELIEF.get(slot, 1.0)}, textures[texture])
+            continue
+        if glow:
+            result[slot] = instance(slot, lamp, {"Color": tint}, {"Brightness": float(glow)}, {})
+            continue
+        wear, wet, streaks, vary, contrast = FINISH.get(slot, PAINTED)
+        steel = texture == "Steel"
+        result[slot] = instance(slot, surface, {"Color": tint, "WornColor": RUST if steel else LICHEN, "EdgeColor": (0.28, 0.27, 0.26) if steel else [min(1.0, c * 1.4) for c in tint]},
+                                {"Metallic": metallic, "Roughness": roughness, "Wear": wear, "Wet": wet, "Streaking": streaks, "Vary": vary, "Contrast": contrast,
+                                 "Tile": 0.5 if texture == "Wood" else 0.25}, {**textures[texture], "Streaks": textures["Concrete"]["Mask"]})
     return result
 
 
@@ -258,9 +280,16 @@ def build_meshes(materials):
             slot.set_editor_property("material_slot_name", slot_name)
             slots.append(slot)
         mesh.set_editor_property("static_materials", slots)
-        if name.startswith("Larch") or name == "Grass":  # Or the leaves thin out to nothing with distance.
+        leafy, land = name.endswith("Needles") or name in PLANTS, name.startswith(("Ground", "Far", "Cliff", "Columns", "Scarp", "Station", "Gallery", "Bridge", "GreatDish"))
+        if leafy or land:
             nanite = mesh.get_editor_property("nanite_settings")
-            nanite.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+            if leafy:  # Or the leaves thin out to nothing with distance.
+                nanite.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+            else:  # Light is traced against a simpler copy: near enough to this one that it isn't found inside it.
+                proxy = mesh.get_editor_property("ray_tracing_proxy_settings")
+                proxy.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+                proxy.set_editor_property("fallback_relative_error", 0.2)
+                mesh.set_editor_property("ray_tracing_proxy_settings", proxy)
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, nanite, True)
         body = mesh.get_editor_property("body_setup")
         if name in LAYOUT["collision"]:
@@ -269,6 +298,8 @@ def build_meshes(materials):
         meshes[name] = mesh
     for mesh in found.values():
         eal.save_loaded_asset(mesh)
+    for name in LAYOUT["props"]:
+        meshes[name] = unreal.load_asset(f"{PROPS}/SM_Prop_{name}")
     return meshes
 
 
@@ -293,6 +324,9 @@ def light(actor, component_class, **settings):
 
 def open_empty_map():
     """Opens the map with nothing in it, so the old meshes can go: reimporting over them would lose their slot names."""
+    for name in LAYOUT["props"]:
+        if not eal.does_asset_exist(f"{PROPS}/SM_Prop_{name}"):
+            raise RuntimeError(f"No prop {name}: run create_props.py")
     if eal.does_asset_exist(MAP_PATH):
         level_editor.load_level(MAP_PATH)
         for actor in actors.get_all_level_actors():
@@ -303,16 +337,44 @@ def open_empty_map():
         eal.delete_loaded_asset(mesh)
 
 
+def scatter(name, mesh, rows):
+    """Many copies of a small plant or stone in one component. They stop nothing, and cast no shadows beyond what the screen shows."""
+    actor = spawn(unreal.Actor, (0, 0, 0), f"Plants_{name}", "Geometry/Plants")
+    system = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    parent = system.k2_gather_subobject_data_for_instance(actor)[0]
+    handle, problem = system.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=parent, new_class=unreal.InstancedStaticMeshComponent))
+    if not problem.is_empty():
+        raise RuntimeError(f"No component for {name}: {problem}")
+    library = unreal.SubobjectDataBlueprintFunctionLibrary
+    component = library.get_object(library.get_data(handle))
+    component.set_static_mesh(mesh)
+    component.set_collision_profile_name("NoCollision")
+    for key in ("cast_shadow", "visible_in_ray_tracing", "affect_distance_field_lighting", "affect_dynamic_indirect_lighting", "can_ever_affect_navigation"):
+        component.set_editor_property(key, False)
+    placed = []
+    for x, y, z, turn, size, nx, ny in rows:
+        up = unreal.Vector(nx, -ny, max(0.1, 1.0 - nx * nx - ny * ny) ** 0.5)
+        forward = unreal.Rotator(roll=0, pitch=0, yaw=-turn).get_forward_vector()
+        placed.append(unreal.Transform(location((x, y, z)), unreal.MathLibrary.make_rot_from_zx(up, forward), unreal.Vector(size, size, size)))
+    component.add_instances(placed, False, True)
+
+
 def build_map(meshes):
     for i, p in enumerate(LAYOUT["places"]):
         name = p["module"]
         actor = spawn(unreal.StaticMeshActor, p["at"], f"{name}_{i}", f"Geometry/{name}", unreal.Rotator(roll=0, pitch=0, yaw=-p["yaw"]))
         component = actor.static_mesh_component
         component.set_static_mesh(meshes[name])
-        if name not in LAYOUT["collision"]:
+        if name not in LAYOUT["collision"] and name not in LAYOUT["props"]:
             component.set_collision_profile_name("NoCollision")  # Just turning collision off is lost when the map loads.
-        if name == "Grass":
-            component.set_editor_property("cast_shadow", False)
+
+    ground = spawn(unreal.StaticMeshActor, (0, 0, 0), "Solid", "Geometry/Ground").static_mesh_component  # What one walks on. The pieces only show it.
+    ground.set_static_mesh(meshes["Solid"])
+    ground.set_visibility(False)
+    for key in ("cast_shadow", "visible_in_ray_tracing", "affect_distance_field_lighting"):
+        ground.set_editor_property(key, False)
+    for name, rows in PLANTS.items():
+        scatter(name, meshes[name], rows)
 
     for s in LAYOUT["starts"]:
         x, y, z = s["at"]

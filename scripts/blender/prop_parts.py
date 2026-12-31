@@ -16,11 +16,12 @@ import bpy
 from mathutils import Vector
 
 import map_parts as parts
+from map_parts import collide, emit, lathe, loft, sweep
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "etc", "art", "props")
 # Where each kind of texture comes from: they look the same everywhere, and need only one copy.
-TEXTURES = {"Concrete": "Drydock", "Steel": "Drydock", "Wood": "Drydock", "Board": "Spillway", "Rock": "Spillway"}
+TEXTURES = {"Concrete": "Drydock", "Steel": "Drydock", "Wood": "Drydock", "Board": "Spillway", "Rock": "Spillway", "Basalt": "Prop"}
 
 # Slot: colour, metallic, roughness, texture set, glow. Board is concrete cast against planks, and what's mossy stands outdoors.
 SURFACES = {
@@ -29,6 +30,9 @@ SURFACES = {
     "MossyConcreteDark": ((0.15, 0.16, 0.165), 0.0, 0.75, "Concrete", 0),
     "Board": ((0.26, 0.265, 0.255), 0.0, 0.85, "Board", 0),
     "Rock": ((0.17, 0.19, 0.19), 0.0, 0.9, "Rock", 0),
+    "Basalt": ((0.085, 0.085, 0.095), 0.0, 0.75, "Basalt", 0),
+    "PanelWhite": ((0.56, 0.555, 0.52), 0.1, 0.5, "Steel", 0),
+    "PanelGrey": ((0.25, 0.27, 0.28), 0.2, 0.5, "Steel", 0),
     "SteelTeal": ((0.035, 0.17, 0.17), 0.1, 0.48, "Steel", 0),
     "SteelDark": ((0.07, 0.075, 0.08), 0.6, 0.5, "Steel", 0),
     "SteelBare": ((0.36, 0.36, 0.35), 0.9, 0.42, "Steel", 0),
@@ -55,6 +59,8 @@ parts.SLOTS[:] = list(SURFACES)
 def look(slot):
     """A material near enough to the engine's to judge a prop by."""
     color, metallic, roughness, texture, glow = SURFACES[slot]
+    if slot in bpy.data.materials:
+        return bpy.data.materials[slot]
     material = bpy.data.materials.new(slot)
     material.use_nodes = True
     material.diffuse_color = (*color, 1)
@@ -73,7 +79,7 @@ def look(slot):
     images, home = [], TEXTURES[texture]
     for use in ("Mask", "Normal"):
         node = nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(os.path.join(ROOT, "etc", "art", home.lower(), f"T_{home}_{texture}_{use}.png"), check_existing=True)
+        node.image = bpy.data.images.load(os.path.join(ROOT, "etc", "art", "props" if home == "Prop" else home.lower(), f"T_{home}_{texture}_{use}.png"), check_existing=True)
         node.image.colorspace_settings.name = "Non-Color"
         links.new(scale.outputs[0], node.inputs[0])
         images.append(node)
@@ -88,6 +94,80 @@ def look(slot):
     links.new(images[1].outputs[0], bump.inputs["Color"])
     links.new(bump.outputs[0], shader.inputs["Normal"])
     return material
+
+
+def reflector(matrix, radius, depth, rings=5, sides=28, thickness=0.12, circles=2, sectors=16):
+    """A dish of separate panels on a ribbed shell, with a receiver on four legs. matrix puts its bottom at the origin, opening
+    along +Z. rings and sides are the collision's; circles and sectors, the panels'."""
+    def point(r, a, drop=0.0):
+        return matrix @ Vector((r * math.cos(a), r * math.sin(a), depth * (r / radius) ** 2 - drop))
+
+    def ray(d):
+        return (matrix.to_3x3() @ Vector(d)).normalized()
+
+    for drop, flip in ((0, False), (thickness, True)):
+        verts = [point(radius * i / rings, 2 * math.pi * j / sides, drop) for i in range(rings + 1) for j in range(sides)]
+        faces = []
+        for i in range(rings):
+            for j in range(sides):
+                k = (j + 1) % sides
+                f = (i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k, i * sides + k)
+                f = (f[0], f[1], f[2]) if i == 0 else f
+                faces.append(tuple(reversed(f)) if flip else f)
+        collide(verts, faces)
+    fine, turns = 14, sectors * 6
+    shell = [[point(radius * i / fine, 2 * math.pi * j / turns, d) for j in range(turns)] for i, d in
+             [(i, 0.02) for i in range(1, fine + 1)] + [(i, thickness * 0.55) for i in range(fine, 0, -1)]]
+    loft(shell, "PanelGrey", (True, True), edges=(fine - 1,))
+    hub = 0.14 * radius
+    for c in range(circles):  # The panels, with a gap round each.
+        r0, r1 = hub + (radius - hub) * c / circles + 0.006, hub + (radius - hub) * (c + 1) / circles - 0.006
+        for s in range(sectors):
+            a0, a1 = 2 * math.pi * s / sectors, 2 * math.pi * (s + 1) / sectors
+            steps_r, steps_a = 4, 6
+            verts = []
+            for i in range(steps_r + 1):
+                r = r0 + (r1 - r0) * i / steps_r
+                g = 0.006 / r
+                verts += [point(r, a0 + g + (a1 - a0 - 2 * g) * j / steps_a, -0.004) for j in range(steps_a + 1)]
+            n = steps_a + 1
+            faces = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(steps_r) for j in range(steps_a)]
+            rim = [j for j in range(n)] + [i * n + n - 1 for i in range(1, steps_r + 1)] + [steps_r * n + j for j in range(n - 2, -1, -1)] + [i * n for i in range(steps_r - 1, 0, -1)]
+            base = len(verts)
+            verts += [verts[k] + ray((0, 0, -1)) * 0.022 for k in rim]
+            faces += [(rim[k], rim[(k + 1) % len(rim)], base + (k + 1) % len(rim), base + k) for k in range(len(rim))]
+            emit(verts, faces, "PanelWhite", None, [0] * (steps_r * steps_a) + [1] * len(rim))
+    lathe(matrix @ Vector((0, 0, -0.01)), ray((0, 0, 1)), [(0, hub), (0.03, hub * 0.98), (0.04, hub * 0.9)], "PanelGrey", 40, caps=(False, True))
+    ribs = 7 if radius < 4 else 12
+    tall = 0.07 * radius + 0.06
+    for j in range(ribs):  # Ribs behind, deep at the middle, and the hoops between them.
+        a = 2 * math.pi * (j + 0.5) / ribs
+        side = ray((-math.sin(a), math.cos(a), 0)) * 0.018
+        line = [radius * (0.12 + 0.86 * k / 8) for k in range(9)]
+        top = [point(r, a, thickness * 0.5) for r in line]
+        low = [point(r, a, thickness * 0.5 + tall * (1.25 - r / radius)) for r in line]
+        verts = [p + side for p in top + low] + [p - side for p in top + low]
+        faces = []
+        for k in range(8):
+            faces += [(k, k + 1, 10 + k, 9 + k), (18 + k + 1, 18 + k, 27 + k, 28 + k), (9 + k, 10 + k, 28 + k, 27 + k)]
+        faces += [(8, 26, 35, 17), (0, 9, 27, 18)]
+        emit(verts, faces, "PanelGrey")
+        for k in range(8):
+            q = [low[k] + side * 2.6, low[k + 1] + side * 2.6, low[k + 1] - side * 2.6, low[k] - side * 2.6]
+            down = ray((0, 0, -1)) * 0.014
+            emit(q + [p + down for p in q], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "PanelGrey")
+    for r in ((0.45, 0.8) if radius < 4 else (0.32, 0.56, 0.8)):
+        sweep([point(radius * r, 2 * math.pi * j / 48, thickness * 0.5 + tall * (0.9 - r) + 0.03) for j in range(48)], 0.016 + 0.004 * radius, "SteelDark", 10, closed=True)
+    focus = Vector((0, 0, radius * 0.75))
+    for j in range(4):
+        a = math.pi / 4 + math.pi / 2 * j
+        foot = Vector((radius * 0.7 * math.cos(a), radius * 0.7 * math.sin(a), depth * 0.49))
+        top = Vector((0.09 * radius ** 0.5 * math.cos(a), 0.09 * radius ** 0.5 * math.sin(a), radius * 0.73))
+        sweep([matrix @ foot, matrix @ top], 0.022 + 0.004 * radius, "SteelDark", 14)
+        lathe(matrix @ foot, ray((0, 0, 1)), [(0, 0.09), (0.015, 0.09), (0.025, 0.04)], "SteelDark", 16, caps=(False, True))
+    q = radius ** 0.5
+    lathe(matrix @ focus, ray((0, 0, -1)), [(-0.05 * q, 0.07 * q), (-0.04 * q, 0.1 * q), (0.02 * q, 0.12 * q), (0.03 * q, 0.135 * q), (0.05 * q, 0.135 * q), (0.06 * q, 0.12 * q), (0.11 * radius, 0.16 * q),
+                                            (0.115 * radius, 0.185 * q), (0.13 * radius, 0.2 * q), (0.13 * radius, 0.17 * q), (0.06 * radius, 0.1 * q)], "Orange", 40, edges=(3, 7))
 
 
 def write(name, paints=()):

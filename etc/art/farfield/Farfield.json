@@ -8,7 +8,8 @@
    ],
    0.0,
    0.9,
-   "Turf"
+   "Turf",
+   0
   ],
   "Basalt": [
    [
@@ -18,77 +19,151 @@
    ],
    0.0,
    0.75,
-   "Stone"
+   "Basalt",
+   0
   ],
   "Concrete": [
    [
-    0.33,
-    0.31,
-    0.28
+    0.3,
+    0.285,
+    0.255
    ],
    0.0,
    0.8,
-   "Stone"
+   "Concrete",
+   0
   ],
   "ConcreteDark": [
    [
     0.15,
-    0.15,
-    0.15
+    0.148,
+    0.14
    ],
    0.0,
-   0.7,
-   "Stone"
+   0.72,
+   "Concrete",
+   0
+  ],
+  "Board": [
+   [
+    0.3,
+    0.285,
+    0.255
+   ],
+   0.0,
+   0.85,
+   "Board",
+   0
   ],
   "PanelWhite": [
    [
-    0.6,
-    0.59,
-    0.55
+    0.56,
+    0.555,
+    0.52
    ],
    0.1,
    0.5,
-   "Steel"
+   "Steel",
+   0
   ],
   "PanelGrey": [
    [
-    0.3,
-    0.32,
-    0.33
+    0.25,
+    0.27,
+    0.28
    ],
    0.2,
    0.5,
-   "Steel"
+   "Steel",
+   0
   ],
   "SteelDark": [
    [
-    0.06,
-    0.065,
-    0.07
+    0.07,
+    0.075,
+    0.08
    ],
    0.6,
    0.5,
-   "Steel"
+   "Steel",
+   0
+  ],
+  "SteelBare": [
+   [
+    0.36,
+    0.36,
+    0.35
+   ],
+   0.9,
+   0.42,
+   "Steel",
+   0
   ],
   "SignalOrange": [
    [
-    0.65,
+    0.62,
     0.13,
     0.02
    ],
    0.1,
    0.5,
-   "Steel"
+   "Steel",
+   0
+  ],
+  "Black": [
+   [
+    0.012,
+    0.013,
+    0.014
+   ],
+   0.0,
+   0.7,
+   "Concrete",
+   0
+  ],
+  "Marking": [
+   [
+    0.58,
+    0.57,
+    0.51
+   ],
+   0.0,
+   0.7,
+   "Concrete",
+   0
+  ],
+  "LampWarm": [
+   [
+    1.0,
+    0.72,
+    0.42
+   ],
+   0.0,
+   0.5,
+   null,
+   10
+  ],
+  "Pebble": [
+   [
+    0.16,
+    0.15,
+    0.14
+   ],
+   0.0,
+   0.8,
+   "Basalt",
+   0
   ],
   "Bark": [
    [
-    0.11,
-    0.07,
+    0.1,
+    0.068,
     0.045
    ],
    0.0,
    0.9,
-   "Stone"
+   "Wood",
+   0
   ],
   "Needles": [
    [
@@ -98,27 +173,41 @@
    ],
    0.0,
    0.8,
-   null
+   "Leaf",
+   0
   ],
   "Blades": [
    [
-    0.27,
-    0.2,
+    0.3,
+    0.215,
     0.085
    ],
    0.0,
    0.8,
-   null
+   "Leaf",
+   0
   ],
-  "Heather": [
+  "Stems": [
    [
-    0.15,
-    0.07,
-    0.12
+    0.1,
+    0.085,
+    0.04
    ],
    0.0,
    0.8,
-   null
+   "Leaf",
+   0
+  ],
+  "Heather": [
+   [
+    0.23,
+    0.085,
+    0.17
+   ],
+   0.0,
+   0.8,
+   "Leaf",
+   0
   ]
  },
  "splat_half": 128.0,
@@ -195,54 +284,150 @@
   ]
  ],
  "modules": [
-  "Antenna",
-  "Backdrop",
-  "BigAntenna",
-  "BoulderA",
-  "BoulderB",
-  "BoulderC",
   "Bridge",
   "CliffA",
   "CliffB",
   "ColumnsA",
   "ColumnsB",
-  "Crate",
+  "Far00",
+  "Far01",
+  "Far02",
+  "Far03",
+  "Far04",
+  "Far05",
+  "Far06",
+  "Far07",
+  "Far10",
+  "Far11",
+  "Far12",
+  "Far13",
+  "Far14",
+  "Far15",
+  "Far16",
+  "Far17",
+  "Far20",
+  "Far21",
+  "Far22",
+  "Far23",
+  "Far24",
+  "Far25",
+  "Far26",
+  "Far27",
+  "Far30",
+  "Far31",
+  "Far32",
+  "Far33",
+  "Far34",
+  "Far35",
+  "Far36",
+  "Far37",
+  "Far40",
+  "Far41",
+  "Far42",
+  "Far43",
+  "Far44",
+  "Far45",
+  "Far46",
+  "Far47",
+  "Far50",
+  "Far51",
+  "Far52",
+  "Far53",
+  "Far54",
+  "Far55",
+  "Far56",
+  "Far57",
+  "Far60",
+  "Far61",
+  "Far62",
+  "Far63",
+  "Far64",
+  "Far65",
+  "Far66",
+  "Far67",
+  "Far70",
+  "Far71",
+  "Far72",
+  "Far73",
+  "Far74",
+  "Far75",
+  "Far76",
+  "Far77",
   "Gallery",
-  "Grass",
+  "GrassA",
+  "GrassB",
+  "GrassC",
   "GreatDish",
-  "Ground",
+  "Ground00",
+  "Ground01",
+  "Ground02",
+  "Ground03",
+  "Ground10",
+  "Ground11",
+  "Ground12",
+  "Ground13",
+  "Ground20",
+  "Ground21",
+  "Ground22",
+  "Ground23",
+  "Ground30",
+  "Ground31",
+  "Ground32",
+  "Ground33",
+  "Ground40",
+  "Ground41",
+  "Ground42",
+  "Ground43",
+  "Ground50",
+  "Ground51",
+  "Ground52",
+  "Ground53",
+  "HeathA",
+  "HeathB",
   "LarchA",
+  "LarchANeedles",
   "LarchB",
+  "LarchBNeedles",
   "LarchC",
+  "LarchCNeedles",
   "Outcrop",
-  "Panel",
+  "PebblesA",
+  "PebblesB",
+  "Scarp0",
+  "Scarp1",
+  "Scarp2",
+  "Scarp3",
+  "Scree",
+  "Solid",
   "Station"
  ],
  "collision": [
-  "Antenna",
-  "BigAntenna",
-  "BoulderA",
-  "BoulderB",
-  "BoulderC",
   "Bridge",
   "CliffA",
   "CliffB",
   "ColumnsA",
   "ColumnsB",
-  "Crate",
   "Gallery",
   "GreatDish",
-  "Ground",
   "LarchA",
   "LarchB",
   "LarchC",
   "Outcrop",
-  "Panel",
+  "Solid",
   "Station"
+ ],
+ "props": [
+  "AntennaBig",
+  "AntennaSmall",
+  "BasaltA",
+  "BasaltB",
+  "BasaltC",
+  "DishPanel",
+  "EquipmentCase"
  ],
  "places": [
   {
-   "module": "Ground",
+   "module": "Ground00",
    "at": [
     0,
     0,
@@ -251,7 +436,781 @@
    "yaw": 0.0
   },
   {
-   "module": "Backdrop",
+   "module": "Ground01",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground02",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground03",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground10",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground11",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground12",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground13",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground20",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground21",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground22",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground23",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground30",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground31",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground32",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground33",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground40",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground41",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground42",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground43",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground50",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground51",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground52",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Ground53",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far00",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far01",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far02",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far03",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far04",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far05",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far06",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far07",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far10",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far11",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far12",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far13",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far14",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far15",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far16",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far17",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far20",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far21",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far22",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far23",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far24",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far25",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far26",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far27",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far30",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far31",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far32",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far33",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far34",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far35",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far36",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far37",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far40",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far41",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far42",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far43",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far44",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far45",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far46",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far47",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far50",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far51",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far52",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far53",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far54",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far55",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far56",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far57",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far60",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far61",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far62",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far63",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far64",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far65",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far66",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far67",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far70",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far71",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far72",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far73",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far74",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far75",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far76",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Far77",
    "at": [
     0,
     0,
@@ -314,7 +1273,7 @@
    "yaw": 180.0
   },
   {
-   "module": "BigAntenna",
+   "module": "AntennaBig",
    "at": [
     -67,
     -23,
@@ -323,7 +1282,7 @@
    "yaw": -35
   },
   {
-   "module": "BigAntenna",
+   "module": "AntennaBig",
    "at": [
     67,
     23,
@@ -332,7 +1291,7 @@
    "yaw": 145
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     -44,
     -13,
@@ -341,7 +1300,7 @@
    "yaw": 25
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     44,
     13,
@@ -350,7 +1309,7 @@
    "yaw": 205
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     -38,
     9,
@@ -359,7 +1318,7 @@
    "yaw": -40
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     38,
     -9,
@@ -368,7 +1327,7 @@
    "yaw": 140
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     -23.5,
     -19,
@@ -377,7 +1336,7 @@
    "yaw": 80
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     23.5,
     19,
@@ -386,7 +1345,7 @@
    "yaw": 260
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     -27,
     19.5,
@@ -395,7 +1354,7 @@
    "yaw": 10
   },
   {
-   "module": "Antenna",
+   "module": "AntennaSmall",
    "at": [
     27,
     -19.5,
@@ -404,7 +1363,7 @@
    "yaw": 190
   },
   {
-   "module": "Panel",
+   "module": "DishPanel",
    "at": [
     -9.5,
     4.0,
@@ -413,7 +1372,7 @@
    "yaw": 150
   },
   {
-   "module": "Panel",
+   "module": "DishPanel",
    "at": [
     9.5,
     -4.0,
@@ -422,7 +1381,7 @@
    "yaw": 330
   },
   {
-   "module": "Panel",
+   "module": "DishPanel",
    "at": [
     -6.5,
     -9.0,
@@ -431,7 +1390,7 @@
    "yaw": 35
   },
   {
-   "module": "Panel",
+   "module": "DishPanel",
    "at": [
     6.5,
     9.0,
@@ -440,7 +1399,7 @@
    "yaw": 215
   },
   {
-   "module": "Panel",
+   "module": "DishPanel",
    "at": [
     -13.2,
     -3.5,
@@ -449,7 +1408,7 @@
    "yaw": 5
   },
   {
-   "module": "Panel",
+   "module": "DishPanel",
    "at": [
     13.2,
     3.5,
@@ -458,7 +1417,7 @@
    "yaw": 185
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     -55.5,
     5.2,
@@ -467,7 +1426,7 @@
    "yaw": 12
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     55.5,
     -5.2,
@@ -476,7 +1435,7 @@
    "yaw": 192
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     -54.0,
     6.6,
@@ -485,7 +1444,7 @@
    "yaw": 70
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     54.0,
     -6.6,
@@ -494,7 +1453,7 @@
    "yaw": 250
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     -59.8,
     -10.5,
@@ -503,7 +1462,7 @@
    "yaw": 95
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     59.8,
     10.5,
@@ -512,7 +1471,7 @@
    "yaw": 275
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     -20.6,
     8.5,
@@ -521,7 +1480,7 @@
    "yaw": 60
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     20.6,
     -8.5,
@@ -530,7 +1489,7 @@
    "yaw": 240
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     -61,
     31,
@@ -539,7 +1498,7 @@
    "yaw": 20
   },
   {
-   "module": "Crate",
+   "module": "EquipmentCase",
    "at": [
     61,
     -31,
@@ -548,7 +1507,7 @@
    "yaw": 200
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -31,
     -5,
@@ -557,7 +1516,7 @@
    "yaw": 20
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     31,
     5,
@@ -566,7 +1525,7 @@
    "yaw": 200
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -49.5,
     -22,
@@ -575,7 +1534,7 @@
    "yaw": 130
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     49.5,
     22,
@@ -584,7 +1543,7 @@
    "yaw": 310
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     -33,
     -25.5,
@@ -593,7 +1552,7 @@
    "yaw": 70
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     33,
     25.5,
@@ -602,7 +1561,7 @@
    "yaw": 250
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     -14,
     23.2,
@@ -611,7 +1570,7 @@
    "yaw": 10
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     14,
     -23.2,
@@ -620,7 +1579,7 @@
    "yaw": 190
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -46,
     17,
@@ -629,7 +1588,7 @@
    "yaw": 75
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     46,
     -17,
@@ -638,7 +1597,7 @@
    "yaw": 255
   },
   {
-   "module": "BoulderC",
+   "module": "BasaltC",
    "at": [
     -24.5,
     2.8,
@@ -647,7 +1606,7 @@
    "yaw": 40
   },
   {
-   "module": "BoulderC",
+   "module": "BasaltC",
    "at": [
     24.5,
     -2.8,
@@ -656,7 +1615,7 @@
    "yaw": 220
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     -52,
     34,
@@ -665,7 +1624,7 @@
    "yaw": 200
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     52,
     -34,
@@ -674,7 +1633,7 @@
    "yaw": 380
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -38,
     36.5,
@@ -683,7 +1642,7 @@
    "yaw": 15
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     38,
     -36.5,
@@ -692,7 +1651,7 @@
    "yaw": 195
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     -23,
     31.5,
@@ -701,7 +1660,7 @@
    "yaw": 80
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     23,
     -31.5,
@@ -710,7 +1669,7 @@
    "yaw": 260
   },
   {
-   "module": "BoulderC",
+   "module": "BasaltC",
    "at": [
     -29.5,
     41,
@@ -719,7 +1678,7 @@
    "yaw": 0
   },
   {
-   "module": "BoulderC",
+   "module": "BasaltC",
    "at": [
     29.5,
     -41,
@@ -728,7 +1687,7 @@
    "yaw": 180
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -6,
     38,
@@ -737,7 +1696,7 @@
    "yaw": 100
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     6,
     -38,
@@ -746,7 +1705,7 @@
    "yaw": 280
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -10,
     -34,
@@ -755,7 +1714,7 @@
    "yaw": 50
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     10,
     34,
@@ -764,7 +1723,7 @@
    "yaw": 230
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -70,
     33,
@@ -773,7 +1732,7 @@
    "yaw": 5
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     70,
     -33,
@@ -782,7 +1741,7 @@
    "yaw": 185
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -57,
     -42,
@@ -791,7 +1750,7 @@
    "yaw": 60
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     57,
     42,
@@ -800,7 +1759,7 @@
    "yaw": 240
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     -13.2,
     25.8,
@@ -809,7 +1768,7 @@
    "yaw": 30
   },
   {
-   "module": "BoulderB",
+   "module": "BasaltB",
    "at": [
     13.2,
     -25.8,
@@ -818,7 +1777,7 @@
    "yaw": 210
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     -9.0,
     26.0,
@@ -827,7 +1786,7 @@
    "yaw": 120
   },
   {
-   "module": "BoulderA",
+   "module": "BasaltA",
    "at": [
     9.0,
     -26.0,
@@ -3194,7 +4153,1717 @@
    "yaw": 357.65
   },
   {
-   "module": "Grass",
+   "module": "LarchANeedles",
+   "at": [
+    -41,
+    -28,
+    0.454
+   ],
+   "yaw": 283
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    41,
+    28,
+    0.454
+   ],
+   "yaw": 463
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -56,
+    16.5,
+    2.486
+   ],
+   "yaw": 88
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    56,
+    -16.5,
+    2.486
+   ],
+   "yaw": 268
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -19,
+    21.5,
+    -0.155
+   ],
+   "yaw": 17
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    19,
+    -21.5,
+    -0.155
+   ],
+   "yaw": 197
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -48,
+    40.5,
+    6.55
+   ],
+   "yaw": 24
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    48,
+    -40.5,
+    6.55
+   ],
+   "yaw": 204
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -12.5,
+    42,
+    3.603
+   ],
+   "yaw": 257.5
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    12.5,
+    -42,
+    3.603
+   ],
+   "yaw": 437.5
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -24,
+    -42.5,
+    0.444
+   ],
+   "yaw": 192
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    24,
+    42.5,
+    0.444
+   ],
+   "yaw": 372
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -61.5,
+    -32,
+    3.828
+   ],
+   "yaw": 244.5
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    61.5,
+    32,
+    3.828
+   ],
+   "yaw": 424.5
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -76,
+    38,
+    3.853
+   ],
+   "yaw": 68
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    76,
+    -38,
+    3.853
+   ],
+   "yaw": 248
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -79,
+    -34,
+    4.77
+   ],
+   "yaw": 317
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    79,
+    34,
+    4.77
+   ],
+   "yaw": 497
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -29,
+    -14,
+    -0.095
+   ],
+   "yaw": 7
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    29,
+    14,
+    -0.095
+   ],
+   "yaw": 187
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -59.732,
+    -59.138,
+    20.159
+   ],
+   "yaw": 200.79
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    59.732,
+    59.138,
+    20.159
+   ],
+   "yaw": 380.79
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -63.905,
+    -59.784,
+    20.773
+   ],
+   "yaw": 34.55
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    63.905,
+    59.784,
+    20.773
+   ],
+   "yaw": 214.55
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -69.843,
+    58.076,
+    19.534
+   ],
+   "yaw": 160.99
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    69.843,
+    -58.076,
+    19.534
+   ],
+   "yaw": 340.99
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -21.093,
+    56.259,
+    19.787
+   ],
+   "yaw": 109.25
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    21.093,
+    -56.259,
+    19.787
+   ],
+   "yaw": 289.25
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -22.933,
+    83.738,
+    32.478
+   ],
+   "yaw": 162.49
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    22.933,
+    -83.738,
+    32.478
+   ],
+   "yaw": 342.49
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -34.672,
+    88.364,
+    36.892
+   ],
+   "yaw": 90.41
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    34.672,
+    -88.364,
+    36.892
+   ],
+   "yaw": 270.41
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -24.778,
+    -59.364,
+    16.598
+   ],
+   "yaw": 333.93
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    24.778,
+    59.364,
+    16.598
+   ],
+   "yaw": 513.93
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -65.183,
+    -67.985,
+    23.701
+   ],
+   "yaw": 228.41
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    65.183,
+    67.985,
+    23.701
+   ],
+   "yaw": 408.41
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -105.227,
+    62.261,
+    17.096
+   ],
+   "yaw": 347.28
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    105.227,
+    -62.261,
+    17.096
+   ],
+   "yaw": 527.28
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -102.178,
+    20.893,
+    16.498
+   ],
+   "yaw": 130.32
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    102.178,
+    -20.893,
+    16.498
+   ],
+   "yaw": 310.32
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -7.695,
+    67.163,
+    21.546
+   ],
+   "yaw": 55.58
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    7.695,
+    -67.163,
+    21.546
+   ],
+   "yaw": 235.58
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -115.523,
+    -50.907,
+    25.146
+   ],
+   "yaw": 245.13
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    115.523,
+    50.907,
+    25.146
+   ],
+   "yaw": 425.13
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -9.477,
+    -64.399,
+    18.474
+   ],
+   "yaw": 326.78
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    9.477,
+    64.399,
+    18.474
+   ],
+   "yaw": 506.78
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -38.275,
+    55.353,
+    20.325
+   ],
+   "yaw": 327.16
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    38.275,
+    -55.353,
+    20.325
+   ],
+   "yaw": 507.16
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -9.73,
+    -88.937,
+    24.761
+   ],
+   "yaw": 192.78
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    9.73,
+    88.937,
+    24.761
+   ],
+   "yaw": 372.78
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -110.746,
+    8.954,
+    18.321
+   ],
+   "yaw": 230.19
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    110.746,
+    -8.954,
+    18.321
+   ],
+   "yaw": 410.19
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -101.79,
+    39.536,
+    16.595
+   ],
+   "yaw": 182.64
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    101.79,
+    -39.536,
+    16.595
+   ],
+   "yaw": 362.64
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -29.97,
+    67.439,
+    24.591
+   ],
+   "yaw": 143.1
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    29.97,
+    -67.439,
+    24.591
+   ],
+   "yaw": 323.1
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -44.357,
+    57.999,
+    21.757
+   ],
+   "yaw": 350.13
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    44.357,
+    -57.999,
+    21.757
+   ],
+   "yaw": 530.13
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -104.484,
+    23.838,
+    17.65
+   ],
+   "yaw": 4.41
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    104.484,
+    -23.838,
+    17.65
+   ],
+   "yaw": 184.41
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -50.548,
+    -83.623,
+    24.075
+   ],
+   "yaw": 81.21
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    50.548,
+    83.623,
+    24.075
+   ],
+   "yaw": 261.21
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -54.337,
+    80.233,
+    34.843
+   ],
+   "yaw": 27.83
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    54.337,
+    -80.233,
+    34.843
+   ],
+   "yaw": 207.83
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -102.775,
+    34.952,
+    16.84
+   ],
+   "yaw": 234.35
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    102.775,
+    -34.952,
+    16.84
+   ],
+   "yaw": 414.35
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -113.29,
+    18.119,
+    20.249
+   ],
+   "yaw": 248.87
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    113.29,
+    -18.119,
+    20.249
+   ],
+   "yaw": 428.87
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -96.719,
+    49.941,
+    15.048
+   ],
+   "yaw": 156.83
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    96.719,
+    -49.941,
+    15.048
+   ],
+   "yaw": 336.83
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -20.942,
+    -85.167,
+    26.131
+   ],
+   "yaw": 121.03
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    20.942,
+    85.167,
+    26.131
+   ],
+   "yaw": 301.03
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -120.892,
+    49.032,
+    21.602
+   ],
+   "yaw": 207.38
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    120.892,
+    -49.032,
+    21.602
+   ],
+   "yaw": 387.38
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -6.491,
+    58.811,
+    15.828
+   ],
+   "yaw": 54.72
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    6.491,
+    -58.811,
+    15.828
+   ],
+   "yaw": 234.72
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -57.314,
+    56.124,
+    20.881
+   ],
+   "yaw": 55.57
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    57.314,
+    -56.124,
+    20.881
+   ],
+   "yaw": 235.57
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -9.172,
+    -78.048,
+    23.769
+   ],
+   "yaw": 271.11
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    9.172,
+    78.048,
+    23.769
+   ],
+   "yaw": 451.11
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -9.861,
+    72.765,
+    23.444
+   ],
+   "yaw": 312.2
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    9.861,
+    -72.765,
+    23.444
+   ],
+   "yaw": 492.2
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -35.043,
+    -65.527,
+    19.836
+   ],
+   "yaw": 281.61
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    35.043,
+    65.527,
+    19.836
+   ],
+   "yaw": 461.61
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -29.317,
+    88.856,
+    38.162
+   ],
+   "yaw": 77.8
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    29.317,
+    -88.856,
+    38.162
+   ],
+   "yaw": 257.8
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -100.461,
+    -24.491,
+    17.105
+   ],
+   "yaw": 225.36
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    100.461,
+    24.491,
+    17.105
+   ],
+   "yaw": 405.36
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -68.032,
+    -83.356,
+    32.224
+   ],
+   "yaw": 138.27
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    68.032,
+    83.356,
+    32.224
+   ],
+   "yaw": 318.27
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -78.356,
+    63.227,
+    20.691
+   ],
+   "yaw": 267.8
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    78.356,
+    -63.227,
+    20.691
+   ],
+   "yaw": 447.8
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -103.757,
+    -32.132,
+    19.18
+   ],
+   "yaw": 105.95
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    103.757,
+    32.132,
+    19.18
+   ],
+   "yaw": 285.95
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -93.153,
+    65.404,
+    15.797
+   ],
+   "yaw": 205.41
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    93.153,
+    -65.404,
+    15.797
+   ],
+   "yaw": 385.41
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -101.169,
+    -42.168,
+    17.201
+   ],
+   "yaw": 252.9
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    101.169,
+    42.168,
+    17.201
+   ],
+   "yaw": 432.9
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -97.404,
+    -21.98,
+    15.17
+   ],
+   "yaw": 44.24
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    97.404,
+    21.98,
+    15.17
+   ],
+   "yaw": 224.24
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -13.653,
+    -56.279,
+    14.913
+   ],
+   "yaw": 229.74
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    13.653,
+    56.279,
+    14.913
+   ],
+   "yaw": 409.74
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -44.501,
+    64.024,
+    24.928
+   ],
+   "yaw": 230.55
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    44.501,
+    -64.024,
+    24.928
+   ],
+   "yaw": 410.55
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -79.863,
+    54.38,
+    18.123
+   ],
+   "yaw": 357.54
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    79.863,
+    -54.38,
+    18.123
+   ],
+   "yaw": 537.54
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -56.866,
+    75.266,
+    32.584
+   ],
+   "yaw": 21.97
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    56.866,
+    -75.266,
+    32.584
+   ],
+   "yaw": 201.97
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -117.821,
+    31.341,
+    20.308
+   ],
+   "yaw": 192.1
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    117.821,
+    -31.341,
+    20.308
+   ],
+   "yaw": 372.1
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -102.929,
+    -44.997,
+    17.989
+   ],
+   "yaw": 257.37
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    102.929,
+    44.997,
+    17.989
+   ],
+   "yaw": 437.37
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -37.023,
+    63.237,
+    23.257
+   ],
+   "yaw": 101.86
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    37.023,
+    -63.237,
+    23.257
+   ],
+   "yaw": 281.86
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -60.579,
+    70.725,
+    30.394
+   ],
+   "yaw": 230.8
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    60.579,
+    -70.725,
+    30.394
+   ],
+   "yaw": 410.8
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -17.021,
+    76.2,
+    27.448
+   ],
+   "yaw": 201.1
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    17.021,
+    -76.2,
+    27.448
+   ],
+   "yaw": 381.1
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -121.131,
+    -46.122,
+    29.45
+   ],
+   "yaw": 275.05
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    121.131,
+    46.122,
+    29.45
+   ],
+   "yaw": 455.05
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -13.451,
+    75.757,
+    26.238
+   ],
+   "yaw": 162.48
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    13.451,
+    -75.757,
+    26.238
+   ],
+   "yaw": 342.48
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -97.371,
+    61.199,
+    15.689
+   ],
+   "yaw": 167.65
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    97.371,
+    -61.199,
+    15.689
+   ],
+   "yaw": 347.65
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -20.24,
+    67.359,
+    26.476
+   ],
+   "yaw": 265.36
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    20.24,
+    -67.359,
+    26.476
+   ],
+   "yaw": 445.36
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -78.441,
+    76.946,
+    23.559
+   ],
+   "yaw": 109.77
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    78.441,
+    -76.946,
+    23.559
+   ],
+   "yaw": 289.77
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -111.994,
+    73.901,
+    20.24
+   ],
+   "yaw": 243.78
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    111.994,
+    -73.901,
+    20.24
+   ],
+   "yaw": 423.78
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -116.174,
+    16.465,
+    21.535
+   ],
+   "yaw": 293.93
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    116.174,
+    -16.465,
+    21.535
+   ],
+   "yaw": 473.93
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -95.888,
+    44.705,
+    14.557
+   ],
+   "yaw": 299.49
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    95.888,
+    -44.705,
+    14.557
+   ],
+   "yaw": 479.49
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -124.632,
+    -29.63,
+    29.762
+   ],
+   "yaw": 305.25
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    124.632,
+    29.63,
+    29.762
+   ],
+   "yaw": 485.25
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -90.077,
+    -58.825,
+    16.782
+   ],
+   "yaw": 180.62
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    90.077,
+    58.825,
+    16.782
+   ],
+   "yaw": 360.62
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -18.177,
+    -80.479,
+    24.719
+   ],
+   "yaw": 182.01
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    18.177,
+    80.479,
+    24.719
+   ],
+   "yaw": 362.01
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -98.244,
+    12.79,
+    14.968
+   ],
+   "yaw": 10.49
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    98.244,
+    -12.79,
+    14.968
+   ],
+   "yaw": 190.49
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -111.862,
+    2.268,
+    19.61
+   ],
+   "yaw": 262.5
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    111.862,
+    -2.268,
+    19.61
+   ],
+   "yaw": 442.5
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -31.076,
+    80.567,
+    29.643
+   ],
+   "yaw": 339.52
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    31.076,
+    -80.567,
+    29.643
+   ],
+   "yaw": 519.52
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -41.032,
+    -57.114,
+    13.43
+   ],
+   "yaw": 151.66
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    41.032,
+    57.114,
+    13.43
+   ],
+   "yaw": 331.66
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -103.331,
+    9.951,
+    16.896
+   ],
+   "yaw": 192.46
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    103.331,
+    -9.951,
+    16.896
+   ],
+   "yaw": 372.46
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -81.239,
+    -68.925,
+    26.051
+   ],
+   "yaw": 330.21
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    81.239,
+    68.925,
+    26.051
+   ],
+   "yaw": 510.21
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -91.23,
+    53.333,
+    14.452
+   ],
+   "yaw": 31.07
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    91.23,
+    -53.333,
+    14.452
+   ],
+   "yaw": 211.07
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -46.929,
+    -55.352,
+    13.221
+   ],
+   "yaw": 221.42
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    46.929,
+    55.352,
+    13.221
+   ],
+   "yaw": 401.42
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -55.357,
+    -84.575,
+    25.958
+   ],
+   "yaw": 128.88
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    55.357,
+    84.575,
+    25.958
+   ],
+   "yaw": 308.88
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -112.618,
+    -59.298,
+    23.562
+   ],
+   "yaw": 281.43
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    112.618,
+    59.298,
+    23.562
+   ],
+   "yaw": 461.43
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -111.702,
+    -46.184,
+    21.797
+   ],
+   "yaw": 277.84
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    111.702,
+    46.184,
+    21.797
+   ],
+   "yaw": 457.84
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    -50.382,
+    68.496,
+    28.477
+   ],
+   "yaw": 229.63
+  },
+  {
+   "module": "LarchCNeedles",
+   "at": [
+    50.382,
+    -68.496,
+    28.477
+   ],
+   "yaw": 409.63
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -95.864,
+    2.138,
+    14.496
+   ],
+   "yaw": 28.07
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    95.864,
+    -2.138,
+    14.496
+   ],
+   "yaw": 208.07
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -97.202,
+    -75.113,
+    21.695
+   ],
+   "yaw": 248.58
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    97.202,
+    75.113,
+    21.695
+   ],
+   "yaw": 428.58
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -84.502,
+    53.187,
+    17.703
+   ],
+   "yaw": 260.93
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    84.502,
+    -53.187,
+    17.703
+   ],
+   "yaw": 440.93
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -27.103,
+    55.486,
+    19.581
+   ],
+   "yaw": 229.0
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    27.103,
+    -55.486,
+    19.581
+   ],
+   "yaw": 409.0
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -87.517,
+    -66.891,
+    23.602
+   ],
+   "yaw": 46.33
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    87.517,
+    66.891,
+    23.602
+   ],
+   "yaw": 226.33
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -110.832,
+    42.309,
+    18.354
+   ],
+   "yaw": 229.04
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    110.832,
+    -42.309,
+    18.354
+   ],
+   "yaw": 409.04
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -52.419,
+    -72.674,
+    19.351
+   ],
+   "yaw": 4.77
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    52.419,
+    72.674,
+    19.351
+   ],
+   "yaw": 184.77
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -103.453,
+    -88.864,
+    27.0
+   ],
+   "yaw": 114.23
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    103.453,
+    88.864,
+    27.0
+   ],
+   "yaw": 294.23
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -108.611,
+    65.871,
+    16.937
+   ],
+   "yaw": 15.23
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    108.611,
+    -65.871,
+    16.937
+   ],
+   "yaw": 195.23
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -102.919,
+    -54.724,
+    17.943
+   ],
+   "yaw": 251.45
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    102.919,
+    54.724,
+    17.943
+   ],
+   "yaw": 431.45
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -41.59,
+    78.052,
+    30.437
+   ],
+   "yaw": 310.27
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    41.59,
+    -78.052,
+    30.437
+   ],
+   "yaw": 490.27
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    -3.879,
+    -67.581,
+    19.828
+   ],
+   "yaw": 42.67
+  },
+  {
+   "module": "LarchANeedles",
+   "at": [
+    3.879,
+    67.581,
+    19.828
+   ],
+   "yaw": 222.67
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    -113.574,
+    -63.353,
+    24.789
+   ],
+   "yaw": 177.65
+  },
+  {
+   "module": "LarchBNeedles",
+   "at": [
+    113.574,
+    63.353,
+    24.789
+   ],
+   "yaw": 357.65
+  },
+  {
+   "module": "Scarp0",
    "at": [
     0,
     0,
@@ -3203,7 +5872,79 @@
    "yaw": 0.0
   },
   {
-   "module": "Grass",
+   "module": "Scarp0",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Scarp1",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Scarp1",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Scarp2",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Scarp2",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Scarp3",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Scarp3",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Scree",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Scree",
    "at": [
     0,
     0,

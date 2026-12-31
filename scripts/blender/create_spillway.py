@@ -83,12 +83,6 @@ def arc_solid(centre, r0, r1, a0, a1, z0, z1, step=6.0):
         collide([p + UP * z0 for p in ring] + [p + UP * z1 for p in ring], HEX)
 
 
-def pours(centre, r0, r1, a0, a1, z0, z1, slot, count, bevel=0.02, step=2.0):
-    """A curved slab drawn as separate pours."""
-    for i in range(count):
-        curved(centre, r0, r1, a0 + (a1 - a0) * i / count, a0 + (a1 - a0) * (i + 1) / count, z0, z1, slot, bevel, step)
-
-
 def line_solid(points, half, z0, z1, offset=0.0):
     """The collision of a slab along a line of points in the plane, offset to its left."""
     sides = []
@@ -100,105 +94,9 @@ def line_solid(points, half, z0, z1, offset=0.0):
         collide([a + UP * z0, c + UP * z0, d + UP * z0, b + UP * z0, a + UP * z1, c + UP * z1, d + UP * z1, b + UP * z1], HEX)
 
 
-def post(p, height, slot="Iron", foot=True):
-    lathe(p, UP, [(0, 0.03), (height, 0.03)], slot, 14, caps=(False, False))
-    if foot:
-        lathe(p, UP, [(0, 0.075), (0.01, 0.075), (0.014, 0.07)], slot, 16, caps=(False, True))
-        for k in range(4):
-            bolt(Vector(p) + polar(0.055, 45 + 90 * k, z=0.012), UP, 0.008)
-    lathe(p + UP * (height * 0.52 - 0.03), UP, [(0, 0.031), (0.012, 0.036), (0.05, 0.036), (0.06, 0.031)], slot, 14, caps=(False, False))
-
-
-def railing(a, b, slot="Iron", hang=None):
-    """Welded tube on bolted feet. The collision is square bars of the same thickness. hang: the way to the slab, for posts that
-    stand just off its edge: they're bolted to its side."""
-    a, b = Vector(a), Vector(b)
-    count = max(1, round((b - a).length / 2.0))
-    for i in range(count + 1):
-        p = a + (b - a) * i / count
-        beam(p, p + UP * 1.05, 0.06, 0.06, slot, show=False)
-        post(p, 1.05, slot, not hang)
-        if hang:
-            way = Vector(hang)
-            lathe(p - UP * 0.3, UP, [(0, 0.022), (0.02, 0.03), (0.31, 0.03)], slot, 14, caps=(True, False))
-            for z in (-0.24, -0.07):
-                beam(p + UP * z, p + UP * z + way * 0.1, 0.05, 0.05, slot, 0.006, col=False)
-            beam(p + way * 0.092 - UP * 0.3, p + way * 0.092, 0.14, 0.02, slot, 0.004, col=False)
-    for h in (0.55, 1.05):
-        beam(a + UP * h, b + UP * h, 0.06, 0.06, slot, show=False)
-        bar([a + UP * h, b + UP * h], 0.03, slot)
-
-
-def coping(x0, x1, y0, y1, z0, z1, slot="Concrete", step=2.6):
-    """Capping stones along a wall, with joints between them. No collision."""
-    long_x = x1 - x0 > y1 - y0
-    a, b = (x0, x1) if long_x else (y0, y1)
-    n = max(1, round((b - a) / step))
-    for i in range(n):
-        p, q = a + (b - a) * i / n + 0.003, a + (b - a) * (i + 1) / n - 0.003
-        box(*((p, q, y0, y1) if long_x else (x0, x1, p, q)), z0, z1, slot, 0.025, col=False)
-
-
-def wall(x0, x1, y0, y1, z0, z1, slot="Board", step=2.6, bevel=0.015):
-    """A cast wall drawn as pours, over one collision box."""
-    coping(x0, x1, y0, y1, z0, z1, slot, step)
-    box(x0, x1, y0, y1, z0, z1, slot, show=False)
-
-
 def brick(x0, x1, y0, y1, z0, z1, col=True):
     """Brickwork whose courses line up with every other piece's."""
     box(x0, x1, y0, y1, z0, z1, "Brick", 0, col, vary=False)
-
-
-def surround(at, half, a, b, sill, head, along_x):
-    """A steel frame round an opening in a wall, a concrete lintel over it and, for a window, a sill. No collision."""
-    def piece(p, q, out, z0, z1, name, bevel=0.012):
-        box(*((p, q, at - out, at + out) if along_x else (at - out, at + out, p, q)), z0, z1, name, bevel, col=False)
-
-    for s, t in ((a, 1), (b, -1)):
-        piece(*sorted((s - 0.01 * t, s + 0.05 * t)), half + 0.02, sill if sill else 0.005, head - 0.002, "Iron")
-    piece(a, b, half + 0.02, head - 0.05, head + 0.01, "Iron")
-    piece(a - 0.22, b + 0.22, half + 0.035, head + 0.005, head + 0.23, "Concrete", 0.02)
-    if sill:
-        piece(a - 0.12, b + 0.12, half + 0.07, sill - 0.09, sill + 0.012, "Concrete", 0.02)
-
-
-def pipe_run(points, radius, slot, flanges=(), straps=()):
-    """A pipe through points, with bolted flanges and straps at (point, direction). No collision."""
-    sweep(points, radius, slot)
-    for at, way in flanges:
-        way = Vector(way).normalized()
-        at = Vector(at)
-        lathe(at - way * 0.03, way, [(0, radius * 1.45), (0.005, radius * 1.5), (0.026, radius * 1.5), (0.028, radius * 1.42), (0.032, radius * 1.42),
-                                     (0.034, radius * 1.5), (0.055, radius * 1.5), (0.06, radius * 1.45)], slot)
-        _, u, v = frame(way)
-        for k in range(8):
-            t = math.radians(45 * k + 22.5)
-            for s in (-1, 1):
-                bolt(at + (u * math.cos(t) + v * math.sin(t)) * radius * 1.24 + way * 0.029 * s, way * s, max(0.008, radius * 0.07))
-    for at, way in straps:
-        way = Vector(way).normalized()
-        lathe(Vector(at) - way * 0.025, way, [(0, radius + 0.002), (0.003, radius + 0.01), (0.047, radius + 0.01), (0.05, radius + 0.002)], "SteelDark", caps=(False, False))
-
-
-def bulkhead(at, way):
-    """A caged lamp on a wall or ceiling, facing way."""
-    way = Vector(way).normalized()
-    lathe(at, way, [(0, 0.15), (0.03, 0.15), (0.045, 0.135), (0.06, 0.125)], "SteelDark", 24)
-    lathe(Vector(at) + way * 0.055, way, [(0, 0.11), (0.03, 0.105), (0.06, 0.08), (0.075, 0.04), (0.078, 0.002)], "LampWarm", 24, caps=(False, False))
-    _, u, v = frame(way)
-    for w in (u, v):
-        sweep([Vector(at) + w * 0.125 + way * 0.05, Vector(at) + w * 0.12 + way * 0.1, Vector(at) + w * 0.06 + way * 0.15,
-               Vector(at) - w * 0.06 + way * 0.15, Vector(at) - w * 0.12 + way * 0.1, Vector(at) - w * 0.125 + way * 0.05], 0.007, "SteelBare")
-
-
-def pendant(at, top):
-    """A shaded lamp hung from a ceiling at top, over a light at at."""
-    at = Vector(at)
-    lathe(Vector((at.x, at.y, top)), (0, 0, -1), [(0, 0.07), (0.03, 0.07), (0.04, 0.02)], "SteelDark", 20)
-    bar([Vector((at.x, at.y, top)), at + UP * 0.36], 0.012, "SteelDark")
-    lathe(at + UP * 0.38, (0, 0, -1), [(0, 0.05), (0.1, 0.06), (0.13, 0.1), (0.2, 0.22), (0.24, 0.25), (0.25, 0.245), (0.2, 0.2), (0.14, 0.09)], "Iron", 32, caps=(True, True))
-    lathe(at + UP * 0.25, (0, 0, -1), [(0, 0.045), (0.05, 0.06), (0.1, 0.05), (0.125, 0.02)], "LampWarm", 20)
 
 
 def rungs(x, y, z0, z1, way):
@@ -713,36 +611,6 @@ for a in range(4):  # Steel beams under the roof.
 
 # ---------------------------------------------------------------- Between gallery, deck and valve platform (in place, west)
 module("Links")
-
-
-def tread(low, high, width, slot, thickness):
-    """A ramp of concrete with a grooved face, or of steel plates between channels. The collision is a plain slab."""
-    low, high = Vector(low), Vector(high)
-    x = (high - low).normalized()
-    normal = x.cross(UP.cross(x).normalized())
-    matrix = beam(low - normal * thickness / 2, high - normal * thickness / 2, width, thickness, slot, show=False)
-    length = (high - low).length
-    count = max(1, round(length / 2.4))
-    if slot == "Iron":
-        for i in range(count):
-            middle = -length / 2 + length * (i + 0.5) / count
-            solid(matrix @ Matrix.Translation((middle, 0, thickness / 2 - 0.02)), (length / count - 0.006, width - 0.05, 0.04), slot, 0.005, col=False)
-            for k in range(int(length / count / 0.4)):
-                solid(matrix @ Matrix.Translation((middle + (k - (int(length / count / 0.4) - 1) / 2) * 0.4, 0, thickness / 2)), (0.04, width - 0.4, 0.014), "SteelDark", 0.004, col=False)
-        for s in (-1, 1):
-            channel = [(0, 0), (0, thickness), (-s * 0.08, thickness), (-s * 0.08, thickness - 0.015), (-s * 0.015, thickness - 0.02), (-s * 0.015, 0.02), (-s * 0.08, 0.015), (-s * 0.08, 0)]
-            extrude([(p + s * width / 2, q - thickness / 2) for p, q in channel], matrix, length, slot)
-        for i in range(1, round(length / 1.2)):
-            solid(matrix @ Matrix.Translation((-length / 2 + 1.2 * i, 0, -0.03)), (0.06, width - 0.1, thickness - 0.08), slot, 0.005, col=False)
-    else:
-        for i in range(count):
-            solid(matrix @ Matrix.Translation((-length / 2 + length * (i + 0.5) / count, 0, 0)), (length / count, width, thickness), slot, 0.02, col=False)
-        grooves(matrix @ Matrix.Translation((0, 0, thickness / 2)), length - 0.5, width - 0.5, 0.32, slot)
-        for end in (-1, 1):
-            solid(matrix @ Matrix.Translation((end * (length / 2 - 0.1), 0, thickness / 2 - 0.013)), (0.18, width - 0.06, 0.04), "SteelDark", 0.006, col=False)
-    return matrix
-
-
 box(-7.0, -3.9, 8.0, 13.5, -0.5, -0.01, "Concrete", 0.03)
 box(3.7, 8.0, 8.0, 13.5, LOW_Z - 0.5, LOW_Z - 0.01, "Concrete", 0.03)
 tread((5.0, 12.2, LOW_Z), (-4.0, 12.2, 0.0), 2.6, "ConcreteDark", 0.35)

@@ -115,3 +115,34 @@ def stone(size, rng, cuts=9, detail=3, bumps=0.04):
     offset = rng.uniform(0, 99)
     reach *= 1 + bumps * value_noise(ways[:, 0] + ways[:, 2] * 0.7 + offset, ways[:, 1] - ways[:, 2] * 0.7 + offset, 0.35, int(rng.integers(1 << 30)))
     return [Vector(p) for p in ways * reach[:, None] * np.array(size)], faces
+
+
+def basalt_column(rng, size, bottom, top, tilt=(0,) * 6, lean=(0.0, 0.0), rough=0.07, joints=(0.8, 3.2)):
+    """The rings of a six-sided column about the origin, for map_parts.loft, and which gaps between them are worn edges. It keeps
+    within a hexagon of this size. tilt: how far each corner of its top is above top. It's cracked across, and no two sides match."""
+    corners = [1 - rng.uniform(0, rough) for _ in range(6)]
+    cuts = [bottom]
+    while cuts[-1] < top - joints[0] * 1.4:
+        cuts.append(min(cuts[-1] + rng.uniform(*joints), top))
+    if cuts[-1] < top:
+        cuts.append(top)
+    cuts[-1] = top
+
+    def ring(z, inset, grow, turn, last=False):
+        t = (z - bottom) / (top - bottom)
+        points = []
+        for k in range(6):
+            a = math.pi / 3 * k + turn
+            r = size * corners[k] * grow - inset
+            points.append(Vector((math.sin(a) * r + lean[0] * t, math.cos(a) * r + lean[1] * t, z + (tilt[k] if last else 0))))
+        return points
+
+    rings, worn = [], set()
+    chip = min(0.02, size * 0.035)
+    for n, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        grow, turn, final = 1 - rng.uniform(0, 0.03), rng.uniform(-0.02, 0.02), n == len(cuts) - 2
+        start = len(rings)
+        rings += [ring(a, chip * 0.8, grow, turn), ring(a + chip, 0, grow, turn), ring(b - chip * (2 if final else 1), 0, grow, turn, final),
+                  ring(b, chip * (2.6 if final else 0.8), grow, turn, final)]
+        worn |= {start, start + 2}
+    return rings, worn
