@@ -42,7 +42,7 @@ namespace
 	constexpr float TrailStartThickness = 0.2f;
 	constexpr int32 MaxPuffsPerFrame = 24;
 	/** Behind the middle of the rocket, where its smoke comes out. */
-	constexpr double NozzleCm = 32.0;
+	constexpr double NozzleCm = 27.0;
 
 	/** Corrections bigger than this snap instead of easing. */
 	constexpr float MaxVisualErrorCm = 300.f;

@@ -159,7 +159,7 @@ namespace SweepSnipe::PlasmaSmoke
 		Puffs.Reserve(Count);
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
-			// Out of the back of the tubes, over the shoulder: well behind the shooter's eye.
+			// Out of the back of the tube, over the shoulder: well behind the shooter's eye.
 			FPuff& Puff = Puffs.Add_GetRef(MakeTrailPuff(Direction * -170.f, Direction, 0.9f, 1.f, 0.f, Random));
 			Puff.Velocity = (-Direction + FVector3f(Random.GetUnitVector()) * 0.35f) * Random.FRandRange(200.f, 900.f);
 			Puff.Drag = 4.f;

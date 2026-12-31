@@ -313,8 +313,7 @@ def footstep(variant):
 
 
 def launcher_fire():
-    """A rocket leaving its tube: a hollow thump, a rush of gas that falls away with it, then the next tube turning and
-    locking 0.5 s later."""
+    """A rocket leaving its tube: a hollow thump and a rush of gas that falls away with it."""
     rng = random.Random(500)  # Its own random stream, as for the rest of the launcher's, so the other sounds stay as they were.
     count = int(1.6 * RATE)
     out, phase = [], 0.0
@@ -327,25 +326,30 @@ def launcher_fire():
             t = i / RATE
             out[i] += value * gain * min(1.0, t / attack) * math.exp(-t / decay)
     out = [math.tanh(1.4 * v) for v in out]
-    ratchet = mix(*[offset([v * 0.10 for v in click(0.8)], 0.22 + 0.045 * i) for i in range(6)])
-    lock = offset([v * 0.35 for v in mix(click(1.0), tone(0.09, 240, 170, 0.03, 0.6))], 0.52)
-    return [v * min(1.0, (count - i) / (0.2 * RATE)) for i, v in enumerate(mix(out, ratchet, lock)[:count])]
+    return [v * min(1.0, (count - i) / (0.2 * RATE)) for i, v in enumerate(out)]
 
 
-def launcher_reload():
-    """Timed to the keys of the reload (Player/LauncherAnimation.cpp): the catch, the spent tubes sliding out, the fresh
-    pair starting in, sliding home and locking."""
-    rng = random.Random(501)
+def launcher_slide(rng, seconds, gain):
+    track = band_noise(rng, int(seconds * RATE), 500, 2600)
+    return [v * gain * math.sin(math.pi * i / len(track)) for i, v in enumerate(track)]
 
-    def slide(seconds, gain):
-        track = band_noise(rng, int(seconds * RATE), 500, 2600)
-        return [v * gain * math.sin(math.pi * i / len(track)) for i, v in enumerate(track)]
 
-    def clunk(gain):
-        return mix([v * gain for v in click(1.0)], tone(0.16, 190, 95, 0.045, gain), tone(0.12, 640, 610, 0.02, 0.35 * gain))
+def launcher_clunk(gain):
+    return mix([v * gain for v in click(1.0)], tone(0.16, 190, 95, 0.045, gain), tone(0.12, 640, 610, 0.02, 0.35 * gain))
 
-    return mix(*[offset(track, seconds) for track, seconds in (
-        (clunk(0.5), 0.45), (slide(0.42, 0.13), 0.6), (clunk(0.35), 2.05), (slide(0.38, 0.14), 2.1), (clunk(1.0), 2.58), (click(0.4), 2.75))])
+
+def launcher_load():
+    """A rocket pushed onto the tray: the two clips give, one just after the other, and spring back round it."""
+    ring_out = [v * 0.25 for v in tone(0.22, 1480, 1440, 0.05, 0.5)]
+    return mix(launcher_clunk(0.9), offset([v * 0.6 for v in click(1.0)], 0.018), offset(ring_out, 0.02), offset(launcher_slide(random.Random(501), 0.1, 0.2), 0.02))
+
+
+def launcher_feed():
+    """Timed to the feed after a shot, 0.48 s long (Player/LauncherAnimation.cpp): the sleeve turns on its ratchet, the
+    tray drops its rocket into the breech, and the sleeve slams shut."""
+    rng = random.Random(505)
+    ratchet = mix(*[offset([v * 0.22 for v in click(0.8)], 0.012 + 0.018 * i) for i in range(6)])
+    return mix(ratchet, launcher_slide(rng, 0.12, 0.2), offset(launcher_clunk(0.7), 0.22), offset(launcher_slide(rng, 0.14, 0.16), 0.33), offset(launcher_clunk(1.0), 0.475))
 
 
 def rocket_flight():
@@ -468,7 +472,8 @@ def make_sounds():
     sounds["S_LobbyReady"] = mix(*[offset(tone(0.4, hz, hz, 0.11, gain=0.6), 0.08 * i) for i, hz in enumerate((660, 880, 1320))])
     # The rocket launcher, and changing weapons: cloth and a sling, then the gun settling in the hands.
     sounds["S_LauncherFire"] = launcher_fire()
-    sounds["S_LauncherReload"] = launcher_reload()
+    sounds["S_LauncherLoad"] = launcher_load()
+    sounds["S_LauncherFeed"] = launcher_feed()
     sounds["S_LauncherPickup"] = mix(click(0.9), tone(0.18, 170, 90, 0.05, 0.9), offset(click(0.7), 0.12), offset(tone(0.12, 260, 180, 0.03, 0.6), 0.12))
     sounds["S_RocketFlight"] = rocket_flight()
     sounds["S_RocketExplosion"] = rocket_explosion()
@@ -526,7 +531,7 @@ footstep_attenuation = make_attenuation("SA_Footstep", 2 * M, 25 * M)
 def attenuation_for(name):
     if name.startswith("S_RifleReport") or name in ("S_GrenadeExplosion", "S_RocketExplosion", "S_LauncherFire"):
         return report_attenuation
-    if name.startswith("S_Footstep") or name in ("S_RifleReload", "S_LauncherReload", "S_WeaponSwitch"):
+    if name.startswith("S_Footstep") or name in ("S_RifleReload", "S_LauncherLoad", "S_LauncherFeed", "S_WeaponSwitch"):
         return footstep_attenuation
     return casing_attenuation if name == "S_CasingBounce" else impact_attenuation
 

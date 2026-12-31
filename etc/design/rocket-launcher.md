@@ -6,11 +6,12 @@ A power weapon found on the map: slow rockets you can see coming, and explosions
 
 - **Nobody spawns with one.** Each map has one, always in the same place. Walk over it to take it. It comes back 120 s after it's taken, and for each new match of a duel.
 - **Fetching it is a risk.** See [Where it lies](#where-it-lies).
-- **Four rockets with it, eight at most:** two in the tubes, up to six spare. Walking over another adds its rockets.
+- **Four rockets with it, eight at most:** two in the launcher, up to six spare. Walking over another adds its rockets.
 - **Q or the mouse wheel changes guns.** Taking a launcher doesn't put it in your hands. Changing takes 0.6 s, leaves the scope and gives up on a reload; no firing, throwing or melee meanwhile.
 - **The gun not in your hands is on your back,** where everyone sees it, so they know who has the launcher.
-- **One rocket per trigger pull, 0.8 s apart.** The pair of tubes turns to bring up the second. No spread: it goes exactly where the reticle is. **2x zoom.**
-- **Both tubes are replaced at once, in 3.5 s.** Pulling the trigger on empty tubes does it, as does the reload key.
+- **One rocket per trigger pull, 0.8 s apart.** One rocket is in the breech and one on a tray above it, which tips it in after the first has gone. No spread: it goes exactly where the reticle is. **2x zoom.**
+- **A reload takes 3.5 s,** whether one rocket is missing or both. Pulling the trigger on an empty launcher does it, as does the reload key.
+- **Everyone can see how many rockets are in it:** the tray is empty after the first shot. Nobody else is told how many are spare.
 - **The last rocket gone, it's thrown away** and the rifle comes back out.
 - **Whoever dies with one drops it,** in their hands or not, with the rockets left. It falls where they died and lies there 30 s for anyone to take.
 - **It can be knocked about** by shots, explosions and melee: see [knocking.md](knocking.md).
@@ -52,20 +53,22 @@ The fire interval, magazine, speeds, range, zoom and damage come from the brief 
 - `UGunComponent` is what the two guns share: magazine, reserve, reload, zoom and the trigger, on the 30 Hz simulation. `USniperRifleComponent` and `URocketLauncherComponent` add how they fire. `UWeaponSlotsComponent` says which is in the hands; the owner's change starts with the key and the server checks it.
 - `ARocket` is the replicated rocket, built like the grenade: the server decides everything that happens to it and says so only then, and clients fly the same steps in between. **Players are hit where they are, not rewound:** the shooter sees rocket and target equally late, so what they see meet, meets.
 - **The rocket appears a round trip after the trigger.** The flash, sound and kick are at once, and the rocket then comes out of the smoke. It flies from the eye, so it goes where the reticle is however close that is, and is drawn easing over from the tube.
+- **Its rockets are drawn from the magazine.** `MagazineAmmo` goes to everyone for the launcher, unlike the rifle's, and `RocketsAfterReload` says how many a reload will load without giving away the spare ones.
 - `ALauncherPickup` is the pickup. It shares `AItemPickup` with the grenade's. `scripts/editor/place_pickups.py` places both.
 - `ss.GiveLauncher` gives everyone a full one, where the match runs.
 
 ## Look and sound
 
-An original design: two pale composite tubes, canted, in an angular olive cradle with an open side, orange bands and a sight on the left. The rocket has the same colours and four swept fins.
+An original design: a breech loader. One pale tube, an olive breech with a wide cone behind it for the blast, orange bands, a sight on the left, and the next rocket in the open on top. The rocket has the same colours and four sheet-metal fins, which lie rolled round it until it's fired and then spring out.
 
-- `scripts/blender/create_launcher.py` models both (`etc/art/launcher`), and `scripts/editor/create_launcher.py` imports them. The grip and fore-end are where the rifle's are, so **the arms hold it with the rifle's animations**. The body holds it a little further right, clear of the head.
+- **How it feeds:** the breech is a trough with a turning sleeve in it. The sleeve turns until its slot faces up, the tray tips its rocket through the slot about a hinge on the right, and both go back. It takes half a second after a shot. In a reload the hand only ever puts rockets on the tray: the first is fed the same way, then the second stays there.
+- `scripts/blender/create_launcher.py` models both (`etc/art/launcher`), and `scripts/editor/create_launcher.py` imports them. The hinge, the axes and the angles are in `Player/LauncherAnimation.h` too: change both. The grip and fore-end are where the rifle's are, so **the arms hold it with the rifle's animations**. The body holds it a little further right, clear of the head, which is also why the sight is so far forward.
 - **The gun on the back is only for show:** shots don't hit it, nor the grenades on the belt. It hangs low, so it's no higher than the head even when crouched and doesn't give away someone behind cover (`RifleOnBack` and `LauncherOnBack` in `ASweepSnipeCharacter`). The owner sees it only in their shadow and reflections. When its owner dies, a rifle falls off the back, and grenades stay on the ragdoll's belt.
-- `Player/LauncherAnimation` keys the kick, the turning tubes, the reload and the change of guns in code. Others see them on the body too.
+- `Player/LauncherAnimation` keys the kick, the feeding, the reload and the change of guns in code, and says when they sound. Others see them on the body too, where a reload also lowers the launcher in front of the chest, as the head is where the hand would pass.
 - **A thick white trail** hangs behind a rocket for 1.6 s, so it can be seen coming and traced back. The explosion is orange, and its smoke clears in 1 s: unlike a grenade's, it isn't meant to hide anyone.
 - The HUD shows the gun held and its rounds, with the other below. The launcher has its own reticle, broken and wide.
 
-The sounds of picking it up and changing guns are made in monody, as the grenade's are: see [sticky-grenades.md](sticky-grenades.md). The rest, its shot, reload, flight and explosion, are synthesized by `scripts/editor/create_placeholder_audio.py`.
+The sounds of picking it up and changing guns are made in monody, as the grenade's are: see [sticky-grenades.md](sticky-grenades.md). The rest, its shot, a rocket going onto the tray, feeding, flight and explosion, are synthesized by `scripts/editor/create_placeholder_audio.py`.
 
 ## Bots
 

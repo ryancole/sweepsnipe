@@ -7,7 +7,7 @@
 #include "RocketLauncherComponent.generated.h"
 
 /**
- * The rocket launcher: a power weapon found on the map, with two tubes that are replaced together. Nobody spawns with it.
+ * The rocket launcher: a power weapon found on the map, with one rocket in its breech and one on the tray that feeds it. Nobody spawns with it.
  *
  * The shooter's screen shows the flash, sound and kick at once. The rocket itself comes from the server (see ARocket),
  * launched along the aim the client sent, so it follows a round trip later.
@@ -24,6 +24,8 @@ public:
 	/** Whether the player has one, held or not. Known to everyone: others see it on the back. */
 	bool IsCarried() const { return bCarried; }
 	int32 GetRockets() const { return MagazineAmmo + ReserveAmmo; }
+	/** How many a reload begun now would leave in the launcher. Known to everyone, unlike the reserve: they see it. */
+	int32 GetRocketsAfterReload() const;
 
 	/** Server: alive, and without a launcher or with room for more rockets. */
 	bool HasRoom() const;
@@ -67,6 +69,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bCarried = false;
+
+	UPROPERTY(Replicated)
+	uint8 RocketsAfterReload = 0;
 
 	/** Only replays get this: seconds into the replay when they last took one, or rockets for it. */
 	UPROPERTY(ReplicatedUsing = OnRep_PickedUpTime)

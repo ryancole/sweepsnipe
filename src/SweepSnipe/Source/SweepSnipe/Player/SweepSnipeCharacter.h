@@ -124,6 +124,8 @@ private:
 	/** Puts the other gun, if there is one, on the back, and the grenades not in the hand on the belt. */
 	void UpdateCarried();
 	void UpdateRifle();
+	/** The launcher in the hands this far through a reload (0 for none): its moving pieces placed and their sounds played. Returns how it's held. */
+	SweepSnipe::ReloadAnimation::FPose UpdateLauncher(float ReloadFraction, FVector& OutBodyOffset);
 	void UpdateBodyThrow();
 	void UpdateBodyMelee();
 
@@ -151,12 +153,22 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> ViewMagazine;
 
-	/** The rocket launcher in the owner's view, and its tubes, which move apart from it. */
+	/** The rocket launcher in the owner's view, and the pieces that move apart from it. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> ViewLauncher;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> ViewTubes;
+	TObjectPtr<UStaticMeshComponent> ViewSleeve;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewTray;
+
+	/** The rocket in its breech and the one on its tray. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewBreechRocket;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> ViewTrayRocket;
 
 	/** The owner's arms on the gun shown, in the stance others see. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -182,7 +194,16 @@ private:
 	TObjectPtr<UStaticMeshComponent> WorldLauncher;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> WorldTubes;
+	TObjectPtr<UStaticMeshComponent> WorldSleeve;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldTray;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldBreechRocket;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> WorldTrayRocket;
 
 	/** The grenade in the body's hand during a throw, for everyone else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -292,9 +313,9 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Body")
 	FVector RifleHoldOffset = FVector(8.f, 0.f, 0.f);
 
-	/** Where the body holds the rocket launcher, from where its stance has the hands: beside the head, which the tubes would go through. */
+	/** Where the body holds the rocket launcher, from where its stance has the hands: beside the head, which it would go through. */
 	UPROPERTY(EditAnywhere, Category = "Body")
-	FVector LauncherHoldOffset = FVector(0.f, 9.f, -2.f);
+	FVector LauncherHoldOffset = FVector(0.f, 11.f, -2.f);
 
 	/**
 	 * Where the body carries what isn't in its hands, as it stands in the mesh's reference pose: +X is its left, +Y forward,
@@ -322,6 +343,14 @@ private:
 
 	/** When the bolt last began to cycle after a shot, or the launcher last fired; negative for none. */
 	double BoltCycleStartTime = -1.0;
+
+	/** The launcher's reload being shown: the rockets in it before, and after. */
+	int32 ReloadFromRockets = 0;
+	int32 ReloadToRockets = 0;
+
+	/** Its reload, as a fraction, and its shot, in seconds, as of the last frame: sounds between then and now are due. */
+	float LastReloadFraction = 0.f;
+	float LastShotSeconds = 0.f;
 
 	/** When the rifle last fired; negative once it has settled from the kick. */
 	double RecoilStartTime = -1.0;

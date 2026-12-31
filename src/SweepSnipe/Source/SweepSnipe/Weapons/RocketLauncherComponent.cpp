@@ -18,10 +18,10 @@
 
 namespace
 {
-	/** Muzzle relative to the eye, along the aim: forward, right and down, in cm. The tubes rest on the right shoulder. */
+	/** Muzzle relative to the eye, along the aim: forward, right and down, in cm. The tube rests on the right shoulder. */
 	constexpr float MuzzleForwardCm = 75.f;
-	constexpr float MuzzleRightCm = 19.f;
-	constexpr float MuzzleDownCm = 9.f;
+	constexpr float MuzzleRightCm = 17.f;
+	constexpr float MuzzleDownCm = 14.f;
 
 #if !UE_BUILD_SHIPPING
 	FAutoConsoleCommandWithWorld GiveLauncherCommand(
@@ -48,14 +48,22 @@ namespace
 void URocketLauncherComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// Others see the rockets in it.
+	RESET_REPLIFETIME_CONDITION(URocketLauncherComponent, MagazineAmmo, COND_None);
 	DOREPLIFETIME(URocketLauncherComponent, bCarried);
+	DOREPLIFETIME_CONDITION(URocketLauncherComponent, RocketsAfterReload, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(URocketLauncherComponent, PickedUpTime, COND_ReplayOnly);
 }
 
 FGunStats URocketLauncherComponent::GetStats() const
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	return { Settings.LauncherMagazineSize, Settings.LauncherFireIntervalSeconds, Settings.LauncherReloadSeconds, Settings.LauncherZoomLevels, Settings.LauncherReloadSound };
+	return { Settings.LauncherMagazineSize, Settings.LauncherFireIntervalSeconds, Settings.LauncherReloadSeconds, Settings.LauncherZoomLevels, FSoftObjectPath() }; // Its reload sounds as it moves: see LauncherAnimation::ECue.
+}
+
+int32 URocketLauncherComponent::GetRocketsAfterReload() const
+{
+	return GetOwnerRole() == ROLE_SimulatedProxy ? RocketsAfterReload : FMath::Min(GetRockets(), GetStats().MagazineSize);
 }
 
 FVector URocketLauncherComponent::GetMuzzleLocation(const FVector& Eye, const FVector& Direction)
@@ -114,6 +122,10 @@ void URocketLauncherComponent::Client_PickedUp_Implementation()
 void URocketLauncherComponent::OnSimTick(const FSweepSnipeSimTick& SimTick)
 {
 	Super::OnSimTick(SimTick);
+	if (GetOwner()->HasAuthority())
+	{
+		RocketsAfterReload = uint8(GetRocketsAfterReload());
+	}
 
 	// Used up, it's thrown away once the kick has settled, and the rifle comes back out.
 	if (GetOwner()->HasAuthority() && bCarried && GetRockets() == 0 && !AreHandsBusyForServer()

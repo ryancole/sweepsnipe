@@ -78,7 +78,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.ShieldBreakSound, &Settings.BodyHitSound, &Settings.HeadshotSound, &Settings.LowShieldWarningSound,
 		&Settings.ShieldRechargeSound, &Settings.GrenadeThrowSound, &Settings.GrenadeBounceSound, &Settings.GrenadeStickSound,
 		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound, &Settings.GrenadePickupSound,
-		&Settings.WeaponSwitchSound, &Settings.LauncherFireSound, &Settings.LauncherReloadSound, &Settings.LauncherPickupSound,
+		&Settings.WeaponSwitchSound, &Settings.LauncherFireSound, &Settings.LauncherLoadSound, &Settings.LauncherFeedSound, &Settings.LauncherPickupSound,
 		&Settings.RocketFlightSound, &Settings.RocketExplosionSound,
 		&Settings.CasingBounceSound, &Settings.VentSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
 	};

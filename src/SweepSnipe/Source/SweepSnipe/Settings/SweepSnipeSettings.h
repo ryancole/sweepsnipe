@@ -232,7 +232,7 @@ public:
 	// A power weapon picked up on the map. Fire interval, speeds, range, damage and zoom are the Halo 3 figures in the brief
 	// (second-hand, not checked); the rest are initial values, to tune by play.
 
-	/** Tubes in the launcher, replaced together. */
+	/** Rockets in the launcher: one in the breech and one on the tray. It shows no more than two. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "1"))
 	int32 LauncherMagazineSize = 2;
 
@@ -240,11 +240,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0"))
 	int32 LauncherMaxReserve = 6;
 
-	/** In a launcher found on the map, those in its tubes included. */
+	/** In a launcher found on the map, those loaded included. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "1"))
 	int32 LauncherPickupRockets = 4;
 
-	/** 1.25 shots a second. The second tube turns into place in this time. */
+	/** 1.25 shots a second. The second rocket feeds in this time. */
 	UPROPERTY(Config, EditAnywhere, Category = "Rocket Launcher|Handling", meta = (ClampMin = "0", Units = "s"))
 	float LauncherFireIntervalSeconds = 0.8f;
 
@@ -787,13 +787,21 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath LauncherMesh;
 
-	/** The same launcher in someone's hands, in the pieces that move, both with the launcher's origin: everything else, */
+	/** The same launcher in someone's hands, in the pieces that move, all with the launcher's origin: everything else, */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
 	FSoftObjectPath LauncherFrameMesh;
 
-	/** and the pair of tubes. */
+	/** the sleeve round its breech, */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
-	FSoftObjectPath LauncherTubesMesh;
+	FSoftObjectPath LauncherSleeveMesh;
+
+	/** the tray above it, */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath LauncherTrayMesh;
+
+	/** and a rocket on the tray, its fins folded. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
+	FSoftObjectPath LauncherRocketMesh;
 
 	/** A rocket in flight: forward is +X, the origin is its middle. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.StaticMesh"))
@@ -1031,13 +1039,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath WeaponSwitchSound;
 
-	/** A rocket leaving, and the next tube turning into place. */
+	/** A rocket leaving. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath LauncherFireSound;
 
-	/** Others hear it too, as they do the rifle's. */
+	/** A rocket pushed onto the tray in a reload. Others hear it too, as they do the rifle's. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	FSoftObjectPath LauncherReloadSound;
+	FSoftObjectPath LauncherLoadSound;
+
+	/** The tray tipping a rocket into the breech, after a shot or in a reload. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath LauncherFeedSound;
 
 	/** Taking a launcher, or rockets for one (taker only). */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))

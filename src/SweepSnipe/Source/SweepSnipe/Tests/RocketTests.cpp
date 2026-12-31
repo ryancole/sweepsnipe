@@ -230,7 +230,7 @@ bool FSweepSnipeLauncherHandlingTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Nor to fire"), FindRocket(Test));
 
 	TestEqual(TEXT("All four taken"), Launcher->PickUp(4), 0);
-	TestTrue(TEXT("Two in the tubes, two spare, and the rifle still in hand"), Launcher->GetMagazineAmmo() == 2 && Launcher->GetReserveAmmo() == 2 && Slots->GetHeld() == EHeldWeapon::Rifle);
+	TestTrue(TEXT("Two loaded, two spare, and the rifle still in hand"), Launcher->GetMagazineAmmo() == 2 && Launcher->GetReserveAmmo() == 2 && Slots->GetHeld() == EHeldWeapon::Rifle);
 	Rifle->CycleZoom();
 	Slots->PressSwitch();
 	TestTrue(TEXT("Out of the scope, and into the launcher"), !Rifle->IsScoped() && Slots->GetHeld() == EHeldWeapon::Launcher && Slots->IsSwitching());
@@ -254,11 +254,11 @@ bool FSweepSnipeLauncherHandlingTest::RunTest(const FString& Parameters)
 	Test.Run(0.4f);
 	Launcher->PressTrigger();
 	Test.Run(0.1f);
-	TestEqual(TEXT("Not faster than the tubes turn"), Launcher->GetMagazineAmmo(), 1);
+	TestEqual(TEXT("Not faster than the next one feeds"), Launcher->GetMagazineAmmo(), 1);
 	Test.Run(0.4f);
 	Launcher->PressTrigger();
 	Test.Run(0.1f);
-	TestEqual(TEXT("The second tube"), Launcher->GetMagazineAmmo(), 0);
+	TestEqual(TEXT("The second rocket"), Launcher->GetMagazineAmmo(), 0);
 	Test.Run(1.f);
 	Launcher->PressTrigger();
 	Test.Run(0.1f);
@@ -271,7 +271,7 @@ bool FSweepSnipeLauncherHandlingTest::RunTest(const FString& Parameters)
 	Test.Run(0.8f);
 	Launcher->RequestReload();
 	Test.Run(Settings.LauncherReloadSeconds + 0.2f);
-	TestTrue(TEXT("Both tubes at once"), Launcher->GetMagazineAmmo() == 2 && Launcher->GetReserveAmmo() == 0);
+	TestTrue(TEXT("Both in one reload"), Launcher->GetMagazineAmmo() == 2 && Launcher->GetReserveAmmo() == 0);
 
 	Launcher->PressTrigger();
 	Test.Run(1.f);
@@ -387,14 +387,47 @@ bool FSweepSnipeLauncherAnimationTest::RunTest(const FString& Parameters)
 	using namespace SweepSnipe::LauncherAnimation;
 	for (const float Fraction : { 0.f, 1.f })
 	{
-		const ReloadAnimation::FPose Pose = EvaluateReload(Fraction);
-		TestTrue(TEXT("A reload starts and ends at rest"), Pose.RifleOffset.IsNearlyZero(0.01) && Pose.RifleTurn.IsNearlyZero(0.01) && Pose.LeftHand.Weight == 0.f
-			&& Pose.Magazine.Equals(FTransform::Identity, 0.01));
 		const FSwitchPose Switch = EvaluateSwitch(Fraction);
 		TestTrue(TEXT("So does a change of guns"), Switch.Offset.IsNearlyZero(0.01) && Switch.Turn.IsNearlyZero(0.01));
 	}
-	TestTrue(TEXT("The tubes turn half way round their own axis"), EvaluateShot(0.6f).Magazine.TransformPosition(TubesAxis).Equals(TubesAxis, 0.01)
-		&& FMath::IsNearlyEqual(EvaluateShot(0.6f).Magazine.GetRotation().GetAngle(), UE_PI, 0.01f));
+	const FTransform InBreech = EvaluateRest(1).BreechRocket;
+	TestTrue(TEXT("The tray tips a rocket onto the tube's axis"), InBreech.TransformPosition(RocketOnTray).Equals(BreechAxis, 0.05));
+
+	// Whatever moves gets there without a jump, and rockets don't appear or vanish in view.
+	struct FCase { int32 From; int32 To; };
+	for (const FCase& Case : { FCase{ 0, 2 }, FCase{ 0, 1 }, FCase{ 1, 2 } })
+	{
+		const FString Name = FString::Printf(TEXT(" (%d to %d)"), Case.From, Case.To);
+		auto Same = [](const FPose& A, const FPose& B, float Cm)
+		{
+			auto Near = [Cm](const FTransform& X, const FTransform& Y) { return X.TransformPosition(RocketOnTray).Equals(Y.TransformPosition(RocketOnTray), Cm); };
+			return A.Held.RifleOffset.Equals(B.Held.RifleOffset, Cm) && A.Held.RifleTurn.Equals(B.Held.RifleTurn, Cm) && Near(A.Sleeve, B.Sleeve) && Near(A.Tray, B.Tray)
+				&& (A.Held.LeftHand.Weight < 0.05f || A.Held.LeftHand.Grip.GetLocation().Equals(B.Held.LeftHand.Grip.GetLocation(), Cm))
+				&& (!A.bBreechRocket || !B.bBreechRocket || Near(A.BreechRocket, B.BreechRocket)) && (!A.bTrayRocket || !B.bTrayRocket || Near(A.TrayRocket, B.TrayRocket));
+		};
+		auto Count = [](const FPose& Pose) { return int32(Pose.bBreechRocket) + int32(Pose.bTrayRocket); };
+		constexpr int32 Steps = 2000;
+		FPose Before = EvaluateReload(0.f, Case.From, Case.To);
+		TestTrue(TEXT("Starts at rest") + Name, Same(Before, EvaluateRest(Case.From), 0.01f) && Before.Held.LeftHand.Weight == 0.f && Count(Before) == Case.From);
+		for (int32 Step = 1; Step <= Steps; ++Step)
+		{
+			const FPose Pose = EvaluateReload(float(Step) / Steps, Case.From, Case.To);
+			if (!Same(Before, Pose, 2.f))
+			{
+				AddError(FString::Printf(TEXT("A jump at %.3f"), float(Step) / Steps) + Name);
+			}
+			if (Count(Pose) < Count(Before) || (Count(Pose) > Count(Before) && Pose.TrayRocket.GetLocation().Z > -60.0))
+			{
+				AddError(FString::Printf(TEXT("A rocket comes or goes at %.3f"), float(Step) / Steps) + Name);
+			}
+			Before = Pose;
+		}
+		TestTrue(TEXT("Ends at rest") + Name, Same(Before, EvaluateRest(Case.To), 0.01f) && Before.Held.LeftHand.Weight == 0.f && Count(Before) == Case.To);
+	}
+	TestTrue(TEXT("After a shot the next rocket leaves the tray for the breech"), EvaluateShot(0.f, 1).BreechRocket.Equals(FTransform::Identity, 0.01) && !EvaluateShot(0.f, 1).bTrayRocket
+		&& EvaluateShot(ShotSeconds - 0.01f, 1).BreechRocket.Equals(InBreech, 0.01));
+	TestFalse(TEXT("After the last nothing does"), EvaluateShot(0.3f, 0).bBreechRocket);
+	TestTrue(TEXT("And nothing moves"), EvaluateShot(0.3f, 0).Sleeve.Equals(FTransform::Identity) && GetShotCues(0).IsEmpty());
 
 	// In the hands others see: both on it at rest, standing or crouched, and pointing along the aim.
 	FTestWorld Test;
@@ -403,8 +436,9 @@ bool FSweepSnipeLauncherAnimationTest::RunTest(const FString& Parameters)
 	Holder->GetComponents(Parts);
 	auto Find = [&Parts](const TCHAR* Name) { return *Parts.FindByPredicate([Name](const UStaticMeshComponent* Part) { return Part->GetName() == Name; }); };
 	const UStaticMeshComponent* Held = Find(TEXT("WorldLauncher"));
-	const UStaticMeshComponent* Tubes = Find(TEXT("WorldTubes"));
-	TestTrue(TEXT("The launcher shows, the rifle doesn't"), Held->IsVisible() && Tubes->IsVisible() && !Find(TEXT("WorldRifle"))->IsVisible());
+	const UStaticMeshComponent* Breech = Find(TEXT("WorldBreechRocket"));
+	const UStaticMeshComponent* Tray = Find(TEXT("WorldTrayRocket"));
+	TestTrue(TEXT("The launcher shows, the rifle doesn't"), Held->IsVisible() && Breech->IsVisible() && Tray->IsVisible() && !Find(TEXT("WorldRifle"))->IsVisible());
 	Test.Run(1.f);
 	for (const float Pitch : { 0.f, 50.f, -50.f })
 	{
@@ -412,6 +446,7 @@ bool FSweepSnipeLauncherAnimationTest::RunTest(const FString& Parameters)
 		Test.Run(0.3f);
 		const FVector Left = Held->GetComponentTransform().InverseTransformPosition(Holder->GetMesh()->GetSocketLocation(TEXT("hand_l")));
 		const FVector Right = Held->GetComponentTransform().InverseTransformPosition(Holder->GetMesh()->GetSocketLocation(TEXT("hand_r")));
+		AddInfo(FString::Printf(TEXT("LAUNCHER head at %s"), *Held->GetComponentTransform().InverseTransformPosition(Holder->GetMesh()->GetSocketLocation(TEXT("head"))).ToCompactString()));
 		AddInfo(FString::Printf(TEXT("LAUNCHER at %.0f degrees: left hand %s, right hand %s"), Pitch, *Left.ToCompactString(), *Right.ToCompactString()));
 		// Where the rifle's stance has them, which the launcher is shaped for.
 		TestTrue(TEXT("Left hand on the fore-end"), Left.Equals(FVector(33.2, -9.2, -3.3), 5.0));

@@ -5,10 +5,11 @@ after create_rifle.py and create_grenade.py, whose materials it makes instances 
 logic: C++ (Player/SweepSnipeCharacter.cpp, Weapons/Rocket.cpp) moves the pieces.
 
 - SM_Launcher: forward is +X, up is +Z, the origin is the grip and the scale is real.
-- SM_Launcher_Frame, SM_Launcher_Tubes: the same launcher in pieces, sharing its origin, for one in someone's hands.
+- SM_Launcher_Frame, SM_Launcher_Sleeve, SM_Launcher_Tray, SM_Launcher_Rocket: the same launcher in pieces, sharing its
+  origin, for one in someone's hands.
 - SM_Rocket: a rocket in flight, forward +X, origin at its middle.
-- MI_Launcher*: instances of M_Rifle with T_Launcher_Mask and T_Launcher_Normal. MI_Rocket*: of M_Grenade, and of
-  M_GrenadeGlow for the flame.
+- MI_Launcher*: instances of M_Rifle with T_Launcher_Mask and T_Launcher_Normal, for the rockets too. MI_RocketFlame: of
+  M_GrenadeGlow.
 """
 
 import os
@@ -86,11 +87,6 @@ LAUNCHER = {
     "Polymer": launcher_instance("Polymer", (0.010, 0.010, 0.011), (0.022, 0.022, 0.024), 0.0, 0.0, 0.78, 0.6, 0.6),
     "Marking": launcher_instance("Marking", (0.42, 0.42, 0.38), (0.42, 0.42, 0.38), 0.0, 0.0, 0.6, 0.6, 0.0),
     "Lens": unreal.load_asset(f"{FOLDER}/M_RifleLens"),
-}
-ROCKET = {
-    "Shell": instance("MI_RocketShell", f"{FOLDER}/M_Grenade", {"Color": (0.34, 0.33, 0.29), "RimColor": (0.4, 0.4, 0.38)}, {"Metallic": 0.0, "Roughness": 0.5}),
-    "Accent": instance("MI_RocketAccent", f"{FOLDER}/M_Grenade", {"Color": (0.50, 0.105, 0.012), "RimColor": (0.6, 0.2, 0.06)}, {"Metallic": 0.0, "Roughness": 0.45}),
-    "Metal": instance("MI_RocketMetal", f"{FOLDER}/M_Grenade", {"Color": (0.075, 0.077, 0.085), "RimColor": (0.2, 0.2, 0.22)}, {"Metallic": 1.0, "Roughness": 0.4}),
     "Flame": instance("MI_RocketFlame", "/Game/SweepSnipe/Effects/M_GrenadeGlow", {"Color": (1.0, 0.38, 0.08)}, {"Brightness": 25.0}),
 }
 
@@ -135,7 +131,8 @@ def import_mesh(name, materials):
     return mesh
 
 
-meshes = [import_mesh(name, LAUNCHER) for name in ("SM_Launcher", "SM_Launcher_Frame", "SM_Launcher_Tubes")] + [import_mesh("SM_Rocket", ROCKET)]
+meshes = [import_mesh(name, LAUNCHER) for name in (
+    "SM_Launcher", "SM_Launcher_Frame", "SM_Launcher_Sleeve", "SM_Launcher_Tray", "SM_Launcher_Rocket", "SM_Rocket")]
 RESULT = "\n".join(f"{m.get_name()}: {m.get_num_triangles(0)} triangles, bounds {m.get_bounding_box().min} .. {m.get_bounding_box().max}" for m in meshes)
 unreal.log(RESULT)
 RESULT

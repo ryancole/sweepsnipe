@@ -158,7 +158,9 @@ USweepSnipeSettings::USweepSnipeSettings()
 	GrenadeMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Grenade.SM_Grenade"));
 	LauncherMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher.SM_Launcher"));
 	LauncherFrameMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Frame.SM_Launcher_Frame"));
-	LauncherTubesMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Tubes.SM_Launcher_Tubes"));
+	LauncherSleeveMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Sleeve.SM_Launcher_Sleeve"));
+	LauncherTrayMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Tray.SM_Launcher_Tray"));
+	LauncherRocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Rocket.SM_Launcher_Rocket"));
 	RocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rocket.SM_Rocket"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));
 	BulletMarkMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark"));
@@ -205,7 +207,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 	GrenadePickupSound = Sound(TEXT("S_GrenadePickup"));
 	WeaponSwitchSound = Sound(TEXT("S_WeaponSwitch"));
 	LauncherFireSound = Sound(TEXT("S_LauncherFire"));
-	LauncherReloadSound = Sound(TEXT("S_LauncherReload"));
+	LauncherLoadSound = Sound(TEXT("S_LauncherLoad"));
+	LauncherFeedSound = Sound(TEXT("S_LauncherFeed"));
 	LauncherPickupSound = Sound(TEXT("S_LauncherPickup"));
 	RocketFlightSound = Sound(TEXT("S_RocketFlight"));
 	RocketExplosionSound = Sound(TEXT("S_RocketExplosion"));
