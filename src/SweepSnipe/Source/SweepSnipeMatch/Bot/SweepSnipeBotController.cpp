@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/SweepSnipeGameState.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/BodyMeshComponent.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -22,6 +23,7 @@
 #include "Weapons/SniperRifleComponent.h"
 #include "Weapons/StickyGrenade.h"
 #include "Weapons/WeaponSlotsComponent.h"
+#include "World/SurgeVent.h"
 
 using namespace SweepSnipe;
 
@@ -86,6 +88,9 @@ namespace
 
 	/** Reached a point on the path. */
 	constexpr float ArriveCm = 45.f;
+
+	/** This far below its path, a bot has fallen off it. */
+	constexpr double OffPathCm = 150.0;
 	constexpr float StepCm = 150.f;
 	constexpr float StuckSpeed = 60.f;
 	constexpr double ProgressCm = 20.0;
@@ -867,9 +872,28 @@ bool ASweepSnipeBotController::FindCover(const FVector& From, FVector& OutPoint)
 FVector ASweepSnipeBotController::FollowPath()
 {
 	const FVector Here = GetFeet();
-	while (Path.IsValidIndex(PathIndex) && FVector::DistSquared2D(Path[PathIndex], Here) < FMath::Square(ArriveCm))
+	while (Path.IsValidIndex(PathIndex))
 	{
+		// A surge vent throws it from the edge, so that's where it has arrived.
+		const ASurgeVent* Vent = ASurgeVent::FindAt(*GetWorld(), Path[PathIndex]);
+		if (FVector::DistSquared2D(Path[PathIndex], Here) >= FMath::Square(Vent ? Vent->Radius : ArriveCm))
+		{
+			break;
+		}
 		++PathIndex;
+	}
+	if (Path.IsValidIndex(PathIndex) && GetLivingCharacter()->GetCharacterMovement()->IsMovingOnGround())
+	{
+		// It fell off its path, or a vent's throw missed: walking on toward what's now overhead leads nowhere, or off an edge.
+		const FVector& From = Path[PathIndex - 1];
+		const ASurgeVent* Vent = ASurgeVent::FindAt(*GetWorld(), From);
+		const bool bThrown = Vent && FVector::DistSquared2D(From, Here) > FMath::Square(Vent->Radius);
+		const double Lowest = bThrown ? Path[PathIndex].Z : FMath::Min(From.Z, Path[PathIndex].Z);
+		if (Here.Z < Lowest - OffPathCm)
+		{
+			Errand = EErrand::None;
+			Path.Reset();
+		}
 	}
 	return Path.IsValidIndex(PathIndex) ? (Path[PathIndex] - Here).GetSafeNormal2D() : FVector::ZeroVector;
 }

@@ -12,6 +12,7 @@ class UMeleeComponent;
  * Walking, plus the lunge of a melee attack. While lunging the player's own movement keys are replaced by a rush in the
  * direction the melee component gives. It's part of the predicted movement: the client sends one flag with each move, the
  * direction travels as the move's acceleration, and the server runs the same moves, so a lunge causes no corrections.
+ * Walking onto a surge vent (ASurgeVent) throws the player, also as part of the predicted movement.
  */
 UCLASS()
 class SWEEPSNIPE_API USweepSnipeMovementComponent : public UCharacterMovementComponent

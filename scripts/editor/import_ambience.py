@@ -39,7 +39,7 @@ def make_attenuation(name, inner_radius, falloff_distance, far_hz):
 near = make_attenuation("SA_AmbienceNear", 3 * M, 25 * M, 4000.0)
 far = make_attenuation("SA_AmbienceFar", 6 * M, 80 * M, 2000.0)
 
-LOOPS = ("Bed", "Larch", "Dish", "Hum", "Water", "Lamp", "Rope", "Wheel")
+LOOPS = ("Bed", "Larch", "Dish", "Hum", "Water", "Lamp", "Rope", "Wheel", "Falls", "Vent")
 
 tasks = []
 for path in files:

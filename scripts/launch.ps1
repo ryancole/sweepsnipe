@@ -25,6 +25,10 @@
     A duel against a bot: one client. A second one would take the bot's place.
 
 .EXAMPLE
+    .\scripts\launch.ps1 -Roam -Map Spillway
+    Alone on a map, to look around and test it.
+
+.EXAMPLE
     .\scripts\launch.ps1 -Menu
     The game as a player starts it: one client at the main menu and no server. -Clients 2 opens two, to host and join.
     Hosting needs the match service: scripts\server\run-service.ps1.
@@ -53,6 +57,9 @@ param(
 
     # Play a duel: two clients unless -Clients says otherwise, or one with -Bots.
     [switch] $Duel,
+
+    # Run around the map with no lobby, score or end: the base game mode, not the map's own.
+    [switch] $Roam,
 
     # Bots the server keeps in the match, as far as there's room.
     [ValidateRange(0, 32)]
@@ -100,6 +107,7 @@ if (-not $Menu) {
     }
     $Map = "/Game/Maps/$Name"
 }
+if ($Roam) { $Map += '?game=/Script/SweepSnipeMatch.SweepSnipeGameMode' }
 if ($Bots -gt 0) { $Map += "?Bots=$Bots`?BotDifficulty=$BotDifficulty" }
 
 $ProjectFile = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe\SweepSnipe.uproject')).Path

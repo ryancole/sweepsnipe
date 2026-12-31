@@ -29,6 +29,8 @@ GRENADES = {
     "/Game/Maps/Farfield": (rotated(pair(-69, -4, 4.06) + [(-32.5, 36, 0.06), (-36, -31, 7.07), (-2.5, 0, -3.42), (0, 1.2, 3.42)]), -1.0),
     # A pair inside each winding house; contested: on each house's roof, on each ledge, half-way over each footbridge.
     "/Game/Maps/Ropeway": (rotated(pair(-44, 5.5, 0.15) + [(-37, 2, 3.85), (-21, 9.5, -5.0), (0, 22, 1.58)]), -1.0),
+    # A pair inside each gatehouse; contested: on each valve platform, under the tower's deck and inside the tower.
+    "/Game/Maps/Spillway": (rotated(pair(-47.5, 4, 0.06) + [(-12.5, -22.5, 3), (4.5, 5, -4), (-1.9, 1.9, 0)]), -1.0),
 }
 
 # One launcher each, in the middle, where whoever goes for it can be seen from the most places. (x, y, z, yaw).
@@ -36,6 +38,7 @@ LAUNCHERS = {
     "/Game/Maps/Drydock": [(0, 0, -2.5, 90)],  # In the slip, right under the keel.
     "/Game/Maps/Farfield": [(0, 0, 3.42, 0)],  # In the cabin half-way along the bridge, between its grenades.
     "/Game/Maps/Ropeway": [(0, 0, -4.45, 90)],  # On the Stack, the rock in the middle of the chasm.
+    "/Game/Maps/Spillway": [(0, 0, 5, 90)],  # On the intake tower's roof, which only the vents reach.
 }
 
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

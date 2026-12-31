@@ -7,7 +7,9 @@
 #include "GameFramework/Pawn.h"
 #include "HAL/PlatformTime.h"
 #include "NavigationData.h"
+#include "Navigation/NavLinkProxy.h"
 #include "NavigationSystem.h"
+#include "World/SurgeVent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBotNavigation, Log, All);
 
@@ -95,6 +97,23 @@ void UBotNavigationSubsystem::Build()
 	Bounds->Box->SetBoxExtent(Level.GetExtent());
 	Bounds->FinishSpawning(Middle);
 	GetNavigation()->OnNavigationBoundsUpdated(Bounds); // It registered with the size it had before.
+
+	// A surge vent is a way from one place to another: whoever walks to its middle is thrown.
+	for (TActorIterator<ASurgeVent> It(GetWorld()); It; ++It)
+	{
+		const FTransform At = It->GetActorTransform();
+		ANavLinkProxy* Link = GetWorld()->SpawnActorDeferred<ANavLinkProxy>(ANavLinkProxy::StaticClass(), At);
+		Link->PointLinks = { FNavigationLink(FVector::ZeroVector, It->Target) };
+		if (!It->DropFrom.Equals(It->DropTo))
+		{
+			Link->PointLinks.Add(FNavigationLink(It->DropFrom, It->DropTo));
+		}
+		for (FNavigationLink& Way : Link->PointLinks)
+		{
+			Way.Direction = ENavLinkDirection::LeftToRight;
+		}
+		Link->FinishSpawning(At);
+	}
 	UE_LOG(LogBotNavigation, Log, TEXT("Building navigation for %s, %s"), *GetWorld()->GetMapName(), *Level.GetSize().ToCompactString());
 }
 

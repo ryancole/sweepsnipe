@@ -27,8 +27,8 @@ param(
     [Parameter(Mandatory)]
     [string] $Label,
 
-    [ValidateSet('Drydock', 'Farfield', 'Ropeway')]
-    [string[]] $Map = @('Drydock', 'Farfield', 'Ropeway'),
+    [ValidateSet('Drydock', 'Farfield', 'Ropeway', 'Spillway')]
+    [string[]] $Map = @('Drydock', 'Farfield', 'Ropeway', 'Spillway'),
 
     [ValidateSet('Low', 'Medium', 'High', 'Ultra')]
     [string] $Quality = 'Ultra',

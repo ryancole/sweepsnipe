@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/MeleeComponent.h"
+#include "World/SurgeVent.h"
 
 namespace
 {
@@ -141,4 +142,19 @@ void USweepSnipeMovementComponent::UpdateCharacterStateBeforeMovement(float Delt
 		Velocity = FVector(Horizontal.X, Horizontal.Y, Velocity.Z);
 	}
 	bWasLunging = bLunging;
+
+	// Not in a lunge, which would end the throw's speed when it ends. The vent has them once it's over.
+	if (!bLunging && IsMovingOnGround() && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
+	{
+		const FVector Feet = GetActorFeetLocation();
+		if (ASurgeVent* Vent = ASurgeVent::FindAt(*GetWorld(), Feet))
+		{
+			Velocity = Vent->GetThrow(Feet, -GetGravityZ());
+			SetMovementMode(MOVE_Falling);
+			if (!CharacterOwner->bClientUpdating) // Replaying old moves after a correction isn't another throw.
+			{
+				Vent->NotifyThrown(*CharacterOwner);
+			}
+		}
+	}
 }

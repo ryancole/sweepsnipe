@@ -84,6 +84,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 			FVector(-3800.0, -4000.0, 1600.0), FRotator(-12.0, 31.0, 0.0)),
 		MakeMap(TEXT("/Game/Maps/Ropeway.Ropeway"), NSLOCTEXT("SweepSnipeMaps", "Ropeway", "Ropeway"), NSLOCTEXT("SweepSnipeMaps", "RopewayDetail", "An old cableway over a sea of cloud. Don't fall"),
 			FVector(-5400.0, -4600.0, 1900.0), FRotator(-14.0, 33.0, 0.0)),
+		MakeMap(TEXT("/Game/Maps/Spillway.Spillway"), NSLOCTEXT("SweepSnipeMaps", "Spillway", "Spillway"), NSLOCTEXT("SweepSnipeMaps", "SpillwayDetail", "A reservoir's great drains. The vents throw you over them"),
+			FVector(-4600.0, -4400.0, 1900.0), FRotator(-16.0, 42.0, 0.0)),
 	};
 
 	// Where things are comes from etc/art/<map>/<Map>.json, whose +Y is Unreal's -Y.
@@ -128,6 +130,17 @@ USweepSnipeSettings::USweepSnipeSettings()
 		MakeOccasional(TEXT("S_RopewayWire"), 2, 0.12f, 20.f, 60.f, { FVector(-1200.0, 0.0, 300.0), FVector(1200.0, 0.0, 300.0) }),
 	};
 
+	FPlayableMap& Spillway = Maps[3];
+	Spillway.AmbienceBed = AudioPath(TEXT("S_SpillwayBed"));
+	Spillway.Ambience = {
+		// Water going down the drains.
+		MakeLoop(TEXT("S_SpillwayFalls"), 1.f, { FVector(-1900.0, 1300.0, -1100.0) }),
+		// The vents between throws: the one to the tower's roof, and the one to the far valve platform.
+		MakeLoop(TEXT("S_SpillwayVent"), 1.f, { FVector(-1298.0, 440.0, -380.0), FVector(-991.0, 1825.0, -380.0) }),
+		// The gates and the tower, under the water's weight.
+		MakeOccasional(TEXT("S_SpillwayGroan"), 3, 0.3f, 30.f, 90.f, { FVector(0.0, 0.0, -700.0), FVector(-3600.0, 1300.0, -600.0), FVector(3600.0, -1300.0, -600.0) }),
+	};
+
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));
 	IdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));
 	MoveBlendSpace = FSoftObjectPath(TEXT("/Game/SweepSnipe/Animation/BS_Rifle_Move.BS_Rifle_Move"));
@@ -169,6 +182,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 		BodyThudSounds.Add(Sound(*FString::Printf(TEXT("S_BodyThud%d"), Index)));
 		FootstepSounds.Add(Sound(*FString::Printf(TEXT("S_Footstep%d"), Index)));
 	}
+	VentSound = Sound(TEXT("S_VentThrow"));
 	CasingBounceSound = Sound(TEXT("S_CasingBounce"));
 	ZoomInSound = Sound(TEXT("S_ZoomIn"));
 	ZoomOutSound = Sound(TEXT("S_ZoomOut"));

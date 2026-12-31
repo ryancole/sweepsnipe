@@ -45,7 +45,7 @@ Reread [the writeup](https://halo.bungie.org/misc/fyrewulff_spawnsystem/) first:
 
 ## Maps
 
-`scripts/editor/place_respawn_points.py` holds every map's respawn points and places them: 22 on Drydock, 24 on Farfield, 24 on Ropeway, the same for both sides. Run it again after rebuilding a map. A point is a `PlayerStart` tagged `Respawn`; any other `PlayerStart` is a starting point. A map without respawn points uses its starting points.
+`scripts/editor/place_respawn_points.py` holds every map's respawn points and places them: 22 on Drydock, 24 on Farfield, 24 on Ropeway, 24 on Spillway, the same for both sides. Run it again after rebuilding a map. A point is a `PlayerStart` tagged `Respawn`; any other `PlayerStart` is a starting point. A map without respawn points uses its starting points.
 
 From the writeup: many points (10 to 25 for the smallest games), spread evenly, facing the middle, not looking at a wall, not out in the open.
 

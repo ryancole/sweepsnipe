@@ -41,6 +41,14 @@ MAPS = {
         (-54.5, 5, 2.5), (-48, 15.5, 2.5), (-41, 24, 2.5), (-29.5, 23.5, 2.5),  # Behind the house and along the south.
         (-22.2, 12, -2),  # The ledge's far end.
     ],
+    # North is -y here too.
+    "/Game/Maps/Spillway": [
+        (-59.5, -16, 2.5), (-52.5, -14.5, 2.5), (-44.5, -23, 2.5), (-39.5, -17.5, 2.5),  # Along the north of the shore.
+        (-47.5, 7, 2.5), (-52.5, 0.5, 6),  # In the gatehouse, and on its roof.
+        (-43, -4, 2.5), (-42.5, 5.5, 2.5),  # Before it.
+        (-59, 8, 2.5), (-53.5, 14, 2.5), (-44, 22.5, 2.5),  # Behind it and along the south.
+        (-15.5, -20.8, 5),  # The valve platform.
+    ],
 }
 
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

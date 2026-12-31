@@ -24,6 +24,7 @@ In the middle, as far from one player's end as from the other's, never near wher
 | Drydock | In the slip, under the keel | 34% of the places one can stand | 30 m |
 | Farfield | In the cabin half-way along the bridge | 41% | 44 m |
 | Ropeway | On the Stack, the rock in the middle of the chasm | 32% | 25 m |
+| Spillway | On the intake tower's roof, which only the vents reach | 43%, for the head of someone standing there; 8% for the launcher itself | 26 m |
 
 Other places tried were seen from less: 14 to 32% on Drydock, 15 to 38% on Farfield, where the bottom of the dish has 22%, and 14 to 30% on Ropeway. A new map gets one, chosen the same way. A much bigger one, for teams, could have two, both contested.
 

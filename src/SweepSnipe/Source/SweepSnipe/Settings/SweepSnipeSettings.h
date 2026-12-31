@@ -985,6 +985,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> FootstepSounds;
 
+	/** A surge vent throwing someone. It carries across the map. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	FSoftObjectPath VentSound;
+
 	/** Your own footsteps, next to how loud others' are up close. Barely there: it's others you need to hear. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0"))
 	float FootstepOwnVolume = 0.02f;

@@ -80,7 +80,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.GrenadeFuseSound, &Settings.GrenadeExplosionSound, &Settings.GrenadePickupSound,
 		&Settings.WeaponSwitchSound, &Settings.LauncherFireSound, &Settings.LauncherReloadSound, &Settings.LauncherPickupSound,
 		&Settings.RocketFlightSound, &Settings.RocketExplosionSound,
-		&Settings.CasingBounceSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
+		&Settings.CasingBounceSound, &Settings.VentSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
 	};
 	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds,
 		&Settings.ShieldHitSounds, &Settings.BodyThudSounds, &Settings.FootstepSounds })

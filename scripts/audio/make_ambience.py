@@ -240,6 +240,48 @@ def ropeway_wheel():
     return (loop_tone(seconds, 50) + 0.5 * loop_tone(seconds, 100) + 0.2 * loop_tone(seconds, 151)) * beat + 0.3 * circular_noise(rng, seconds, band(180, 420)) * drift(rng, seconds, -6, 0, 4)
 
 
+# ---- Spillway: a reservoir going down two great drains ----
+
+def spillway_bed():
+    """Wind along a gorge, and the falls as they sound from everywhere: a low, steady roar."""
+    rng, seconds = np.random.default_rng(501), 71.0
+    roar = stereo(rng, seconds, band(70, 190), 0.6) * drift(rng, seconds, -4, 0, 9)[:, None]
+    middle = stereo(rng, seconds, band(260, 520), 0.8) * drift(rng, seconds, -18, -10, 6)[:, None]
+    spray = stereo(rng, seconds, band(1100, 2400), 0.9) * drift(rng, seconds, -32, -24, 5)[:, None]
+    return roar + middle + spray
+
+
+def spillway_falls():
+    """Water sliding over a rim and dropping down a shaft, whose depth gives it a hollow note."""
+    rng, seconds = np.random.default_rng(502), 31.0
+    shaft = sum(gain * circular_noise(rng, seconds, peak(hz, 14)) for hz, gain in ((96, 1.0), (163, 0.6), (231, 0.35)))
+    return shaft * drift(rng, seconds, -4, 0, 4) + 0.7 * circular_noise(rng, seconds, band(240, 900)) * drift(rng, seconds, -3, 0, 1.5)
+
+
+def spillway_vent():
+    """Pressure waiting under a grating: breath, and a pipe humming."""
+    rng, seconds = np.random.default_rng(503), 13.0
+    return circular_noise(rng, seconds, band(350, 1100)) * drift(rng, seconds, -8, 0, 0.9) + 0.5 * (loop_tone(seconds, 62) + 0.4 * loop_tone(seconds, 124))
+
+
+def vent_throw():
+    """A vent letting go: a thump, a rush of air that climbs as someone leaves, and spray falling back. Not ambience: it
+    tells everyone where someone is in the air, so it's loud and carries."""
+    rng = np.random.default_rng(504)
+    count = round(2.4 * RATE)
+    t = np.arange(count) / RATE
+    thump = np.sin(2 * np.pi * np.cumsum(38 + 70 * np.exp(-t / 0.05)) / RATE) * np.exp(-t / 0.16)
+    noise = rng.standard_normal(count)
+    rush = np.zeros(count)
+    for centre in np.geomspace(180, 2600, 14):  # Each band has its moment, the low ones first.
+        moment = 0.05 + 0.32 * np.log(centre / 180) / np.log(2600 / 180)
+        part = sosfilt(butter(2, [centre * 0.8, centre * 1.25], "bandpass", fs=RATE, output="sos"), noise)
+        part /= np.sqrt(np.mean(part ** 2))
+        rush += part * np.minimum(1, t / 0.012) * np.exp(-0.5 * ((t - moment) / np.where(t < moment, 0.12, 0.28)) ** 2) * (180 / centre) ** 0.3
+    fall = sosfilt(butter(2, [1800, 6000], "bandpass", fs=RATE, output="sos"), rng.standard_normal(count)) * np.exp(-0.5 * ((t - 1.15) / 0.3) ** 2)
+    return finish(hall(1.6 * thump + 0.35 * rush + 0.25 * fall, 1.8, 1400, 0.35, rng), 0.8)
+
+
 # ---- What there is ----
 
 def make():
@@ -257,6 +299,10 @@ def make():
         "S_RopewayBed": (ropeway_bed(), -40.0),
         "S_RopewayRope": (ropeway_rope(), -47.0),
         "S_RopewayWheel": (ropeway_wheel(), -46.0),
+        "S_SpillwayBed": (spillway_bed(), -40.0),
+        "S_SpillwayFalls": (spillway_falls(), -46.0),
+        "S_SpillwayVent": (spillway_vent(), -48.0),
+        "S_VentThrow": (vent_throw(), None),
     }
     for index, partials in enumerate(metal):
         sounds[f"S_FarfieldGroan{index + 1}"] = (finish(hall(groan(rng, (3.4, 4.2, 2.8)[index], (92, 71, 118)[index], partials), 1.4, 900, 0.5, rng), 0.3), None)
@@ -271,6 +317,9 @@ def make():
         sounds[f"S_RopewayGroan{index + 1}"] = (finish(hall(groan(rng, (4.6, 3.6, 5.2)[index], (58, 77, 49)[index], partials), 1.8, 800, 0.6, rng), 0.3), None)
     for index, pitch in enumerate((310, 385)):
         sounds[f"S_RopewayWire{index + 1}"] = (farfield_wire(rng, pitch), None)
+    rng = np.random.default_rng(500)
+    for index, partials in enumerate(metal):
+        sounds[f"S_SpillwayGroan{index + 1}"] = (finish(hall(groan(rng, (4.2, 5.4, 3.8)[index], (54, 43, 68)[index], partials), 2.6, 600, 0.9, rng), 0.3), None)
     return {name: (sound if level is None else sound * 10 ** (level / 20) / np.sqrt(np.mean(sound ** 2)), level) for name, (sound, level) in sounds.items()}
 
 
@@ -293,7 +342,7 @@ def check(sounds, steps):
     good = True
     heard = np.array([[db(loudness(step, rate, hz).max() * STEP_GAIN) for hz in OCTAVES] for rate, step in steps])
     print(f"\nFootstep at {FAR_STEP:.0f} m, dB per octave {OCTAVES}: {np.round(heard.mean(axis=0)).astype(int)}")
-    for place in ("Farfield", "Drydock", "Ropeway"):
+    for place in ("Farfield", "Drydock", "Ropeway", "Spillway"):
         bed = np.array([np.percentile(loudness(sounds[f"S_{place}Bed"][0], RATE, hz), 95) for hz in OCTAVES])
         for name, (sound, level) in sounds.items():
             if level is None or not name.startswith(f"S_{place}"):
