@@ -167,7 +167,7 @@ if (-not $Menu) {
     ) + $RecordArgs)
 
     # Give the server a head start so clients don't time out while it loads the map.
-    Start-Sleep -Seconds 5
+    if ($Server.WaitForExit(5000)) { throw "The server ended right away (exit code $($Server.ExitCode)). See src\SweepSnipe\Saved\Logs\Server.log." }
 }
 
 $ClientProcesses = @()

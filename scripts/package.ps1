@@ -87,6 +87,7 @@ if (-not (Test-Path $ExeDir)) {
 }
 
 $Commit = git -C $Root rev-parse --short HEAD
+if ($LASTEXITCODE -ne 0) { throw "Git can't read $Root." }
 if (git -C $Root status --porcelain) {
     $Commit += '-modified'
 }

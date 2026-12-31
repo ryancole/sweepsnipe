@@ -32,6 +32,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'wait-program.ps1')
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ProjectFile = Join-Path $Root 'src\SweepSnipe\SweepSnipe.uproject'
@@ -111,12 +112,13 @@ try {
 
     Write-Host 'Preparing the crouch animations and the rig in the editor. This takes a minute or so...'
     $Log = Join-Path $Work 'editor.log'
-    & $Editor (Join-Path $WorkProject 'Restore.uproject') -run=pythonscript "-script=$(Join-Path $PSScriptRoot 'editor\restore_epic_content.py')" `
-        -unattended -nosplash -nullrhi "-abslog=$Log" | Out-Null
+    $Process = Start-Process $Editor -PassThru -WindowStyle Hidden -ArgumentList "`"$(Join-Path $WorkProject 'Restore.uproject')`"", '-run=pythonscript',
+        "-script=`"$(Join-Path $PSScriptRoot 'editor\restore_epic_content.py')`"", '-unattended', '-nosplash', '-nullrhi', "-abslog=`"$Log`""
+    Wait-Program 'The editor' $Process $Log -Minutes 15 -QuietMinutes 5
     $NewRig = Join-Path $Work 'etc\art\soldier\Rig.fbx'
     if (-not (Select-String -Path $Log -Pattern 'EPIC CONTENT READY' -Quiet) -or -not (Test-Path $NewRig)) {
         Select-String -Path $Log -Pattern 'Error:' | Select-Object -Last 15 | ForEach-Object { Write-Host $_.Line }
-        throw "The editor couldn't prepare them (exit code $LASTEXITCODE)."
+        throw "The editor couldn't prepare them (exit code $($Process.ExitCode))."
     }
 
     # Only now, so that a failure leaves the project as it was.

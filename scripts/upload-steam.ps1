@@ -61,6 +61,7 @@ if (-not $DepotId) {
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Commit = git -C $Root rev-parse --short HEAD
+if ($LASTEXITCODE -ne 0) { throw "Git can't read $Root." }
 if ((git -C $Root status --porcelain) -and -not $WhatIf) {
     throw "There are uncommitted changes. Commit them first, so that a server can be built to match."
 }

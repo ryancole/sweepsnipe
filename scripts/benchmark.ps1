@@ -50,6 +50,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'wait-program.ps1')
 $ProjectDir = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe')).Path
 $ProjectFile = Join-Path $ProjectDir 'SweepSnipe.uproject'
 $Demos = Join-Path $ProjectDir 'Saved\Demos'
@@ -76,12 +77,7 @@ function Invoke-Recording([string] $Name) {
     $Server = Start-Process $Editor -PassThru -WindowStyle Hidden -ArgumentList ($Common + @(
         "/Game/Maps/$Name`?Bots=2", '-server', '-port=7801', "LOG=BenchRecord$Name.log", '-RecordReplays'))
     try {
-        $Deadline = (Get-Date).AddMinutes(15)
-        do {
-            Start-Sleep 2
-            if ($Server.HasExited -or (Get-Date) -gt $Deadline) { throw "The match on $Name wasn't recorded: see $Log." }
-            $Done = Select-String -Path $Log -Pattern 'LogSweepSnipeRecorder: Recorded' -ErrorAction SilentlyContinue
-        } until ($Done)
+        Wait-Program "Recording $Name" $Server $Log -Minutes 15 -QuietMinutes 4 -Until 'LogSweepSnipeRecorder: Recorded'
         # The first one: the bots go on to play another.
         $First = (Select-String -Path $Log -Pattern 'LogSweepSnipeRecorder: Recording (\S+)')[0].Matches[0].Groups[1].Value
         Copy-Item (Join-Path $Demos "$First.replay") (Join-Path $Demos "Bench-$Name.replay") -Force
@@ -105,10 +101,12 @@ $Rows = foreach ($Name in $Map) {
     $LogName = "Bench$Name.log"
     if (-not $Shots) { Remove-Item $Csv -ErrorAction SilentlyContinue }
     Set-Content $Settings $SettingsText
+    $Log = Join-Path $ProjectDir "Saved\Logs\$LogName"
+    Remove-Item $Log -ErrorAction SilentlyContinue
     $Game = Start-Process $Editor -PassThru -ArgumentList ($Common + @('/Game/Maps/MainMenu', '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
         '-WinX=0', '-WinY=0', "-GameUserSettingsINI=$Settings", "-Replay=Bench-$Name", $Mode, "LOG=$LogName", "-ExecCmds=`"$($Commands -join ', ')`""))
-    if (-not $Game.WaitForExit(15 * 60 * 1000)) { Stop-Process -Id $Game.Id -Force; throw "The game on $Name didn't finish." }
-    Copy-Item (Join-Path $ProjectDir "Saved\Logs\$LogName") (Join-Path $Output "$Name$($Shots ? '-Shots' : '').log")
+    Wait-Program "The game on $Name" $Game $Log -Minutes 15 -QuietMinutes 4
+    Copy-Item $Log (Join-Path $Output "$Name$($Shots ? '-Shots' : '').log")
     if ($Shots) { continue }
     if (-not (Test-Path $Csv)) { throw "No results for ${Name}: see $Output\$Name.log." }
 

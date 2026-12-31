@@ -61,6 +61,7 @@ if ($Tag -like '*-development') {
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $ServiceTag = git -C $Root rev-parse --short HEAD
+if ($LASTEXITCODE -ne 0) { throw "Git can't read $Root." }
 if (git -C $Root status --porcelain -- src/MatchService) {
     $ServiceTag += '-modified'
 }
