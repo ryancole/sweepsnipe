@@ -5,7 +5,7 @@
 Writes to etc/art/spillway: Spillway.glb (one mesh per module), Spillway_Collision.glb (plain versions for collision),
 Spillway.json (surface colours, placements, starts, lights and vents), its textures and Spillway.blend (to look at; edits there
 are lost on the next run). Then run scripts/editor/create_spillway_map.py in the Unreal editor. The shapes are in map_parts.py and
-rock_parts.py.
+rock_parts.py. PROPS are only placed here: the scripts in props/ model them, and have to run first.
 
 An original map: the overflow works of a mountain reservoir, about 124 m x 52 m, that matches itself turned 180 degrees.
 Falling in is death. Metres, +Z up. For the west side (x < 0; the east is the same, turned):
@@ -63,23 +63,13 @@ SURFACES = {
     "PaintWhite": ((0.56, 0.56, 0.51), 0.1, 0.5, "Steel", 0),
     "PaintPlum": ((0.27, 0.035, 0.14), 0.1, 0.5, "Steel", 0),
     "PaintLime": ((0.33, 0.48, 0.05), 0.1, 0.5, "Steel", 0),
-    "Timber": ((0.20, 0.135, 0.08), 0.0, 0.85, "Wood", 0),
     "Black": ((0.012, 0.013, 0.014), 0.0, 0.7, "Concrete", 0),
     "LampWarm": ((1.0, 0.72, 0.42), 0.0, 0.5, None, 10),
 }
 SLOTS[:] = list(SURFACES)
-UP = Vector((0, 0, 1))
 
 
 # ---------------------------------------------------------------- Shapes of this map
-def rot(degrees, at=(0, 0, 0)):
-    return Matrix.Translation(at) @ Matrix.Rotation(math.radians(degrees), 4, "Z")
-
-
-def polar(r, a, centre=(0.0, 0.0), z=0.0):
-    return Vector((centre[0] + r * math.cos(math.radians(a)), centre[1] + r * math.sin(math.radians(a)), z))
-
-
 def arc_solid(centre, r0, r1, a0, a1, z0, z1, step=6.0):
     """The collision of a curved wall or slab between two radii and two angles (degrees)."""
     n = max(1, round((a1 - a0) / step))
@@ -108,27 +98,6 @@ def line_solid(points, half, z0, z1, offset=0.0):
         sides.append((p + n * (offset - half), p + n * (offset + half)))
     for (a, b), (c, d) in zip(sides, sides[1:]):
         collide([a + UP * z0, c + UP * z0, d + UP * z0, b + UP * z0, a + UP * z1, c + UP * z1, d + UP * z1, b + UP * z1], HEX)
-
-
-def column(a, b, ra, rb, slot, sides=12, col=True, profile=None):
-    """A round, tapered column from a to b. sides is only the collision's. profile: (distance, radius) to draw in place of a plain one."""
-    a, b = Vector(a), Vector(b)
-    length = (b - a).length
-    if slot:
-        c = min(0.03, ra * 0.15)
-        lathe(a, b - a, profile or [(0, ra - c), (c, ra), (length - c, rb), (length, rb - c)], slot, edges=(0, 2) if not profile else ())
-    if col:
-        _, u, v = frame(b - a)
-        ring = [u * math.cos(2 * math.pi * i / sides) + v * math.sin(2 * math.pi * i / sides) for i in range(sides)]
-        collide([a + r * ra for r in ring] + [b + r * rb for r in ring],
-                [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)] + [tuple(reversed(range(sides))), tuple(range(sides, 2 * sides))])
-
-
-def bar(points, radius, slot="Iron"):
-    """A round bar through points, its ends rounded off."""
-    points = [Vector(p) for p in points]
-    a, b = (points[0] - points[1]).normalized() * radius, (points[-1] - points[-2]).normalized() * radius
-    sweep([points[0] + a] + points + [points[-1] + b], [radius * 0.55] + [radius] * len(points) + [radius * 0.55], slot, 12)
 
 
 def post(p, height, slot="Iron", foot=True):
@@ -210,13 +179,6 @@ def pipe_run(points, radius, slot, flanges=(), straps=()):
     for at, way in straps:
         way = Vector(way).normalized()
         lathe(Vector(at) - way * 0.025, way, [(0, radius + 0.002), (0.003, radius + 0.01), (0.047, radius + 0.01), (0.05, radius + 0.002)], "SteelDark", caps=(False, False))
-
-
-def bend(a, corner, b, radius, steps=8):
-    """Points that go from a round a corner to b."""
-    a, corner, b = Vector(a), Vector(corner), Vector(b)
-    p, q = corner + (a - corner).normalized() * radius, corner + (b - corner).normalized() * radius
-    return [a] + [p.lerp(corner, t).lerp(corner.lerp(q, t), t) for t in (i / steps for i in range(steps + 1))] + [b]
 
 
 def bulkhead(at, way):
@@ -1035,133 +997,8 @@ module("Jet")
 emit([polar(r, 360 * k / 48, z=z) for r, z in ((0.75, 0.05), (0.85, 1.0), (1.05, 2.4), (1.3, 4.0)) for k in range(48)],
      [(i * 48 + k, i * 48 + (k + 1) % 48, (i + 1) * 48 + (k + 1) % 48, (i + 1) * 48 + k) for i in range(3) for k in range(48)], "Jet", vary=False)
 
-module("Hoist")  # The gear that lifts a sluice gate. Origin on the ground.
-box(-0.7, 0.7, -0.9, 0.9, -0.3, 1.2, "Board", 0.04)
-box(-0.62, 0.62, -0.82, 0.82, 1.19, 1.222, "SteelDark", 0.006, col=False)
-for y in (-0.6, 0.6):
-    box(-0.12, 0.12, y - 0.12, y + 0.12, 1.2, 2.5, "Iron", show=False)
-    girder((0, y, 1.21), (0, y, 2.52), 0.23, "Iron", col=False)
-    box(-0.2, 0.2, y - 0.18, y + 0.18, 1.21, 1.24, "Iron", 0.006, col=False)
-    for a in (-0.16, 0.16):
-        for b in (-0.14, 0.14):
-            bolt((a, y + b, 1.24), UP, 0.018)
-box(-0.35, 0.35, -0.95, 0.95, 2.5, 2.8, "Iron", show=False)
-extrude(rounded(-0.95, 0.95, 2.5, 2.8, 0.07), Matrix(), 0.7, "Iron", 0.02, edges=(0, 2))
-for x in (-0.36, 0.36):  # Cover plates.
-    s = 1 if x > 0 else -1
-    box(x - 0.012, x + 0.012, -0.5, 0.5, 2.55, 2.75, "Iron", 0.006, col=False)
-    for y in (-0.44, 0, 0.44):
-        for z in (2.58, 2.72):
-            bolt((x + s * 0.012, y, z), (s, 0, 0), 0.01)
-column((0, 0, 0.9), (0, 0, 3.7), 0.09, 0.09, None, 10)
-thread = [(0, 0.075)]
-for k in range(56):
-    thread += [(0.03 + 0.05 * k, 0.075), (0.042 + 0.05 * k, 0.09), (0.055 + 0.05 * k, 0.09), (0.067 + 0.05 * k, 0.075)]
-lathe((0, 0, 0.9), UP, thread + [(2.8, 0.07)], "Brass", 20)
-lathe((0, 0, 2.79), UP, [(0, 0.2), (0.05, 0.2), (0.06, 0.15), (0.16, 0.13), (0.17, 0.1)], "SteelDark", 32)
-column((-0.45, 0, 1.75), (0.45, 0, 1.75), 0.42, 0.42, None, 18)  # The gear case across it, its cover plates and the crank.
-lathe((-0.45, 0, 1.75), (1, 0, 0), [(0, 0.3), (0.02, 0.36), (0.1, 0.38), (0.36, 0.38), (0.37, 0.42), (0.44, 0.42), (0.445, 0.4), (0.455, 0.4), (0.46, 0.42), (0.53, 0.42), (0.54, 0.38), (0.8, 0.38), (0.88, 0.36), (0.9, 0.3)],
-      "PaintWhite", 48, edges=(4, 5, 8, 9))
-for k in range(12):
-    for s in (-1, 1):
-        bolt((s * 0.08, 0.4 * math.cos(math.radians(30 * k)), 1.75 + 0.4 * math.sin(math.radians(30 * k))), (s, 0, 0), 0.012)
-for s in (-1, 1):
-    lathe((s * 0.44, 0, 1.75), (s, 0, 0), [(0, 0.12), (0.03, 0.12), (0.04, 0.05), (0.1, 0.045)], "SteelBare", 24)
-    box(-0.14, 0.14, *sorted((s * 0.36, s * 0.52)), 1.69, 1.81, "Iron", 0.01, col=False)
-for k in range(3):
-    t = math.radians(120 * k + 20)
-    bar([(0.52, 0, 1.75), (0.52, 0.29 * math.cos(t), 1.75 + 0.29 * math.sin(t))], 0.016, "Brass")
-sweep(arc((0.52, 0, 1.75), (0, 1, 0), (0, 0, 1), 0.3, 0, 350, 35), 0.02, "Brass", 12, closed=True)
-
-module("Pipes")  # A stack of spare pipe.
-for i, (y, z) in enumerate(((-0.62, 0.3), (0.0, 0.3), (0.62, 0.3), (-0.31, 0.84), (0.31, 0.84))):
-    column((-1.7, y, z), (1.7, y, z), 0.31, 0.31, None, 14)
-    tube((-1.7, y, z), (1.7, y, z), 0.275, "Iron", inner=0.235, col=False)
-    s = 1 if i % 2 else -1
-    tube((s * 1.7, y, z), (s * 1.42, y, z), 0.312, "Iron", inner=0.236, col=False, bevel=0.012)  # Its socket.
-    tube((-s * 1.7, y, z), (-s * 1.63, y, z), 0.29, "Iron", inner=0.236, col=False)
-    lathe((-0.03, y, z), (1, 0, 0), [(0, 0.235), (0.02, 0.235)], "Black", 32)  # Too dark inside to see through: they stop shots.
-for x in (-1.2, 1.2):
-    box(x - 0.08, x + 0.08, -1.0, 1.0, -0.2, 0.06, "Brass", show=False)
-    box(x - 0.08, x + 0.08, -1.0, 1.0, -0.05, 0.045, "Timber", 0.008, col=False)
-    box(x - 0.05, x + 0.05, -0.72, 0.72, 0.55, 0.59, "Timber", 0.006, col=False)
-    for y, s in ((-0.95, 1), (0.95, -1)):  # Chocks.
-        verts = [(x - 0.07, y, 0.04), (x - 0.07, y + s * 0.13, 0.04), (x - 0.07, y, 0.19), (x + 0.07, y, 0.04), (x + 0.07, y + s * 0.13, 0.04), (x + 0.07, y, 0.19)]
-        faces = [(0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (1, 2, 5, 4), (0, 1, 4, 3)]
-        emit(verts, faces if s > 0 else [tuple(reversed(f)) for f in faces], "Timber")
-
-module("Chest")  # Tools, under a lid.
-box(-0.75, 0.75, -0.5, 0.5, -0.1, 1.05, "PaintWhite", show=False)
-box(-0.8, 0.8, -0.55, 0.55, 1.05, 1.15, "Slate", show=False)
-box(-0.75, 0.75, -0.5, 0.5, -0.1, 0.09, "SteelDark", 0.012, col=False)
-box(-0.745, 0.745, -0.495, 0.495, 0.08, 1.06, "PaintWhite", 0.02, col=False)
-box(-0.8, 0.8, -0.55, 0.55, 1.05, 1.15, "Iron", 0.025, col=False)
-box(-0.6, 0.6, -0.4, 0.4, 1.145, 1.158, "Iron", 0.006, col=False)
-for s in (-1, 1):
-    for x0, x1 in ((-0.7, -0.012), (0.012, 0.7)):
-        box(x0, x1, *sorted((s * 0.49, s * 0.512)), 0.14, 1.0, "PaintWhite", 0.008, col=False)
-        side = -1 if x0 < 0 else 1
-        for z in (0.28, 0.86):
-            bar([(side * 0.7, s * 0.515, z - 0.05), (side * 0.7, s * 0.515, z + 0.05)], 0.014, "SteelDark")
-        for k in range(4):
-            box(side * 0.35 - 0.14, side * 0.35 + 0.14, *sorted((s * 0.51, s * 0.522)), 0.24 + 0.05 * k, 0.262 + 0.05 * k, "PaintWhite", 0.004, col=False)
-    sweep([(0.06, s * 0.51, 0.56), (0.06, s * 0.55, 0.57), (0.06, s * 0.55, 0.71), (0.06, s * 0.51, 0.72)], 0.01, "SteelBare")
-    box(*sorted((s * 0.73, s * 0.752)), -0.4, 0.4, 0.14, 1.0, "PaintWhite", 0.008, col=False)
-    sweep([(s * 0.75, -0.14, 0.72), (s * 0.79, -0.13, 0.72), (s * 0.79, 0.13, 0.72), (s * 0.75, 0.14, 0.72)], 0.012, "SteelBare")
-
-module("Block")  # A concrete barrier: a foot, sloped sides, slots for a fork and loops to lift it by.
-bottom, top = [(-1.5, -0.55, -0.2), (1.5, -0.55, -0.2), (1.5, 0.55, -0.2), (-1.5, 0.55, -0.2)], [(-1.4, -0.35, 1.1), (1.4, -0.35, 1.1), (1.4, 0.35, 1.1), (-1.4, 0.35, 1.1)]
-block(bottom, top, "Concrete", show=False)
-level = lambda z: [Vector(p).lerp(Vector(q), (z + 0.2) / 1.3) for p, q in zip(bottom, top)]
-block(level(-0.2), level(0.16), "ConcreteDark", 0.03, col=False)
-grow = lambda ring, k: [Vector((p.x * (1 - k / 1.45), p.y * (1 - k / 0.45), p.z)) for p in ring]
-block(grow(level(0.15), 0.02), grow(level(1.1), 0.02), "Concrete", 0.045, col=False)
-for x in (-0.6, 0.6):
-    for s in (-1, 1):
-        box(x - 0.17, x + 0.17, *sorted((s * 0.4, s * 0.548)), -0.02, 0.105, "Black", 0, col=False)
-    sweep([(x - 0.09, 0, 1.06)] + arc((x, 0, 1.1), (1, 0, 0), (0, 0, 1), 0.07, 180, 0, 10) + [(x + 0.09, 0, 1.06)], 0.013, "SteelDark")
-for x in (-1.0, 0.0, 1.0):  # Joints from the mould.
-    for s in (-1, 1):
-        beam((x, s * 0.472, 0.2), (x, s * 0.346, 1.02), 0.03, 0.014, "Concrete", 0.005, col=False)
-
-module("Lamp")
-column((0, 0, -0.1), (0, 0, 3.6), 0.09, 0.06, None, 8)
-lathe((0, 0, 0), UP, [(0, 0.16), (0.02, 0.16), (0.03, 0.1), (0.5, 0.095), (0.54, 0.07), (3.55, 0.05), (3.62, 0.045), (3.66, 0.02)], "Iron", 24, edges=(0, 3))
-for k in range(4):
-    bolt(polar(0.13, 45 + 90 * k, z=0.02), UP, 0.014)
-box(0.085, 0.105, -0.05, 0.05, 0.14, 0.42, "Iron", 0.005, col=False)
-sweep(bend((0, 0, 3.3), (0.15, 0, 3.78), (0.85, 0, 3.74), 0.25), 0.028, "Iron")
-lathe((0.86, 0, 3.80), (0, 0, -1), [(0, 0.05), (0.05, 0.06), (0.08, 0.1), (0.15, 0.21), (0.19, 0.235), (0.2, 0.23), (0.16, 0.19), (0.12, 0.1)], "PaintWhite", 32)
-lathe((0.86, 0, 3.70), (0, 0, -1), [(0, 0.05), (0.05, 0.07), (0.1, 0.055), (0.125, 0.02)], "LampWarm", 20)
-
-module("Boulder")
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1)
-ico = bpy.context.object
-
-
-def boulder(p):
-    k = 0.85 + 0.25 * mnoise.noise(p * 1.3 + Vector((4, 1, 8))) + 0.1 * mnoise.noise(p * 3.1)
-    return Vector((p.x * 1.9 * k, p.y * 1.4 * k, p.z * 1.4 * k + 0.4))
-
-
-collide([boulder(v.co) for v in ico.data.vertices], [tuple(f.vertices) for f in ico.data.polygons])
-bpy.data.objects.remove(ico)
-shape, faces = stone((1, 1, 1), np.random.default_rng(8), 0, 6, 0.0)  # What's drawn is chipped a little into that.
-rng = np.random.default_rng(23)
-middle_up = Vector((0, 0, 0.4))
-rock = [boulder(p.normalized()) - middle_up for p in shape]
-cuts = []
-for _ in range(30):
-    n = Vector(rng.normal(size=3)).normalized()
-    cuts.append((n, max(q.dot(n) for q in rock) * rng.uniform(0.86, 0.96)))
-verts = []
-for q in rock:
-    k = min([1.0] + [reach / q.dot(n) for n, reach in cuts if q.dot(n) > 0.05])
-    d = q.normalized()
-    verts.append(q * (k + 0.012 * mnoise.noise(d * 6) + 0.006 * mnoise.noise(d * 17)) + middle_up)
-emit(verts, faces, "Rock")
-
 # ---------------------------------------------------------------- Layout
+PROPS = ["Block", "Boulder", "Chest", "Hoist", "LampPost", "Pipes"]
 places = []
 
 
@@ -1211,7 +1048,7 @@ for x, y, yaw in ((-59.2, 23.0, 30), (-59.5, -20.5, 100), (-60.0, 4.5, 70)):
     both("Boulder", x, y, 0.0, yaw)
 lamps = [(-37.2, 12.2, 0.0, 200), (-37.2, -16.6, 0.0, 180), (-10.0, 25.0, PLATFORM_Z, 230), (-50.0, 8.5, 0.0, 300)]
 for x, y, z, yaw in lamps:
-    both("Lamp", x, y, z, yaw)
+    both("LampPost", x, y, z, yaw)
 
 starts = [{"slot": 0, "at": [-58.6, 9.5, 0.1], "yaw": 0}, {"slot": 1, "at": [58.6, -9.5, 0.1], "yaw": 180}]
 lights = [[s * x, s * y, z] for s in (1, -1) for x, y, z in ((-50.0, -7.5, 3.3), (-50.0, -0.5, 3.3), (-6.0, -3.0, -1.1), (3.0, -6.0, -1.1), (-2.6, 0.0, 3.6))]
@@ -1383,8 +1220,12 @@ export(os.path.join(OUT, "Spillway.glb"), meshes.values())
 export(os.path.join(OUT, "Spillway_Collision.glb"), collision.values())
 with open(os.path.join(OUT, "Spillway.json"), "w", newline="\n") as f:
     json.dump({"surfaces": SURFACES, "vents": vents, "drain": DRAIN, "starts": starts, "lights": lights, "modules": sorted(modules), "collision": sorted(collision),
-               "places": places}, f, indent=1)
+               "props": PROPS, "places": places}, f, indent=1)
 
+for name in PROPS:
+    with bpy.data.libraries.load(os.path.join(ROOT, "etc", "art", "props", f"{name}.blend")) as (_, wanted):
+        wanted.meshes = [f"SM_Prop_{name}"]
+    meshes[name] = wanted.meshes[0]
 for i, p in enumerate(places):
     obj = bpy.data.objects.new(f"{p['module']}_{i}", meshes[p["module"]])
     obj.location = p["at"]

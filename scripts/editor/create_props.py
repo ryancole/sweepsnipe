@@ -1,11 +1,13 @@
 """Import the props that maps share (etc/art/props) into /Game/SweepSnipe/Props.
 
-Run inside the editor (Python), after a script in scripts/blender/props has written a prop, and with Drydock's textures in place.
-Maps that have the prop show the new one without being built again. If its collision has changed, run place_pickups.py and
+Run inside the editor (Python), after a script in scripts/blender/props has written a prop, and with Drydock's and Spillway's textures in
+place. Maps that have the prop show the new one without being built again. If its collision has changed, run place_pickups.py and
 place_respawn_points.py for those maps.
 
 - SM_Prop_*: the props (Nanite). Each collides with its plain *_Collision version, for players and shots alike.
 - M_Prop, with an instance per surface (MI_Prop_*): as Drydock's (see create_drydock_map.py), but grime gathers near the prop's own foot.
+  A map can give a prop its height above the floor in metres, as custom primitive data 0: none gathers on what's out of reach.
+- M_PropRock and M_PropLamp: rock and lamp faces.
 """
 
 import glob
@@ -15,7 +17,7 @@ import os
 import unreal
 
 FOLDER = "/Game/SweepSnipe/Props"
-TEXTURES = "/Game/SweepSnipe/Maps/Drydock"  # Concrete, steel and wood look the same everywhere.
+TEXTURES = {"Concrete": "Drydock", "Steel": "Drydock", "Wood": "Drydock", "Board": "Spillway", "Rock": "Spillway"}  # Whose they are.
 SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "props"))
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
@@ -23,6 +25,8 @@ lib = unreal.MaterialEditingLibrary
 eal = unreal.EditorAssetLibrary
 FLOAT1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
 FLOAT3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+MASKS = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+NORMAL = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
 
 PROPS = {}
 for path in sorted(glob.glob(os.path.join(SOURCE, "*.json"))):
@@ -30,8 +34,14 @@ for path in sorted(glob.glob(os.path.join(SOURCE, "*.json"))):
         PROPS[os.path.splitext(os.path.basename(path))[0]] = json.load(prop_file)
 
 # Surface: how much of it is worn, wetness, streaks running down it, how much its pieces differ, contrast of its texture.
-FINISH = {"Wood": (0.55, 0.0, 0.1, 0.32, 0.75), "WoodDark": (0.3, 0.0, 0.0, 0.2, 0.7), "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4), "SteelDark": (0.75, 0.0, 0.0, 0.12, 0.4)}
+FINISH = {"Concrete": (0.5, 0.75, 0.35, 0.10, 0.45), "MossyConcrete": (0.45, 0.7, 0.5, 0.08, 0.45), "MossyConcreteDark": (0.45, 0.9, 0.5, 0.08, 0.45),
+          "Board": (0.35, 0.0, 0.85, 0.09, 0.45), "Marking": (0.95, 0.3, 0.0, 0.0, 0.3), "HazardPaint": (0.95, 0.2, 0.0, 0.05, 0.3),
+          "Rubber": (0.2, 0.0, 0.0, 0.1, 0.5), "Black": (0.0, 0.0, 0.0, 0.0, 0.2), "Wood": (0.55, 0.0, 0.1, 0.32, 0.75), "WoodDark": (0.3, 0.0, 0.0, 0.2, 0.7),
+          "Timber": (0.5, 0.0, 0.0, 0.3, 0.75), "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4), "SteelDark": (0.75, 0.0, 0.0, 0.12, 0.4),
+          "Bronze": (0.0, 0.0, 0.0, 0.05, 0.6), "Brass": (0.0, 0.0, 0.3, 0.05, 0.6), "HullRed": (0.97, 0.0, 0.5, 0.06, 0.3),
+          "HullWhite": (0.92, 0.0, 0.5, 0.04, 0.2), "PaintWhite": (0.94, 0.0, 0.5, 0.04, 0.2)}
 PAINTED = (0.97, 0.0, 0.3, 0.06, 0.3)
+MOSSY = ("MossyConcrete", "MossyConcreteDark", "Board")  # Moss grows on these, rather than their wearing through.
 
 
 # ---------------------------------------------------------------- Materials
@@ -98,7 +108,8 @@ def surface_material(mask, normal):
     far = sample("Mask", mask, masks, far_uv, 300)
     streak = sample("Streaks", mask, masks, streak_uv, 450)
     bumps = sample("Normal", normal, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, uv, 600)
-    inputs = {"Near": (near, "RGB"), "Far": (far, "RGB"), "Drip": (streak, "RGB"), "Paint": (paint, ""), "Local": (local, ""), "Up": (up, "")}
+    inputs = {"Near": (near, "RGB"), "Far": (far, "RGB"), "Drip": (streak, "RGB"), "Paint": (paint, ""), "Local": (local, ""), "Up": (up, ""),
+              "Lift": (expression(material, unreal.MaterialExpressionScalarParameter, -700, 1250, parameter_name="Lift", use_custom_primitive_data=True, primitive_data_index=0), "")}
     for i, (name, default) in enumerate((("Color", (0.3, 0.3, 0.3)), ("WornColor", (0.10, 0.045, 0.02)), ("EdgeColor", (0.3, 0.29, 0.28)))):
         inputs[name] = (expression(material, unreal.MaterialExpressionVectorParameter, -700, 200 * i, parameter_name=name,
                                    default_value=unreal.LinearColor(*default, 1.0)), "")
@@ -113,7 +124,7 @@ float Limit = lerp(1.25, 0.76, saturate(Wear));
 float Worn = smoothstep(Limit, Limit + 0.03, Ready);
 float Halo = smoothstep(Limit - 0.10, Limit + 0.02, Ready) * (1.0 - Edge * 0.6);
 float Pool = Wet * step(0.9, Up.z) * smoothstep(0.56, 0.72, Far.r * 0.75 + (1.0 - Near.r) * 0.25);
-float Height = Local.z * 0.01;
+float Height = Local.z * 0.01 + Lift;
 float Side = 1.0 - smoothstep(0.3, 0.7, abs(Up.z));
 float Grime = Side * saturate(1.0 - Height / 0.9) * (0.35 + 0.65 * Near.r) * step(0.0, Height);
 float Run = Side * Streaking * smoothstep(0.52, 0.80, Drip.r) * (0.4 + 0.6 * Far.r);
@@ -139,6 +150,62 @@ return Base * lerp(1.0, 0.5, Grime * 0.8) * lerp(1.0, 0.55, Pool);""", FLOAT3),
     return material
 
 
+def texture_object(material, name, texture, sampler, y):
+    return expression(material, unreal.MaterialExpressionTextureObjectParameter, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler), ""
+
+
+def finish(material, outputs, inputs):
+    for i, (name, code, kind) in enumerate(outputs):
+        node = custom(material, 250 * i, code, inputs, kind)
+        lib.connect_material_property(node, "", getattr(unreal.MaterialProperty, name))
+    lib.set_material_usage(material, unreal.MaterialUsage.MATUSAGE_NANITE)
+    lib.recompile_material(material)
+    eal.save_loaded_asset(material)
+    return material
+
+
+def rock_material(rock):
+    """As Spillway's cliffs (see create_spillway_map.py), but damp near its own foot."""
+    material = fresh_material("M_PropRock")
+    material.set_editor_property("tangent_space_normal", False)
+    inputs = {"World": (expression(material, unreal.MaterialExpressionWorldPosition, -1700, 1500), ""),
+              "Local": (expression(material, unreal.MaterialExpressionLocalPosition, -1700, 1700), ""),
+              "N": (expression(material, unreal.MaterialExpressionVertexNormalWS, -700, 1500), ""),
+              "Paint": (expression(material, unreal.MaterialExpressionVertexColor, -700, 1300), ""),
+              "Mask": texture_object(material, "Mask", rock["Mask"], MASKS, 0), "Bump": texture_object(material, "Bump", rock["Normal"], NORMAL, 300)}
+    facts = """
+float3 P = World * 0.01;
+float3 W = pow(abs(N), 5.0);
+W /= W.x + W.y + W.z;
+float2 Ux = float2(P.y, -P.z), Uy = float2(P.x, -P.z), Uz = P.xy;
+float3 Near = Texture2DSample(Mask, MaskSampler, Ux * 0.34).rgb * W.x + Texture2DSample(Mask, MaskSampler, Uy * 0.34).rgb * W.y + Texture2DSample(Mask, MaskSampler, Uz * 0.34).rgb * W.z;
+float3 Far = Texture2DSample(Mask, MaskSampler, float2(P.y + P.x * 0.7, P.z * 1.3) * 0.021).rgb;
+float2 Bx = UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Ux * 0.34)).xy + 0.6 * UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Ux * 0.083 + 0.4)).xy;
+float2 By = UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Uy * 0.34)).xy;
+float2 Bz = UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Uz * 0.34)).xy;
+float3 Way = normalize(N + 1.5 * (float3(0.0, Bx.x, -Bx.y) * W.x + float3(By.x, 0.0, -By.y) * W.y + float3(Bz.x, Bz.y, 0.0) * W.z));
+float Moss = smoothstep(0.62, 0.92, N.z * 0.5 + Way.z * 0.5 + (Far.r - 0.5) * 0.7 + (Near.r - 0.5) * 0.35 + Paint.b * 0.12);
+float Damp = saturate(1.0 - Local.z * 0.01 / (0.5 + Far.r * 1.6));
+"""
+    return finish(material, (
+        ("MP_BASE_COLOR", facts + """
+float Tone = saturate(Near.r * 0.62 + Far.r * 0.22 + (Paint.g - 0.5) * 0.30 + 0.06);
+float3 Rock = lerp(float3(0.055, 0.062, 0.064), float3(0.235, 0.245, 0.235), Tone);
+Rock = lerp(Rock, Rock * float3(1.15, 0.99, 0.80), smoothstep(0.54, 0.78, Far.r + (Paint.g - 0.5) * 0.25) * 0.7);
+Rock *= lerp(1.0, 1.35, Paint.r) * lerp(1.0, 0.45, Paint.b) * lerp(1.0, 0.55, Damp);
+return lerp(Rock, float3(0.06, 0.082, 0.026) * lerp(0.5, 1.6, Near.r), Moss * 0.85);""", FLOAT3),
+        ("MP_ROUGHNESS", facts + "return lerp(lerp(0.62 + Near.b * 0.3, 0.95, Moss), 0.38, Damp * 0.7);", FLOAT1),
+        ("MP_NORMAL", facts + "return Way;", FLOAT3)), inputs)
+
+
+def lamp_material():
+    material = fresh_material("M_PropLamp")
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    inputs = {"Color": (expression(material, unreal.MaterialExpressionVectorParameter, -600, 0, parameter_name="Color", default_value=unreal.LinearColor(1, 1, 1, 1)), ""),
+              "Brightness": (expression(material, unreal.MaterialExpressionScalarParameter, -600, 250, parameter_name="Brightness", default_value=10.0), "")}
+    return finish(material, (("MP_EMISSIVE_COLOR", "return Color.rgb * Brightness;", FLOAT3),), inputs)
+
+
 def instance(slot, parent, vectors, scalars, textures):
     path = f"{FOLDER}/MI_Prop_{slot}"
     result = unreal.load_asset(path) if eal.does_asset_exist(path) else assets.create_asset(
@@ -156,15 +223,20 @@ def instance(slot, parent, vectors, scalars, textures):
 
 
 def build_materials():
-    textures = {kind: {use: unreal.load_asset(f"{TEXTURES}/T_Drydock_{kind}_{use}") for use in ("Mask", "Normal")} for kind in ("Concrete", "Steel", "Wood")}
-    surface, result = surface_material(textures["Steel"]["Mask"], textures["Steel"]["Normal"]), {}
+    textures = {kind: {use: unreal.load_asset(f"/Game/SweepSnipe/Maps/{home}/T_{home}_{kind}_{use}") for use in ("Mask", "Normal")} for kind, home in TEXTURES.items()}
+    surface, lamp = surface_material(textures["Steel"]["Mask"], textures["Steel"]["Normal"]), lamp_material()
+    result = {"Rock": rock_material(textures["Rock"])}
     for prop in PROPS.values():
-        for slot, (tint, metallic, roughness, texture) in prop["surfaces"].items():
+        for slot, (tint, metallic, roughness, texture, glow) in {**prop["surfaces"], **prop["paints"]}.items():
             if slot in result:
                 continue
+            if glow:
+                result[slot] = instance(slot, lamp, {"Color": tint}, {"Brightness": float(glow)}, {})
+                continue
             wear, wet, streaks, vary, contrast = FINISH.get(slot, PAINTED)
-            worn = [c * 0.4 for c in tint] if texture != "Steel" else (0.10, 0.045, 0.02)
-            edge = [min(1.0, c * 1.45) for c in tint] if texture != "Steel" else (0.28, 0.27, 0.26)
+            steel = texture == "Steel"
+            worn = (0.10, 0.13, 0.05) if slot in MOSSY else (0.10, 0.045, 0.02) if steel else [c * 0.4 for c in tint]
+            edge = (0.28, 0.27, 0.26) if steel else [min(1.0, c * 1.45) for c in tint]
             result[slot] = instance(slot, surface, {"Color": tint, "WornColor": worn, "EdgeColor": edge},
                                     {"Metallic": metallic, "Roughness": roughness, "Wear": wear, "Wet": wet, "Streaking": streaks, "Vary": vary,
                                      "Contrast": contrast, "Tile": 0.5 if texture == "Wood" else 0.25},

@@ -143,17 +143,6 @@
    "Wood",
    0
   ],
-  "WoodDark": [
-   [
-    0.07,
-    0.045,
-    0.028
-   ],
-   0.0,
-   0.85,
-   "Wood",
-   0
-  ],
   "Rubber": [
    [
     0.018,
@@ -219,7 +208,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Floor",
@@ -229,7 +219,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "WallLong",
@@ -239,7 +230,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "WallLong",
@@ -249,7 +241,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "WallEnd",
@@ -259,7 +252,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "WallEnd",
@@ -269,7 +263,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Roof",
@@ -279,7 +274,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Roof",
@@ -289,7 +285,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Hull",
@@ -299,7 +296,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Hull",
@@ -309,7 +307,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Quay",
@@ -319,7 +318,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Quay",
@@ -329,7 +329,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Catwalk",
@@ -339,7 +340,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Catwalk",
@@ -349,7 +351,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Workshop",
@@ -359,7 +362,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Workshop",
@@ -369,7 +373,8 @@
     0.0
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -379,7 +384,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -389,7 +395,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -399,7 +406,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -409,7 +417,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -419,7 +428,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -429,7 +439,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -439,7 +450,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -449,7 +461,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -459,7 +472,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -469,7 +483,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -479,7 +494,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -489,7 +505,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Truss",
@@ -499,7 +516,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crane",
@@ -509,7 +527,8 @@
     0.0
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -519,7 +538,8 @@
     3.0
    ],
    "yaw": 90,
-   "paint": "Orange"
+   "paint": "Orange",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -529,7 +549,8 @@
     3.0
    ],
    "yaw": 270,
-   "paint": "Orange"
+   "paint": "Orange",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -539,7 +560,8 @@
     0
    ],
    "yaw": 14,
-   "paint": "HullRed"
+   "paint": "HullRed",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -549,7 +571,8 @@
     0
    ],
    "yaw": 194,
-   "paint": "HullRed"
+   "paint": "HullRed",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -559,7 +582,8 @@
     2.6
    ],
    "yaw": 8,
-   "paint": "SteelTeal"
+   "paint": "SteelTeal",
+   "lift": 2.6
   },
   {
    "module": "Container",
@@ -569,7 +593,8 @@
     2.6
    ],
    "yaw": 188,
-   "paint": "SteelTeal"
+   "paint": "SteelTeal",
+   "lift": 2.6
   },
   {
    "module": "Container",
@@ -579,7 +604,8 @@
     0
    ],
    "yaw": 90,
-   "paint": "HullWhite"
+   "paint": "HullWhite",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -589,7 +615,8 @@
     0
    ],
    "yaw": 270,
-   "paint": "HullWhite"
+   "paint": "HullWhite",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -599,7 +626,8 @@
     0
    ],
    "yaw": 2,
-   "paint": "SteelTeal"
+   "paint": "SteelTeal",
+   "lift": 0.0
   },
   {
    "module": "Container",
@@ -609,7 +637,8 @@
     0
    ],
    "yaw": 182,
-   "paint": "SteelTeal"
+   "paint": "SteelTeal",
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -619,7 +648,8 @@
     0
    ],
    "yaw": 8,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -629,7 +659,8 @@
     0
    ],
    "yaw": 188,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -639,7 +670,8 @@
     0
    ],
    "yaw": -4,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -649,7 +681,8 @@
     0
    ],
    "yaw": 176,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -659,7 +692,8 @@
     1.2
    ],
    "yaw": 20,
-   "paint": null
+   "paint": null,
+   "lift": 1.2
   },
   {
    "module": "Crate",
@@ -669,7 +703,8 @@
     1.2
    ],
    "yaw": 200,
-   "paint": null
+   "paint": null,
+   "lift": 1.2
   },
   {
    "module": "Crate",
@@ -679,7 +714,8 @@
     3.0
    ],
    "yaw": 12,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -689,7 +725,8 @@
     3.0
    ],
    "yaw": 192,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -699,7 +736,8 @@
     0
    ],
    "yaw": 6,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -709,7 +747,8 @@
     0
    ],
    "yaw": 186,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -719,7 +758,8 @@
     0
    ],
    "yaw": 30,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Crate",
@@ -729,7 +769,8 @@
     0
    ],
    "yaw": 210,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "PipeStack",
@@ -739,7 +780,8 @@
     0
    ],
    "yaw": 0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "PipeStack",
@@ -749,7 +791,8 @@
     0
    ],
    "yaw": 180,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "PipeStack",
@@ -759,7 +802,8 @@
     0
    ],
    "yaw": 90,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "PipeStack",
@@ -769,7 +813,8 @@
     0
    ],
    "yaw": 270,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Spool",
@@ -779,7 +824,8 @@
     0
    ],
    "yaw": 0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Spool",
@@ -789,7 +835,8 @@
     0
    ],
    "yaw": 180,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Spool",
@@ -799,7 +846,8 @@
     0
    ],
    "yaw": 0,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Spool",
@@ -809,7 +857,8 @@
     0
    ],
    "yaw": 180,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -819,7 +868,8 @@
     0
    ],
    "yaw": 90,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -829,7 +879,8 @@
     0
    ],
    "yaw": 270,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -839,7 +890,8 @@
     0
    ],
    "yaw": 84,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -849,7 +901,8 @@
     0
    ],
    "yaw": 264,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -859,7 +912,8 @@
     0
    ],
    "yaw": 90,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -869,7 +923,8 @@
     0
    ],
    "yaw": 270,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -879,7 +934,8 @@
     -2.5
    ],
    "yaw": 90,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Barrier",
@@ -889,7 +945,8 @@
     -2.5
    ],
    "yaw": 270,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Propeller",
@@ -899,7 +956,8 @@
     0
    ],
    "yaw": -65,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
    "module": "Propeller",
@@ -909,131 +967,150 @@
     0
    ],
    "yaw": 115,
-   "paint": null
+   "paint": null,
+   "lift": 0.0
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     -44,
     20,
     11.2
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     44,
     -20,
     11.2
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     -28,
     20,
     11.2
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     28,
     -20,
     11.2
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     -12,
     20,
     11.2
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     12,
     -20,
     11.2
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     4,
     20,
     11.2
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     -4,
     -20,
     11.2
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     20,
     20,
     11.2
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     -20,
     -20,
     11.2
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     36,
     20,
     11.2
    ],
    "yaw": 0.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   },
   {
-   "module": "Lamp",
+   "module": "HallLamp",
    "at": [
     -36,
     -20,
     11.2
    ],
    "yaw": 180.0,
-   "paint": null
+   "paint": null,
+   "lift": 11.2
   }
  ],
  "props": [
-  "Crate"
+  "Barrier",
+  "Container",
+  "Crate",
+  "HallLamp",
+  "PipeStack",
+  "Propeller",
+  "Spool"
  ],
  "lights": [
   {
@@ -1250,17 +1327,12 @@
   }
  ],
  "collision": [
-  "Barrier",
   "Catwalk",
-  "Container",
   "Crane",
   "Floor",
   "Hull",
-  "PipeStack",
-  "Propeller",
   "Quay",
   "Roof",
-  "Spool",
   "Truss",
   "WallEnd",
   "WallLong",
@@ -1373,78 +1445,6 @@
     -13.850000381469727,
     -12.999999046325684,
     5.711970329284668
-   ]
-  ],
-  "Container": [
-   [
-    -3.063999891281128,
-    -1.2290000915527344,
-    0.0
-   ],
-   [
-    3.094996690750122,
-    1.2290000915527344,
-    2.5999999046325684
-   ]
-  ],
-  "PipeStack": [
-   [
-    -2.5999999046325684,
-    -1.7000000476837158,
-    0.0
-   ],
-   [
-    2.5999999046325684,
-    1.7000000476837158,
-    1.80649995803833
-   ]
-  ],
-  "Spool": [
-   [
-    -0.949999988079071,
-    -0.949999988079071,
-    0.0009999589528888464
-   ],
-   [
-    0.949999988079071,
-    0.949999988079071,
-    1.2430000305175781
-   ]
-  ],
-  "Propeller": [
-   [
-    -0.550000011920929,
-    -1.5,
-    0.0
-   ],
-   [
-    0.8499999642372131,
-    1.5,
-    3.2383553981781006
-   ]
-  ],
-  "Barrier": [
-   [
-    -1.6599040031433105,
-    -0.36149999499320984,
-    -0.009999997913837433
-   ],
-   [
-    1.6599040031433105,
-    0.36149999499320984,
-    1.2449660301208496
-   ]
-  ],
-  "Lamp": [
-   [
-    -0.5149999260902405,
-    -0.5149999260902405,
-    0.0
-   ],
-   [
-    0.5149999260902405,
-    0.5149999260902405,
-    2.5999999046325684
    ]
   ],
   "Crane": [

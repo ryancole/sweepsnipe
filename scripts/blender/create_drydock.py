@@ -52,7 +52,6 @@ SURFACES = {
     "HazardPaint": ((0.72, 0.17, 0.02), 0.0, 0.6, "Concrete", 0),
     "Bronze": ((0.55, 0.30, 0.10), 1.0, 0.32, "Steel", 0),
     "Wood": ((0.34, 0.205, 0.105), 0.0, 0.75, "Wood", 0),
-    "WoodDark": ((0.07, 0.045, 0.028), 0.0, 0.85, "Wood", 0),
     "Rubber": ((0.018, 0.018, 0.019), 0.0, 0.8, "Concrete", 0),
     "Glass": ((0.012, 0.018, 0.02), 0.0, 0.08, "Steel", 0),
     "Marking": ((0.75, 0.74, 0.68), 0.0, 0.6, "Concrete", 0),
@@ -1390,174 +1389,6 @@ for x, y in ((-48.2, -23.7), (-48.2, -21.3), (-43, -23.7), (-43, -21.3)):
 text("WORKSHOP", 0.62, facing((-26, Y1 + 0.03, 3.3), -90), "HullRed")
 
 # ---------------------------------------------------------------- Props
-module("Container")
-L, W, H = 6.1, 2.44, 2.6
-box(-L / 2, L / 2, -W / 2, W / 2, 0, H, "SteelDark", show=False)
-box(-L / 2 + 0.07, L / 2 - 0.07, -W / 2 + 0.07, W / 2 - 0.07, 0.05, H - 0.05, "SteelTeal", 0, col=False, vary=False)
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        cx, cy = sx * (L / 2 - 0.08), sy * (W / 2 - 0.08)
-        box(cx - 0.08, cx + 0.08, cy - 0.08, cy + 0.08, 0, H, "SteelTeal", 0.018, col=False)
-        for z in (0.06, H - 0.06):  # Corner castings, with their slots.
-            box(cx - 0.09, cx + 0.09, cy - 0.085, cy + 0.085, z - 0.06, z + 0.06, "SteelDark", 0.016, col=False)
-            for way, at in (((sx, 0, 0), (cx + sx * 0.09, cy, z)), ((0, sy, 0), (cx, cy + sy * 0.085, z))):
-                lathe(Vector(at) - Vector(way) * 0.004, way, [(0, 0.034), (0.006, 0.034), (0.008, 0.028), (0.005, 0.027)], "Rubber", 20)
-for z in (0.08, H - 0.08):
-    for s in (-1, 1):
-        box(-L / 2 + 0.1, L / 2 - 0.1, s * (W / 2 - 0.05) - 0.05, s * (W / 2 - 0.05) + 0.05, z - 0.07, z + 0.07, "SteelTeal", 0.014, col=False)
-        box(s * (L / 2 - 0.05) - 0.05, s * (L / 2 - 0.05) + 0.05, -W / 2 + 0.1, W / 2 - 0.1, z - 0.07, z + 0.07, "SteelTeal", 0.014, col=False)
-for s in (-1, 1):  # Forklift pockets.
-    for x in (-1.0, 1.0):
-        box(x - 0.18, x + 0.18, s * (W / 2 - 0.02) - 0.022, s * (W / 2 - 0.02) + 0.022, 0.025, 0.135, "Rubber", 0.004, col=False)
-corrugated((-L / 2 + 0.16, -W / 2 + 0.06, 0.15), (1, 0, 0), (0, 0, 1), L - 0.32, H - 0.3, "SteelTeal", 0.28, 0.045, 0.008)
-corrugated((L / 2 - 0.16, W / 2 - 0.06, 0.15), (-1, 0, 0), (0, 0, 1), L - 0.32, H - 0.3, "SteelTeal", 0.28, 0.045, 0.008)
-corrugated((-L / 2 + 0.06, W / 2 - 0.16, 0.15), (0, -1, 0), (0, 0, 1), W - 0.32, H - 0.3, "SteelTeal", 0.28, 0.045, 0.008)
-corrugated((-L / 2 + 0.1, -W / 2 + 0.1, H - 0.045), (1, 0, 0), (0, 1, 0), L - 0.2, W - 0.2, "SteelTeal", 0.42, 0.025, 0.008)
-for s in (-1, 1):  # Doors with pressed panels, seals, hinges and locking bars.
-    y0, y1 = min(s * 0.012, s * 1.06), max(s * 0.012, s * 1.06)
-    box(L / 2 - 0.09, L / 2 - 0.03, y0, y1, 0.16, H - 0.16, "Rubber", 0.004, col=False)
-    box(L / 2 - 0.08, L / 2 - 0.02, y0 + 0.018, y1 - 0.018, 0.178, H - 0.178, "SteelTeal", 0.01, col=False)
-    for z0, z1 in ((0.26, 0.85), (0.93, 1.6), (1.68, H - 0.27)):
-        box(L / 2 - 0.05, L / 2 - 0.006, y0 + 0.09, y1 - 0.09, z0, z1, "SteelTeal", 0.013, col=False)
-    for z in (0.4, 1.0, 1.6, 2.2):
-        box(L / 2 - 0.03, L / 2 + 0.012, s * 1.1 - 0.06, s * 1.1 + 0.06, z - 0.05, z + 0.05, "SteelTeal", 0.008, col=False)
-        sweep([(L / 2 + 0.008, s * 1.09, z - 0.07), (L / 2 + 0.008, s * 1.09, z + 0.07)], 0.014, "SteelBare")
-    for y in (0.3, 0.8):
-        sweep([(L / 2 + 0.008, s * y, 0.12), (L / 2 + 0.008, s * y, H - 0.12)], 0.019, "SteelBare")
-        for z in (0.19, 0.75, 1.75, H - 0.19):
-            box(L / 2 - 0.015, L / 2 + 0.032, s * y - 0.045, s * y + 0.045, z - 0.025, z + 0.025, "SteelBare", 0.008, col=False)
-        for z in (0.12, H - 0.12):
-            box(L / 2 - 0.01, L / 2 + 0.03, s * y - 0.035, s * y + 0.035, z - 0.035, z + 0.035, "SteelDark", 0.01, col=False)
-        sweep([(L / 2 + 0.022, s * y, 1.12), (L / 2 + 0.034, s * (y - 0.05), 1.115), (L / 2 + 0.034, s * (y - 0.24), 1.08)], 0.011, "SteelBare")
-        box(L / 2 - 0.01, L / 2 + 0.036, s * (y - 0.2) - 0.03, s * (y - 0.2) + 0.03, 1.05, 1.13, "SteelBare", 0.008, col=False)
-for line, z in (("DDKU", 2.16), ("417 062 5", 2.05), ("45G1", 1.94)):  # Between the bars.
-    text(line, 0.085, facing((L / 2 - 0.005, 0.55, z), 180), "Marking", 0.002)
-
-module("PipeStack")  # Chest-high, with pipes you can see (and shoot) through.
-for row, count in enumerate((5, 4, 3)):
-    for i in range(count):
-        y, z, slot = (i - (count - 1) / 2) * 0.62, 0.43 + row * 0.535, "HullRed" if (row + i) % 3 else "SteelDark"
-        tube((-2.6, y, z), (2.6, y, z), 0.305, slot, 18, inner=0.265)
-        for s in (-1, 1):  # Bare ends, ready to weld.
-            lathe((s * 2.585, y, z), (-s, 0, 0), [(0, 0.3035), (0.002, 0.3065), (0.11, 0.3065), (0.111, 0.304)], "SteelBare", 40, caps=(False, False))
-        t = current.rng.uniform(0.4, 2.7)
-        seam = Vector((0, math.cos(t), math.sin(t))) * 0.305
-        sweep([Vector((-2.45, y, z)) + seam, Vector((2.45, y, z)) + seam], 0.004, slot, 6)
-for x in (-1.7, 1.7):
-    box(x - 0.1, x + 0.1, -1.7, 1.7, 0, 0.13, "Wood", 0.014)
-    for s in (-1, 1):
-        beam((x, s * 1.62, 0), (x, s * 1.62, 0.9), 0.08, 0.08, "SteelDark", show=False)
-        girder((x, s * 1.62, 0.02), (x, s * 1.62, 0.9), 0.09, "SteelBare", col=False)
-        wedge = [(-0.08, 0), (0.09, 0), (-0.08, 0.13)]  # Chocks against the bottom row.
-        extrude([(s * p, q + 0.13) for p, q in wedge], Matrix.Translation((x, s * 1.5, 0)), 0.16, "Wood", 0.006)
-
-module("Spool")
-for z in (0.0, 1.1):
-    hidden(tube, (0, 0, z), (0, 0, z + 0.12), 0.95, "Wood", 28)
-    for k in range(9):  # Boards cut to a circle, in two crossed layers.
-        for layer in (0, 1):
-            a, b = -0.95 + 1.9 * k / 9 + 0.003, -0.95 + 1.9 * (k + 1) / 9 - 0.003
-            xs = [a + (b - a) * i / 6 for i in range(7)]
-            rim = [(x, math.sqrt(max(0, 0.95 ** 2 - x * x))) for x in xs]
-            shape = [(x, y) for x, y in rim if y > 0.02] + [(x, -y) for x, y in reversed(rim) if y > 0.02]
-            lift = Matrix.Translation((0, 0, z + 0.03 + 0.06 * layer)) @ Matrix.Rotation(math.radians(90 * layer), 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "Y")
-            extrude([(y, -x) for x, y in shape], lift, 0.058, "Wood", 0.005)
-hidden(tube, (0, 0, 0.12), (0, 0, 1.1), 0.62, "SteelDark", 24)
-lathe((0, 0, 0.1), (0, 0, 1), [(0, 0.585), (1.02, 0.585)], "WoodDark", 48, caps=(False, False))
-turns, steps = 8.6, 44  # The cable, wound in a helix.
-for first, last, slot in ((0.0, 3.6, "Orange"), (3.6, turns, "Rubber")):
-    count = round((last - first) * steps)
-    sweep([Vector((0.638 * math.cos(2 * math.pi * t), 0.638 * math.sin(2 * math.pi * t), 0.176 + 0.108 * t))
-           for t in (first + (last - first) * i / count for i in range(count + 1))], 0.052, slot, 12)
-for z, s in ((1.22, 1),):  # Hub plate and the tie rods' ends.
-    lathe((0, 0, z), (0, 0, s), [(0, 0.17), (0.006, 0.17), (0.01, 0.165), (0.01, 0.06), (0.0, 0.058)], "SteelBare", 40, edges=(1,))
-    lathe((0, 0, z), (0, 0, s), [(0, 0.058), (0.003, 0.058)], "Rubber", 24)
-    for k in range(6):
-        t = math.radians(60 * k)
-        bolt((0.48 * math.cos(t), 0.48 * math.sin(t), z), (0, 0, s), 0.02)
-
-module("Propeller")  # Landmark, propped on a cradle.
-hub = Vector((0, 0, 1.75))
-hidden(tube, hub + Vector((-0.55, 0, 0)), hub + Vector((0.45, 0, 0)), 0.42, "Bronze", 24)
-hidden(tube, hub + Vector((0.45, 0, 0)), hub + Vector((0.85, 0, 0)), 0.26, "Bronze", 20)
-lathe(hub + Vector((-0.55, 0, 0)), (1, 0, 0), [(0.03, 0.16), (0.0, 0.17), (0.0, 0.37), (0.02, 0.395), (0.2, 0.42), (0.55, 0.42), (0.85, 0.39), (0.98, 0.35), (1.0, 0.33), (1.0, 0.27), (1.02, 0.262),
-                                               (1.2, 0.25), (1.31, 0.21), (1.38, 0.13), (1.4, 0.04)], "Bronze", 64, edges=(2, 7))
-lathe(hub + Vector((-0.55, 0, 0)), (1, 0, 0), [(0.0, 0.162), (0.025, 0.162)], "Rubber", 40, caps=(False, True))
-for k in range(8):
-    t = math.radians(45 * k)
-    bolt(hub + Vector((0.45, 0.305 * math.cos(t), 0.305 * math.sin(t))), (1, 0, 0), 0.02, "Bronze")
-
-
-def blade(angle, rows, across, fine):
-    """One blade as (verts, faces), closed. fine rounds the tip and thins the edges; the collision keeps the plain one."""
-    verts = []
-    for side in (1, -1):
-        for i in range(rows):
-            t = i / (rows - 1)
-            r = 0.35 + 1.75 * t
-            chord = 0.95 * math.sin(math.pi * min(1, 0.16 + 0.8 * t)) + 0.08
-            if fine and t > 0.8:
-                chord *= max(0.12, math.sqrt(max(0, 1 - ((t - 0.8) / 0.2) ** 2)))
-            twist = math.radians(62 - 38 * t)
-            thick = 0.07 * (1 - t) + 0.018
-            for k in range(across):
-                s = k / (across - 1) - 0.5
-                c = chord * s
-                shape = max(1 - (2 * s) ** 2, 0) ** 0.6 * 0.94 + 0.06 if fine else max(1 - (2 * c / 1.03) ** 2, 0.12)
-                a = angle + c * math.sin(twist) / r
-                verts.append(hub + Vector((c * math.cos(twist) + side * thick * shape, r * math.cos(a), r * math.sin(a))))
-    n, faces = rows * across, []
-    for i in range(rows - 1):
-        for k in range(across - 1):
-            q = (i * across + k, i * across + k + 1, (i + 1) * across + k + 1, (i + 1) * across + k)
-            faces += [q, tuple(n + v for v in reversed(q))]
-        for k, flip in ((0, 0), (across - 1, 1)):
-            q = (i * across + k, (i + 1) * across + k, n + (i + 1) * across + k, n + i * across + k)
-            faces.append(tuple(reversed(q)) if flip else q)
-    faces.append(tuple([(rows - 1) * across + k for k in range(across)] + [n + rows * across - 1 - k for k in range(across)]))
-    return verts, faces
-
-
-for b in range(4):
-    angle = math.radians(45 + 90 * b)
-    emit(*blade(angle, 33, 17, True), "Bronze")
-    collide(*blade(angle, 9, 6, False))
-for s in (-0.42, 0.32):
-    beam((s, -1.5, 0.12), (s, 1.5, 0.12), 0.24, 0.24, "Wood", 0.015)
-    for side in (-1, 1):
-        beam((s, side * 1.2, 0.2), (s, side * 0.3, 1.42), 0.18, 0.18, "Wood", 0.014)
-        for d, z in ((1.13, 0.3), (1.02, 0.42)):
-            for f in (-1, 1):
-                bolt((s + f * 0.09, side * d, z), (f, 0, 0), 0.02)
-for side in (-1, 1):  # Ties between the two trestles.
-    beam((-0.42, side * 0.75, 0.81), (0.32, side * 0.75, 0.81), 0.05, 0.14, "Wood", 0.008, col=False)
-
-module("Barrier")  # Chest-high concrete cover, cast in the usual road barrier's profile.
-box(-1.6, 1.6, -0.17, 0.17, 0.01, 1.16, "Concrete", show=False)
-box(-1.62, 1.62, -0.36, 0.36, 0, 0.12, "Concrete", show=False)
-half = [(0.33, 0), (0.355, 0.02), (0.36, 0.09), (0.34, 0.13), (0.23, 0.33), (0.205, 0.42), (0.172, 1.09), (0.155, 1.14), (0.12, 1.16)]
-profile = half + [(-y, z) for y, z in reversed(half)]
-extrude(profile, Matrix.Identity(4), 3.22, "Concrete", 0.025)
-paint = [(0.1807, 0.93), (0.1738, 1.09), (0.1565, 1.1415), (0.12, 1.1618)]
-paint += [(-y, z) for y, z in reversed(paint)]
-for x in (-1.2, -0.4, 0.4, 1.2):
-    extrude(paint, Matrix.Translation((x, 0, 0)), 0.4, "HazardPaint")
-for x in (-0.8, 0.8):  # Lifting loops, and the slots for a forklift.
-    sweep([(x - 0.07, 0, 1.14)] + arc((x, 0, 1.175), (-1, 0, 0), (0, 0, 1), 0.06, 0, 180, 10) + [(x + 0.07, 0, 1.14)], 0.01, "SteelBare")
-    box(x - 0.2, x + 0.2, -0.3615, 0.3615, -0.01, 0.085, "Rubber", 0, col=False)
-for s in (-1, 1):  # The steel eyes that link one to the next.
-    for z in (0.35, 0.85):
-        sweep([(s * 1.59, -0.05, z)] + arc((s * 1.6, 0, z), (0, -1, 0), (s, 0, 0), 0.05, 0, 180, 8) + [(s * 1.59, 0.05, z)], 0.01, "SteelBare")
-
-module("Lamp")  # High-bay lamp on a drop rod; its origin is the light.
-sweep([(0, 0, 0.45), (0, 0, 2.6)], 0.016, "SteelDark")
-lathe((0, 0, 0.0), (0, 0, 1), [(0, 0.5), (0.0, 0.51), (0.012, 0.515), (0.03, 0.5), (0.1, 0.44), (0.19, 0.33), (0.25, 0.22), (0.27, 0.16)], "SteelTeal", 56, caps=(False, False), edges=(1, 2))
-lathe((0, 0, 0.0), (0, 0, 1), [(0, 0.5), (0.03, 0.485), (0.1, 0.425), (0.16, 0.34)], "HullWhite", 56, caps=(False, False))
-lathe((0, 0, 0.26), (0, 0, 1), [(0, 0.16), (0.02, 0.165), (0.16, 0.15), (0.2, 0.1), (0.22, 0.03)], "SteelDark", 36, edges=(0,))
-for k in range(12):  # Cooling fins.
-    solid(Matrix.Translation((0, 0, 0.35)) @ Matrix.Rotation(math.radians(30 * k), 4, "Z") @ Matrix.Translation((0.165, 0, 0)), (0.05, 0.008, 0.13), "SteelDark", 0.002, col=False)
-tube((0, 0, 0.06), (0, 0, 0.1), 0.42, "LampWarm", 20, col=False)
-
 module("Crane")  # Bridge crane across the hall, on the wall rails.
 for x in (-0.9, 0.9):
     girder((x, -HALF_Y + 1.1, 11.5), (x, HALF_Y - 1.1, 11.5), 1.1, "Orange", stiff=2)
@@ -1598,18 +1429,19 @@ curl = [Vector((0, -8.9, 8.8)), Vector((0, -8.9, 8.73))] + arc((0, -8.9, 8.5), (
 sweep(curl, [0.05, 0.05] + [0.055 + 0.022 * math.sin(math.pi * min(1, i / 20)) - 0.035 * max(0, (i - 18) / 8) for i in range(27)], "SteelBare", 20)
 
 # ---------------------------------------------------------------- Layout
-PROPS = ["Crate"]
+PROPS = ["Barrier", "Container", "Crate", "HallLamp", "PipeStack", "Propeller", "Spool"]
 places = []
 
 
-def place(name, x=0.0, y=0.0, z=0.0, yaw=0.0, paint=None):
-    places.append({"module": name, "at": [x, y, z], "yaw": yaw, "paint": paint})
+def place(name, x=0.0, y=0.0, z=0.0, yaw=0.0, paint=None, lift=0.0):
+    """paint: a prop's own colour in place of the teal. lift: how far a prop is above the floor that would make it grimy."""
+    places.append({"module": name, "at": [x, y, z], "yaw": yaw, "paint": paint, "lift": lift})
 
 
-def both(name, x=0.0, y=0.0, z=0.0, yaw=0.0, paint=None):
+def both(name, x=0.0, y=0.0, z=0.0, yaw=0.0, paint=None, lift=0.0):
     """Placed for the west side, and turned 180 degrees about the centre for the east."""
-    place(name, x, y, z, yaw, paint)
-    place(name, -x, -y, z, yaw + 180, paint)
+    place(name, x, y, z, yaw, paint, lift)
+    place(name, -x, -y, z, yaw + 180, paint, lift)
 
 
 for name in ("Floor", "WallLong", "WallEnd", "Roof", "Hull", "Quay", "Catwalk", "Workshop"):
@@ -1619,12 +1451,12 @@ for i in range(1, 14):
 place("Crane", -21)
 both("Container", -44.4, 0, QUAY_Z, 90, "Orange")  # The spawn screen.
 both("Container", -25, 11.2, 0, 14, "HullRed")
-both("Container", -25.4, 11.0, 2.6, 8, "SteelTeal")
+both("Container", -25.4, 11.0, 2.6, 8, "SteelTeal", 2.6)
 both("Container", -17.5, -11.5, 0, 90, "HullWhite")
 both("Container", -34, 22, 0, 2, "SteelTeal")
 both("Crate", -29.3, -9.0, 0, 8)
 both("Crate", -29.5, -10.35, 0, -4)
-both("Crate", -29.4, -9.6, 1.2, 20)
+both("Crate", -29.4, -9.6, 1.2, 20, lift=1.2)
 both("Crate", -51.5, 7.5, QUAY_Z, 12)
 both("Crate", -21.5, -28.5, 0, 6)
 both("Crate", -13.0, 13.6, 0, 30)
@@ -1639,7 +1471,7 @@ both("Barrier", -13.0, SLIP_Y - 7.6, SLIP_Z, 90)
 both("Propeller", -11.5, 23.5, 0, -65)
 lights = []
 for x in (-44, -28, -12, 4, 20, 36):  # Paired by symmetry: (x, y) with (-x, -y).
-    both("Lamp", x, 20 if x % 16 == 4 else 12, 11.2)
+    both("HallLamp", x, 20 if x % 16 == 4 else 12, 11.2, lift=11.2)
     for s in (1, -1):
         lights.append({"kind": "spot", "at": [s * x, s * (20 if x % 16 == 4 else 12), 11.1]})
 for s in (1, -1):
@@ -1868,7 +1700,7 @@ for i, p in enumerate(places):
     scene.collection.objects.link(obj)
     if p["paint"]:  # This one's own colour in place of the teal.
         for index, slot in enumerate(obj.material_slots):
-            if slot.material and slot.material.name == "SteelTeal":
+            if slot.material and slot.material.name.split(".")[0] == "SteelTeal":
                 slot.link = "OBJECT"
                 slot.material = materials[p["paint"]]
 

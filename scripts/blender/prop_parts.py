@@ -19,21 +19,42 @@ import map_parts as parts
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "etc", "art", "props")
-TEXTURES = os.path.join(ROOT, "etc", "art", "drydock")  # Concrete, steel and wood look the same everywhere.
+# Where each kind of texture comes from: they look the same everywhere, and need only one copy.
+TEXTURES = {"Concrete": "Drydock", "Steel": "Drydock", "Wood": "Drydock", "Board": "Spillway", "Rock": "Spillway"}
 
-# Slot: colour, metallic, roughness, texture set. The same as Drydock's.
+# Slot: colour, metallic, roughness, texture set, glow. Board is concrete cast against planks, and what's mossy stands outdoors.
 SURFACES = {
-    "SteelDark": ((0.07, 0.075, 0.08), 0.6, 0.5, "Steel"),
-    "SteelBare": ((0.36, 0.36, 0.35), 0.9, 0.42, "Steel"),
-    "Wood": ((0.34, 0.205, 0.105), 0.0, 0.75, "Wood"),
-    "WoodDark": ((0.07, 0.045, 0.028), 0.0, 0.85, "Wood"),
+    "Concrete": ((0.30, 0.29, 0.27), 0.0, 0.72, "Concrete", 0),
+    "MossyConcrete": ((0.27, 0.275, 0.265), 0.0, 0.78, "Concrete", 0),
+    "MossyConcreteDark": ((0.15, 0.16, 0.165), 0.0, 0.75, "Concrete", 0),
+    "Board": ((0.26, 0.265, 0.255), 0.0, 0.85, "Board", 0),
+    "Rock": ((0.17, 0.19, 0.19), 0.0, 0.9, "Rock", 0),
+    "SteelTeal": ((0.035, 0.17, 0.17), 0.1, 0.48, "Steel", 0),
+    "SteelDark": ((0.07, 0.075, 0.08), 0.6, 0.5, "Steel", 0),
+    "SteelBare": ((0.36, 0.36, 0.35), 0.9, 0.42, "Steel", 0),
+    "HullRed": ((0.30, 0.045, 0.025), 0.1, 0.62, "Steel", 0),
+    "HullWhite": ((0.58, 0.57, 0.52), 0.1, 0.5, "Steel", 0),
+    "Orange": ((0.72, 0.17, 0.02), 0.1, 0.45, "Steel", 0),
+    "HazardPaint": ((0.72, 0.17, 0.02), 0.0, 0.6, "Concrete", 0),
+    "Iron": ((0.045, 0.11, 0.085), 0.1, 0.5, "Steel", 0),
+    "PaintWhite": ((0.56, 0.56, 0.51), 0.1, 0.5, "Steel", 0),
+    "Bronze": ((0.55, 0.30, 0.10), 1.0, 0.32, "Steel", 0),
+    "Brass": ((0.50, 0.31, 0.10), 1.0, 0.36, "Steel", 0),
+    "Wood": ((0.34, 0.205, 0.105), 0.0, 0.75, "Wood", 0),
+    "WoodDark": ((0.07, 0.045, 0.028), 0.0, 0.85, "Wood", 0),
+    "Timber": ((0.20, 0.135, 0.08), 0.0, 0.85, "Wood", 0),
+    "Rubber": ((0.018, 0.018, 0.019), 0.0, 0.8, "Concrete", 0),
+    "Black": ((0.012, 0.013, 0.014), 0.0, 0.7, "Concrete", 0),
+    "Marking": ((0.75, 0.74, 0.68), 0.0, 0.6, "Concrete", 0),
+    "LampWarm": ((1.0, 0.62, 0.30), 0.0, 0.5, None, 12),
+    "LampPale": ((1.0, 0.72, 0.42), 0.0, 0.5, None, 10),
 }
 parts.SLOTS[:] = list(SURFACES)
 
 
 def look(slot):
     """A material near enough to the engine's to judge a prop by."""
-    color, metallic, roughness, texture = SURFACES[slot]
+    color, metallic, roughness, texture, glow = SURFACES[slot]
     material = bpy.data.materials.new(slot)
     material.use_nodes = True
     material.diffuse_color = (*color, 1)
@@ -41,14 +62,18 @@ def look(slot):
     shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
     shader.inputs["Metallic"].default_value = metallic
     shader.inputs["Roughness"].default_value = roughness
+    if glow:
+        shader.inputs["Emission Color"].default_value = (*color, 1)
+        shader.inputs["Emission Strength"].default_value = glow
+        return material
     scale = nodes.new("ShaderNodeVectorMath")
     scale.operation = "SCALE"
     scale.inputs["Scale"].default_value = 0.5 if texture == "Wood" else 0.25
     links.new(nodes.new("ShaderNodeUVMap").outputs[0], scale.inputs[0])
-    images = []
+    images, home = [], TEXTURES[texture]
     for use in ("Mask", "Normal"):
         node = nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(os.path.join(TEXTURES, f"T_Drydock_{texture}_{use}.png"), check_existing=True)
+        node.image = bpy.data.images.load(os.path.join(ROOT, "etc", "art", home.lower(), f"T_{home}_{texture}_{use}.png"), check_existing=True)
         node.image.colorspace_settings.name = "Non-Color"
         links.new(scale.outputs[0], node.inputs[0])
         images.append(node)
@@ -65,8 +90,8 @@ def look(slot):
     return material
 
 
-def write(name):
-    """Writes the module of this name as a prop."""
+def write(name, paints=()):
+    """Writes the module of this name as a prop. paints: what a map can have in place of its teal paint."""
     os.makedirs(OUT, exist_ok=True)
     scene, module = bpy.context.scene, parts.modules[name]
     for obj in list(scene.objects):
@@ -77,14 +102,14 @@ def write(name):
     if module.cfaces:
         parts.export(os.path.join(OUT, f"{name}_Collision.glb"), [parts.make_mesh(f"SM_Prop_{name}_Collision", module.cverts, module.cfaces)])
     with open(os.path.join(OUT, f"{name}.json"), "w", newline="\n") as f:
-        json.dump({"surfaces": {slot: SURFACES[slot] for slot in used}, "collides": bool(module.cfaces)}, f, indent=1)
+        json.dump({"surfaces": {slot: SURFACES[slot] for slot in used}, "paints": {slot: SURFACES[slot] for slot in paints}, "collides": bool(module.cfaces)}, f, indent=1)
 
     # The scene to look at it in: a floor, a sun, and a camera that has all of it in view.
     scene.collection.objects.link(bpy.data.objects.new(name, mesh))
     low, high = (Vector(pick(v[i] for v in module.verts) for i in range(3)) for pick in (min, max))
     middle, reach = (low + high) / 2, (high - low).length
     floor = bpy.data.meshes.new("Floor")
-    floor.from_pydata([(x * 9, y * 9, 0) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [], [(0, 1, 2, 3)])
+    floor.from_pydata([(x * 30, y * 30, 0) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [], [(0, 1, 2, 3)])
     scene.collection.objects.link(bpy.data.objects.new("Floor", floor))
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
     sun.data.energy, sun.data.angle = 4, 0.05

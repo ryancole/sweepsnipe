@@ -1,7 +1,8 @@
 """Import the Spillway art and build its map (/Game/Maps/Spillway) in the Unreal Editor.
 
 Run inside the editor (Python), after scripts/blender/create_spillway.py has written etc/art/spillway, and with Drydock's and
-Farfield's assets in place: concrete, steel and wood look the same everywhere, and the water moves Farfield's stone. Re-running rebuilds everything; run place_pickups.py and
+Farfield's assets in place: concrete and steel look the same everywhere, and the water moves Farfield's
+stone. Its props come from create_props.py, which has to run first. Re-running rebuilds everything; run place_pickups.py and
 place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights, two player starts tagged Slot0
 and Slot1, and the vents (ASurgeVent) with their targets. Its World Settings select ASweepSnipeDuelGameMode, and a Kill Z
 just over the water.
@@ -10,7 +11,7 @@ just over the water.
   players and shots alike. The water stops neither, but the bodies of the fallen float in it.
 - M_Spillway, with an instance per surface (MI_Spillway_*): as Drydock's (see create_drydock_map.py), with moss for wear on stone,
   and algae up to where the water reaches.
-- M_SpillwayRock: the cliffs and boulders, textured from three sides, so that nothing stretches. Moss grows where they're level, and
+- M_SpillwayRock: the cliffs and rubble, textured from three sides, so that nothing stretches. Moss grows where they're level, and
   the meshes' vertex colours say what juts out (red), what lies deep (blue) and each block's own tone (green).
 - M_SpillwayWater foams where T_Spillway_Foam says something stands in it. M_SpillwayFalls and M_SpillwayJet move.
 - M_SpillwayLamp: the unlit lamp faces.
@@ -27,6 +28,7 @@ MAP_PATH = "/Game/Maps/Spillway"
 FOLDER = "/Game/SweepSnipe/Maps/Spillway"
 SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "spillway"))
 FARFIELD, DRYDOCK = "/Game/SweepSnipe/Maps/Farfield", "/Game/SweepSnipe/Maps/Drydock"
+PROPS = "/Game/SweepSnipe/Props"
 M = 100.0  # cm per metre
 KILL_Z = -7.0  # Below everything one can stand on, as the feet reach the water.
 
@@ -48,9 +50,9 @@ FINISH = {"Concrete": (0.45, 0.7, 0.5, 0.08, 0.45, 1.0), "ConcreteDark": (0.45, 
           "BoardDark": (0.35, 0.0, 0.8, 0.08, 0.45, 1.0), "Asphalt": (0.2, 0.8, 0.0, 0.05, 0.5, 1.4), "Marking": (0.97, 0.3, 0.0, 0.0, 0.3, 1.0),
           "Brick": (1.0, 0.0, 0.45, 0.0, 0.6, 1.0), "Slate": (0.3, 0.6, 0.0, 0.1, 0.35, 0.5), "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4, 1.0),
           "SteelDark": (0.8, 0.3, 0.0, 0.12, 0.4, 1.0), "Brass": (0.0, 0.0, 0.3, 0.05, 0.6, 1.0), "PaintWhite": (0.94, 0.0, 0.5, 0.04, 0.2, 1.0),
-          "Timber": (0.5, 0.0, 0.0, 0.3, 0.75, 1.0), "Black": (0.0, 0.0, 0.0, 0.0, 0.2, 0.5)}
+          "Black": (0.0, 0.0, 0.0, 0.0, 0.2, 0.5)}
 PAINTED = (0.97, 0.0, 0.3, 0.06, 0.3, 1.0)
-TILES = {"Brick": 1 / 1.8, "Wood": 0.5}  # Repeats of a texture per metre, where it isn't 0.25.
+TILES = {"Brick": 1 / 1.8}  # Repeats of a texture per metre, where it isn't 0.25.
 MOSS = (0.10, 0.13, 0.05)
 RUST = (0.10, 0.045, 0.02)
 MORTAR = (0.27, 0.255, 0.23)
@@ -350,7 +352,7 @@ def instance(slot, parent, vectors, scalars, textures):
 
 def build_materials():
     masks, normals = unreal.TextureCompressionSettings.TC_MASKS, unreal.TextureCompressionSettings.TC_NORMALMAP
-    textures = {kind: {use: unreal.load_asset(f"{DRYDOCK}/T_Drydock_{kind}_{use}") for use in ("Mask", "Normal")} for kind in ("Concrete", "Steel", "Wood")}
+    textures = {kind: {use: unreal.load_asset(f"{DRYDOCK}/T_Drydock_{kind}_{use}") for use in ("Mask", "Normal")} for kind in ("Concrete", "Steel")}
     for kind in ("Board", "Brick", "Rock"):
         textures[kind] = {"Mask": import_texture(f"T_Spillway_{kind}_Mask", masks), "Normal": import_texture(f"T_Spillway_{kind}_Normal", normals, True)}
     foam = import_texture("T_Spillway_Foam", masks)
@@ -364,7 +366,7 @@ def build_materials():
             result[slot] = instance(slot, lamp, {"Color": tint}, {"Brightness": float(glow)}, {})
             continue
         wear, wet, streaks, vary, contrast, relief = FINISH.get(slot, PAINTED)
-        worn = {"Steel": RUST, "Brick": MORTAR, "Wood": [c * 0.4 for c in tint]}.get(texture, MOSS)
+        worn = {"Steel": RUST, "Brick": MORTAR}.get(texture, MOSS)
         edge = (0.28, 0.27, 0.26) if texture == "Steel" else [min(1.0, c * 1.4) for c in tint]
         result[slot] = instance(slot, surface, {"Color": tint, "WornColor": worn, "EdgeColor": edge},
                                 {"Metallic": metallic, "Roughness": roughness, "Wear": wear, "Wet": wet, "Streaking": streaks, "Vary": vary, "Contrast": contrast,
@@ -410,6 +412,8 @@ def build_meshes(materials):
         meshes[name] = mesh
     for mesh in found.values():
         eal.save_loaded_asset(mesh)
+    for name in LAYOUT["props"]:
+        meshes[name] = unreal.load_asset(f"{PROPS}/SM_Prop_{name}")
     return meshes
 
 
@@ -434,6 +438,9 @@ def light(actor, component_class, **settings):
 
 def open_empty_map():
     """Opens the map with nothing in it, so the old meshes can go: reimporting over them would lose their slot names."""
+    for name in LAYOUT["props"]:
+        if not eal.does_asset_exist(f"{PROPS}/SM_Prop_{name}"):
+            raise RuntimeError(f"No prop {name}: run create_props.py")
     if eal.does_asset_exist(MAP_PATH):
         level_editor.load_level(MAP_PATH)
         for actor in actors.get_all_level_actors():
@@ -450,7 +457,7 @@ def build_map(meshes):
         actor = spawn(unreal.StaticMeshActor, p["at"], f"{name}_{i}", f"Geometry/{name}", unreal.Rotator(roll=0, pitch=0, yaw=-p["yaw"]))
         component = actor.static_mesh_component
         component.set_static_mesh(meshes[name])
-        if name not in LAYOUT["collision"]:
+        if name not in LAYOUT["collision"] and name not in LAYOUT["props"]:
             component.set_collision_profile_name("NoCollision")  # Just turning collision off is lost when the map loads.
         if name == "Water":
             component.set_editor_property("cast_shadow", False)

@@ -8,7 +8,8 @@
    ],
    0.6,
    0.5,
-   "Steel"
+   "Steel",
+   0
   ],
   "SteelBare": [
    [
@@ -18,7 +19,8 @@
    ],
    0.9,
    0.42,
-   "Steel"
+   "Steel",
+   0
   ],
   "Wood": [
    [
@@ -28,7 +30,8 @@
    ],
    0.0,
    0.75,
-   "Wood"
+   "Wood",
+   0
   ],
   "WoodDark": [
    [
@@ -38,8 +41,10 @@
    ],
    0.0,
    0.85,
-   "Wood"
+   "Wood",
+   0
   ]
  },
+ "paints": {},
  "collides": true
 }

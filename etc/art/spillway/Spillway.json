@@ -209,17 +209,6 @@
    "Steel",
    0
   ],
-  "Timber": [
-   [
-    0.2,
-    0.135,
-    0.08
-   ],
-   0.0,
-   0.85,
-   "Wood",
-   0
-  ],
   "Black": [
    [
     0.012,
@@ -400,9 +389,6 @@
   ]
  ],
  "modules": [
-  "Block",
-  "Boulder",
-  "Chest",
   "Cliff0High",
   "Cliff0Low",
   "Cliff10High",
@@ -431,13 +417,10 @@
   "Gatehouse",
   "Grate",
   "Hills",
-  "Hoist",
   "Jet",
-  "Lamp",
   "Links",
   "MarkLime",
   "MarkPlum",
-  "Pipes",
   "Platform",
   "Road",
   "Rubble",
@@ -447,25 +430,27 @@
   "Water"
  ],
  "collision": [
-  "Block",
-  "Boulder",
-  "Chest",
   "Cliff4Low",
   "Cliff5Low",
   "Cliff6Low",
   "Cliff7Low",
   "Gatehouse",
   "Grate",
-  "Hoist",
-  "Lamp",
   "Links",
-  "Pipes",
   "Platform",
   "Road",
   "Shore",
   "Tower",
   "Walkway",
   "Water"
+ ],
+ "props": [
+  "Block",
+  "Boulder",
+  "Chest",
+  "Hoist",
+  "LampPost",
+  "Pipes"
  ],
  "places": [
   {
@@ -1621,7 +1606,7 @@
    "yaw": 250
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     -37.2,
     12.2,
@@ -1630,7 +1615,7 @@
    "yaw": 200
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     37.2,
     -12.2,
@@ -1639,7 +1624,7 @@
    "yaw": 380
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     -37.2,
     -16.6,
@@ -1648,7 +1633,7 @@
    "yaw": 180
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     37.2,
     16.6,
@@ -1657,7 +1642,7 @@
    "yaw": 360
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     -10.0,
     25.0,
@@ -1666,7 +1651,7 @@
    "yaw": 230
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     10.0,
     -25.0,
@@ -1675,7 +1660,7 @@
    "yaw": 410
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     -50.0,
     8.5,
@@ -1684,7 +1669,7 @@
    "yaw": 300
   },
   {
-   "module": "Lamp",
+   "module": "LampPost",
    "at": [
     50.0,
     -8.5,

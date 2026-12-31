@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 SLOTS = []
+UP = Vector((0, 0, 1))
 modules = {}
 current = None
 
@@ -439,6 +440,71 @@ def ribbon(points, o0, o1, z0, z1, slot, bevel=0.02, ends=None):
         for shift, inset in (((0, 0.012), (0.012, 0)) if i == 0 else ((-0.012, 0), (0, 0.012)) if i == n - 1 else ((0, 0),)):
             rings.append([p + d * shift + left * o + Vector((0, 0, z)) for o, z in chamfered(o0 + inset, o1 - inset, z0 + inset, z1 - inset, bevel)])
     loft(rings, slot, edges=(0, len(rings) - 2), strips=(1, 3, 5, 7))
+
+
+def rot(degrees, at=(0, 0, 0)):
+    return Matrix.Translation(at) @ Matrix.Rotation(math.radians(degrees), 4, "Z")
+
+
+def polar(r, a, centre=(0.0, 0.0), z=0.0):
+    return Vector((centre[0] + r * math.cos(math.radians(a)), centre[1] + r * math.sin(math.radians(a)), z))
+
+
+def column(a, b, ra, rb, slot, sides=12, col=True, profile=None):
+    """A round, tapered column from a to b. sides is only the collision's. profile: (distance, radius) to draw in place of a plain one."""
+    a, b = Vector(a), Vector(b)
+    length = (b - a).length
+    if slot:
+        c = min(0.03, ra * 0.15)
+        lathe(a, b - a, profile or [(0, ra - c), (c, ra), (length - c, rb), (length, rb - c)], slot, edges=(0, 2) if not profile else ())
+    if col:
+        _, u, v = frame(b - a)
+        ring = [u * math.cos(2 * math.pi * i / sides) + v * math.sin(2 * math.pi * i / sides) for i in range(sides)]
+        collide([a + r * ra for r in ring] + [b + r * rb for r in ring],
+                [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)] + [tuple(reversed(range(sides))), tuple(range(sides, 2 * sides))])
+
+
+def bar(points, radius, slot="Iron"):
+    """A round bar through points, its ends rounded off."""
+    points = [Vector(p) for p in points]
+    a, b = (points[0] - points[1]).normalized() * radius, (points[-1] - points[-2]).normalized() * radius
+    sweep([points[0] + a] + points + [points[-1] + b], [radius * 0.55] + [radius] * len(points) + [radius * 0.55], slot, 12)
+
+
+def bend(a, corner, b, radius, steps=8):
+    """Points that go from a round a corner to b."""
+    a, corner, b = Vector(a), Vector(corner), Vector(b)
+    p, q = corner + (a - corner).normalized() * radius, corner + (b - corner).normalized() * radius
+    return [a] + [p.lerp(corner, t).lerp(corner.lerp(q, t), t) for t in (i / steps for i in range(steps + 1))] + [b]
+
+
+def corrugated(origin, u, v, width, height, slot, pitch=0.3, depth=0.05, fold=0.012):
+    """A sheet of trapezoid ribs, folded over a small radius. Its front faces u x v; the ribs run along v. No collision: put a
+    box behind it."""
+    origin, u, v = Vector(origin), Vector(u).normalized(), Vector(v).normalized()
+    n = u.cross(v)
+    count = max(1, round(width / pitch))
+    p = width / count
+    corners = []
+    for i in range(count):
+        corners += [(i * p, 0), (i * p + p * 0.3, 0), (i * p + p * 0.5, depth), (i * p + p * 0.8, depth)]
+    corners.append((width, 0))
+    if fold:
+        profile = [corners[0]]
+        for a, b, c in zip(corners, corners[1:], corners[2:]):
+            for other in (a, c):
+                k = fold / math.dist(b, other)
+                profile.append((b[0] + (other[0] - b[0]) * k, b[1] + (other[1] - b[1]) * k))
+        profile.append(corners[-1])
+    else:
+        profile = corners
+    verts = [origin + u * s + n * d for s, d in profile] + [origin + u * s + n * d + v * height for s, d in profile]
+    k = len(profile)
+    run = [0.0]
+    for a, b in zip(profile, profile[1:]):
+        run.append(run[-1] + math.dist(a, b))
+    emit(verts, [(i, i + 1, k + i + 1, k + i) for i in range(k - 1)], slot,
+         [[(run[i], 0), (run[i + 1], 0), (run[i + 1], height), (run[i], height)] for i in range(k - 1)])
 
 
 def text(string, size, matrix, slot, depth=0.02):

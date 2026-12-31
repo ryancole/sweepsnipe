@@ -41,7 +41,7 @@ with open(os.path.join(SOURCE, "Drydock.json")) as layout_file:
 # Surface: how much of it is worn, wetness, streaks running down it, how much its pieces differ, contrast of its texture.
 FINISH = {"Concrete": (0.5, 0.75, 0.35, 0.10, 0.45), "ConcreteDark": (0.5, 1.0, 0.5, 0.10, 0.45), "Plaster": (0.45, 0.0, 0.45, 0.0, 0.35),
           "Marking": (0.95, 0.3, 0.0, 0.0, 0.3), "HazardPaint": (0.95, 0.2, 0.0, 0.05, 0.3), "Rubber": (0.2, 0.0, 0.0, 0.1, 0.5),
-          "Wood": (0.55, 0.0, 0.1, 0.32, 0.75), "WoodDark": (0.3, 0.0, 0.0, 0.2, 0.7), "Cladding": (0.55, 0.0, 0.7, 0.05, 0.3),
+          "Wood": (0.55, 0.0, 0.1, 0.32, 0.75), "Cladding": (0.55, 0.0, 0.7, 0.05, 0.3),
           "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4), "SteelDark": (0.75, 0.0, 0.0, 0.12, 0.4), "Bronze": (0.0, 0.0, 0.0, 0.05, 0.6),
           "HullRed": (0.97, 0.0, 0.5, 0.06, 0.3), "HullWhite": (0.92, 0.0, 0.5, 0.04, 0.2), "Glass": (0.0, 0.0, 0.0, 0.0, 0.2)}
 PAINTED = (0.97, 0.0, 0.3, 0.06, 0.3)
@@ -314,7 +314,7 @@ def open_empty_map():
         eal.delete_loaded_asset(mesh)
 
 
-def build_map(meshes, materials):
+def build_map(meshes):
     for i, p in enumerate(LAYOUT["places"]):
         name = p["module"]
         actor = spawn(unreal.StaticMeshActor, p["at"], f"{name}_{i}", f"Geometry/{name}", unreal.Rotator(roll=0, pitch=0, yaw=-p["yaw"]))
@@ -322,10 +322,12 @@ def build_map(meshes, materials):
         component.set_static_mesh(meshes[name])
         if name not in LAYOUT["collision"] and name not in LAYOUT["props"]:
             component.set_collision_profile_name("NoCollision")  # Just turning collision off is lost when the map loads.
+        if p["lift"]:
+            component.set_default_custom_primitive_data_float(0, p["lift"])
         if p["paint"]:
             for index, slot in enumerate(meshes[name].get_editor_property("static_materials")):
                 if str(slot.get_editor_property("material_slot_name")) == "SteelTeal":
-                    component.set_material(index, materials[p["paint"]])
+                    component.set_material(index, unreal.load_asset(f"{PROPS}/MI_Prop_{p['paint']}"))
 
     for s in LAYOUT["starts"]:
         x, y, z = s["at"]
@@ -375,9 +377,8 @@ def build_map(meshes, materials):
 
 
 open_empty_map()
-MATERIALS = build_materials()
-MESHES = build_meshes(MATERIALS)
-build_map(MESHES, MATERIALS)
+MESHES = build_meshes(build_materials())
+build_map(MESHES)
 RESULT = f"Drydock map built: {MAP_PATH}, {len(LAYOUT['places'])} pieces from {len(MESHES)} meshes"
 unreal.log(RESULT)
 RESULT
