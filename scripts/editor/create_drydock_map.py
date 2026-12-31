@@ -7,7 +7,9 @@ player starts tagged Slot0 and Slot1, and its World Settings select ASweepSnipeD
 - /Game/SweepSnipe/Maps/Drydock/SM_Drydock_*: the modules (Nanite). Each collides with its plain *_Collision version, for
   players and shots alike, so chamfers and ribs never catch either.
 - M_Drydock, with an instance per surface (MI_Drydock_*): tone, wear, roughness and normal from the shared textures, in
-  metres of UV, with a second, much larger sample so the tiling doesn't show. Wet darkens and polishes the low patches.
+  metres of UV, with a second, much larger sample so the tiling doesn't show. The meshes' vertex colours say which faces
+  are edges, where paint goes first (red), and give each piece a tone of its own (green). Streaks run down walls, grime
+  gathers near the floor, and Wet darkens and polishes the low patches.
 - M_DrydockLamp: the unlit lamp faces.
 
 The layout comes from Drydock.json. Blender's +Y is Unreal's -Y.
@@ -34,9 +36,13 @@ FLOAT3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
 with open(os.path.join(SOURCE, "Drydock.json")) as layout_file:
     LAYOUT = json.load(layout_file)
 
-# Surface: wear (how much of the chip or crack mask shows), wetness.
-FINISH = {"Concrete": (0.8, 0.75), "ConcreteDark": (0.6, 1.0), "Plaster": (0.7, 0.0), "Marking": (1.0, 0.3), "Wood": (0.4, 0.0),
-          "HullWhite": (0.8, 0.0), "Cladding": (0.6, 0.0)}
+# Surface: how much of it is worn, wetness, streaks running down it, how much its pieces differ, contrast of its texture.
+FINISH = {"Concrete": (0.5, 0.75, 0.35, 0.10, 0.45), "ConcreteDark": (0.5, 1.0, 0.5, 0.10, 0.45), "Plaster": (0.45, 0.0, 0.45, 0.0, 0.35),
+          "Marking": (0.95, 0.3, 0.0, 0.0, 0.3), "HazardPaint": (0.95, 0.2, 0.0, 0.05, 0.3), "Rubber": (0.2, 0.0, 0.0, 0.1, 0.5),
+          "Wood": (0.55, 0.0, 0.1, 0.32, 0.75), "WoodDark": (0.3, 0.0, 0.0, 0.2, 0.7), "Cladding": (0.55, 0.0, 0.7, 0.05, 0.3),
+          "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4), "SteelDark": (0.75, 0.0, 0.0, 0.12, 0.4), "Bronze": (0.0, 0.0, 0.0, 0.05, 0.6),
+          "HullRed": (0.97, 0.0, 0.5, 0.06, 0.3), "HullWhite": (0.92, 0.0, 0.5, 0.04, 0.2), "Glass": (0.0, 0.0, 0.0, 0.0, 0.2)}
+PAINTED = (0.97, 0.0, 0.3, 0.06, 0.3)
 
 
 # ---------------------------------------------------------------- Import
@@ -71,6 +77,7 @@ def import_meshes(file_name, nanite):
     mesh_pipeline.set_editor_property("build_nanite", nanite)
     mesh_pipeline.set_editor_property("generate_lightmap_u_vs", False)
     mesh_pipeline.set_editor_property("collision", False)
+    pipeline.get_editor_property("common_meshes_properties").set_editor_property("vertex_color_import_option", unreal.InterchangeVertexColorImportOption.IVCIO_REPLACE)
     import_file(file_name, "", pipeline)
 
 
@@ -120,32 +127,62 @@ def custom(material, y, code, inputs, output_type):
 
 def surface_material(mask, normal):
     material = fresh_material("M_Drydock")
+    masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+    world = expression(material, unreal.MaterialExpressionWorldPosition, -1700, 500)
+    up = expression(material, unreal.MaterialExpressionVertexNormalWS, -1700, 700)
+    paint = expression(material, unreal.MaterialExpressionVertexColor, -700, 1100)
 
-    def sample(name, texture, tiling, sampler, y):
-        uv = expression(material, unreal.MaterialExpressionTextureCoordinate, -1300, y, u_tiling=tiling, v_tiling=tiling)
+    def scalar(name, default, x, y):
+        return expression(material, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=default)
+
+    def sample(name, texture, sampler, uv, y):
         node = expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler)
         connect(uv, "", node, "UVs")
         return node
 
-    masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
-    near = sample("Mask", mask, 0.25, masks, 0)
-    far = sample("Mask", mask, 0.031, masks, 300)
-    bumps = sample("Normal", normal, 0.25, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, 600)
-    inputs = {"Near": (near, "RGB"), "Far": (far, "RGB")}
-    for i, (name, default) in enumerate((("Color", (0.3, 0.3, 0.3)), ("WornColor", (0.10, 0.045, 0.02)))):
+    # The piece's own UVs, in metres. Far and Streak come from where it is in the hall instead, so they run on across pieces.
+    uv = expression(material, unreal.MaterialExpressionMultiply, -1300, 0)
+    connect(expression(material, unreal.MaterialExpressionTextureCoordinate, -1500, 0), "", uv, "A")
+    connect(scalar("Tile", 0.25, -1500, 150), "", uv, "B")
+    place = {"World": (world, ""), "Up": (up, "")}
+    float2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
+    side = "float3 P = World * 0.01; float Across = abs(Up.x) > abs(Up.y) ? P.y : P.x + 7.3; "
+    far_uv = custom(material, 400, side + "return (abs(Up.z) > 0.7 ? P.xy : float2(Across, P.z)) * 0.031;", place, float2)
+    streak_uv = custom(material, 600, side + "return float2(Across * 0.21, P.z * 0.011);", place, float2)
+    near = sample("Mask", mask, masks, uv, 0)
+    far = sample("Mask", mask, masks, far_uv, 300)
+    streak = sample("Streaks", mask, masks, streak_uv, 450)
+    bumps = sample("Normal", normal, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, uv, 600)
+    inputs = {"Near": (near, "RGB"), "Far": (far, "RGB"), "Drip": (streak, "RGB"), "Paint": (paint, ""), "World": (world, ""), "Up": (up, "")}
+    for i, (name, default) in enumerate((("Color", (0.3, 0.3, 0.3)), ("WornColor", (0.10, 0.045, 0.02)), ("EdgeColor", (0.3, 0.29, 0.28)))):
         inputs[name] = (expression(material, unreal.MaterialExpressionVectorParameter, -700, 200 * i, parameter_name=name,
                                    default_value=unreal.LinearColor(*default, 1.0)), "")
-    for i, (name, default) in enumerate((("Metallic", 0.0), ("Roughness", 0.5), ("Wear", 1.0), ("Wet", 0.0))):
-        inputs[name] = (expression(material, unreal.MaterialExpressionScalarParameter, -700, 450 + 100 * i, parameter_name=name, default_value=default), "")
-    inputs["Up"] = (expression(material, unreal.MaterialExpressionVertexNormalWS, -700, 900), "")
+    for i, (name, default) in enumerate((("Metallic", 0.0), ("Roughness", 0.5), ("Wear", 1.0), ("Wet", 0.0), ("Streaking", 0.0), ("Vary", 0.1), ("Contrast", 0.6))):
+        inputs[name] = (scalar(name, default, -700, 650 + 60 * i), "")
+    # Worn: chipped through, sooner on edges and in some areas than others. Halo: the stain round a chip.
+    # Pool: wet patches. Grime: what the floor kicks up onto whatever stands on it.
     facts = """
-float Worn = saturate(Near.g * Wear * smoothstep(0.25, 0.6, Far.r));
+float Edge = Paint.r;
+float Ready = Near.g + (Far.r - 0.5) * 0.35 + Edge * 0.3;
+float Limit = lerp(1.25, 0.76, saturate(Wear));
+float Worn = smoothstep(Limit, Limit + 0.03, Ready);
+float Halo = smoothstep(Limit - 0.10, Limit + 0.02, Ready) * (1.0 - Edge * 0.6);
 float Pool = Wet * step(0.9, Up.z) * smoothstep(0.56, 0.72, Far.r * 0.75 + (1.0 - Near.r) * 0.25);
+float Height = World.z * 0.01;
+Height = Height < -0.05 ? Height + 2.5 : Height;
+float Side = 1.0 - smoothstep(0.3, 0.7, abs(Up.z));
+float Grime = Side * saturate(1.0 - Height / 0.9) * (0.35 + 0.65 * Near.r) * step(0.0, Height);
+float Run = Side * Streaking * smoothstep(0.52, 0.80, Drip.r) * (0.4 + 0.6 * Far.r);
 """
     outputs = (
-        ("MP_BASE_COLOR", facts + "return lerp(Color.rgb * lerp(0.62, 1.38, Near.r) * lerp(0.75, 1.25, Far.r), WornColor.rgb, Worn) * lerp(1.0, 0.55, Pool);", FLOAT3),
-        ("MP_METALLIC", facts + "return Metallic * (1.0 - Worn);", FLOAT1),
-        ("MP_ROUGHNESS", facts + "return lerp(lerp(saturate(Roughness + (Near.b - 0.5) * 0.35), 0.85, Worn), 0.08, Pool);", FLOAT1),
+        ("MP_BASE_COLOR", facts + """
+float3 Base = Color.rgb * lerp(1.0 - Contrast, 1.0 + Contrast, Near.r) * lerp(0.8, 1.2, Far.r) * lerp(1.0 - Vary, 1.0 + Vary, Paint.g);
+Base = lerp(Base, Base * 0.55 + WornColor.rgb * 0.35, Halo * 0.75);
+Base = lerp(Base, Base * 0.5 + WornColor.rgb * 0.25, Run);
+Base = lerp(Base, lerp(WornColor.rgb, EdgeColor.rgb, Edge) * lerp(0.7, 1.3, Near.r), Worn);
+return Base * lerp(1.0, 0.5, Grime * 0.8) * lerp(1.0, 0.55, Pool);""", FLOAT3),
+        ("MP_METALLIC", facts + "return lerp(Metallic, Edge * step(0.05, Metallic) * 0.8, Worn) * (1.0 - Grime * 0.5);", FLOAT1),
+        ("MP_ROUGHNESS", facts + "return lerp(lerp(saturate(Roughness + (Near.b - 0.5) * 0.35 + (Run + Grime) * 0.2), lerp(0.85, 0.5, Edge), Worn), 0.08, Pool);", FLOAT1),
     )
     for i, (name, code, kind) in enumerate(outputs):
         node = custom(material, 250 * i, code, inputs, kind)
@@ -191,7 +228,7 @@ def instance(slot, parent, vectors, scalars, textures):
 
 def build_materials():
     textures = {}
-    for kind in ("Concrete", "Steel"):
+    for kind in ("Concrete", "Steel", "Wood"):
         textures[kind] = {
             "Mask": import_texture(f"T_Drydock_{kind}_Mask", unreal.TextureCompressionSettings.TC_MASKS, False),
             "Normal": import_texture(f"T_Drydock_{kind}_Normal", unreal.TextureCompressionSettings.TC_NORMALMAP, True)}
@@ -201,10 +238,13 @@ def build_materials():
         if glow:
             result[slot] = instance(slot, lamp, {"Color": tint}, {"Brightness": float(glow)}, {})
         else:
-            wear, wet = FINISH.get(slot, (1.0, 0.0))
-            worn = [c * 0.35 for c in tint] if texture == "Concrete" else (0.10, 0.045, 0.02)
-            result[slot] = instance(slot, surface, {"Color": tint, "WornColor": worn},
-                                    {"Metallic": metallic, "Roughness": roughness, "Wear": wear, "Wet": wet}, textures[texture])
+            wear, wet, streaks, vary, contrast = FINISH.get(slot, PAINTED)
+            worn = [c * 0.4 for c in tint] if texture != "Steel" else (0.10, 0.045, 0.02)
+            edge = [min(1.0, c * 1.45) for c in tint] if texture != "Steel" else (0.28, 0.27, 0.26)
+            result[slot] = instance(slot, surface, {"Color": tint, "WornColor": worn, "EdgeColor": edge},
+                                    {"Metallic": metallic, "Roughness": roughness, "Wear": wear, "Wet": wet, "Streaking": streaks, "Vary": vary,
+                                     "Contrast": contrast, "Tile": 0.5 if texture == "Wood" else 0.25},
+                                    {**textures[texture], "Streaks": textures["Concrete"]["Mask"]})
     return result
 
 
