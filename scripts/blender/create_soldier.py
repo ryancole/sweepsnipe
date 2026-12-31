@@ -616,6 +616,9 @@ TORSO = Profile((0, 0, 0), UP, FRONT, [
     (149, 9.5, 14.0, 11.5, 14.0), (154, 6.5, 7.5, 8.0, 7.5)])
 
 
+THUMB_BACK = Vector((-0.478, -0.715, 0.51)).normalized()  # Out of the left thumb's nail, in the rest pose.
+
+
 def undersuit():
     body = [TORSO.solid(32), capsule((0, 1.8, 150), (0, -0.7, 166), 6.8, 6.4)]
     hands = []
@@ -640,9 +643,14 @@ def undersuit():
             hands.append(capsule(chain[i], chain[i + 1], radius, radius * 0.95, 12))
         hands.append(capsule(b("hand"), chain[0], 2.8, 1.7, 12))
     thumb = [b("thumb_01"), b("thumb_02"), b("thumb_03")]
-    thumb.append(thumb[2] + (thumb[2] - thumb[1]) * 1.1)
-    for i, radius in enumerate((1.75, 1.25, 1.1)):
-        hands.append(capsule(thumb[i], thumb[i + 1], radius, radius * 0.92, 12))
+    thumb.append(thumb[2] + (thumb[2] - thumb[1]) * 0.95)
+    nail = lambda k: THUMB_BACK * k
+    # Narrow between its joints, which stand out at the back, with a soft pad under the tip.
+    for p, q, ra, rb in ((thumb[0], thumb[1], 1.75, 1.3), (thumb[1], thumb[2], 1.12, 0.95), (thumb[2], thumb[3], 0.95, 0.72),
+                         (thumb[1] + nail(0.2), thumb[1].lerp(thumb[2], 0.08) + nail(0.2), 1.36, 1.3),
+                         (thumb[2] + nail(0.25), thumb[2].lerp(thumb[3], 0.05) + nail(0.25), 1.18, 1.12),
+                         (thumb[2].lerp(thumb[3], 0.45) - nail(0.18), thumb[2].lerp(thumb[3], 0.8) - nail(0.12), 0.88, 0.76)):
+        hands.append(capsule(p, q, ra, rb, 14))
     hands += [mirror_solid(h) for h in hands]
     suit = join([fuse(body, 0.8, 10, 0.2), fuse(hands, 0.28, 3, 0.16)], "suit")
     suit.data.materials.clear()
@@ -674,7 +682,8 @@ def crumple(suit):
     zones = [  # Center, direction, reach along it, reach across it, folds, ribs.
         (b("lowerarm"), b("hand") - b("upperarm"), 7, 9, 1.0, 0), (b("upperarm") + Vector((1, 0, -4)), b("lowerarm") - b("upperarm"), 8, 11, 0.8, 0),
         (b("calf"), b("foot") - b("thigh"), 9, 12, 1.0, 0), (b("thigh") + Vector((0, 0, -5)), b("calf") - b("thigh"), 9, 13, 0.8, 0),
-        (b("foot") + Vector((0, 0, 3)), UP, 5, 9, 0.7, 0), (b("hand"), b("hand") - b("lowerarm"), 3.5, 6, 0.6, 0)]
+        (b("foot") + Vector((0, 0, 3)), UP, 5, 9, 0.7, 0), (b("hand"), b("hand") - b("lowerarm"), 3.5, 6, 0.6, 0),
+        (b("thumb_03"), b("thumb_03") - b("thumb_02"), 1.0, 1.7, 0.6, 0), (b("thumb_02"), b("thumb_03") - b("thumb_01"), 1.0, 1.9, 0.5, 0)]
     zones += [(Vector((-c.x, c.y, c.z)), Vector((-d.x, d.y, d.z)), *rest) for c, d, *rest in zones]
     zones.append((Vector((0, 0, 111)), UP, 9, 24, 0, 1.0))
     mesh = suit.data
@@ -970,6 +979,17 @@ def arms():
             bone = Profile(a, c - a, back, [(-1, r, r, r, r), (size, r * 0.95, r * 0.95, r, r * 0.95)], out=across, square=2.4)
             finish(bone.shell((-0.35, size - 0.5) if joint == "01" else (0, size - 0.2), [-74, -37, 0, 37, 74], 0.4, 0.38, top=[0.6, 0.1, 0, 0.1, 0.6], bottom=[-0.4, 0, 0.1, 0, -0.4],
                               corner=0.5, edge=0.16, step=22, rise=1.4, soft=8), "Plate" if joint == "01" else "Metal", f"{finger}_{joint}_l", True)
+
+    # Thumb: one plate that flares up over the middle joint into a squared knuckle, and a small flat one on the slimmer tip.
+    a, c = b("thumb_02"), b("thumb_03")
+    size = (c - a).length
+    side = (c - a).cross(THUMB_BACK)
+    first = Profile(a, c - a, THUMB_BACK, [(-1, 1.4, 1.3, 1.2, 1.3), (0.5, 1.3, 1.22, 1.1, 1.22), (size * 0.5, 1.06, 1.08, 1, 1.08), (size - 0.35, 1.42, 1.2, 1, 1.2), (size + 0.6, 1.46, 1.2, 1, 1.2)],
+                    out=side, square=3.4)
+    finish(first.shell((-0.2, size + 0.3), [-70, -46, 0, 46, 70], 0.45, 0.36, top=[0.6, 0.2, 0, 0.2, 0.6], bottom=[-0.7, -0.1, 0, -0.1, -0.7], corner=0.35, edge=0.13, back=True, step=12, rise=0.7,
+                       soft=5), "Plate", "thumb_02_l", True)
+    tip = Profile(c, c - a, THUMB_BACK, [(-1, 1.0, 1.0, 1, 1.0), (1.0, 0.98, 0.96, 1, 0.96), (3.2, 0.74, 0.78, 1, 0.78)], out=side, square=3.4)
+    finish(tip.shell((0.95, 2.45), [-52, -26, 0, 26, 52], 0.3, 0.26, corner=0.3, edge=0.11, step=12, rise=0.7), "Metal", "thumb_03_l", True)
 
 
 arms()

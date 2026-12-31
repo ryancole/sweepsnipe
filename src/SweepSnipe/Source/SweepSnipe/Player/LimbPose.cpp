@@ -55,28 +55,33 @@ namespace SweepSnipe::LimbPose
 		}
 	}
 
-	void OpenFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Open)
+	void TurnFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Weight, TFunctionRef<FQuat(int32 Bone)> Target)
 	{
-		if (Open <= 0.f)
+		if (Weight <= 0.f)
 		{
 			return;
 		}
 		// The hand's bones as they were, since each is relative to a parent that has already changed.
-		TMap<int32, FTransform, TInlineSetAllocator<32>> Closed;
-		Closed.Add(Hand, Pose[Hand]);
+		TMap<int32, FTransform, TInlineSetAllocator<32>> Before;
+		Before.Add(Hand, Pose[Hand]);
 		for (int32 Bone = Hand + 1; Bone < Pose.Num(); ++Bone)
 		{
 			const int32 Parent = Skeleton.GetParentIndex(Bone);
-			const FTransform* ClosedParent = Closed.Find(Parent);
-			if (!ClosedParent)
+			const FTransform* ParentBefore = Before.Find(Parent);
+			if (!ParentBefore)
 			{
 				continue;
 			}
-			FTransform Local = Pose[Bone].GetRelativeTransform(*ClosedParent);
-			Local.SetRotation(FQuat::Slerp(Local.GetRotation(), Skeleton.GetRefBonePose()[Bone].GetRotation(), Open));
-			Closed.Add(Bone, Pose[Bone]);
+			FTransform Local = Pose[Bone].GetRelativeTransform(*ParentBefore);
+			Local.SetRotation(FQuat::Slerp(Local.GetRotation(), Target(Bone), Weight));
+			Before.Add(Bone, Pose[Bone]);
 			Pose[Bone] = Local * Pose[Parent];
 		}
+	}
+
+	void OpenFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Open)
+	{
+		TurnFingers(Skeleton, Pose, Hand, Open, [&Skeleton](int32 Bone) { return Skeleton.GetRefBonePose()[Bone].GetRotation(); });
 	}
 
 	void TwistTorso(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, float Degrees)

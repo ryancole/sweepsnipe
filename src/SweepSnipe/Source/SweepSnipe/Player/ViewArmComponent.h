@@ -30,9 +30,12 @@ public:
 	/** Moves the hands (rifle space). Costs nothing while both stay where the stance has them. */
 	void SetHands(const FHand& Left, const FHand& Right);
 
+	/** Whether the left hand wraps around the rifle's handguard (see ForeEndGrip.h), rather than being where the stance has it. */
+	void SetForeEndGrip(bool bInForeEndGrip);
+
 	/** Which way the left forearm runs from the hand to the elbow in the stance (rifle space: X toward the muzzle, Y right, Z up). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
-	FVector LeftForearmDirection = FVector(-0.6f, -0.5f, -0.65f);
+	FVector LeftForearmDirection = FVector(-0.6f, -0.65f, -0.5f);
 
 	/** Which way the left upper arm runs from the elbow to the shoulder (rifle space). */
 	UPROPERTY(EditAnywhere, Category = "First Person")
@@ -59,5 +62,6 @@ private:
 
 	FHand LeftHand;
 	FHand RightHand;
+	bool bForeEndGrip = true;
 	bool bReady = false;
 };

@@ -159,4 +159,26 @@ bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeForeEndGripTest, "SweepSnipe.Combat.ForeEndGrip", TestFlags)
+bool FSweepSnipeForeEndGripTest::RunTest(const FString& Parameters)
+{
+	// The handguard's flat sides and bottom (scripts/blender/create_rifle.py), in the rifle's space.
+	constexpr double HalfWidth = 2.62, Bottom = 0.35, Top = 8.4;
+	SweepSnipeTests::FTestWorld Test;
+	ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	Test.Run(0.5f);
+	auto OnRifle = [Player](const TCHAR* Bone) { return Player->GetWorldRifle()->GetComponentTransform().InverseTransformPosition(Player->GetMesh()->GetSocketLocation(Bone)); };
+	for (const TCHAR* Bone : { TEXT("index_03_l"), TEXT("middle_03_l"), TEXT("ring_03_l"), TEXT("pinky_03_l") })
+	{
+		const FVector Joint = OnRifle(Bone);
+		AddInfo(FString::Printf(TEXT("GRIP %s %s"), Bone, *Joint.ToCompactString()));
+		TestTrue(TEXT("The fingers are up the right side, against it"), Joint.Y > HalfWidth && Joint.Y < HalfWidth + 2.5 && Joint.Z > Bottom && Joint.Z < Top);
+	}
+	const FVector Thumb = OnRifle(TEXT("thumb_03_l"));
+	TestTrue(TEXT("The thumb is along the left side, against it"), Thumb.Y < -HalfWidth && Thumb.Y > -HalfWidth - 3.5 && Thumb.Z > Bottom && Thumb.Z < Top);
+	const FVector Palm = (OnRifle(TEXT("middle_metacarpal_l")) + OnRifle(TEXT("middle_01_l"))) * 0.5;
+	TestTrue(TEXT("The palm is right under it"), FMath::Abs(Palm.Y) < HalfWidth && Palm.Z < Bottom - 1.0 && Palm.Z > Bottom - 3.0);
+	return true;
+}
+
 #endif

@@ -36,9 +36,10 @@ public:
 
 	/**
 	 * Hold this instead: something made to be held as the rifle is, attached as it was. HoldOffset moves it (and the hands on
-	 * it) from the rifle's place, along the aim: X forward, Y right, Z up.
+	 * it) from the rifle's place, along the aim: X forward, Y right, Z up. With bInForeEndGrip the left hand wraps around the
+	 * rifle's handguard (see ForeEndGrip.h); without, it's as the stance has it.
 	 */
-	void SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset);
+	void SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset, bool bInForeEndGrip);
 
 	/** The body sinks at the knees, then leans forward, to stay under this (cm above its feet). 0 for no limit. */
 	void SetMaxHeight(float InMaxHeight) { MaxHeight = InMaxHeight; }
@@ -90,6 +91,7 @@ private:
 	FName RifleHandBone;
 	FTransform RifleInHand = FTransform::Identity;
 	FVector HoldOffset = FVector::ZeroVector;
+	bool bForeEndGrip = false;
 
 	/** The standing stance, in component space. */
 	TArray<FTransform> Stance;

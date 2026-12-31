@@ -3,6 +3,7 @@
 #include "Player/ViewArmComponent.h"
 #include "Animation/AnimationAsset.h"
 #include "Engine/SkeletalMesh.h"
+#include "Player/ForeEndGrip.h"
 #include "Player/LimbPose.h"
 
 UViewArmComponent::UViewArmComponent(const FObjectInitializer& ObjectInitializer)
@@ -44,6 +45,16 @@ void UViewArmComponent::SetHands(const FHand& Left, const FHand& Right)
 	LeftHand = Left;
 	RightHand = Right;
 	if (bReady && !(bWasAtRest && bAtRest))
+	{
+		RefreshPose();
+	}
+}
+
+void UViewArmComponent::SetForeEndGrip(bool bInForeEndGrip)
+{
+	const bool bChanged = bForeEndGrip != bInForeEndGrip;
+	bForeEndGrip = bInForeEndGrip;
+	if (bReady && bChanged)
 	{
 		RefreshPose();
 	}
@@ -93,13 +104,13 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 		const FVector OldElbow = Pose[Arm.Lower].GetLocation();
 		const FVector OldShoulder = Pose[Arm.Upper].GetLocation();
 
-		FTransform NewHand = OldHand;
+		FTransform NewHand = bLeft && bForeEndGrip ? SweepSnipe::ForeEndGrip::Hand() * RifleInMesh : OldHand;
 		FVector ToElbow = ForearmDirection.GetSafeNormal();
 		if (Hold.Weight > 0.f)
 		{
 			const FTransform Held = Hold.Grip * RifleInMesh;
-			NewHand.SetLocation(FMath::Lerp(OldHand.GetLocation(), Held.GetLocation(), Hold.Weight));
-			NewHand.SetRotation(FQuat::Slerp(OldHand.GetRotation(), Held.GetRotation(), Hold.Weight));
+			NewHand.SetLocation(FMath::Lerp(NewHand.GetLocation(), Held.GetLocation(), Hold.Weight));
+			NewHand.SetRotation(FQuat::Slerp(NewHand.GetRotation(), Held.GetRotation(), Hold.Weight));
 			ToElbow = FMath::Lerp(ToElbow, Hold.ForearmDirection.GetSafeNormal(), Hold.Weight).GetSafeNormal();
 		}
 		ToElbow = RifleInMesh.TransformVectorNoScale(ToElbow);
@@ -125,6 +136,11 @@ void UViewArmComponent::PoseArms(TArray<FTransform>& Pose)
 	// The rest of the body shrinks to a point between the shoulders, out of sight.
 	const FTransform Collapsed(FQuat::Identity, Shoulders, FVector::ZeroVector);
 	SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Moves, &Collapsed);
-	SweepSnipe::LimbPose::OpenFingers(Skeleton, Pose, SweepSnipe::LimbPose::FLimb::Arm(Skeleton, true).End, LeftHand.Open);
+	const int32 Left = SweepSnipe::LimbPose::FLimb::Arm(Skeleton, true).End;
+	if (bForeEndGrip)
+	{
+		SweepSnipe::ForeEndGrip::Wrap(Skeleton, Pose, Left, 1.f - LeftHand.Weight);
+	}
+	SweepSnipe::LimbPose::OpenFingers(Skeleton, Pose, Left, LeftHand.Open);
 	SweepSnipe::LimbPose::OpenFingers(Skeleton, Pose, SweepSnipe::LimbPose::FLimb::Arm(Skeleton, false).End, RightHand.Open);
 }

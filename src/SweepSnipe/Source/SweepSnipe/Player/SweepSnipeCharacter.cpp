@@ -322,7 +322,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
 	OwnerBody->SetLeader(BodyMesh);
 	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
-	BodyMesh->SetHeldGun(WorldRifle, RifleHoldOffset);
+	BodyMesh->SetHeldGun(WorldRifle, RifleHoldOffset, true);
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		ViewArms->Setup(BodyAsset, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()), RifleHandBone, WorldRifle->GetRelativeTransform());
@@ -633,9 +633,10 @@ void ASweepSnipeCharacter::UpdateShownGun()
 		bLauncherShown = bShowLauncher;
 		BoltCycleStartTime = -1.0;
 		SplitWorldRifle(false);
-		// Both are held alike, so the arms only have to move from one to the other.
+		// Both are held alike but for the left hand, so the arms move from one to the other.
 		ViewArms->AttachToComponent(bLauncherShown ? ViewLauncher : ViewRifle, FAttachmentTransformRules::KeepRelativeTransform);
-		BodyMesh->SetHeldGun(bLauncherShown ? WorldLauncher : WorldRifle, bLauncherShown ? LauncherHoldOffset : RifleHoldOffset);
+		ViewArms->SetForeEndGrip(!bLauncherShown);
+		BodyMesh->SetHeldGun(bLauncherShown ? WorldLauncher : WorldRifle, bLauncherShown ? LauncherHoldOffset : RifleHoldOffset, !bLauncherShown);
 	}
 	const bool bDead = Vitals->IsDead();
 	WorldRifle->SetVisibility(!bDead && !bLauncherShown, true);

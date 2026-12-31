@@ -33,6 +33,9 @@ namespace SweepSnipe::LimbPose
 	 */
 	void MoveBones(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, const FMoves& Moves, const FTransform* Rest = nullptr);
 
+	/** Turns a hand's finger bones, relative to their parents, toward what Target says for each: all the way at a Weight of 1. */
+	void TurnFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Weight, TFunctionRef<FQuat(int32 Bone)> Target);
+
 	/** Straightens a hand's fingers toward the reference pose, where they're open (0..1). */
 	void OpenFingers(const FReferenceSkeleton& Skeleton, TArray<FTransform>& Pose, int32 Hand, float Open);
 

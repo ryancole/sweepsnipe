@@ -4,6 +4,7 @@
 #include "Animation/AnimationAsset.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Player/ForeEndGrip.h"
 #include "Player/LimbPose.h"
 #include "Settings/SweepSnipeSettings.h"
 
@@ -83,10 +84,11 @@ void UBodyMeshComponent::SetRifle(UStaticMeshComponent* InRifle, FName InRifleHa
 	}
 }
 
-void UBodyMeshComponent::SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset)
+void UBodyMeshComponent::SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset, bool bInForeEndGrip)
 {
 	Rifle = Gun;
 	HoldOffset = InHoldOffset;
+	bForeEndGrip = bInForeEndGrip;
 }
 
 void UBodyMeshComponent::SetReload(const SweepSnipe::ReloadAnimation::FPose& InReload)
@@ -224,9 +226,13 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 	FTransform NewRifle(Aim * StanceRifle.GetRotation(), Pivot + Aim.RotateVector(StanceRifle.GetLocation() - Shoulders(Stance)));
 	NewRifle = FTransform(HoldOffset) * NewRifle;
 
+	// Where each hand is on the gun.
+	const FTransform LeftOnGun = bForeEndGrip ? ForeEndGrip::Hand() : Stance[LeftArm.End].GetRelativeTransform(StanceRifle);
+	const FTransform RightOnGun = Stance[RightArm.End].GetRelativeTransform(StanceRifle);
+
 	// Aimed steeply up, the fore-end can be out of the left arm's reach: the gun comes back to it.
 	const FVector LeftShoulder = Pose[LeftArm.Upper].GetLocation();
-	const FVector ToForeEnd = (Stance[LeftArm.End].GetRelativeTransform(StanceRifle) * NewRifle).GetLocation() - LeftShoulder;
+	const FVector ToForeEnd = (LeftOnGun * NewRifle).GetLocation() - LeftShoulder;
 	const double LeftReach = ArmLength(Pose, LeftArm) * StraightestArm + FurthestShoulderPush;
 	NewRifle.AddToTranslation(-ToForeEnd.GetSafeNormal() * FMath::Max(ToForeEnd.Size() - LeftReach, 0.0));
 
@@ -246,7 +252,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 	auto Hold = [&](const LimbPose::FLimb& Arm, const ReloadAnimation::FHand& Held)
 	{
 		// The hand keeps its place on the rifle, or goes to what it holds.
-		FTransform Hand = Stance[Arm.End].GetRelativeTransform(StanceRifle);
+		FTransform Hand = &Arm == &LeftArm ? LeftOnGun : RightOnGun;
 		if (bReloading)
 		{
 			Hand = Blend(Hand, Held.Grip, Held.Weight);
@@ -289,6 +295,11 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		}
 	}
 
+	if (bForeEndGrip)
+	{
+		// Only while it's on the gun: the stance's fingers fit a magazine or a grenade better.
+		ForeEndGrip::Wrap(Skeleton, Pose, LeftArm.End, 1.f - FMath::Max(bReloading ? Reload.LeftHand.Weight : 0.f, Throw.LeftHand.Weight));
+	}
 	LimbPose::OpenFingers(Skeleton, Pose, LeftArm.End, Throw.LeftHand.Open);
 
 	// It hangs from the hand, which may have let go of it.
