@@ -1,15 +1,19 @@
 """Import the Spillway art and build its map (/Game/Maps/Spillway) in the Unreal Editor.
 
-Run inside the editor (Python), after scripts/blender/create_spillway.py has written etc/art/spillway, and with Farfield's
-assets in place: it uses their stone and steel textures. Re-running rebuilds everything; run place_pickups.py and
+Run inside the editor (Python), after scripts/blender/create_spillway.py has written etc/art/spillway, and with Drydock's and
+Farfield's assets in place: concrete, steel and wood look the same everywhere, and the water moves Farfield's stone. Re-running rebuilds everything; run place_pickups.py and
 place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights, two player starts tagged Slot0
 and Slot1, and the vents (ASurgeVent) with their targets. Its World Settings select ASweepSnipeDuelGameMode, and a Kill Z
 just over the water.
 
 - /Game/SweepSnipe/Maps/Spillway/SM_Spillway_*: the modules (Nanite). Each collides with its plain *_Collision version, for
   players and shots alike. The water stops neither, but the bodies of the fallen float in it.
-- M_Spillway, with an instance per surface (MI_Spillway_*): tone, wear, roughness and normal from the shared textures.
-- M_SpillwayRock: the cliffs, with moss where they're level. M_SpillwayWater, M_SpillwayFalls and M_SpillwayJet move.
+- M_Spillway, with an instance per surface (MI_Spillway_*): as Drydock's (see create_drydock_map.py), with moss for wear on stone,
+  and algae up to where the water reaches.
+- M_SpillwayRock: the cliffs and boulders, textured from three sides, so that nothing stretches. Moss grows where they're level, and
+  the meshes' vertex colours say what juts out (red), what lies deep (blue) and each block's own tone (green).
+- M_SpillwayWater foams where T_Spillway_Foam says something stands in it. M_SpillwayFalls and M_SpillwayJet move.
+- M_SpillwayLamp: the unlit lamp faces.
 
 The layout comes from Spillway.json. Blender's +Y is Unreal's -Y.
 """
@@ -22,7 +26,7 @@ import unreal
 MAP_PATH = "/Game/Maps/Spillway"
 FOLDER = "/Game/SweepSnipe/Maps/Spillway"
 SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "spillway"))
-TEXTURES = "/Game/SweepSnipe/Maps/Farfield"  # Stone and steel are the same everywhere.
+FARFIELD, DRYDOCK = "/Game/SweepSnipe/Maps/Farfield", "/Game/SweepSnipe/Maps/Drydock"
 M = 100.0  # cm per metre
 KILL_Z = -7.0  # Below everything one can stand on, as the feet reach the water.
 
@@ -39,12 +43,17 @@ NORMAL = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
 with open(os.path.join(SOURCE, "Spillway.json")) as layout_file:
     LAYOUT = json.load(layout_file)
 
-# Surface: how much of the wear mask shows (moss on stone, rust on steel).
-WEAR = {"Concrete": 0.45, "ConcreteDark": 0.3, "Brick": 0.25, "Slate": 0.2, "PaintPlum": 0.4, "PaintLime": 0.4}
-# How much of the normal map shows: the stone one is cut for rock.
-RELIEF = {"Concrete": 0.3, "ConcreteDark": 0.35, "Brick": 0.4, "Slate": 0.3}
+# Surface: how much of it is worn, wetness, streaks running down it, how much its pieces differ, contrast of its texture, relief.
+FINISH = {"Concrete": (0.45, 0.7, 0.5, 0.08, 0.45, 1.0), "ConcreteDark": (0.45, 0.9, 0.5, 0.08, 0.45, 1.0), "Board": (0.35, 0.0, 0.85, 0.09, 0.45, 1.0),
+          "BoardDark": (0.35, 0.0, 0.8, 0.08, 0.45, 1.0), "Asphalt": (0.2, 0.8, 0.0, 0.05, 0.5, 1.4), "Marking": (0.97, 0.3, 0.0, 0.0, 0.3, 1.0),
+          "Brick": (1.0, 0.0, 0.45, 0.0, 0.6, 1.0), "Slate": (0.3, 0.6, 0.0, 0.1, 0.35, 0.5), "SteelBare": (0.35, 0.0, 0.0, 0.15, 0.4, 1.0),
+          "SteelDark": (0.8, 0.3, 0.0, 0.12, 0.4, 1.0), "Brass": (0.0, 0.0, 0.3, 0.05, 0.6, 1.0), "PaintWhite": (0.94, 0.0, 0.5, 0.04, 0.2, 1.0),
+          "Timber": (0.5, 0.0, 0.0, 0.3, 0.75, 1.0), "Black": (0.0, 0.0, 0.0, 0.0, 0.2, 0.5)}
+PAINTED = (0.97, 0.0, 0.3, 0.06, 0.3, 1.0)
+TILES = {"Brick": 1 / 1.8, "Wood": 0.5}  # Repeats of a texture per metre, where it isn't 0.25.
 MOSS = (0.10, 0.13, 0.05)
-RUST = (0.16, 0.06, 0.025)
+RUST = (0.10, 0.045, 0.02)
+MORTAR = (0.27, 0.255, 0.23)
 
 
 # ---------------------------------------------------------------- Import
@@ -60,6 +69,16 @@ def import_file(file_name, asset_name, pipeline=None):
     assets.import_asset_tasks([task])
 
 
+def import_texture(name, compression, normal=False):
+    import_file(f"{name}.png", name)
+    texture = unreal.load_asset(f"{FOLDER}/{name}")
+    texture.set_editor_property("srgb", False)
+    texture.set_editor_property("compression_settings", compression)
+    texture.set_editor_property("flip_green_channel", normal)  # Blender writes +Y up.
+    eal.save_loaded_asset(texture)
+    return texture
+
+
 def import_meshes(file_name, nanite):
     pipeline = unreal.InterchangeGenericAssetsPipeline()
     pipeline.get_editor_property("material_pipeline").set_editor_property("import_materials", False)
@@ -69,6 +88,7 @@ def import_meshes(file_name, nanite):
     mesh_pipeline.set_editor_property("build_nanite", nanite)
     mesh_pipeline.set_editor_property("generate_lightmap_u_vs", False)
     mesh_pipeline.set_editor_property("collision", False)
+    pipeline.get_editor_property("common_meshes_properties").set_editor_property("vertex_color_import_option", unreal.InterchangeVertexColorImportOption.IVCIO_REPLACE)
     import_file(file_name, "", pipeline)
 
 
@@ -116,39 +136,95 @@ def custom(material, y, code, inputs, output_type):
     return node
 
 
-def sample(material, name, texture, tiling, sampler, y):
-    uv = expression(material, unreal.MaterialExpressionTextureCoordinate, -1300, y, u_tiling=tiling, v_tiling=tiling)
-    node = expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler)
-    connect(uv, "", node, "UVs")
-    return node
-
-
-def finish(material, outputs, inputs):
+def finish(material, outputs, inputs, done=True):
     for i, (name, code, kind) in enumerate(outputs):
         node = custom(material, 250 * i, code, inputs, kind)
         lib.connect_material_property(node, "", getattr(unreal.MaterialProperty, name))
+    if not done:
+        return material
     lib.set_material_usage(material, unreal.MaterialUsage.MATUSAGE_NANITE)
     lib.recompile_material(material)
     eal.save_loaded_asset(material)
     return material
 
 
+def scalar(material, name, default, x, y):
+    return expression(material, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=default)
+
+
 def surface_material(textures):
     material = fresh_material("M_Spillway")
-    inputs = {"Near": (sample(material, "Mask", textures["Mask"], 0.3, MASKS, 0), "RGB"),
-              "Far": (sample(material, "Mask", textures["Mask"], 0.037, MASKS, 300), "RGB"),
-              "Bump": (sample(material, "Normal", textures["Normal"], 0.3, NORMAL, 600), "RGB")}
-    for i, (name, default) in enumerate((("Color", (0.3, 0.3, 0.3)), ("WornColor", RUST))):
+    world = expression(material, unreal.MaterialExpressionWorldPosition, -1700, 500)
+    up = expression(material, unreal.MaterialExpressionVertexNormalWS, -1700, 700)
+    paint = expression(material, unreal.MaterialExpressionVertexColor, -700, 1300)
+
+    def sample(name, texture, sampler, uv, y):
+        node = expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler)
+        connect(uv, "", node, "UVs")
+        return node
+
+    # The piece's own UVs, in metres. Far and Streaks come from where it is on the map instead, so they run on across pieces.
+    uv = expression(material, unreal.MaterialExpressionMultiply, -1300, 0)
+    connect(expression(material, unreal.MaterialExpressionTextureCoordinate, -1500, 0), "", uv, "A")
+    connect(scalar(material, "Tile", 0.25, -1500, 150), "", uv, "B")
+    place = {"World": (world, ""), "Up": (up, "")}
+    float2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
+    side = "float3 P = World * 0.01; float Across = abs(Up.x) > abs(Up.y) ? P.y : P.x + 7.3; "
+    far_uv = custom(material, 400, side + "return (abs(Up.z) > 0.7 ? P.xy : float2(Across, P.z)) * 0.031;", place, float2)
+    streak_uv = custom(material, 600, side + "return float2(Across * 0.21, P.z * 0.011);", place, float2)
+    inputs = {"Near": (sample("Mask", textures["Steel"]["Mask"], MASKS, uv, 0), "RGB"),
+              "Far": (sample("Broad", textures["Concrete"]["Mask"], MASKS, far_uv, 300), "RGB"),
+              "Drip": (sample("Broad", textures["Concrete"]["Mask"], MASKS, streak_uv, 450), "RGB"),
+              "Paint": (paint, ""), **place}
+    for i, (name, default) in enumerate((("Color", (0.3, 0.3, 0.3)), ("WornColor", RUST), ("EdgeColor", (0.28, 0.27, 0.26)))):
         inputs[name] = (expression(material, unreal.MaterialExpressionVectorParameter, -700, 200 * i, parameter_name=name,
                                    default_value=unreal.LinearColor(*default, 1.0)), "")
-    for i, (name, default) in enumerate((("Metallic", 0.0), ("Roughness", 0.5), ("Wear", 1.0), ("Relief", 1.0))):
-        inputs[name] = (expression(material, unreal.MaterialExpressionScalarParameter, -700, 450 + 100 * i, parameter_name=name, default_value=default), "")
-    worn = "float Worn = saturate(Near.g * Wear * smoothstep(0.3, 0.6, Far.r));\n"
-    return finish(material, (
-        ("MP_BASE_COLOR", worn + "return lerp(Color.rgb * lerp(0.6, 1.4, Near.r) * lerp(0.75, 1.25, Far.r), WornColor.rgb, Worn);", FLOAT3),
-        ("MP_METALLIC", worn + "return Metallic * (1.0 - Worn);", FLOAT1),
-        ("MP_ROUGHNESS", worn + "return lerp(saturate(Roughness + (Near.b - 0.5) * 0.35), 0.9, Worn);", FLOAT1),
-        ("MP_NORMAL", "return normalize(lerp(float3(0.0, 0.0, 1.0), Bump, Relief));", FLOAT3)), inputs)
+    for i, (name, default) in enumerate((("Metallic", 0.0), ("Roughness", 0.5), ("Wear", 1.0), ("Wet", 0.0), ("Streaking", 0.0), ("Vary", 0.1), ("Contrast", 0.6), ("Relief", 1.0))):
+        inputs[name] = (scalar(material, name, default, -700, 650 + 60 * i), "")
+    # Worn: chipped through, sooner on edges and in some areas than others. Halo: the stain round a chip. Pool: wet patches.
+    # Grime: what the floor kicks up onto whatever stands on it. Slime: algae, up to where the water reaches.
+    x, y = LAYOUT["drain"]
+    facts = f"""
+float Edge = Paint.r;
+float Ready = Near.g + (Far.r - 0.5) * 0.35 + Edge * 0.3;
+float Limit = lerp(1.25, 0.76, saturate(Wear));
+float Worn = smoothstep(Limit, Limit + 0.03, Ready);
+float Halo = smoothstep(Limit - 0.10, Limit + 0.02, Ready) * (1.0 - Edge * 0.6);
+float Pool = Wet * step(0.9, Up.z) * smoothstep(0.56, 0.72, Far.r * 0.75 + (1.0 - Near.r) * 0.25);
+float3 At = World * 0.01;
+float2 Drain = At.x < 0.0 ? float2({x}, {-y}) : float2({-x}, {y});
+bool Low = At.z < -0.05 && (length(At.xy) < 11.5 || length(At.xy - Drain) < 12.6);
+bool Raised = At.z > 2.95 && abs(At.x) < 20.5 && abs(At.y) > 17.5;
+float Height = At.z - (Low ? {-4.0} : Raised ? 3.0 : 0.0);
+float Side = 1.0 - smoothstep(0.3, 0.7, abs(Up.z));
+float Grime = Side * saturate(1.0 - Height / 0.9) * (0.35 + 0.65 * Near.r) * step(0.0, Height);
+float Run = Side * Streaking * smoothstep(0.52, 0.80, Drip.r) * (0.4 + 0.6 * Far.r);
+float Reach = At.z + 8.2 - Far.r * 1.1 - Drip.r * 0.9;
+float Slime = 1.0 - smoothstep(0.0, 1.0, Reach);
+"""
+    finish(material, (
+        ("MP_BASE_COLOR", facts + """
+float3 Base = Color.rgb * lerp(1.0 - Contrast, 1.0 + Contrast, Near.r) * lerp(0.8, 1.2, Far.r) * lerp(1.0 - Vary, 1.0 + Vary, Paint.g);
+Base = lerp(Base, Base * 0.55 + WornColor.rgb * 0.35, Halo * 0.75);
+Base = lerp(Base, Base * 0.5 + WornColor.rgb * 0.22, Run);
+Base = lerp(Base, lerp(WornColor.rgb, EdgeColor.rgb, Edge) * lerp(0.7, 1.3, Near.r), Worn);
+Base = lerp(Base, float3(0.035, 0.05, 0.022) * lerp(0.6, 1.5, Near.r), Slime * 0.85);
+return Base * lerp(1.0, 0.5, Grime * 0.8) * lerp(1.0, 0.55, Pool);""", FLOAT3),
+        ("MP_METALLIC", facts + "return lerp(Metallic, Edge * step(0.05, Metallic) * 0.8, Worn) * (1.0 - Grime * 0.5) * (1.0 - Slime);", FLOAT1),
+        ("MP_ROUGHNESS", facts + "return lerp(lerp(lerp(saturate(Roughness + (Near.b - 0.5) * 0.35 + (Run + Grime) * 0.2), lerp(0.85, 0.5, Edge), Worn), 0.4, Slime), 0.1, Pool);", FLOAT1),
+    ), inputs, False)
+    bumps = sample("Normal", textures["Steel"]["Normal"], NORMAL, uv, 900)
+    node = custom(material, 800, facts + "return normalize(float3(Bump.xy * Relief * (1.0 - Pool * 0.9), max(Bump.z, 0.05)));", {**inputs, "Bump": (bumps, "RGB")}, FLOAT3)
+    lib.connect_material_property(node, "", unreal.MaterialProperty.MP_NORMAL)
+    return finish(material, (), {})
+
+
+def lamp_material():
+    material = fresh_material("M_SpillwayLamp")
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    inputs = {"Color": (expression(material, unreal.MaterialExpressionVectorParameter, -600, 0, parameter_name="Color", default_value=unreal.LinearColor(1, 1, 1, 1)), ""),
+              "Brightness": (scalar(material, "Brightness", 10.0, -600, 250), "")}
+    return finish(material, (("MP_EMISSIVE_COLOR", "return Color.rgb * Brightness;", FLOAT3),), inputs)
 
 
 def moving(material):
@@ -160,30 +236,55 @@ def texture_object(material, name, texture, sampler, y):
     return expression(material, unreal.MaterialExpressionTextureObjectParameter, -1050, y, parameter_name=name, texture=texture, sampler_type=sampler), ""
 
 
-def rock_material(stone):
-    """Wet grey-green rock, with moss where it's nearly level."""
+def rock_material(rock):
+    """Wet grey-green rock in blocks, with moss where it's nearly level."""
     material = fresh_material("M_SpillwayRock")
-    inputs = {"Stone": (sample(material, "StoneMask", stone["Mask"], 0.14, MASKS, 0), "RGB"),
-              "Fine": (sample(material, "StoneMask", stone["Mask"], 0.55, MASKS, 750), "RGB"),
-              "Far": (sample(material, "StoneMask", stone["Mask"], 0.019, MASKS, 250), "RGB"),
-              "Bump": (sample(material, "StoneNormal", stone["Normal"], 0.14, NORMAL, 500), "RGB"),
-              "Up": (expression(material, unreal.MaterialExpressionVertexNormalWS, -700, 1500), "")}
-    moss = "float Moss = smoothstep(0.62, 0.8, Up.z + (Far.r - 0.5) * 0.35 + (Stone.r - 0.5) * 0.5 + (Fine.r - 0.5) * 0.3);\n"
+    material.set_editor_property("tangent_space_normal", False)
+    inputs = {"World": (expression(material, unreal.MaterialExpressionWorldPosition, -1700, 1500), ""),
+              "N": (expression(material, unreal.MaterialExpressionVertexNormalWS, -700, 1500), ""),
+              "Paint": (expression(material, unreal.MaterialExpressionVertexColor, -700, 1300), ""),
+              "Mask": texture_object(material, "Mask", rock["Mask"], MASKS, 0), "Bump": texture_object(material, "Bump", rock["Normal"], NORMAL, 300)}
+    facts = """
+float3 P = World * 0.01;
+float3 W = pow(abs(N), 5.0);
+W /= W.x + W.y + W.z;
+float2 Ux = float2(P.y, -P.z), Uy = float2(P.x, -P.z), Uz = P.xy;
+float3 Near = Texture2DSample(Mask, MaskSampler, Ux * 0.34).rgb * W.x + Texture2DSample(Mask, MaskSampler, Uy * 0.34).rgb * W.y + Texture2DSample(Mask, MaskSampler, Uz * 0.34).rgb * W.z;
+float3 Far = Texture2DSample(Mask, MaskSampler, float2(P.y + P.x * 0.7, P.z * 1.3) * 0.021).rgb;
+float2 Bx = UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Ux * 0.34)).xy + 0.6 * UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Ux * 0.083 + 0.4)).xy;
+float2 By = UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Uy * 0.34)).xy;
+float2 Bz = UnpackNormalMap(Texture2DSample(Bump, BumpSampler, Uz * 0.34)).xy;
+float3 Way = normalize(N + 1.5 * (float3(0.0, Bx.x, -Bx.y) * W.x + float3(By.x, 0.0, -By.y) * W.y + float3(Bz.x, Bz.y, 0.0) * W.z));
+float Moss = smoothstep(0.62, 0.92, N.z * 0.5 + Way.z * 0.5 + (Far.r - 0.5) * 0.7 + (Near.r - 0.5) * 0.35 + Paint.b * 0.12);
+float Slime = 1.0 - smoothstep(0.0, 1.2, P.z + 8.2 - Far.r * 1.6 - Near.r * 0.5);
+float Damp = abs(P.y) < 27.0 ? saturate(1.0 - P.z / (0.5 + Far.r * 1.6)) : 0.0;
+"""
     return finish(material, (
-        ("MP_BASE_COLOR", moss + """
-float3 Rock = lerp(float3(0.085, 0.10, 0.105), float3(0.23, 0.235, 0.22), saturate(Far.r * 0.4 + Stone.r * 0.6)) * lerp(0.6, 1.4, Fine.r);
-return lerp(Rock, float3(0.075, 0.105, 0.035) * lerp(0.6, 1.5, Stone.r), Moss * 0.8);""", FLOAT3),
-        ("MP_ROUGHNESS", moss + "return lerp(0.55 + Stone.b * 0.3, 0.95, Moss);", FLOAT1),
-        ("MP_NORMAL", "return normalize(Bump);", FLOAT3)), inputs)
+        ("MP_BASE_COLOR", facts + """
+float Tone = saturate(Near.r * 0.62 + Far.r * 0.22 + (Paint.g - 0.5) * 0.30 + 0.06);
+float3 Rock = lerp(float3(0.055, 0.062, 0.064), float3(0.235, 0.245, 0.235), Tone);
+Rock = lerp(Rock, Rock * float3(1.15, 0.99, 0.80), smoothstep(0.54, 0.78, Far.r + (Paint.g - 0.5) * 0.25) * 0.7);
+Rock *= lerp(1.0, 1.35, Paint.r) * lerp(1.0, 0.45, Paint.b) * lerp(1.0, 0.55, Damp);
+Rock = lerp(Rock, float3(0.06, 0.082, 0.026) * lerp(0.5, 1.6, Near.r), Moss * 0.85);
+return lerp(Rock, float3(0.03, 0.042, 0.02) * lerp(0.6, 1.5, Near.r), Slime * 0.9);""", FLOAT3),
+        ("MP_ROUGHNESS", facts + "return lerp(lerp(0.62 + Near.b * 0.3, 0.95, Moss), 0.38, max(Slime, Damp * 0.7));", FLOAT1),
+        ("MP_NORMAL", facts + "return Way;", FLOAT3)), inputs)
 
 
-def water_material(stone):
-    """Dark and nearly still: two sets of ripples crossing. White where it's about to go over a rim."""
+def water_material(stone, foam):
+    """Dark and nearly still: two sets of ripples crossing. Foam laps at whatever stands in it."""
     material = fresh_material("M_SpillwayWater")
-    inputs = {**moving(material), "Ripples": texture_object(material, "Ripples", stone["Normal"], NORMAL, 0)}
+    inputs = {**moving(material), "Ripples": texture_object(material, "Ripples", stone["Normal"], NORMAL, 0),
+              "Froth": texture_object(material, "Froth", stone["Mask"], MASKS, 300), "Close": texture_object(material, "Close", foam, MASKS, 600)}
+    white = """
+float2 Here = P.xy * 0.01;
+float Edge = Texture2DSampleLevel(Close, CloseSampler, saturate(float2(Here.x + 64.0, Here.y + 32.0) / float2(128.0, 64.0)), 0).r;
+float Lap = Texture2DSample(Froth, FrothSampler, Here * 0.31 + T * float2(0.010, 0.016)).r * 0.6 + Texture2DSample(Froth, FrothSampler, Here * 0.13 - T * float2(0.012, 0.005)).r * 0.6;
+float White = smoothstep(1.0, 1.42, Edge + Lap * 0.75) * 0.75;
+"""
     return finish(material, (
-        ("MP_BASE_COLOR", "return float3(0.012, 0.035, 0.034);", FLOAT3),
-        ("MP_ROUGHNESS", "return 0.12;", FLOAT1),
+        ("MP_BASE_COLOR", white + "return lerp(float3(0.012, 0.035, 0.034), float3(0.42, 0.50, 0.50), White);", FLOAT3),
+        ("MP_ROUGHNESS", white + "return lerp(0.12, 0.7, White);", FLOAT1),
         ("MP_SPECULAR", "return 0.4;", FLOAT1),
         ("MP_NORMAL", """
 float2 At = P.xy * 0.01;
@@ -248,13 +349,26 @@ def instance(slot, parent, vectors, scalars, textures):
 
 
 def build_materials():
-    textures = {kind: {use: unreal.load_asset(f"{TEXTURES}/T_Farfield_{kind}_{use}") for use in ("Mask", "Normal")} for kind in ("Stone", "Steel")}
-    surface, stone = surface_material(textures["Stone"]), textures["Stone"]
-    result = {"Rock": rock_material(stone), "Water": water_material(stone), "Falls": falls_material(stone), "Jet": jet_material(stone)}
-    for slot, (tint, metallic, roughness, texture) in LAYOUT["surfaces"].items():
-        if slot not in result:
-            result[slot] = instance(slot, surface, {"Color": tint, "WornColor": RUST if texture == "Steel" else MOSS},
-                                    {"Metallic": metallic, "Roughness": roughness, "Wear": WEAR.get(slot, 1.0), "Relief": RELIEF.get(slot, 1.0)}, textures[texture])
+    masks, normals = unreal.TextureCompressionSettings.TC_MASKS, unreal.TextureCompressionSettings.TC_NORMALMAP
+    textures = {kind: {use: unreal.load_asset(f"{DRYDOCK}/T_Drydock_{kind}_{use}") for use in ("Mask", "Normal")} for kind in ("Concrete", "Steel", "Wood")}
+    for kind in ("Board", "Brick", "Rock"):
+        textures[kind] = {"Mask": import_texture(f"T_Spillway_{kind}_Mask", masks), "Normal": import_texture(f"T_Spillway_{kind}_Normal", normals, True)}
+    foam = import_texture("T_Spillway_Foam", masks)
+    stone = {use: unreal.load_asset(f"{FARFIELD}/T_Farfield_Stone_{use}") for use in ("Mask", "Normal")}
+    surface, lamp = surface_material(textures), lamp_material()
+    result = {"Rock": rock_material(textures["Rock"]), "Water": water_material(stone, foam), "Falls": falls_material(stone), "Jet": jet_material(stone)}
+    for slot, (tint, metallic, roughness, texture, glow) in LAYOUT["surfaces"].items():
+        if slot in result:
+            continue
+        if glow:
+            result[slot] = instance(slot, lamp, {"Color": tint}, {"Brightness": float(glow)}, {})
+            continue
+        wear, wet, streaks, vary, contrast, relief = FINISH.get(slot, PAINTED)
+        worn = {"Steel": RUST, "Brick": MORTAR, "Wood": [c * 0.4 for c in tint]}.get(texture, MOSS)
+        edge = (0.28, 0.27, 0.26) if texture == "Steel" else [min(1.0, c * 1.4) for c in tint]
+        result[slot] = instance(slot, surface, {"Color": tint, "WornColor": worn, "EdgeColor": edge},
+                                {"Metallic": metallic, "Roughness": roughness, "Wear": wear, "Wet": wet, "Streaking": streaks, "Vary": vary, "Contrast": contrast,
+                                 "Relief": relief, "Tile": TILES.get(texture, 0.25)}, textures[texture])
     return result
 
 
@@ -280,6 +394,15 @@ def build_meshes(materials):
         if name in LAYOUT["collision"]:
             mesh.set_editor_property("complex_collision_mesh", found[f"SM_Spillway_{name}_Collision"])
             body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        if name.startswith("Cliff"):  # Light is traced against a simpler copy: near enough to this one that it isn't found inside it.
+            nanite = mesh.get_editor_property("nanite_settings")
+            nanite.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+            nanite.set_editor_property("fallback_relative_error", 0.1)
+            proxy = mesh.get_editor_property("ray_tracing_proxy_settings")
+            proxy.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+            proxy.set_editor_property("fallback_relative_error", 0.2)
+            mesh.set_editor_property("ray_tracing_proxy_settings", proxy)
+            unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, nanite, True)
         if name == "Jet":  # Nanite draws nothing translucent.
             nanite = mesh.get_editor_property("nanite_settings")
             nanite.set_editor_property("enabled", False)

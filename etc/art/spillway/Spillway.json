@@ -8,7 +8,8 @@
    ],
    0.0,
    0.9,
-   "Ground"
+   "Rock",
+   0
   ],
   "Water": [
    [
@@ -18,7 +19,8 @@
    ],
    0.0,
    0.1,
-   "Water"
+   "Water",
+   0
   ],
   "Falls": [
    [
@@ -28,7 +30,8 @@
    ],
    0.0,
    0.5,
-   "Water"
+   "Water",
+   0
   ],
   "Jet": [
    [
@@ -38,87 +41,162 @@
    ],
    0.0,
    1.0,
-   "Jet"
+   "Jet",
+   0
   ],
   "Concrete": [
    [
-    0.35,
-    0.385,
-    0.4
+    0.27,
+    0.275,
+    0.265
    ],
    0.0,
-   0.85,
-   "Stone"
+   0.78,
+   "Concrete",
+   0
   ],
   "ConcreteDark": [
    [
-    0.18,
-    0.205,
-    0.22
+    0.15,
+    0.16,
+    0.165
    ],
    0.0,
-   0.8,
-   "Stone"
+   0.75,
+   "Concrete",
+   0
   ],
-  "Brick": [
+  "Board": [
    [
-    0.3,
-    0.13,
-    0.08
+    0.26,
+    0.265,
+    0.255
    ],
    0.0,
    0.85,
-   "Stone"
+   "Board",
+   0
+  ],
+  "BoardDark": [
+   [
+    0.155,
+    0.165,
+    0.165
+   ],
+   0.0,
+   0.85,
+   "Board",
+   0
+  ],
+  "Asphalt": [
+   [
+    0.075,
+    0.08,
+    0.085
+   ],
+   0.0,
+   0.9,
+   "Concrete",
+   0
+  ],
+  "Marking": [
+   [
+    0.58,
+    0.57,
+    0.51
+   ],
+   0.0,
+   0.7,
+   "Concrete",
+   0
+  ],
+  "Brick": [
+   [
+    0.25,
+    0.1,
+    0.065
+   ],
+   0.0,
+   0.85,
+   "Brick",
+   0
   ],
   "Slate": [
    [
+    0.075,
     0.09,
-    0.11,
-    0.13
+    0.105
    ],
-   0.1,
-   0.6,
-   "Stone"
+   0.0,
+   0.7,
+   "Concrete",
+   0
   ],
   "Iron": [
    [
-    0.05,
-    0.1,
+    0.045,
+    0.11,
     0.085
-   ],
-   0.4,
-   0.5,
-   "Steel"
-  ],
-  "Brass": [
-   [
-    0.45,
-    0.28,
-    0.08
-   ],
-   0.8,
-   0.4,
-   "Steel"
-  ],
-  "PaintWhite": [
-   [
-    0.62,
-    0.62,
-    0.57
-   ],
-   0.0,
-   0.6,
-   "Steel"
-  ],
-  "PaintPlum": [
-   [
-    0.3,
-    0.04,
-    0.16
    ],
    0.1,
    0.5,
-   "Steel"
+   "Steel",
+   0
+  ],
+  "SteelDark": [
+   [
+    0.075,
+    0.08,
+    0.085
+   ],
+   0.6,
+   0.5,
+   "Steel",
+   0
+  ],
+  "SteelBare": [
+   [
+    0.36,
+    0.36,
+    0.35
+   ],
+   0.9,
+   0.42,
+   "Steel",
+   0
+  ],
+  "Brass": [
+   [
+    0.5,
+    0.31,
+    0.1
+   ],
+   1.0,
+   0.36,
+   "Steel",
+   0
+  ],
+  "PaintWhite": [
+   [
+    0.56,
+    0.56,
+    0.51
+   ],
+   0.1,
+   0.5,
+   "Steel",
+   0
+  ],
+  "PaintPlum": [
+   [
+    0.27,
+    0.035,
+    0.14
+   ],
+   0.1,
+   0.5,
+   "Steel",
+   0
   ],
   "PaintLime": [
    [
@@ -128,7 +206,41 @@
    ],
    0.1,
    0.5,
-   "Steel"
+   "Steel",
+   0
+  ],
+  "Timber": [
+   [
+    0.2,
+    0.135,
+    0.08
+   ],
+   0.0,
+   0.85,
+   "Wood",
+   0
+  ],
+  "Black": [
+   [
+    0.012,
+    0.013,
+    0.014
+   ],
+   0.0,
+   0.7,
+   "Concrete",
+   0
+  ],
+  "LampWarm": [
+   [
+    1.0,
+    0.72,
+    0.42
+   ],
+   0.0,
+   0.5,
+   null,
+   10
   ]
  },
  "vents": [
@@ -291,8 +403,30 @@
   "Block",
   "Boulder",
   "Chest",
-  "Cliff",
-  "CliffFar",
+  "Cliff0High",
+  "Cliff0Low",
+  "Cliff10High",
+  "Cliff10Low",
+  "Cliff11High",
+  "Cliff11Low",
+  "Cliff1High",
+  "Cliff1Low",
+  "Cliff2High",
+  "Cliff2Low",
+  "Cliff3High",
+  "Cliff3Low",
+  "Cliff4High",
+  "Cliff4Low",
+  "Cliff5High",
+  "Cliff5Low",
+  "Cliff6High",
+  "Cliff6Low",
+  "Cliff7High",
+  "Cliff7Low",
+  "Cliff8High",
+  "Cliff8Low",
+  "Cliff9High",
+  "Cliff9Low",
   "Falls",
   "Gatehouse",
   "Grate",
@@ -306,6 +440,7 @@
   "Pipes",
   "Platform",
   "Road",
+  "Rubble",
   "Shore",
   "Tower",
   "Walkway",
@@ -315,7 +450,10 @@
   "Block",
   "Boulder",
   "Chest",
-  "Cliff",
+  "Cliff4Low",
+  "Cliff5Low",
+  "Cliff6Low",
+  "Cliff7Low",
   "Gatehouse",
   "Grate",
   "Hoist",
@@ -331,6 +469,438 @@
  ],
  "places": [
   {
+   "module": "Cliff0Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff0Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff0High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff0High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff1Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff1Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff1High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff1High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff2Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff2Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff2High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff2High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff3Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff3Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff3High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff3High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff4Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff4Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff4High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff4High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff5Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff5Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff5High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff5High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff6Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff6Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff6High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff6High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff7Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff7Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff7High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff7High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff8Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff8Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff8High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff8High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff9Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff9Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff9High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff9High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff10Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff10Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff10High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff10High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff11Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff11Low",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Cliff11High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Cliff11High",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
    "module": "Shore",
    "at": [
     0,
@@ -341,42 +911,6 @@
   },
   {
    "module": "Shore",
-   "at": [
-    0,
-    0,
-    0.0
-   ],
-   "yaw": 180.0
-  },
-  {
-   "module": "Cliff",
-   "at": [
-    0,
-    0,
-    0.0
-   ],
-   "yaw": 0.0
-  },
-  {
-   "module": "Cliff",
-   "at": [
-    0,
-    0,
-    0.0
-   ],
-   "yaw": 180.0
-  },
-  {
-   "module": "CliffFar",
-   "at": [
-    0,
-    0,
-    0.0
-   ],
-   "yaw": 0.0
-  },
-  {
-   "module": "CliffFar",
    "at": [
     0,
     0,
@@ -485,6 +1019,24 @@
   },
   {
    "module": "Hills",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "Rubble",
+   "at": [
+    0,
+    0,
+    0.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Rubble",
    "at": [
     0,
     0,

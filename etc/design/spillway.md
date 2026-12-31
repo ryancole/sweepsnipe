@@ -31,6 +31,8 @@ Into the reservoir or down a drain is death, at the Kill Z, as the feet reach th
 
 ## Making it
 
-1. `scripts/blender/create_spillway.py` models it and writes `etc/art/spillway`.
-2. In the editor, in one session: `scripts/editor/create_spillway_map.py`, `place_pickups.py`, `place_respawn_points.py`. The map uses Farfield's textures.
+1. `scripts/blender/create_spillway.py` models it and writes `etc/art/spillway`. `map_parts.py` and `rock_parts.py` beside it have the shapes, for other maps too.
+2. In the editor, in one session: `scripts/editor/create_spillway_map.py`, `place_pickups.py`, `place_respawn_points.py`. The map borrows concrete, steel and wood from Drydock, and the water's from Farfield.
 3. `scripts/audio/make_ambience.py` and `scripts/editor/import_ambience.py` make its sounds and the vents': see [ambience.md](ambience.md).
+
+**What's drawn and what collides are apart:** chamfers, frames, pipes and rubble never catch a player or a shot. Behind the terrace, the cliff keeps plain folds up to 3 m, where people walk, and its first ledges are out of reach. Above that, and beyond the terrace, it collides as it looks.
