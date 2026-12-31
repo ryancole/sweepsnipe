@@ -129,6 +129,29 @@ namespace SweepSnipe::PlasmaSmoke
 		return Puff;
 	}
 
+	TArray<FPuff> BuildMuzzleFlash(const FVector3f& Direction, float Speed, FRandomStream& Random)
+	{
+		constexpr int32 Count = 10;
+		TArray<FPuff> Puffs;
+		Puffs.Reserve(Count);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			FPuff& Fire = Puffs.AddDefaulted_GetRef();
+			Fire.Velocity = (Direction + FVector3f(Random.GetUnitVector()) * 0.12f) * Random.FRandRange(0.18f, 1.f) * Speed;
+			Fire.Drag = 14.f;
+			Fire.Lifetime = Random.FRandRange(0.04f, 0.09f);
+			Fire.StartRadius = 4.f;
+			Fire.EndRadius = Random.FRandRange(8.f, 15.f);
+			Fire.Angle = Random.FRandRange(0.f, UE_TWO_PI);
+			Fire.Spin = Random.FRandRange(-2.f, 2.f);
+			Fire.StartColor = FLinearColor(1.f, 0.75f, 0.4f);
+			Fire.EndColor = FLinearColor(0.9f, 0.25f, 0.04f);
+			Fire.Opacity = 0.9f;
+			Fire.Shape = Random.RandRange(0, Shapes - 1);
+		}
+		return Puffs;
+	}
+
 	TArray<FPuff> BuildBackblast(const FVector3f& Direction, FRandomStream& Random)
 	{
 		constexpr int32 Count = 14;

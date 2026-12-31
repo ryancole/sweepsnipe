@@ -28,9 +28,6 @@
 
 namespace
 {
-	/** The rifle mesh's bore, above its origin (see scripts/blender/create_rifle.py). */
-	constexpr float BoreHeightCm = 4.5f;
-
 	/** A bullet's length and width (cm): a few times the real size, to be seen. */
 	constexpr float BulletLengthCm = 9.f;
 	constexpr float BulletWidthCm = 2.2f;
@@ -49,7 +46,7 @@ namespace
 	{
 		const UStaticMeshComponent* Rifle = Shooter.GetWorldRifle();
 		const UStaticMesh* Mesh = Rifle->GetStaticMesh();
-		return Rifle->GetComponentTransform().TransformPosition(FVector(Mesh ? Mesh->GetBoundingBox().Max.X : 100.0, 0.0, BoreHeightCm));
+		return Rifle->GetComponentTransform().TransformPosition(FVector(Mesh ? Mesh->GetBoundingBox().Max.X : 100.0, 0.0, ASweepSnipeCharacter::RifleBoreHeightCm));
 	}
 
 	void SpawnPuffs(UWorld& World, const FVector& Location, TConstArrayView<SweepSnipe::PlasmaSmoke::FPuff> Puffs)
@@ -62,11 +59,12 @@ namespace
 		}
 	}
 
-	/** The game's own flash is a plain ball that's gone in two frames. Slowed down, it needs to be fire and smoke. */
+	/** The game's own flash is only fire, to keep the view clear. Slowed down, it needs smoke too. */
 	void SpawnMuzzleBlast(UWorld& World, const FVector& Location, const FVector& Direction)
 	{
-		TArray<SweepSnipe::PlasmaSmoke::FPuff> Puffs;
 		const FVector3f Along(Direction);
+		FRandomStream Random(FMath::Rand32());
+		TArray<SweepSnipe::PlasmaSmoke::FPuff> Puffs = SweepSnipe::PlasmaSmoke::BuildMuzzleFlash(Along, 1100.f, Random);
 		auto AddPuff = [&Puffs, &Along](float Speed, float Spread) -> SweepSnipe::PlasmaSmoke::FPuff&
 		{
 			SweepSnipe::PlasmaSmoke::FPuff& Puff = Puffs.AddDefaulted_GetRef();
@@ -76,17 +74,6 @@ namespace
 			Puff.Shape = FMath::RandHelper(4);
 			return Puff;
 		};
-		for (int32 Index = 0; Index < 10; ++Index)
-		{
-			SweepSnipe::PlasmaSmoke::FPuff& Fire = AddPuff(FMath::FRandRange(200.f, 1100.f), 0.12f);
-			Fire.Drag = 14.f;
-			Fire.Lifetime = FMath::FRandRange(0.04f, 0.09f);
-			Fire.StartRadius = 4.f;
-			Fire.EndRadius = FMath::FRandRange(8.f, 15.f);
-			Fire.StartColor = FLinearColor(1.f, 0.75f, 0.4f);
-			Fire.EndColor = FLinearColor(0.9f, 0.25f, 0.04f);
-			Fire.Opacity = 0.9f;
-		}
 		for (int32 Index = 0; Index < 12; ++Index)
 		{
 			SweepSnipe::PlasmaSmoke::FPuff& Smoke = AddPuff(FMath::FRandRange(80.f, 700.f), 0.35f);

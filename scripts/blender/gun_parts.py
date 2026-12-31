@@ -6,6 +6,7 @@ the way in. Importing this empties the scene. Set piece to file the parts that f
 
 import math
 import os
+import traceback
 
 import bmesh
 import bpy
@@ -99,6 +100,13 @@ def finish(obj, slot, bevel=0.0, cuts=(), segments=2, smooth_angle=35):
         polygon.material_index = 0
     layer = obj.data.attributes.new("piece", "INT", "POINT")
     layer.data.foreach_set("value", [piece] * len(obj.data.vertices))
+    bm = bmesh.new()  # A hole would show the inside of the far wall.
+    bm.from_mesh(obj.data)
+    open_edges = [e for e in bm.edges if len(e.link_faces) != 2]
+    if open_edges and slot != "Marking":  # Lettering has no back.
+        caller = next(f for f in traceback.extract_stack()[::-1] if not f.filename.endswith("gun_parts.py"))
+        print(f"OPEN: line {caller.lineno}: {len(open_edges)} open edges near {tuple(round(c, 1) for c in open_edges[0].verts[0].co)}")
+    bm.free()
     parts.append(obj)
     return obj
 

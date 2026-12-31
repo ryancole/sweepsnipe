@@ -389,7 +389,13 @@ void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int
 	{
 		// A new shot starts at the shooter's eye; later progress carries on from the last point.
 		const TConstArrayView<FVector> Segment = TConstArrayView<FVector>(Record.Path).RightChop(FirstPathPoint);
-		ShotEffects::SpawnTrail(World, Segment, bFromMuzzle);
+		TOptional<FVector> Muzzle;
+		if (bFromMuzzle && Segment.Num() > 1)
+		{
+			Muzzle = ShotEffects::MuzzleLocation(Shooter, Segment[0], Segment[1]);
+			ShotEffects::SpawnMuzzleFlash(World, *Muzzle, (Segment[1] - Segment[0]).GetSafeNormal());
+		}
+		ShotEffects::SpawnTrail(World, Segment, Muzzle);
 		ShotAudio::PlayNearMiss(World, Segment, Shooter);
 		ACorpse::PushAlongPath(World, Segment);
 	}

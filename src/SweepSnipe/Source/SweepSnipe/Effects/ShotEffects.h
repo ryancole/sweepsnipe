@@ -43,15 +43,19 @@ private:
 /** Placeholder shot effects. Each does nothing on a dedicated server. */
 namespace ShotEffects
 {
-	/** Where the bullet visibly leaves the rifle, for a shot from the eye at Origin along Direction. */
-	SWEEPSNIPE_API FVector MuzzleLocation(const FVector& Origin, const FVector& Direction);
+	/**
+	 * Where a bullet visibly leaves the shooter's rifle: the end of its barrel, as whoever is watching sees it. The bullet really
+	 * goes from the eye, at Start, and first meets something or turns at End; up against that, the place is pulled back
+	 * toward the eye. With no rifle in view, as through the scope, it's beside and below the eye.
+	 */
+	SWEEPSNIPE_API FVector MuzzleLocation(const AActor* Shooter, const FVector& Start, const FVector& End);
 
 	/**
 	 * A smoke trail along a bullet's path, ricochets included: a ribbon that grows at the bullet's speed, holds, then bends and fades (see ShotTrail.h).
-	 * With bFromMuzzle, Path[0] is the shooter's eye and the trail starts at the muzzle instead. Without it, the path is a tick
+	 * With a Muzzle, Path[0] is the shooter's eye and the trail starts at the muzzle instead. Without one, the path is a tick
 	 * of a projectile's flight, past the hitscan range.
 	 */
-	SWEEPSNIPE_API void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, bool bFromMuzzle);
+	SWEEPSNIPE_API void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, const TOptional<FVector>& Muzzle = {});
 	/** A puff where a bullet hits or bounces off the world, and the mark it leaves there (see BulletMark.h). */
 	SWEEPSNIPE_API void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction);

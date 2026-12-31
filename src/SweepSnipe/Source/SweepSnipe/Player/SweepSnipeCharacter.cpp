@@ -803,6 +803,27 @@ void ASweepSnipeCharacter::UpdateViewRifle(const SweepSnipe::ReloadAnimation::FP
 	}
 }
 
+FVector ASweepSnipeCharacter::ViewRifleToWorld(const FVector& OnRifle) const
+{
+	FMinimalViewInfo View;
+	Camera->GetCameraView(0.f, View); // Also turns the camera, and the rifle with it, to where the player looks now.
+	return View.TransformWorldToFirstPerson(ViewRifle->GetComponentTransform().TransformPosition(OnRifle), /*bIgnoreFirstPersonScale*/ true);
+}
+
+bool ASweepSnipeCharacter::GetShownMuzzle(FVector& OutLocation) const
+{
+	const bool bFirstPerson = SweepSnipe::IsFirstPerson(this);
+	const UStaticMeshComponent* Shown = bFirstPerson ? ViewRifle : WorldRifle;
+	const UStaticMesh* RifleMesh = Shown->GetStaticMesh();
+	if (!RifleMesh || bLauncherShown || (bFirstPerson && Rifle->IsScoped()))
+	{
+		return false;
+	}
+	const FVector OnRifle(RifleMesh->GetBoundingBox().Max.X, 0.0, RifleBoreHeightCm);
+	OutLocation = bFirstPerson ? ViewRifleToWorld(OnRifle) : Shown->GetComponentTransform().TransformPosition(OnRifle);
+	return true;
+}
+
 void ASweepSnipeCharacter::EjectCasing()
 {
 	if (Vitals->IsDead())
@@ -812,12 +833,9 @@ void ASweepSnipeCharacter::EjectCasing()
 	FTransform Port;
 	if (SweepSnipe::IsFirstPerson(this) && !Rifle->IsScoped())
 	{
-		// The view rifle is drawn with its own field of view and scale. Start the casing, an ordinary object in the world,
-		// where the port appears on screen.
-		FMinimalViewInfo View;
-		Camera->GetCameraView(0.f, View);
+		const FVector Location = ViewRifleToWorld(AShellCasing::EjectionPort); // First, as it brings the rifle up to date.
 		Port = ViewRifle->GetComponentTransform();
-		Port.SetLocation(View.TransformWorldToFirstPerson(Port.TransformPosition(AShellCasing::EjectionPort), /*bIgnoreFirstPersonScale*/ true));
+		Port.SetLocation(Location);
 	}
 	else
 	{

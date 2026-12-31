@@ -78,6 +78,12 @@ public:
 	UGunComponent* GetHeldGun() const;
 	/** The rifle in the body's hands, as others see it. */
 	UStaticMeshComponent* GetWorldRifle() const { return WorldRifle; }
+
+	/** The bore of the rifle's mesh, above its origin in cm (see scripts/blender/create_rifle.py). */
+	static constexpr double RifleBoreHeightCm = 4.5;
+
+	/** The end of the rifle's barrel in the world, where whoever is watching sees it. False if they see no rifle: it's scoped, or not in the hands. */
+	bool GetShownMuzzle(FVector& OutLocation) const;
 	UGrenadeComponent* GetGrenades() const { return Grenades; }
 	UMeleeComponent* GetMelee() const { return Melee; }
 	UVitalsComponent* GetVitals() const { return Vitals; }
@@ -102,6 +108,9 @@ private:
 
 	void HandleDeadChanged();
 	void EjectCasing();
+
+	/** Where a point on the first-person rifle, which is drawn with its own field of view and scale, appears in the world. */
+	FVector ViewRifleToWorld(const FVector& OnRifle) const;
 	void UpdateCamera(float DeltaSeconds);
 	void StartReload();
 	void StopReload();

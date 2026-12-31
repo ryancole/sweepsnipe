@@ -258,7 +258,7 @@ finish(loft(rings), "Polymer", 0, [box((-31.15 + i * 0.42, -30.95 + i * 0.42), y
 
 # ---- Barrel and muzzle brake ----
 
-barrel = [(20.5, 1.62), (40, 1.6), (60, 1.5), (64, 1.42), (97, 1.22), (97.2, 1.38), (98.4, 1.38), (98.6, 1.1), (101, 1.1)]
+barrel = [(20.5, 1.62), (40, 1.6), (60, 1.5), (64, 1.42), (97, 1.22), (97.2, 1.38), (98.4, 1.38), (98.6, 1.1), (99.6, 1.1)]
 flutes = []
 for i in range(6):
     a = 2 * math.pi * (i + 0.5) / 6
@@ -267,9 +267,10 @@ for i in range(6):
 finish(lathe(barrel, "x", (0, 0, BARREL_Z), 72), "Body", 0, flutes, smooth_angle=30)
 finish(knurled("x", (97.3, 98.5), 1.5, (0, 0, BARREL_Z), 30, 0.06), "Metal")  # Lock ring.
 ring = lambda x, w, h, r: [(x, y, z) for y, z in rounded(w, (BARREL_Z - h, BARREL_Z + h), r, 6)]
-ports = [rod("x", (99, 112), 0.72, (0, 0, BARREL_Z), 0, 32), lathe([(106.4, 0.7), (107.4, 1.25)], "x", (0, 0, BARREL_Z), 32)]
-for x in (100.3, 103.3):  # Two big ports a side, raked back, scooped at the edges.
-    ports.append(side(fillet([(x, BARREL_Z - 1.12), (x + 2.1, BARREL_Z - 1.12), (x + 1.75, BARREL_Z + 1.12), (x - 0.35, BARREL_Z + 1.12)], 0.5), (-6, 6)))
+# The bore is a blind hole and the ports are pockets, either side of a solid core: nothing shows through the brake.
+ports = [lathe([(100, 0.62), (106.2, 0.62), (107.4, 1.22)], "x", (0, 0, BARREL_Z), 32)]
+for x in (100.3, 103.3):  # Two big ports a side, raked back.
+    ports += both(fillet([(x, BARREL_Z - 1.12), (x + 2.1, BARREL_Z - 1.12), (x + 1.75, BARREL_Z + 1.12), (x - 0.35, BARREL_Z + 1.12)], 0.5), (0.85, 6))
 for i in range(3):
     ports.append(rod("z", (BARREL_Z + 1.0, BARREL_Z + 4), 0.26, (101.0 + i * 1.7, 0, 0), 0, 20))
 finish(loft([ring(98.5, 1.45, 1.45, 1.3), ring(99.4, 1.95, 1.72, 0.9), ring(106.3, 2.05, 1.72, 0.9), ring(107.0, 1.75, 1.5, 0.8)]), "Metal", 0.09, ports, segments=3)
@@ -297,7 +298,8 @@ for s in (-1, 1):
     finish(rod("x", (62.3, 77.6), 0.74, foot, 0.08, 36), "Polymer")
     finish(rod("x", (62.4, 63.6), 0.86, foot, 0.1, 36), "Metal")
     finish(lathe([(76.2, 0.76), (76.4, 0.95), (77.4, 0.95), (77.6, 0.84), (78.1, 0.84), (78.3, 0.95), (79.0, 0.95), (79.3, 0.7)], "x", foot, 36), "Metal")
-    finish(rod("x", (79.0, 86.4), 0.48, foot, 0.06, 28), "Metal", 0, [lathe([(80.2 + i * 1.3, 0.52), (80.35 + i * 1.3, 0.38), (80.65 + i * 1.3, 0.38), (80.8 + i * 1.3, 0.52), (80.8 + i * 1.3, 0.9), (80.2 + i * 1.3, 0.9)], "x", foot, 28, closed=True) for i in range(4)])
+    notches = [(80.2 + i * 1.3 + along, radius) for i in range(4) for along, radius in ((0, 0.48), (0.15, 0.38), (0.45, 0.38), (0.6, 0.48))]
+    finish(lathe([(79.0, 0.48)] + notches + [(86.4, 0.48)], "x", foot, 28), "Metal")
     finish(lathe([(86.0, 0.5), (86.3, 0.8), (87.0, 0.98), (87.9, 0.95), (88.6, 0.6), (88.8, 0.2)], "x", foot, 32), "Polymer")
 
 # ---- Scope ----

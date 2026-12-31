@@ -101,7 +101,6 @@ void USniperRifleComponent::FireLocal(int64 TickIndex)
 		{
 			Sim->FireCosmeticShot(GetOwner(), Surface, true);
 		}
-		ShotEffects::SpawnMuzzleFlash(GetWorld(), ShotEffects::MuzzleLocation(Surface.Cur.Origin, Surface.Cur.Direction), Surface.Cur.Direction);
 		PlayOwnSound(NextFireSound());
 		StartActionCycle();
 	}
@@ -324,15 +323,16 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 	}
 
 	const FVector Start = Cosmetic.Path[0];
-	const FVector Forward = Cosmetic.Path.Num() > 1 ? (FVector(Cosmetic.Path[1]) - Start).GetSafeNormal() : FVector::ForwardVector;
-	ShotEffects::SpawnMuzzleFlash(World, ShotEffects::MuzzleLocation(Start, Forward), Forward);
+	const FVector End = Cosmetic.Path.Num() > 1 ? FVector(Cosmetic.Path[1]) : Start + FVector::ForwardVector;
+	const FVector Muzzle = ShotEffects::MuzzleLocation(GetOwner(), Start, End);
+	ShotEffects::SpawnMuzzleFlash(World, Muzzle, (End - Start).GetSafeNormal());
 	TArray<FVector> Path;
 	Path.Reserve(Cosmetic.Path.Num());
 	for (const FVector_NetQuantize& Point : Cosmetic.Path)
 	{
 		Path.Add(Point);
 	}
-	ShotEffects::SpawnTrail(World, Path, true);
+	ShotEffects::SpawnTrail(World, Path, Muzzle);
 	const FSoftObjectPath Report = NextFireSound();
 	if (SweepSnipe::IsWatched(GetOwner()))
 	{

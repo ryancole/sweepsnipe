@@ -55,6 +55,9 @@ namespace SweepSnipe::PlasmaSmoke
 	/** One puff of the trail a rocket flying along Direction leaves at Position: pale grey smoke that swells and hangs for about Seconds. Thickness (0..1) makes it smaller, fainter and shorter-lived. */
 	SWEEPSNIPE_API FPuff MakeTrailPuff(const FVector3f& Position, const FVector3f& Direction, float Seconds, float Thickness, float Time, FRandomStream& Random);
 
+	/** Fire out of a muzzle at the origin, firing along Direction. Gone within a tenth of a second, so it doesn't hide the target. Speed (cm/s) is the fastest fire's: how far it reaches. */
+	SWEEPSNIPE_API TArray<FPuff> BuildMuzzleFlash(const FVector3f& Direction, float Speed, FRandomStream& Random);
+
 	/** The smoke thrown out behind a launcher as it fires, at the origin of a rocket leaving along Direction. */
 	SWEEPSNIPE_API TArray<FPuff> BuildBackblast(const FVector3f& Direction, FRandomStream& Random);
 

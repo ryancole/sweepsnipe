@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
 
 namespace
@@ -22,10 +23,13 @@ namespace
 	constexpr float TrailNearLengthCm = 300.f;
 	constexpr float TrailNearWidthCm = 0.6f;
 
-	// Muzzle relative to the eye, along the aim: forward, right and down, in cm.
+	// Where shots start when no rifle is in view, relative to the eye, along the aim: forward, right and down, in cm.
 	constexpr float MuzzleForwardCm = 50.f;
 	constexpr float MuzzleRightCm = 12.f;
 	constexpr float MuzzleDownCm = 12.f;
+
+	/** The furthest along a shot's first stretch that it may start, so there's always some way left to go. */
+	constexpr double MuzzleMaxAlong = 0.8;
 
 	template <typename T>
 	T* LoadCached(const TCHAR* Path)
@@ -62,6 +66,9 @@ namespace
 			Cloud->Setup(Puffs);
 		}
 	}
+
+	/** Slow enough to stay by the muzzle. */
+	constexpr float MuzzleFlashSpeedCm = 450.f;
 
 	/** Engine basic shapes are 100 cm across. */
 	constexpr float ShapeSize = 100.f;
@@ -127,19 +134,28 @@ void AShotEffectActor::Tick(float DeltaSeconds)
 
 namespace ShotEffects
 {
-	FVector MuzzleLocation(const FVector& Origin, const FVector& Direction)
+	FVector MuzzleLocation(const AActor* Shooter, const FVector& Start, const FVector& End)
 	{
-		const FVector Forward = Direction.GetSafeNormal();
+		const FVector Forward = (End - Start).GetSafeNormal();
+		const ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(Shooter);
+		FVector Muzzle;
+		if (Character && Character->GetShownMuzzle(Muzzle))
+		{
+			// The barrel may reach past what the bullet hits. Nearer the eye on the same line, it's still at the muzzle on the shooter's screen.
+			const double Along = FVector::DotProduct(Muzzle - Start, Forward);
+			const double MaxAlong = FVector::Dist(Start, End) * MuzzleMaxAlong;
+			return Along > MaxAlong ? Start + (Muzzle - Start) * (MaxAlong / Along) : Muzzle;
+		}
 		FVector Right = FVector::CrossProduct(FVector::UpVector, Forward).GetSafeNormal();
 		if (Right.IsNearlyZero())
 		{
 			Right = FVector::RightVector; // Aiming straight up or down.
 		}
 		const FVector Up = FVector::CrossProduct(Forward, Right);
-		return Origin + Forward * MuzzleForwardCm + Right * MuzzleRightCm - Up * MuzzleDownCm;
+		return Start + Forward * MuzzleForwardCm + Right * MuzzleRightCm - Up * MuzzleDownCm;
 	}
 
-	void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, bool bFromMuzzle)
+	void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, const TOptional<FVector>& Muzzle)
 	{
 		using namespace SweepSnipe::ShotTrail;
 
@@ -149,10 +165,10 @@ namespace ShotEffects
 		}
 		FParams Params = FParams::FromSettings(USweepSnipeSettings::Get());
 		TArray<FVector> Points(Path);
-		if (bFromMuzzle)
+		if (Muzzle)
 		{
 			// From the eye the trail would run straight down the view; start it at the rifle instead.
-			Points[0] = MuzzleLocation(Path[0], Path[1] - Path[0]);
+			Points[0] = *Muzzle;
 			Params.NearLengthCm = TrailNearLengthCm;
 			Params.NearWidthCm = TrailNearWidthCm;
 		}
@@ -199,10 +215,12 @@ namespace ShotEffects
 		{
 			return;
 		}
-		if (AShotEffectActor* Effect = SpawnEffect(World, FTransform(FQuat::Identity, Location, FVector(10.f / ShapeSize))))
+		if (AShotEffectActor* Light = SpawnEffect(World, FTransform(Location)))
 		{
-			Effect->Setup(LoadCached<UStaticMesh>(SpherePath), FLinearColor(1.f, 0.7f, 0.2f), 0.06f, false, 8000.f);
+			Light->Setup(nullptr, FLinearColor(1.f, 0.7f, 0.2f), 0.06f, false, 8000.f);
 		}
+		FRandomStream Random(FMath::Rand32());
+		SpawnSmoke(World, Location, SweepSnipe::PlasmaSmoke::BuildMuzzleFlash(FVector3f(Direction), MuzzleFlashSpeedCm, Random));
 	}
 
 	void SpawnExplosion(UWorld* World, const FVector& Location, float Radius, float Seconds, const FLinearColor& Color)
