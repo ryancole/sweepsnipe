@@ -6,7 +6,7 @@ Re-running rebuilds everything. No logic.
 - SKM_Soldier uses the mannequin's skeleton and physics asset, so its animations, damage sections and ragdoll all apply.
   Slots: Plate, Accent, Suit, Metal, Optic and Glow.
 - M_Soldier: every slot's surface, with an instance per slot (MI_Soldier*). T_Soldier_Mask gives it occlusion (R), worn
-  edges (G) and grain (B); T_Soldier_Normal the fine surface texture. Emissive lights the Glow slot.
+  edges (G), grain (B) and painted markings (A, from 0.1); T_Soldier_Normal the fine surface texture. Emissive lights the Glow slot.
 """
 
 import os
@@ -14,6 +14,7 @@ import os
 import unreal
 
 FOLDER = "/Game/SweepSnipe/Characters"
+PAINT = (0.33, 0.065, 0.018)  # Rust, for markings on any slot and all of Accent.
 MANNEQUIN = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"
 SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "soldier"))
 
@@ -70,11 +71,11 @@ def surface_material(mask, normal):
         node.set_editor_property("default_value", default)
         return node
 
-    masks = texture_node(mask, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, 0)
+    masks = texture_node(mask, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR, 0)
     detail = texture_node(normal, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, 1200)
     inputs = {}
-    for i, (name, value) in enumerate((("Color", (0.4, 0.4, 0.4)), ("EdgeColor", (0.3, 0.3, 0.3)))):
-        inputs[name] = parameter(unreal.MaterialExpressionVectorParameter, name, unreal.LinearColor(*value, 1.0), 250 + i * 200)
+    for i, (name, value) in enumerate((("Color", (0.4, 0.4, 0.4)), ("EdgeColor", (0.3, 0.3, 0.3)), ("PaintColor", PAINT))):
+        inputs[name] = parameter(unreal.MaterialExpressionVectorParameter, name, unreal.LinearColor(*value, 1.0), 250 + i * 130)
     for i, (name, value) in enumerate((("Metallic", 0.0), ("EdgeMetallic", 1.0), ("Roughness", 0.5), ("EdgeRoughness", 0.35), ("Wear", 1.0), ("Emissive", 0.0))):
         inputs[name] = parameter(unreal.MaterialExpressionScalarParameter, name, value, 650 + i * 80)
 
@@ -88,7 +89,7 @@ def surface_material(mask, normal):
             pin.set_editor_property("input_name", name)
             pins.append(pin)
         node.set_editor_property("inputs", pins)
-        lib.connect_material_expressions(masks, "RGB", node, "Mask")
+        lib.connect_material_expressions(masks, "RGBA", node, "Mask")
         for name in names:
             lib.connect_material_expressions(inputs[name], "", node, name)
         return node
@@ -97,7 +98,7 @@ def surface_material(mask, normal):
     wear = "float worn = saturate(Mask.g * smoothstep(0.38, 0.62, Mask.b) * Wear);\n"
     one, three = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
     outputs = (
-        (custom(0, wear + "return lerp(Color.rgb * lerp(0.78, 1.18, Mask.b), EdgeColor.rgb, worn) * lerp(0.4, 1.0, Mask.r);", ["Color", "EdgeColor", "Wear"], three), unreal.MaterialProperty.MP_BASE_COLOR),
+        (custom(0, wear + "float3 base = lerp(Color.rgb, PaintColor.rgb, saturate((Mask.a - 0.1) / 0.9));\nreturn lerp(base * lerp(0.78, 1.18, Mask.b), EdgeColor.rgb, worn) * lerp(0.4, 1.0, Mask.r);", ["Color", "PaintColor", "EdgeColor", "Wear"], three), unreal.MaterialProperty.MP_BASE_COLOR),
         (custom(200, wear + "return lerp(Metallic, EdgeMetallic, worn);", ["Metallic", "EdgeMetallic", "Wear"], one), unreal.MaterialProperty.MP_METALLIC),
         (custom(400, wear + "return saturate(lerp(Roughness + (Mask.b - 0.5) * 0.35, EdgeRoughness, worn));", ["Roughness", "EdgeRoughness", "Wear"], one), unreal.MaterialProperty.MP_ROUGHNESS),
         (custom(600, "return Color.rgb * Emissive;", ["Color", "Emissive"], three), unreal.MaterialProperty.MP_EMISSIVE_COLOR),
@@ -126,12 +127,12 @@ def instance(parent, slot, color, edge, **scalars):
     return result
 
 
-mask = import_texture("T_Soldier_Mask", unreal.TextureCompressionSettings.TC_MASKS)
+mask = import_texture("T_Soldier_Mask", unreal.TextureCompressionSettings.TC_BC7)  # Four channels.
 normal = import_texture("T_Soldier_Normal", unreal.TextureCompressionSettings.TC_NORMALMAP, flip_green=True)  # Blender's green is up.
 surface = surface_material(mask, normal)
 materials = {
     "Plate": instance(surface, "Plate", (0.36, 0.33, 0.275), (0.10, 0.10, 0.10), Metallic=0.0, EdgeMetallic=0.8, Roughness=0.55, EdgeRoughness=0.4, Wear=0.7),
-    "Accent": instance(surface, "Accent", (0.33, 0.065, 0.018), (0.12, 0.11, 0.10), Metallic=0.0, EdgeMetallic=0.8, Roughness=0.5, EdgeRoughness=0.4, Wear=0.8),
+    "Accent": instance(surface, "Accent", PAINT, (0.12, 0.11, 0.10), Metallic=0.0, EdgeMetallic=0.8, Roughness=0.5, EdgeRoughness=0.4, Wear=0.8),
     "Suit": instance(surface, "Suit", (0.016, 0.018, 0.022), (0.03, 0.03, 0.034), Metallic=0.0, EdgeMetallic=0.0, Roughness=0.8, EdgeRoughness=0.65, Wear=0.5),
     "Metal": instance(surface, "Metal", (0.07, 0.072, 0.08), (0.34, 0.34, 0.35), Metallic=1.0, EdgeMetallic=1.0, Roughness=0.42, EdgeRoughness=0.3, Wear=0.8),
     "Optic": instance(surface, "Optic", (0.03, 0.012, 0.05), (0.03, 0.012, 0.05), Metallic=1.0, EdgeMetallic=1.0, Roughness=0.08, EdgeRoughness=0.08, Wear=0.0),

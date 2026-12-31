@@ -230,18 +230,23 @@ USweepSnipeSettings::USweepSnipeSettings()
 		}
 	}
 
-	// Defaults fit the UE5 mannequin (Manny) skeleton, and the head fits SKM_Soldier's helmet. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
+	// Fitted to SKM_Soldier's armor on the UE5 mannequin's skeleton, over its animations: when the model changes, fit these to it again.
+	// Fingers, the aerial and the backpack stick out. Tune with ss.Debug.Sections. Overridden by DefaultGame.ini when present.
 	DamageSections = {
-		MakeSection(TEXT("Head"), EDamageSection::Head, TEXT("head"), FVector(6.f, 2.5f, 0.f), NAME_None, FVector(13.5f, 2.5f, 0.f), 13.f),
+		MakeSection(TEXT("Head"), EDamageSection::Head, TEXT("head"), FVector(5.5f, 2.6f, 0.f), NAME_None, FVector(11.5f, 2.3f, 0.f), 14.f),
 		MakeSection(TEXT("Neck"), EDamageSection::Body, TEXT("neck_01"), FVector::ZeroVector, TEXT("head"), FVector::ZeroVector, 7.f),
-		MakeSection(TEXT("Torso"), EDamageSection::Body, TEXT("pelvis"), FVector(0.f, 0.f, 0.f), TEXT("spine_05"), FVector(5.f, 0.f, 0.f), 18.f),
-		MakeSection(TEXT("UpperArmL"), EDamageSection::Limb, TEXT("upperarm_l"), FVector::ZeroVector, TEXT("lowerarm_l"), FVector::ZeroVector, 6.f),
-		MakeSection(TEXT("LowerArmL"), EDamageSection::Limb, TEXT("lowerarm_l"), FVector::ZeroVector, TEXT("hand_l"), FVector(8.f, 0.f, 0.f), 5.f),
-		MakeSection(TEXT("UpperArmR"), EDamageSection::Limb, TEXT("upperarm_r"), FVector::ZeroVector, TEXT("lowerarm_r"), FVector::ZeroVector, 6.f),
-		MakeSection(TEXT("LowerArmR"), EDamageSection::Limb, TEXT("lowerarm_r"), FVector::ZeroVector, TEXT("hand_r"), FVector(-8.f, 0.f, 0.f), 5.f),
-		MakeSection(TEXT("ThighL"), EDamageSection::Limb, TEXT("thigh_l"), FVector::ZeroVector, TEXT("calf_l"), FVector::ZeroVector, 9.f),
-		MakeSection(TEXT("CalfL"), EDamageSection::Limb, TEXT("calf_l"), FVector::ZeroVector, TEXT("foot_l"), FVector::ZeroVector, 7.f),
-		MakeSection(TEXT("ThighR"), EDamageSection::Limb, TEXT("thigh_r"), FVector::ZeroVector, TEXT("calf_r"), FVector::ZeroVector, 9.f),
-		MakeSection(TEXT("CalfR"), EDamageSection::Limb, TEXT("calf_r"), FVector::ZeroVector, TEXT("foot_r"), FVector::ZeroVector, 7.f),
+		MakeSection(TEXT("Torso"), EDamageSection::Body, TEXT("pelvis"), FVector::ZeroVector, TEXT("spine_05"), FVector(5.f, 0.f, 0.f), 18.f),
+		MakeSection(TEXT("ShoulderL"), EDamageSection::Limb, TEXT("upperarm_l"), FVector(-1.f, -0.5f, 1.f), NAME_None, FVector(5.f, 1.5f, 1.5f), 11.5f),
+		MakeSection(TEXT("UpperArmL"), EDamageSection::Limb, TEXT("upperarm_l"), FVector(11.5f, 1.5f, 2.f), TEXT("lowerarm_l"), FVector(-0.5f, 1.f, 0.f), 7.f),
+		MakeSection(TEXT("LowerArmL"), EDamageSection::Limb, TEXT("lowerarm_l"), FVector(-0.5f, -1.f, 0.5f), TEXT("hand_l"), FVector(-1.5f, 0.5f, -0.5f), 6.5f),
+		MakeSection(TEXT("ShoulderR"), EDamageSection::Limb, TEXT("upperarm_r"), FVector(1.f, 0.f, -2.f), NAME_None, FVector(-8.5f, -0.5f, -1.f), 9.f),
+		MakeSection(TEXT("UpperArmR"), EDamageSection::Limb, TEXT("upperarm_r"), FVector(-11.5f, -1.5f, -2.f), TEXT("lowerarm_r"), FVector(0.5f, -1.f, 0.f), 7.f),
+		MakeSection(TEXT("LowerArmR"), EDamageSection::Limb, TEXT("lowerarm_r"), FVector(0.5f, 1.f, -0.5f), TEXT("hand_r"), FVector(1.5f, -0.5f, 0.5f), 6.5f),
+		MakeSection(TEXT("ThighL"), EDamageSection::Limb, TEXT("thigh_l"), FVector(-3.5f, -0.5f, -1.f), TEXT("calf_l"), FVector(4.f, 2.f, -0.5f), 11.f),
+		MakeSection(TEXT("CalfL"), EDamageSection::Limb, TEXT("calf_l"), FVector(0.f, 1.5f, 0.f), TEXT("foot_l"), FVector(7.f, -2.f, 0.5f), 9.f),
+		MakeSection(TEXT("FootL"), EDamageSection::Limb, TEXT("foot_l"), FVector(-3.5f, -4.f, 0.f), TEXT("ball_l"), FVector(7.5f, -1.f, 0.5f), 6.f),
+		MakeSection(TEXT("ThighR"), EDamageSection::Limb, TEXT("thigh_r"), FVector(3.5f, 0.5f, 1.f), TEXT("calf_r"), FVector(-4.f, -2.f, 0.5f), 11.f),
+		MakeSection(TEXT("CalfR"), EDamageSection::Limb, TEXT("calf_r"), FVector(0.f, -1.5f, 0.f), TEXT("foot_r"), FVector(-7.f, 2.f, -0.5f), 9.f),
+		MakeSection(TEXT("FootR"), EDamageSection::Limb, TEXT("foot_r"), FVector(3.5f, 4.f, 0.f), TEXT("ball_r"), FVector(-7.5f, 1.f, -0.5f), 6.f),
 	};
 }

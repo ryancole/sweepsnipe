@@ -97,7 +97,7 @@ Players have a **regenerating energy shield** over **health**, in the style of H
 ## Hit detection (from the hit detection handoffs)
 
 - **No hitscan.** Every shot is a real projectile with travel time and continuous collision. The sniper round is very fast: it reaches typical fight ranges in **1–3 simulation ticks**, so it *feels* instant.
-- **Damage sections.** Characters have separate collision regions (head, torso, arms, legs). The bullet only hits a region it actually intersects, so near-misses (fingers, helmet edge) miss cleanly.
+- **Damage sections.** Characters have separate collision regions (head, torso, shoulders, arms, legs, feet), fitted to the soldier's armor: the model comes first, and the regions follow it. The bullet only hits a region it actually intersects, so near-misses (fingers, helmet edge) miss cleanly.
 - **Headshots** are a property of the head section (instant kill), not a priority rule.
 - **Host-authoritative with lag compensation.** The shooter predicts the shot locally; the host rewinds targets to the shooter's view (up to ~300 ms) and validates. Disagreements cause "bloodshots": blood shown, no damage.
 - **Tick rate matters.** The original simulation ran at **30 Hz**. When the remaster moved to 60 Hz, the first-tick behavior of projectiles changed and hit registration felt worse.
