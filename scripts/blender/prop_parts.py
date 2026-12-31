@@ -21,7 +21,7 @@ from map_parts import collide, emit, lathe, loft, sweep
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "etc", "art", "props")
 # Where each kind of texture comes from: they look the same everywhere, and need only one copy.
-TEXTURES = {"Concrete": "Drydock", "Steel": "Drydock", "Wood": "Drydock", "Board": "Spillway", "Rock": "Spillway", "Basalt": "Prop"}
+TEXTURES = {"Concrete": "Drydock", "Steel": "Drydock", "Wood": "Drydock", "Board": "Spillway", "Rock": "Spillway", "Basalt": "Prop", "Sandstone": "Prop"}
 
 # Slot: colour, metallic, roughness, texture set, glow. Board is concrete cast against planks, and what's mossy stands outdoors.
 SURFACES = {
@@ -31,6 +31,7 @@ SURFACES = {
     "Board": ((0.26, 0.265, 0.255), 0.0, 0.85, "Board", 0),
     "Rock": ((0.17, 0.19, 0.19), 0.0, 0.9, "Rock", 0),
     "Basalt": ((0.085, 0.085, 0.095), 0.0, 0.75, "Basalt", 0),
+    "Sandstone": ((0.45, 0.26, 0.14), 0.0, 0.85, "Sandstone", 0),
     "PanelWhite": ((0.56, 0.555, 0.52), 0.1, 0.5, "Steel", 0),
     "PanelGrey": ((0.25, 0.27, 0.28), 0.2, 0.5, "Steel", 0),
     "SteelTeal": ((0.035, 0.17, 0.17), 0.1, 0.48, "Steel", 0),

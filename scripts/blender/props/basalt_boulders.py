@@ -9,14 +9,13 @@ import math
 import os
 import sys
 
-import bpy
 import numpy as np
-from mathutils import Vector, noise as mnoise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from map_parts import *
 from prop_parts import OUT, write
-from rock_parts import value_noise
+from rock_parts import boulder
+
 
 def make_textures():
     """Fine-grained and pitted, 3 m across, with faint bands along u and lichen in rosettes. Mask: R tone, G lichen, B roughness."""
@@ -46,38 +45,15 @@ def make_textures():
     save(OUT, "T_Prop_Basalt_Normal", bumps)
 
 
-def boulder(name, seed, size):
+def basalt(name, seed, size):
     module(name)
-
-    def surface(p):
-        cell = mnoise.voronoi(p * 1.1 + Vector((seed * 7, 0, 0)))[0]
-        k = 0.78 + 0.32 * (cell[1] - cell[0]) + 0.12 * mnoise.noise(p * 2.3 + Vector((0, seed * 5, 0)))
-        return Vector((p.x * size[0] * k, p.y * size[1] * k, p.z * size[2] * k))
-
-    lift = Vector((0, 0, size[2] * 0.35))
-    shapes = []
-    for detail in (4, 6):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1)
-        ico = bpy.context.object
-        shapes.append(([v.co.normalized() for v in ico.data.vertices], [tuple(f.vertices) for f in ico.data.polygons]))
-        bpy.data.objects.remove(ico)
-    collide([surface(p) + lift for p in shapes[0][0]], shapes[0][1])
-    ways, faces = shapes[1]  # What's drawn is broken a little into that.
-    rock = [surface(p) for p in ways]
-    rng = np.random.default_rng(seed + 40)
-    cuts = []
-    for _ in range(38):
-        n = Vector(rng.normal(size=3)).normalized()
-        cuts.append((n, max(q.dot(n) for q in rock) * rng.uniform(0.84, 0.97)))
-    verts = []
-    for p, q in zip(ways, rock):
-        k = max(0.86, min([1.0] + [reach / q.dot(n) for n, reach in cuts if q.dot(n) > 0.05]))
-        verts.append(q * (k - 0.01 + 0.012 * mnoise.noise(p * 7) + 0.006 * mnoise.noise(p * 19)) + lift)
-    emit(verts, faces, "Basalt")
+    plain, shown = boulder(seed, size)
+    collide(*plain)
+    emit(*shown, "Basalt")
     write(name)
 
 
 make_textures()
-boulder("BasaltA", 1, (1.5, 1.2, 1.15))
-boulder("BasaltB", 2, (2.3, 1.7, 1.7))
-boulder("BasaltC", 3, (0.9, 1.0, 0.75))
+basalt("BasaltA", 1, (1.5, 1.2, 1.15))
+basalt("BasaltB", 2, (2.3, 1.7, 1.7))
+basalt("BasaltC", 3, (0.9, 1.0, 0.75))

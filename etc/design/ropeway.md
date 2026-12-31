@@ -30,11 +30,20 @@ About 116 m by 60 m, and it matches itself turned 180 degrees, as duels need. A 
 - **Nothing replicates.** Where they are follows from the server's clock. A shot is checked against where a car is when the server gets it, not rewound, so with lag one can stop a shot that only just looked clear.
 - **Nobody can ride them:** the rope is meant to stay out of a jump's reach. Check that again after moving the rope or the ground near it.
 - The terminals where they turn round are out of reach and have no collision.
+- The cars pass between a tower's two masts, and their arms go round the outside of the wheels that carry the rope. Keep both in mind when changing the towers, the cars or the way they go round.
 
 Their number and speed are initial values, to tune by play.
 
+## Look
+
+- **What's drawn is finer than what it collides with,** and keeps to it wherever one can stand. Steps are drawn half above and half below the plain ramp they collide as. The rock stands out or lies back by up to 0.8 m, but only below the edge.
+- **The mesas and the Stack are hidden meshes that collide** (`MesaSolid`, `StackSolid`), drawn in pieces. Without a mesh of their own, navigation would overlook them.
+- **The cloud lights itself,** so nothing throws a hard shadow on it, and the rock fades into it at its foot.
+- **Grass and sage stay below the knee,** so that they hide nobody, and stop nothing.
+
 ## Making it
 
-1. `scripts/blender/create_ropeway.py` models it and writes `etc/art/ropeway`.
-2. In the editor, in one session: `scripts/editor/create_ropeway_map.py`, `place_pickups.py`, `place_respawn_points.py`. In a new session, the last can fail with "no ground" if it runs as soon as the map has loaded. The map uses Farfield's textures.
-3. `scripts/audio/make_ambience.py` and `scripts/editor/import_ambience.py` make its sounds: see [ambience.md](ambience.md).
+1. The scripts in `scripts/blender/props/` for `sandstone_boulders`, `rope_drum` and `freight_crate`, then `scripts/editor/create_props.py`, make its loose props. Other maps can place them too.
+2. `scripts/blender/create_ropeway.py` models the rest and writes `etc/art/ropeway`.
+3. In the editor, in one session: `scripts/editor/create_ropeway_map.py`, `place_pickups.py`, `place_respawn_points.py`. In a new session, the last can fail with "no ground" if it runs as soon as the map has loaded. The map uses Drydock's and Farfield's textures.
+4. `scripts/audio/make_ambience.py` and `scripts/editor/import_ambience.py` make its sounds: see [ambience.md](ambience.md).

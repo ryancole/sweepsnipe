@@ -1,0 +1,17 @@
+{
+ "surfaces": {
+  "Sandstone": [
+   [
+    0.45,
+    0.26,
+    0.14
+   ],
+   0.0,
+   0.85,
+   "Sandstone",
+   0
+  ]
+ },
+ "paints": {},
+ "collides": true
+}

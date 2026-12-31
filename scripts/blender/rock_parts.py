@@ -4,7 +4,7 @@ import math
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, noise as mnoise
 
 
 def ease(a, b, x):
@@ -115,6 +115,35 @@ def stone(size, rng, cuts=9, detail=3, bumps=0.04):
     offset = rng.uniform(0, 99)
     reach *= 1 + bumps * value_noise(ways[:, 0] + ways[:, 2] * 0.7 + offset, ways[:, 1] - ways[:, 2] * 0.7 + offset, 0.35, int(rng.integers(1 << 30)))
     return [Vector(p) for p in ways * reach[:, None] * np.array(size)], faces
+
+
+def boulder(seed, size, shift=(0, 0), pull=(0, 0)):
+    """A big stone about as large as size, its half-extents: ((verts, faces) to collide with, (verts, faces) to draw), the second broken
+    a little into the first. shift and pull move it through the noise: y of the cells and x of the dents."""
+    def surface(p):
+        cell = mnoise.voronoi(p * 1.1 + Vector((seed * 7, shift[0], shift[1])))[0]
+        k = 0.78 + 0.32 * (cell[1] - cell[0]) + 0.12 * mnoise.noise(p * 2.3 + Vector((pull[0], seed * 5, pull[1])))
+        return Vector((p.x * size[0] * k, p.y * size[1] * k, p.z * size[2] * k))
+
+    lift = Vector((0, 0, size[2] * 0.35))
+    shapes = []
+    for detail in (4, 6):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1)
+        ico = bpy.context.object
+        shapes.append(([v.co.normalized() for v in ico.data.vertices], [tuple(f.vertices) for f in ico.data.polygons]))
+        bpy.data.objects.remove(ico)
+    ways, faces = shapes[1]
+    rock = [surface(p) for p in ways]
+    rng = np.random.default_rng(seed + 40)
+    cuts = []
+    for _ in range(38):
+        n = Vector(rng.normal(size=3)).normalized()
+        cuts.append((n, max(q.dot(n) for q in rock) * rng.uniform(0.84, 0.97)))
+    verts = []
+    for p, q in zip(ways, rock):
+        k = max(0.86, min([1.0] + [reach / q.dot(n) for n, reach in cuts if q.dot(n) > 0.05]))
+        verts.append(q * (k - 0.01 + 0.012 * mnoise.noise(p * 7) + 0.006 * mnoise.noise(p * 19)) + lift)
+    return ([surface(p) + lift for p in shapes[0][0]], shapes[0][1]), (verts, faces)
 
 
 def basalt_column(rng, size, bottom, top, tilt=(0,) * 6, lean=(0.0, 0.0), rough=0.07, joints=(0.8, 3.2)):

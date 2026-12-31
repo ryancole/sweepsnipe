@@ -2,12 +2,12 @@
 
 Run inside the editor (Python), after a script in scripts/blender/props has written a prop, and with Drydock's and Spillway's textures in
 place. Maps that have the prop show the new one without being built again. If its collision has changed, run place_pickups.py and
-place_respawn_points.py for those maps.
+place_respawn_points.py for those maps. To import some only, set ONLY to their names.
 
 - SM_Prop_*: the props (Nanite). Each collides with its plain *_Collision version, for players and shots alike.
 - M_Prop, with an instance per surface (MI_Prop_*): as Drydock's (see create_drydock_map.py), but grime gathers near the prop's own foot.
   A map can give a prop its height above the floor in metres, as custom primitive data 0: none gathers on what's out of reach.
-- M_PropRock, with an instance per kind of rock, and M_PropLamp: lamp faces. Maps use the basalt (T_Prop_Basalt_*) too.
+- M_PropRock, with an instance per kind of rock, and M_PropLamp: lamp faces. Maps use the textures of basalt and sandstone (T_Prop_*) too.
 """
 
 import glob
@@ -208,7 +208,9 @@ return lerp(Rock, Moss.rgb * lerp(0.5, 1.6, Near.r), Grown * 0.85);""", FLOAT3),
 
 ROCKS = {"Rock": ({"Dark": (0.055, 0.062, 0.064), "Light": (0.235, 0.245, 0.235), "Moss": (0.06, 0.082, 0.026)}, {"Rust": 0.7, "Mossy": 1.0, "Lichen": 0.0, "Dampness": 1.0}),
          "Basalt": ({"Dark": (0.030, 0.031, 0.036), "Light": (0.165, 0.160, 0.160), "Moss": (0.085, 0.078, 0.024), "LichenColor": (0.27, 0.25, 0.14)},
-                    {"Rust": 0.8, "Mossy": 0.55, "Lichen": 0.85, "Dampness": 0.8})}
+                    {"Rust": 0.8, "Mossy": 0.55, "Lichen": 0.85, "Dampness": 0.8}),
+         "Sandstone": ({"Dark": (0.075, 0.028, 0.014), "Light": (0.62, 0.36, 0.215), "Moss": (0.33, 0.21, 0.125), "LichenColor": (0.075, 0.047, 0.036)},
+                       {"Rust": 0.5, "Mossy": 0.35, "Lichen": 0.8, "Dampness": 0.35})}
 
 
 def lamp_material():
@@ -251,7 +253,8 @@ def import_texture(name, normal):
 
 def build_materials():
     textures = {kind: {use: unreal.load_asset(f"/Game/SweepSnipe/Maps/{home}/T_{home}_{kind}_{use}") for use in ("Mask", "Normal")} for kind, home in TEXTURES.items()}
-    textures["Basalt"] = {use: import_texture(f"T_Prop_Basalt_{use}", use == "Normal") for use in ("Mask", "Normal")}
+    for kind in ("Basalt", "Sandstone"):
+        textures[kind] = {use: import_texture(f"T_Prop_{kind}_{use}", use == "Normal") for use in ("Mask", "Normal")}
     surface, lamp = surface_material(textures["Steel"]["Mask"], textures["Steel"]["Normal"]), lamp_material()
     rock = rock_material(textures["Rock"])
     result = {slot: instance(slot, rock, *look, textures[slot]) for slot, look in ROCKS.items()}
@@ -321,6 +324,8 @@ def build_prop(name, prop, materials):
 
 MATERIALS = build_materials()
 for prop_name, prop_facts in PROPS.items():
+    if prop_name not in globals().get("ONLY", PROPS):
+        continue
     build_prop(prop_name, prop_facts, MATERIALS)
 RESULT = f"Props imported: {', '.join(PROPS)}"
 unreal.log(RESULT)

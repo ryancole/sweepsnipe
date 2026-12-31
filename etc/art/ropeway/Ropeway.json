@@ -1,5 +1,16 @@
 {
  "surfaces": {
+  "Rock": [
+   [
+    0.42,
+    0.22,
+    0.11
+   ],
+   0.0,
+   0.9,
+   "Sandstone",
+   0
+  ],
   "Ground": [
    [
     0.36,
@@ -8,7 +19,8 @@
    ],
    0.0,
    0.9,
-   "Ground"
+   "Dirt",
+   0
   ],
   "Cloud": [
    [
@@ -18,87 +30,195 @@
    ],
    0.0,
    1.0,
-   "Cloud"
+   null,
+   0
   ],
-  "Masonry": [
+  "Ashlar": [
    [
-    0.52,
+    0.53,
+    0.465,
+    0.37
+   ],
+   0.0,
+   0.85,
+   "Sandstone",
+   0
+  ],
+  "AshlarDark": [
+   [
+    0.28,
+    0.24,
+    0.205
+   ],
+   0.0,
+   0.85,
+   "Sandstone",
+   0
+  ],
+  "Mortar": [
+   [
+    0.21,
+    0.175,
+    0.13
+   ],
+   0.0,
+   0.95,
+   "Concrete",
+   0
+  ],
+  "Plaster": [
+   [
+    0.5,
     0.47,
-    0.39
+    0.4
    ],
    0.0,
    0.85,
-   "Stone"
+   "Concrete",
+   0
   ],
-  "MasonryDark": [
+  "Concrete": [
    [
-    0.2,
-    0.18,
-    0.16
-   ],
-   0.0,
-   0.85,
-   "Stone"
-  ],
-  "Timber": [
-   [
-    0.17,
-    0.1,
-    0.055
+    0.27,
+    0.25,
+    0.22
    ],
    0.0,
    0.8,
-   "Stone"
+   "Concrete",
+   0
+  ],
+  "Timber": [
+   [
+    0.23,
+    0.15,
+    0.088
+   ],
+   0.0,
+   0.85,
+   "Wood",
+   0
+  ],
+  "TimberDark": [
+   [
+    0.1,
+    0.065,
+    0.04
+   ],
+   0.0,
+   0.85,
+   "Wood",
+   0
   ],
   "Copper": [
    [
-    0.13,
-    0.3,
-    0.25
+    0.115,
+    0.24,
+    0.2
    ],
-   0.3,
-   0.6,
-   "Steel"
+   0.2,
+   0.55,
+   "Steel",
+   0
   ],
   "SteelRed": [
    [
-    0.42,
-    0.06,
-    0.035
+    0.4,
+    0.055,
+    0.03
    ],
-   0.2,
+   0.1,
    0.5,
-   "Steel"
+   "Steel",
+   0
   ],
   "SteelDark": [
    [
-    0.06,
-    0.065,
-    0.07
+    0.07,
+    0.075,
+    0.08
    ],
    0.6,
    0.5,
-   "Steel"
+   "Steel",
+   0
+  ],
+  "SteelBare": [
+   [
+    0.36,
+    0.36,
+    0.35
+   ],
+   0.9,
+   0.42,
+   "Steel",
+   0
+  ],
+  "Brass": [
+   [
+    0.5,
+    0.31,
+    0.1
+   ],
+   1.0,
+   0.36,
+   "Steel",
+   0
   ],
   "CarBlue": [
    [
-    0.05,
-    0.16,
+    0.04,
+    0.15,
     0.34
-   ],
-   0.2,
-   0.4,
-   "Steel"
-  ],
-  "CarCream": [
-   [
-    0.62,
-    0.55,
-    0.4
    ],
    0.1,
    0.45,
-   "Steel"
+   "Steel",
+   0
+  ],
+  "CarCream": [
+   [
+    0.6,
+    0.53,
+    0.39
+   ],
+   0.1,
+   0.45,
+   "Steel",
+   0
+  ],
+  "Black": [
+   [
+    0.012,
+    0.013,
+    0.014
+   ],
+   0.0,
+   0.7,
+   "Concrete",
+   0
+  ],
+  "Marking": [
+   [
+    0.6,
+    0.57,
+    0.48
+   ],
+   0.0,
+   0.7,
+   "Concrete",
+   0
+  ],
+  "LampWarm": [
+   [
+    1.0,
+    0.72,
+    0.42
+   ],
+   0.0,
+   0.5,
+   null,
+   10
   ],
   "FlagRed": [
    [
@@ -108,7 +228,8 @@
    ],
    0.0,
    0.8,
-   null
+   "Cloth",
+   0
   ],
   "FlagBlue": [
    [
@@ -118,7 +239,52 @@
    ],
    0.0,
    0.8,
-   null
+   "Cloth",
+   0
+  ],
+  "Pebble": [
+   [
+    0.42,
+    0.25,
+    0.14
+   ],
+   0.0,
+   0.9,
+   "Sandstone",
+   0
+  ],
+  "Straw": [
+   [
+    0.4,
+    0.29,
+    0.12
+   ],
+   0.0,
+   0.8,
+   "Leaf",
+   0
+  ],
+  "Sage": [
+   [
+    0.2,
+    0.215,
+    0.13
+   ],
+   0.0,
+   0.8,
+   "Leaf",
+   0
+  ],
+  "Twig": [
+   [
+    0.12,
+    0.085,
+    0.055
+   ],
+   0.0,
+   0.8,
+   "Leaf",
+   0
   ]
  },
  "rope": [
@@ -1299,26 +1465,82 @@
   "Anchor",
   "BannerBlue",
   "BannerRed",
-  "BoulderA",
-  "BoulderB",
-  "BoulderC",
   "Bridge",
   "Car",
   "Causeway",
+  "Chocks",
   "CloudSea",
-  "Crate",
-  "Drum",
   "House",
   "LowWall",
-  "Mesa",
+  "MesaSide00A",
+  "MesaSide00B",
+  "MesaSide01A",
+  "MesaSide01B",
+  "MesaSide02A",
+  "MesaSide02B",
+  "MesaSide03A",
+  "MesaSide03B",
+  "MesaSide04A",
+  "MesaSide04B",
+  "MesaSide05A",
+  "MesaSide05B",
+  "MesaSide06A",
+  "MesaSide06B",
+  "MesaSide07A",
+  "MesaSide07B",
+  "MesaSide08A",
+  "MesaSide08B",
+  "MesaSide09A",
+  "MesaSide09B",
+  "MesaSide10A",
+  "MesaSide10B",
+  "MesaSide11A",
+  "MesaSide11B",
+  "MesaSolid",
+  "MesaTop00",
+  "MesaTop01",
+  "MesaTop02",
+  "MesaTop10",
+  "MesaTop11",
+  "MesaTop12",
+  "PebblesA",
+  "PebblesB",
+  "PebblesC",
   "Ropes",
+  "SageA",
+  "SageB",
+  "Scree",
   "Shelter",
-  "SpireA",
-  "SpireB",
-  "SpireC",
-  "Stack",
+  "SpireASide00A",
+  "SpireATop00",
+  "SpireBSide00A",
+  "SpireBTop00",
+  "SpireCSide00A",
+  "SpireCTop00",
+  "SpireDSide00A",
+  "SpireDTop00",
+  "StackSide00A",
+  "StackSide00B",
+  "StackSide01A",
+  "StackSide01B",
+  "StackSide02A",
+  "StackSide02B",
+  "StackSide03A",
+  "StackSide03B",
+  "StackSide04A",
+  "StackSide04B",
+  "StackSolid",
+  "StackTop00",
+  "StrawA",
+  "StrawB",
+  "StrawC",
   "Terminal",
-  "TerminalRock",
+  "TerminalRockSide00A",
+  "TerminalRockSide01A",
+  "TerminalRockSide02A",
+  "TerminalRockSide03A",
+  "TerminalRockSide04A",
+  "TerminalRockTop00",
   "Tower",
   "Walls"
  ],
@@ -1326,26 +1548,32 @@
   "Anchor",
   "BannerBlue",
   "BannerRed",
-  "BoulderA",
-  "BoulderB",
-  "BoulderC",
   "Bridge",
   "Car",
   "Causeway",
   "CloudSea",
-  "Crate",
-  "Drum",
   "House",
   "LowWall",
-  "Mesa",
+  "MesaSolid",
   "Shelter",
-  "Stack",
+  "StackSolid",
   "Tower",
   "Walls"
  ],
+ "hidden": [
+  "MesaSolid",
+  "StackSolid"
+ ],
+ "props": [
+  "FreightCrate",
+  "RopeDrum",
+  "SandstoneA",
+  "SandstoneB",
+  "SandstoneC"
+ ],
  "places": [
   {
-   "module": "Mesa",
+   "module": "MesaSolid",
    "at": [
     0,
     0,
@@ -1354,7 +1582,547 @@
    "yaw": 0.0
   },
   {
-   "module": "Mesa",
+   "module": "MesaSolid",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaTop00",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaTop00",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaTop01",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaTop01",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaTop02",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaTop02",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaTop10",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaTop10",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaTop11",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaTop11",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaTop12",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaTop12",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide00A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide00A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide00B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide00B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide01A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide01A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide01B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide01B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide02A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide02A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide02B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide02B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide03A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide03A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide03B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide03B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide04A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide04A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide04B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide04B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide05A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide05A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide05B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide05B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide06A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide06A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide06B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide06B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide07A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide07A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide07B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide07B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide08A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide08A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide08B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide08B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide09A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide09A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide09B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide09B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide10A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide10A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide10B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide10B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide11A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide11A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "MesaSide11B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "MesaSide11B",
    "at": [
     0,
     0,
@@ -1417,7 +2185,124 @@
    "yaw": 180.0
   },
   {
-   "module": "Stack",
+   "module": "Scree",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "Scree",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "module": "StackSolid",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackTop00",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide00A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide00B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide01A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide01B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide02A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide02B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide03A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide03B",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide04A",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "module": "StackSide04B",
    "at": [
     0,
     0,
@@ -1498,7 +2383,7 @@
    "yaw": 215
   },
   {
-   "module": "BoulderC",
+   "module": "SandstoneC",
    "at": [
     4.6,
     5.6,
@@ -1507,7 +2392,7 @@
    "yaw": 50
   },
   {
-   "module": "BoulderC",
+   "module": "SandstoneC",
    "at": [
     -4.6,
     -5.6,
@@ -1518,24 +2403,6 @@
   {
    "module": "Tower",
    "at": [
-    -12.0,
-    26.5,
-    0
-   ],
-   "yaw": 0.0
-  },
-  {
-   "module": "Tower",
-   "at": [
-    12.0,
-    -26.5,
-    0
-   ],
-   "yaw": 180.0
-  },
-  {
-   "module": "Tower",
-   "at": [
     12.0,
     26.5,
     0
@@ -1550,6 +2417,24 @@
     0
    ],
    "yaw": 180.0
+  },
+  {
+   "module": "Tower",
+   "at": [
+    -12.0,
+    26.5,
+    0
+   ],
+   "yaw": 180
+  },
+  {
+   "module": "Tower",
+   "at": [
+    12.0,
+    -26.5,
+    0
+   ],
+   "yaw": 360
   },
   {
    "module": "Terminal",
@@ -1570,7 +2455,7 @@
    "yaw": 180.0
   },
   {
-   "module": "TerminalRock",
+   "module": "TerminalRockTop00",
    "at": [
     0,
     80.0,
@@ -1579,7 +2464,97 @@
    "yaw": 20
   },
   {
-   "module": "TerminalRock",
+   "module": "TerminalRockTop00",
+   "at": [
+    0,
+    -80.0,
+    8.3
+   ],
+   "yaw": 200
+  },
+  {
+   "module": "TerminalRockSide00A",
+   "at": [
+    0,
+    80.0,
+    8.3
+   ],
+   "yaw": 20
+  },
+  {
+   "module": "TerminalRockSide00A",
+   "at": [
+    0,
+    -80.0,
+    8.3
+   ],
+   "yaw": 200
+  },
+  {
+   "module": "TerminalRockSide01A",
+   "at": [
+    0,
+    80.0,
+    8.3
+   ],
+   "yaw": 20
+  },
+  {
+   "module": "TerminalRockSide01A",
+   "at": [
+    0,
+    -80.0,
+    8.3
+   ],
+   "yaw": 200
+  },
+  {
+   "module": "TerminalRockSide02A",
+   "at": [
+    0,
+    80.0,
+    8.3
+   ],
+   "yaw": 20
+  },
+  {
+   "module": "TerminalRockSide02A",
+   "at": [
+    0,
+    -80.0,
+    8.3
+   ],
+   "yaw": 200
+  },
+  {
+   "module": "TerminalRockSide03A",
+   "at": [
+    0,
+    80.0,
+    8.3
+   ],
+   "yaw": 20
+  },
+  {
+   "module": "TerminalRockSide03A",
+   "at": [
+    0,
+    -80.0,
+    8.3
+   ],
+   "yaw": 200
+  },
+  {
+   "module": "TerminalRockSide04A",
+   "at": [
+    0,
+    80.0,
+    8.3
+   ],
+   "yaw": 20
+  },
+  {
+   "module": "TerminalRockSide04A",
    "at": [
     0,
     -80.0,
@@ -1606,7 +2581,7 @@
    "yaw": 205
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     -31.0,
     -19.5,
@@ -1615,7 +2590,7 @@
    "yaw": 15
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     31.0,
     19.5,
@@ -1624,7 +2599,7 @@
    "yaw": 195
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     -29.5,
     7.6,
@@ -1633,7 +2608,7 @@
    "yaw": 80
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     29.5,
     -7.6,
@@ -1642,7 +2617,7 @@
    "yaw": 260
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     -49.5,
     18.5,
@@ -1651,7 +2626,7 @@
    "yaw": 60
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     49.5,
     -18.5,
@@ -1660,7 +2635,7 @@
    "yaw": 240
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     -22.0,
     16.4,
@@ -1669,7 +2644,7 @@
    "yaw": 90
   },
   {
-   "module": "Crate",
+   "module": "FreightCrate",
    "at": [
     22.0,
     -16.4,
@@ -1678,7 +2653,7 @@
    "yaw": 270
   },
   {
-   "module": "Drum",
+   "module": "RopeDrum",
    "at": [
     -24.5,
     -20.4,
@@ -1687,7 +2662,7 @@
    "yaw": 70
   },
   {
-   "module": "Drum",
+   "module": "RopeDrum",
    "at": [
     24.5,
     20.4,
@@ -1696,7 +2671,7 @@
    "yaw": 250
   },
   {
-   "module": "Drum",
+   "module": "RopeDrum",
    "at": [
     -51.8,
     -13.5,
@@ -1705,7 +2680,7 @@
    "yaw": 20
   },
   {
-   "module": "Drum",
+   "module": "RopeDrum",
    "at": [
     51.8,
     13.5,
@@ -1714,40 +2689,76 @@
    "yaw": 200
   },
   {
-   "module": "Drum",
+   "module": "RopeDrum",
+   "at": [
+    -38.5,
+    16.8,
+    1.996
+   ],
+   "yaw": 180
+  },
+  {
+   "module": "RopeDrum",
+   "at": [
+    38.5,
+    -16.8,
+    1.996
+   ],
+   "yaw": 360
+  },
+  {
+   "module": "Chocks",
    "at": [
     -38.5,
     16.8,
     1.88
    ],
-   "yaw": 100
+   "yaw": 180
   },
   {
-   "module": "Drum",
+   "module": "Chocks",
    "at": [
     38.5,
     -16.8,
     1.88
    ],
-   "yaw": 280
+   "yaw": 360
   },
   {
-   "module": "Drum",
+   "module": "RopeDrum",
+   "at": [
+    -19.2,
+    2.6,
+    -3.573
+   ],
+   "yaw": 270
+  },
+  {
+   "module": "RopeDrum",
+   "at": [
+    19.2,
+    -2.6,
+    -3.573
+   ],
+   "yaw": 450
+  },
+  {
+   "module": "Chocks",
    "at": [
     -19.2,
     2.6,
     -3.719
    ],
-   "yaw": 5
+   "yaw": 270
   },
   {
-   "module": "Drum",
+   "module": "Chocks",
    "at": [
     19.2,
     -2.6,
     -3.719
    ],
-   "yaw": 185
+   "yaw": 450
   },
   {
    "module": "LowWall",
@@ -1840,7 +2851,7 @@
    "yaw": 275
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     -34.5,
     -23.0,
@@ -1849,7 +2860,7 @@
    "yaw": 30
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     34.5,
     23.0,
@@ -1858,7 +2869,7 @@
    "yaw": 210
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     -45.0,
     -20.5,
@@ -1867,7 +2878,7 @@
    "yaw": 110
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     45.0,
     20.5,
@@ -1876,7 +2887,7 @@
    "yaw": 290
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     -53.5,
     2.0,
@@ -1885,7 +2896,7 @@
    "yaw": 70
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     53.5,
     -2.0,
@@ -1894,7 +2905,7 @@
    "yaw": 250
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     -20.0,
     -1.8,
@@ -1903,7 +2914,7 @@
    "yaw": 80
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     20.0,
     1.8,
@@ -1912,7 +2923,7 @@
    "yaw": 260
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     -41.5,
     23.5,
@@ -1921,7 +2932,7 @@
    "yaw": 15
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     41.5,
     -23.5,
@@ -1930,7 +2941,7 @@
    "yaw": 195
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     -52.5,
     22.5,
@@ -1939,7 +2950,7 @@
    "yaw": 200
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     52.5,
     -22.5,
@@ -1948,7 +2959,7 @@
    "yaw": 380
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     -31.2,
     10.0,
@@ -1957,7 +2968,7 @@
    "yaw": 40
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     31.2,
     -10.0,
@@ -1966,7 +2977,7 @@
    "yaw": 220
   },
   {
-   "module": "BoulderC",
+   "module": "SandstoneC",
    "at": [
     -18.4,
     -19.2,
@@ -1975,7 +2986,7 @@
    "yaw": 10
   },
   {
-   "module": "BoulderC",
+   "module": "SandstoneC",
    "at": [
     18.4,
     19.2,
@@ -1984,7 +2995,7 @@
    "yaw": 190
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     -54.0,
     -8.0,
@@ -1993,7 +3004,7 @@
    "yaw": 95
   },
   {
-   "module": "BoulderB",
+   "module": "SandstoneB",
    "at": [
     54.0,
     8.0,
@@ -2002,7 +3013,7 @@
    "yaw": 275
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     -33.0,
     27.0,
@@ -2011,7 +3022,7 @@
    "yaw": 160
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     33.0,
     -27.0,
@@ -2020,7 +3031,7 @@
    "yaw": 340
   },
   {
-   "module": "BoulderC",
+   "module": "SandstoneC",
    "at": [
     -50.0,
     9.0,
@@ -2029,7 +3040,7 @@
    "yaw": 0
   },
   {
-   "module": "BoulderC",
+   "module": "SandstoneC",
    "at": [
     50.0,
     -9.0,
@@ -2038,7 +3049,7 @@
    "yaw": 180
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     -39.5,
     -26.0,
@@ -2047,7 +3058,7 @@
    "yaw": 260
   },
   {
-   "module": "BoulderA",
+   "module": "SandstoneA",
    "at": [
     39.5,
     26.0,
@@ -2056,7 +3067,7 @@
    "yaw": 440
   },
   {
-   "module": "SpireB",
+   "module": "SpireBTop00",
    "at": [
     -95,
     60,
@@ -2065,7 +3076,7 @@
    "yaw": 170.85
   },
   {
-   "module": "SpireB",
+   "module": "SpireBTop00",
    "at": [
     95,
     -60,
@@ -2074,7 +3085,25 @@
    "yaw": 350.85
   },
   {
-   "module": "SpireC",
+   "module": "SpireBSide00A",
+   "at": [
+    -95,
+    60,
+    -8
+   ],
+   "yaw": 170.85
+  },
+  {
+   "module": "SpireBSide00A",
+   "at": [
+    95,
+    -60,
+    -8
+   ],
+   "yaw": 350.85
+  },
+  {
+   "module": "SpireCTop00",
    "at": [
     -120,
     -40,
@@ -2083,7 +3112,7 @@
    "yaw": 236.69
   },
   {
-   "module": "SpireC",
+   "module": "SpireCTop00",
    "at": [
     120,
     40,
@@ -2092,7 +3121,25 @@
    "yaw": 416.69
   },
   {
-   "module": "SpireA",
+   "module": "SpireCSide00A",
+   "at": [
+    -120,
+    -40,
+    6
+   ],
+   "yaw": 236.69
+  },
+  {
+   "module": "SpireCSide00A",
+   "at": [
+    120,
+    40,
+    6
+   ],
+   "yaw": 416.69
+  },
+  {
+   "module": "SpireATop00",
    "at": [
     -78,
     -92,
@@ -2101,7 +3148,7 @@
    "yaw": 239.91
   },
   {
-   "module": "SpireA",
+   "module": "SpireATop00",
    "at": [
     78,
     92,
@@ -2110,7 +3157,25 @@
    "yaw": 419.91
   },
   {
-   "module": "SpireC",
+   "module": "SpireASide00A",
+   "at": [
+    -78,
+    -92,
+    -14
+   ],
+   "yaw": 239.91
+  },
+  {
+   "module": "SpireASide00A",
+   "at": [
+    78,
+    92,
+    -14
+   ],
+   "yaw": 419.91
+  },
+  {
+   "module": "SpireDTop00",
    "at": [
     -160,
     120,
@@ -2119,7 +3184,7 @@
    "yaw": 51.34
   },
   {
-   "module": "SpireC",
+   "module": "SpireDTop00",
    "at": [
     160,
     -120,
@@ -2128,7 +3193,25 @@
    "yaw": 231.34
   },
   {
-   "module": "SpireC",
+   "module": "SpireDSide00A",
+   "at": [
+    -160,
+    120,
+    30
+   ],
+   "yaw": 51.34
+  },
+  {
+   "module": "SpireDSide00A",
+   "at": [
+    160,
+    -120,
+    30
+   ],
+   "yaw": 231.34
+  },
+  {
+   "module": "SpireCTop00",
    "at": [
     -230,
     -20,
@@ -2137,7 +3220,7 @@
    "yaw": 3.91
   },
   {
-   "module": "SpireC",
+   "module": "SpireCTop00",
    "at": [
     230,
     20,
@@ -2146,7 +3229,25 @@
    "yaw": 183.91
   },
   {
-   "module": "SpireB",
+   "module": "SpireCSide00A",
+   "at": [
+    -230,
+    -20,
+    48
+   ],
+   "yaw": 3.91
+  },
+  {
+   "module": "SpireCSide00A",
+   "at": [
+    230,
+    20,
+    48
+   ],
+   "yaw": 183.91
+  },
+  {
+   "module": "SpireBTop00",
    "at": [
     -60,
     150,
@@ -2155,7 +3256,7 @@
    "yaw": 134.91
   },
   {
-   "module": "SpireB",
+   "module": "SpireBTop00",
    "at": [
     60,
     -150,
@@ -2164,7 +3265,25 @@
    "yaw": 314.91
   },
   {
-   "module": "SpireC",
+   "module": "SpireBSide00A",
+   "at": [
+    -60,
+    150,
+    12
+   ],
+   "yaw": 134.91
+  },
+  {
+   "module": "SpireBSide00A",
+   "at": [
+    60,
+    -150,
+    12
+   ],
+   "yaw": 314.91
+  },
+  {
+   "module": "SpireDTop00",
    "at": [
     -190,
     -170,
@@ -2173,7 +3292,7 @@
    "yaw": 98.66
   },
   {
-   "module": "SpireC",
+   "module": "SpireDTop00",
    "at": [
     190,
     170,
@@ -2182,7 +3301,25 @@
    "yaw": 278.66
   },
   {
-   "module": "SpireC",
+   "module": "SpireDSide00A",
+   "at": [
+    -190,
+    -170,
+    22
+   ],
+   "yaw": 98.66
+  },
+  {
+   "module": "SpireDSide00A",
+   "at": [
+    190,
+    170,
+    22
+   ],
+   "yaw": 278.66
+  },
+  {
+   "module": "SpireCTop00",
    "at": [
     -330,
     150,
@@ -2191,7 +3328,7 @@
    "yaw": 291.73
   },
   {
-   "module": "SpireC",
+   "module": "SpireCTop00",
    "at": [
     330,
     -150,
@@ -2200,7 +3337,25 @@
    "yaw": 471.73
   },
   {
-   "module": "SpireC",
+   "module": "SpireCSide00A",
+   "at": [
+    -330,
+    150,
+    70
+   ],
+   "yaw": 291.73
+  },
+  {
+   "module": "SpireCSide00A",
+   "at": [
+    330,
+    -150,
+    70
+   ],
+   "yaw": 471.73
+  },
+  {
+   "module": "SpireDTop00",
    "at": [
     -100,
     260,
@@ -2209,7 +3364,7 @@
    "yaw": 248.61
   },
   {
-   "module": "SpireC",
+   "module": "SpireDTop00",
    "at": [
     100,
     -260,
@@ -2218,7 +3373,25 @@
    "yaw": 428.61
   },
   {
-   "module": "SpireB",
+   "module": "SpireDSide00A",
+   "at": [
+    -100,
+    260,
+    40
+   ],
+   "yaw": 248.61
+  },
+  {
+   "module": "SpireDSide00A",
+   "at": [
+    100,
+    -260,
+    40
+   ],
+   "yaw": 428.61
+  },
+  {
+   "module": "SpireBTop00",
    "at": [
     -70,
     -210,
@@ -2227,7 +3400,7 @@
    "yaw": 216.52
   },
   {
-   "module": "SpireB",
+   "module": "SpireBTop00",
    "at": [
     70,
     210,
@@ -2236,7 +3409,25 @@
    "yaw": 396.52
   },
   {
-   "module": "SpireC",
+   "module": "SpireBSide00A",
+   "at": [
+    -70,
+    -210,
+    18
+   ],
+   "yaw": 216.52
+  },
+  {
+   "module": "SpireBSide00A",
+   "at": [
+    70,
+    210,
+    18
+   ],
+   "yaw": 396.52
+  },
+  {
+   "module": "SpireCTop00",
    "at": [
     -420,
     -190,
@@ -2245,7 +3436,7 @@
    "yaw": 200.95
   },
   {
-   "module": "SpireC",
+   "module": "SpireCTop00",
    "at": [
     420,
     190,
@@ -2254,7 +3445,25 @@
    "yaw": 380.95
   },
   {
-   "module": "SpireA",
+   "module": "SpireCSide00A",
+   "at": [
+    -420,
+    -190,
+    85
+   ],
+   "yaw": 200.95
+  },
+  {
+   "module": "SpireCSide00A",
+   "at": [
+    420,
+    190,
+    85
+   ],
+   "yaw": 380.95
+  },
+  {
+   "module": "SpireATop00",
    "at": [
     -88,
     5,
@@ -2263,7 +3472,25 @@
    "yaw": 238.08
   },
   {
-   "module": "SpireA",
+   "module": "SpireATop00",
+   "at": [
+    88,
+    -5,
+    -20
+   ],
+   "yaw": 418.08
+  },
+  {
+   "module": "SpireASide00A",
+   "at": [
+    -88,
+    5,
+    -20
+   ],
+   "yaw": 238.08
+  },
+  {
+   "module": "SpireASide00A",
    "at": [
     88,
     -5,
