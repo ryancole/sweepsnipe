@@ -563,6 +563,13 @@ def text(string, size, matrix, slot, depth=0.02):
     bpy.data.meshes.remove(mesh)
 
 
+def grooves(matrix, length, width, pitch=0.16, slot="Concrete"):
+    """Low ridges across a slope, for grip. The matrix is at the middle of its face, x downhill and z out of it. No collision."""
+    count = int((length - 0.3) / pitch)
+    for i in range(count):
+        solid(matrix @ Matrix.Translation(((i - (count - 1) / 2) * pitch, 0, 0)), (0.1, width, 0.016), slot, 0.007, col=False, vary=False)
+
+
 def facing(position, yaw):
     """A matrix for upright text that is read by someone looking along yaw (degrees)."""
     return Matrix.Translation(position) @ Matrix.Rotation(math.radians(yaw - 90), 4, "Z") @ Matrix.Rotation(math.radians(90), 4, "X")
@@ -591,6 +598,12 @@ for add in (lambda f: emit(wedge, f, "ConcreteDark"), lambda f: collide(wedge, f
     add([(0, 1, 2), (5, 4, 3), (0, 2, 5, 3), (1, 4, 5, 2), (0, 3, 4, 1)])
 plate([(28, 0, SLIP_Z), (SLIP_X, 0, 0), (SLIP_X, SLIP_Y, 0), (28, SLIP_Y, SLIP_Z)], 0.5, "Concrete")
 plate([(-SLIP_X, 0, 0), (-28, 0, SLIP_Z), (-28, SLIP_Y, SLIP_Z), (-SLIP_X, SLIP_Y, 0)], 0.5, "Concrete")
+for s in (-1, 1):  # The slopes at the slip's ends: grooved, with a steel strip where they meet the floors.
+    a, b = Vector((s * SLIP_X, SLIP_Y / 2, 0)), Vector((s * 28, SLIP_Y / 2, SLIP_Z))
+    slope = along(a, b)
+    grooves(slope, (b - a).length - 0.5, SLIP_Y - 0.5)
+    for end in (-1, 1):
+        solid(slope @ Matrix.Translation((end * ((b - a).length / 2 - 0.1), 0, -0.012)), (0.2, SLIP_Y - 0.02, 0.03), "SteelDark", 0.006, col=False)
 for x0, x1 in ((-SLIP_X, 9.5), (18.5, SLIP_X)):  # Steel edge, bolted down, and paint along the slip.
     count = round((x1 - x0) / 3)
     for i in range(count):
@@ -728,7 +741,8 @@ module("WallEnd")  # West wall, facing east: the shut dock door.
 box(-HALF_X - 0.6, -HALF_X, -33, 33, 0, 19, "SteelDark")
 for y in (-HALF_Y, 12):
     for i in range(4):
-        for z, height in ((0, 7.3), (7.25, 7.25)):
+        top = RIDGE + 0.3 - min(abs(y + 5 * i), abs(y + 5 * i + 5)) / 8  # Up into the roof.
+        for z, height in ((0, 7.3), (7.25, top - 7.25)):
             corrugated((-HALF_X + (0.02 if z else 0.008), y + 5 * i, z), (0, 1, 0), (0, 0, 1), 5, height, "Cladding", 0.42, 0.07)
 for i in range(16):
     z = 0.05 + i * 0.75
@@ -816,8 +830,10 @@ for y in (y0, y1):
 for k in range(6):
     sweep([(-56 + 4 * i, y0 + 0.06 + 0.065 * k + current.rng.uniform(-0.012, 0.012), z + 0.034) for i in range(29)], 0.02, "Orange" if k == 2 else "Rubber", 8)
 DUCT_Y, DUCT_Z, DUCT = 13.0, 13.45, 0.3  # An air duct the length of the hall, strapped to the trusses, above the crane.
-lathe((-55.5, DUCT_Y, DUCT_Z), (1, 0, 0), [(0, DUCT), (111, DUCT)], "SteelBare", 40)
-collide(*cylinder((-55.5, DUCT_Y, DUCT_Z), (55.5, DUCT_Y, DUCT_Z), DUCT, 12))
+lathe((-56, DUCT_Y, DUCT_Z), (1, 0, 0), [(0, DUCT), (112, DUCT)], "SteelBare", 40)
+for x, s in ((-56, 1), (56, -1)):  # The collars where it goes through the end walls.
+    lathe((x + s * 0.06, DUCT_Y, DUCT_Z), (s, 0, 0), [(0, DUCT + 0.16), (0.05, DUCT + 0.16), (0.06, DUCT + 0.14), (0.06, DUCT)], "SteelDark", 40, edges=(1,))
+collide(*cylinder((-56, DUCT_Y, DUCT_Z), (56, DUCT_Y, DUCT_Z), DUCT, 12))
 for i in range(74):  # Its seams, and a flange at every fourth.
     x = -55.5 + 1.5 * i + 0.75
     big = 0.035 if i % 4 == 0 else 0.008
@@ -928,12 +944,37 @@ for i in range(13):  # Frames: a web with a flange inside, along the curve.
     outline += [(-a, d) for a, d in reversed(outline)]
     loft([[hull_point(k, y + a, d) for a, d in outline] for k in range(FINE, 4 * FINE + 1)], slot)
     if i % 2 == 0:
-        girder((0, y, DECK_Z - 0.32), (5.5, y, DECK_Z - 0.32), 0.24, "SteelDark", col=False)
+        girder((0, y, DECK_Z - 0.32), (5.29, y, DECK_Z - 0.32), 0.24, "SteelDark", col=False)
         beam((0, y, DECK_Z - 0.32), (5.5, y, DECK_Z - 0.32), 0.16, 0.24, "SteelDark", show=False)
-        knee = [(5.42, DECK_Z - 0.4), (5.0, DECK_Z - 0.4), (5.32, DECK_Z - 0.95)]  # The bracket from beam to frame.
+        knee = [(5.3, DECK_Z - 0.43), (4.86, DECK_Z - 0.43), (5.2, DECK_Z - 0.95)]  # The bracket from beam to frame.
         verts = [(a, y - 0.01, b) for a, b in knee] + [(a, y + 0.01, b) for a, b in knee]
         emit(verts, [(0, 1, 2), (5, 4, 3), (1, 0, 3, 4), (2, 1, 4, 5), (0, 2, 5, 3)], "SteelDark")
-box(0, 2.1, -15, 15, 0.66, 0.8, "HullRed")
+    web = [(0, 0.78), (2.0, 0.8)] + [(CURVE[k].x - 0.02, CURVE[k].y + 0.1) for k in range(1, FINE - 1)] + [(4.28, 1.205), (0, 1.205)]
+    outline = [(x, y - 0.012, z) for x, z in web] + [(x, y + 0.012, z) for x, z in web]
+    count = len(web)  # The floor under the deck: a web from the keel to the bilge.
+    emit(outline, [tuple(range(count)), tuple(reversed(range(count, 2 * count)))] + [((j + 1) % count, j, count + j, count + (j + 1) % count) for j in range(count)], slot)
+    for x in (0.9, 1.9, 2.9):  # Its lightening holes.
+        for side in (-1, 1):
+            lathe((x, y + side * 0.012, 1.0), (0, side, 0), [(0, 0.12), (0.006, 0.118), (0.007, 0.1), (0.002, 0.098)], "SteelDark", 28)
+            lathe((x, y + side * 0.012, 1.0), (0, side, 0), [(0, 0.098), (0.002, 0.098)], "Rubber", 28, caps=(False, True))
+for strake in range(1, 4):  # Stringers: flat bars along the plating between the frames.
+    for bay in range(12):
+        if (strake, bay) not in CUT:
+            for k in ((strake * FINE + 2, strake * FINE + 4) if strake < 3 else (strake * FINE + 3,)):
+                ends = [[hull_point(k, y, d) + Vector((0, 0, z)) for d, z in ((0.09, -0.008), (0.19, -0.008), (0.19, 0.008), (0.09, 0.008))]
+                        for y in (-15 + 2.5 * bay, -12.5 + 2.5 * bay)]
+                loft(ends, "HullRed" if strake < 2 else "HullWhite")
+for y in (-9, 4):  # Work lamps, at the lights: a caged bulb on a bracket, and its cable.
+    at = Vector((0, y, DECK_Z - 0.2))
+    lathe(at, (0, 0, -1), [(0, 0.11), (0.05, 0.11), (0.06, 0.09), (0.14, 0.085)], "SteelDark", 28, edges=(1,))
+    lathe(at + Vector((0, 0, -0.14)), (0, 0, -1), [(0, 0.07), (0.1, 0.075), (0.17, 0.055), (0.2, 0.02)], "LampWarm", 24)
+    for k in range(6):
+        t = math.radians(60 * k)
+        d = Vector((math.cos(t), math.sin(t), 0))
+        sweep([at + d * 0.095 + Vector((0, 0, -0.12)), at + d * 0.1 + Vector((0, 0, -0.25)), at + d * 0.07 + Vector((0, 0, -0.35)), at + Vector((0, 0, -0.375))], 0.005, "SteelBare", 6)
+    sweep(arc(at + Vector((0, 0, -0.24)), (1, 0, 0), (0, 1, 0), 0.1, 0, 345, 23), 0.005, "SteelBare", 6, closed=True)
+box(0, 2.1, -15, 15, 0.66, 0.8, "HullRed", show=False)
+box(0, 2.03, -15, 15, 0.695, 0.8, "HullRed", 0.004, col=False)
 box(0, 4.35, -15, 15, 1.2, 1.4, "SteelDark", show=False)  # Inner floor, in plates.
 for i in range(12):
     for x0, x1 in ((0, 2.17), (2.17, 4.35)):
@@ -945,6 +986,8 @@ for y0, y1 in ((-15, -5), (-2.5, 15)):  # Bulwark cap, and the rubbing strake un
     sweep([hull_point(k, y0 + 0.02), hull_point(k, y0 + 0.06, -0.01), hull_point(k, y1 - 0.06, -0.01), hull_point(k, y1 - 0.02)], [0.02, 0.05, 0.05, 0.02], "SteelDark", 16)
 ramp((2.0, 19, 0), (2.0, 15, 1.4), 4.0, "SteelDark", 0.2)
 ramp((9.0, 9.0, 0), (4.4, 9.0, 1.4), 1.9, "Orange", 0.15)  # Gangway to the door, clear of the way out of the slip.
+for y in (8.06, 9.94):
+    beam((9.0, y, -0.04), (4.4, y, 1.36), 0.05, 0.2, "SteelDark", bevel=0.008, col=False)
 for bay in (0, 1, 2, 3, 8, 9, 10, 11):  # Keel blocks: concrete, and timbers across it.
     y = -13.75 + 2.5 * bay
     box(0, 1.9, y - 0.5, y + 0.5, 0, 0.35, "Concrete", 0.03)
@@ -987,6 +1030,9 @@ for x in (6.55, 8.45):
             lathe((x, y, -0.2), (0, 0, 1), [(0, 0.046), (0.01, 0.058), (0.21, 0.058), (0.22, 0.046)], "SteelBare", 20, caps=(False, False), edges=(0, 2))
     beam((x, -12, 0.1), (x, -6, 4.1), 0.05, 0.05, "SteelBare", show=False)
     sweep([(x, -12.2, 0), (x, -5.85, 4.2)], 0.025, "SteelBare")
+tube((8.45, -14.95, 0), (8.45, -14.95, 1.27), 0.03, "SteelBare", 8)  # The rail's first post, by the foot of the ramp.
+lathe((8.45, -14.95, 0), (0, 0, 1), [(0, 0.1), (0.012, 0.1), (0.016, 0.05), (0.1, 0.045)], "SteelBare", 20, edges=(1,))
+clamp((8.45, -14.95, 1.2))
 beam((8.45, -15, 1.25), (8.45, -5, DECK_Z + 1.1), 0.06, 0.06, "SteelBare", show=False)
 sweep([(8.45, -15, 1.25), (8.45, -5, DECK_Z + 1.1)], 0.03, "SteelBare")
 railing((8.45, -5, DECK_Z), (8.45, -2.5, DECK_Z), "SteelBare")
@@ -1059,11 +1105,22 @@ for y in (-12.6, 13.2):  # Mooring bitts by the bulwark.
     box(4.55, 4.95, y - 0.4, y + 0.4, DECK_Z, DECK_Z + 0.03, "SteelDark", 0.008, col=False)
     for s in (-1, 1):
         lathe((4.75, y + s * 0.22, DECK_Z + 0.03), (0, 0, 1), [(0, 0.09), (0.24, 0.09), (0.25, 0.115), (0.29, 0.115), (0.3, 0.1)], "SteelDark", 28, edges=(2, 3))
-lean = Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Rotation(math.radians(101.3), 4, "X")
-text("K-17", 1.1, Matrix.Translation((5.56, -12, 3.65)) @ lean, "HullRed", 0.03)
+
+
+def painted(string, size, y, z, slot):
+    """Lettering on the plating's outside, bent to its curve."""
+    before = len(current.verts)
+    text(string, size, Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Rotation(math.radians(90), 4, "X"), slot, 0.002)
+    for i in range(before, len(current.verts)):
+        x, along_hull, up = current.verts[i]
+        k = next(k for k in range(len(CURVE) - 1) if CURVE[k + 1].y >= up)
+        t = (up - CURVE[k].y) / (CURVE[k + 1].y - CURVE[k].y)
+        current.verts[i] = (CURVE[k].x + (CURVE[k + 1].x - CURVE[k].x) * t + 0.004 + x, along_hull, up)
+
+
+painted("K-17", 1.1, -12, 3.65, "HullRed")
 for k, mark in enumerate(("28", "30", "32", "34")):  # Draft marks.
-    p = hull_point(2 * FINE + 2 + 2 * k if k < 3 else 3 * FINE - 1, 14.3, -0.012)
-    text(mark, 0.2, Matrix.Translation(p) @ lean, "SteelDark", 0.012)
+    painted(mark, 0.22, 14.3, 2.95 + 0.42 * k, "SteelDark")
 
 # ---------------------------------------------------------------- One side's structures
 module("Quay")
@@ -1098,6 +1155,21 @@ railing((-43.1, -8.8, QUAY_Z), (-43.1, -4.2, QUAY_Z), panel=True)
 railing((-55.8, -12.9, QUAY_Z), (-48.8, -12.9, QUAY_Z))
 railing((-45.2, -12.9, QUAY_Z), (-43.2, -12.9, QUAY_Z))
 railing((-48.8, 12.9, QUAY_Z), (-43.2, 12.9, QUAY_Z))
+for y0, y1 in ((-12.6, -4.0), (4.0, 12.6)):  # Painted lines round the deck, stencils, and a hatch in it.
+    box(-44.6, -44.48, y0, y1, QUAY_Z - 0.01, QUAY_Z + 0.004, "HazardPaint", 0, col=False)
+for y in (-12.6, 12.48):
+    box(-48.4, -44.48, y, y + 0.12, QUAY_Z - 0.01, QUAY_Z + 0.004, "HazardPaint", 0, col=False)
+for y in (-9.6, 9.6):
+    text("KEEP CLEAR", 0.42, Matrix.Translation((-45.3, y, QUAY_Z + 0.003)) @ Matrix.Rotation(math.radians(-90), 4, "Z"), "Marking", 0.001)
+for y in (-5.2, 5.2):
+    box(-51.7, -50.1, y - 0.6, y + 0.6, QUAY_Z - 0.02, QUAY_Z + 0.006, "SteelBare", 0.003, col=False)
+    for k in (0, 1):
+        box(-51.64 + 0.75 * k, -50.91 + 0.75 * k, y - 0.54, y + 0.54, QUAY_Z - 0.02, QUAY_Z + 0.011, "SteelDark", 0.004, col=False)
+        sweep(arc((-51.28 + 0.75 * k, y, QUAY_Z + 0.012), (1, 0, 0), (0, 1, 0), 0.06, 0, 345, 23), 0.007, "SteelBare", closed=True)
+for x in (-55.2, -46.8):  # Rings to lash things to.
+    for y in (-8.6, 8.6):
+        lathe((x, y, QUAY_Z), (0, 0, 1), [(0, 0.1), (0.008, 0.1), (0.01, 0.09)], "SteelDark", 28, caps=(False, True))
+        sweep(arc((x, y, QUAY_Z + 0.016), (1, 0, 0), (0, 1, 0), 0.06, 0, 345, 23), 0.009, "SteelBare", closed=True)
 for x, y in ((-44, 7.2), (-44, -7.2)):  # Bollards.
     hidden(tube, (x, y, QUAY_Z), (x, y, QUAY_Z + 0.6), 0.2, "SteelDark", 14)
     hidden(tube, (x, y, QUAY_Z + 0.6), (x, y, QUAY_Z + 0.75), 0.32, "SteelDark", 14)
@@ -1149,6 +1221,22 @@ for y in (26.9, 30.5):
 for x, y in ((-54.9, 26.9), (-50.2, 26.9), (-50.2, 30.5)):
     beam((x, y, CATWALK_Z), (x, y, CATWALK_Z + 2.7), 0.16, 0.16, "Orange", bevel=0.03)
 box(-55.2, -49.9, 26.6, 30.7, CATWALK_Z + 2.7, CATWALK_Z + 2.85, "Orange", 0.04)
+for k in range(5):  # Ribs under its roof, and over it a gutter and a beacon.
+    x = -54.4 + 0.97 * k
+    box(x - 0.025, x + 0.025, 26.7, 30.6, CATWALK_Z + 2.64, CATWALK_Z + 2.71, "Orange", 0.008, col=False)
+for y in (26.62, 30.68):
+    box(-55.2, -49.9, y - 0.03, y + 0.03, CATWALK_Z + 2.66, CATWALK_Z + 2.88, "SteelDark", 0.01, col=False)
+lathe((-50.3, 30.3, CATWALK_Z + 2.84), (0, 0, 1), [(0, 0.09), (0.05, 0.09), (0.06, 0.07), (0.18, 0.07), (0.22, 0.04)], "HullRed", 28, edges=(1,))
+board = CATWALK_Z + 1.25  # On its back wall: the crane's controls, a chart and a lamp.
+box(-53.6, -52.5, 30.36, 30.46, board - 0.3, board + 0.35, "SteelBare", 0.015, col=False)
+for i in range(4):
+    for j in range(2):
+        lathe((-53.4 + 0.24 * i, 30.36, board + 0.18 - 0.2 * j), (0, -1, 0), [(0, 0.045), (0.01, 0.045), (0.012, 0.032), (0.035, 0.03)],
+              ("HullRed", "Orange", "SteelTeal", "SteelDark")[(i + j) % 4], 20, edges=(1,))
+sweep([(-53.05, 30.42, board + 0.35), (-53.05, 30.42, CATWALK_Z + 2.68)], 0.018, "SteelBare")
+box(-52.1, -51.2, 30.42, 30.46, board - 0.15, board + 0.5, "HullWhite", 0.006, col=False)
+for k in range(5):
+    box(-52.02, -51.4 + 0.05 * (k % 3), 30.415, 30.425, board + 0.38 - 0.11 * k, board + 0.41 - 0.11 * k, "SteelDark", 0, col=False)
 
 module("Workshop")
 X0, X1, Y0, Y1 = -38.0, -14.0, -31.4, -20.0
@@ -1189,7 +1277,13 @@ windowed(X0 + 0.175, (Y0, Y1), [(-28, -25.4, 0, 2.7)], along_x=False)
 windowed(X1 - 0.175, (Y0, Y1), [(-28, -25.4, 0, 2.7)], along_x=False)
 for x in (-32, -26, -20):  # Posts and roof beams inside.
     column(x, -25.8, 0, ROOF_Z - 0.6, 0.3)
-    girder((x, Y0, ROOF_Z - 0.45), (x, Y1 - 0.3, ROOF_Z - 0.45), 0.3, "SteelTeal", col=False)
+    girder((x, -31.8, ROOF_Z - 0.45), (x, Y1 - 0.3, ROOF_Z - 0.45), 0.3, "SteelTeal", col=False)
+    for y in (-31.83, Y1 - 0.36):  # Bolted to a plate on the wall at each end.
+        s = 1 if y < -25 else -1
+        box(x - 0.2, x + 0.2, y - 0.012, y + 0.012, ROOF_Z - 0.72, ROOF_Z - 0.3, "SteelDark", 0.004, col=False)
+        for a in (-0.16, 0.16):
+            for z in (ROOF_Z - 0.66, ROOF_Z - 0.36):
+                bolt((x + a, y + s * 0.012, z), (0, s, 0), 0.016)
     box(x - 0.16, x + 0.16, -25.96, -25.64, ROOF_Z - 0.63, ROOF_Z - 0.6, "SteelDark", 0.004, col=False)
 for x in (-34.5, -21.0):  # Workbenches: a thick top, drawers, a vice, and tools on a board behind.
     box(x, x + 3.4, -31.3, -30.3, 0.86, 0.95, "Wood", show=False)
@@ -1261,6 +1355,28 @@ for x0, x1, y0, y1 in ((-30, -27.5, -28, -25.6), (-20.5, -18.2, -24.8, -23)):  #
     for k in range(4):
         d = Vector((math.cos(math.radians(45 * k)), math.sin(math.radians(45 * k)), 0)) * 0.66
         sweep([Vector((x, y, ROOF_Z + 1.505)) - d, Vector((x, y, ROOF_Z + 1.505)) + d], 0.007, "SteelBare", 6)
+for x0, x1, y0, y1 in ((X0 + 0.3, X1 - 0.3, Y1 - 0.62, Y1 - 0.5), (X1 - 0.62, X1 - 0.5, Y0 + 0.4, Y1 - 0.62)):  # On the roof: a painted edge,
+    box(x0, x1, y0, y1, ROOF_Z - 0.01, ROOF_Z + 0.004, "HazardPaint", 0, col=False)
+for i in range(16):  # rubber mats to walk on,
+    box(X0 + 0.5 + 1.42 * i, X0 + 1.86 + 1.42 * i, -22.9, -21.7, ROOF_Z - 0.01, ROOF_Z + 0.012, "Rubber", 0.006, col=False)
+box(-35.4, -34.2, -29.6, -28.4, ROOF_Z - 0.01, ROOF_Z + 0.05, "SteelDark", 0.012, col=False)  # a hatch,
+box(-35.34, -34.26, -29.54, -28.46, ROOF_Z, ROOF_Z + 0.065, "SteelTeal", 0.015, col=False)
+sweep([(-34.95, -28.6, ROOF_Z + 0.06), (-34.94, -28.6, ROOF_Z + 0.095), (-34.66, -28.6, ROOF_Z + 0.095), (-34.65, -28.6, ROOF_Z + 0.06)], 0.01, "SteelBare")
+for a, b in (((-30, -26.8), (-31.6, -31.2)), ((-20.5, -23.9), (-22.4, -31.2))):  # and conduit to the air handlers.
+    sweep([(*a, ROOF_Z + 0.03), (b[0] + 0.05, a[1], ROOF_Z + 0.03), (b[0], a[1] - 0.05, ROOF_Z + 0.03), (b[0], b[1], ROOF_Z + 0.03)], 0.022, "SteelBare")
+for x in (-29.0, -15.2):  # Inside, on the front wall: an extinguisher under its sign, a switch and a notice.
+    y = Y1 - 0.35
+    lathe((x, y - 0.1, 0.75), (0, 0, 1), [(0, 0.06), (0.01, 0.075), (0.42, 0.075), (0.49, 0.045), (0.52, 0.025), (0.57, 0.025)], "HullRed", 28)
+    sweep([(x, y - 0.1, 1.31), (x + 0.08, y - 0.1, 1.33)], 0.012, "SteelDark")
+    sweep([(x, y - 0.1, 1.29), (x - 0.1, y - 0.1, 1.24), (x - 0.11, y - 0.1, 0.95)], 0.011, "Rubber")
+    box(x - 0.09, x + 0.09, y - 0.03, y + 0.005, 0.98, 1.04, "SteelBare", 0.004, col=False)
+    box(x - 0.13, x + 0.13, y - 0.008, y + 0.005, 1.6, 1.86, "HullRed", 0.003, col=False)
+    box(x - 0.05, x + 0.05, y - 0.012, y, 1.65, 1.79, "Marking", 0.002, col=False)
+box(-28.35, -28.2, Y1 - 0.39, Y1 - 0.345, 1.3, 1.5, "SteelBare", 0.01, col=False)
+sweep([(-28.275, Y1 - 0.37, 1.5), (-28.275, Y1 - 0.37, ROOF_Z - 0.31)], 0.013, "SteelBare")
+box(-24.1, -22.7, Y1 - 0.375, Y1 - 0.345, 1.25, 2.15, "Wood", 0.008, col=False)
+for k, (a, z, wide, tall) in enumerate(((-24.0, 1.62, 0.3, 0.42), (-23.6, 1.38, 0.42, 0.62), (-23.1, 1.7, 0.3, 0.36), (-23.08, 1.32, 0.27, 0.3))):
+    box(a, a + wide, Y1 - 0.379, Y1 - 0.37, z, z + tall, "HullWhite" if k % 2 else "Marking", 0, col=False)
 ramp((-47, -13, QUAY_Z), (-47, -21, ROOF_Z), 3, "SteelDark", 0.2)  # Bridge from the quay.
 box(-48.5, -38, -24, -21, ROOF_Z - 0.2, ROOF_Z, "SteelDark", show=False)
 for i in range(4):
@@ -1445,7 +1561,7 @@ box(-1.62, 1.62, -0.36, 0.36, 0, 0.12, "Concrete", show=False)
 half = [(0.33, 0), (0.355, 0.02), (0.36, 0.09), (0.34, 0.13), (0.23, 0.33), (0.205, 0.42), (0.172, 1.09), (0.155, 1.14), (0.12, 1.16)]
 profile = half + [(-y, z) for y, z in reversed(half)]
 extrude(profile, Matrix.Identity(4), 3.22, "Concrete", 0.025)
-paint = [(0.1825, 0.93), (0.1755, 1.09), (0.158, 1.143), (0.12, 1.1635)]
+paint = [(0.1807, 0.93), (0.1738, 1.09), (0.1565, 1.1415), (0.12, 1.1618)]
 paint += [(-y, z) for y, z in reversed(paint)]
 for x in (-1.2, -0.4, 0.4, 1.2):
     extrude(paint, Matrix.Translation((x, 0, 0)), 0.4, "HazardPaint")
@@ -1471,9 +1587,12 @@ for x in (-0.9, 0.9):
     extrude(rail, along((x, -HALF_Y + 1.4, 12.05), (x, HALF_Y - 1.4, 12.05)), 2 * HALF_Y - 2.8, "SteelBare")
 for s in (-1, 1):
     y = s * (HALF_Y - 1.1)
-    box(-1.8, 1.8, y - 0.3, y + 0.3, 10.95, 11.4, "SteelDark", 0.04)
+    box(-1.8, 1.8, y - 0.3, y + 0.3, 10.95, 11.4, "SteelDark", show=False)
+    box(-1.8, 1.8, y - 0.26, y + 0.26, 11.12, 11.4, "SteelDark", 0.03, col=False)
     for x in (-1.35, 1.35):  # Wheels in the end trucks, and buffers.
-        tube((x, y - 0.32, 11.13), (x, y + 0.32, 11.13), 0.2, "SteelBare", col=False)
+        tube((x, y - 0.05, 11.2), (x, y + 0.05, 11.2), 0.15, "SteelBare", col=False)  # On the rail, between its bearings.
+        for e in (-1, 1):
+            lathe((x, y + e * 0.255, 11.24), (0, e, 0), [(0, 0.11), (0.03, 0.11), (0.05, 0.08), (0.06, 0.04)], "SteelBare", 28, edges=(1,))
         lathe((x / 1.35 * 1.8, y, 11.17), (x, 0, 0), [(0, 0.09), (0.05, 0.09), (0.06, 0.12), (0.14, 0.12), (0.17, 0.09)], "Rubber", 28)
 box(-1.3, 1.3, -10.2, -7.6, 12.0, 12.9, "SteelTeal", show=False)
 box(-1.3, 1.3, -10.2, -7.6, 12.14, 12.34, "SteelTeal", 0.03, col=False)  # The trolley: a frame with a motor and a drum of rope.
@@ -1485,7 +1604,7 @@ for x in (-0.85, 0.62):
 lathe((0.69, -8.9, 12.6), (1, 0, 0), [(0, 0.2), (0.03, 0.23), (0.4, 0.23), (0.45, 0.19), (0.5, 0.18)], "Orange", edges=(0, 2))
 for y in (-9.9, -7.9):
     for x in (-0.9, 0.9):
-        tube((x - 0.06, y, 12.24), (x + 0.06, y, 12.24), 0.14, "SteelBare", col=False)
+        tube((x - 0.05, y, 12.24), (x + 0.05, y, 12.24), 0.09, "SteelBare", col=False)
 for x in (-0.2, 0.2):
     for y in (-8.96, -8.84):
         sweep([(x, y, 9.35), (x, y, 12.4)], 0.012, "SteelBare")
