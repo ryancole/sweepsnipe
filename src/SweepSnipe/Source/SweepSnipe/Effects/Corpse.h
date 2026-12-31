@@ -31,8 +31,8 @@ public:
 	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
 
 	/**
-	 * Leave a ragdoll in Body's current pose, moving at Velocity and pushed by the killing hit. Rifle (optional) is
-	 * dropped from where it is. Returns null without one: always on a dedicated server. The caller hides the originals.
+	 * Leave a ragdoll in Body's current pose, moving at Velocity and pushed by the killing hit, with a cry. Rifle
+	 * (optional) is dropped from where it is. Returns null without one: always on a dedicated server. The caller hides the originals.
 	 */
 	static ACorpse* Spawn(const USkeletalMeshComponent& Body, const UStaticMeshComponent* Rifle, const FVector& Velocity, const FDeathBlow& Blow);
 

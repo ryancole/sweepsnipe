@@ -179,8 +179,13 @@ USweepSnipeSettings::USweepSnipeSettings()
 	DryFireSound = Sound(TEXT("S_RifleDryFire"));
 	for (int32 Index = 1; Index <= 6; ++Index)
 	{
+		DeathCrySounds.Add(Sound(*FString::Printf(TEXT("S_DeathCry%d"), Index)));
 		BodyThudSounds.Add(Sound(*FString::Printf(TEXT("S_BodyThud%d"), Index)));
 		FootstepSounds.Add(Sound(*FString::Printf(TEXT("S_Footstep%d"), Index)));
+	}
+	for (int32 Index = 1; Index <= 3; ++Index)
+	{
+		FallScreamSounds.Add(Sound(*FString::Printf(TEXT("S_FallScream%d"), Index)));
 	}
 	VentSound = Sound(TEXT("S_VentThrow"));
 	CasingBounceSound = Sound(TEXT("S_CasingBounce"));

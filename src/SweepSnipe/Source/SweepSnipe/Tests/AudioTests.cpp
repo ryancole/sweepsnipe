@@ -45,7 +45,7 @@ bool FSweepSnipeSoundVariationsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Nothing to play"), ShotAudio::NextVariation({}, Place).IsNull());
 
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds, &Settings.ShieldHitSounds })
+	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds, &Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds })
 	{
 		if (!TestTrue(TEXT("More than one"), Variations->Num() > 1))
 		{
@@ -62,6 +62,32 @@ bool FSweepSnipeSoundVariationsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Each is heard before any comes round again"), Heard.Num(), Variations->Num());
 		TestEqual(TEXT("Then from the first"), ShotAudio::NextVariation(*Variations, Place), (*Variations)[0]);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeDeathCriesTest, "SweepSnipe.Audio.DeathCries", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeDeathCriesTest::RunTest(const FString& Parameters)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	auto Check = [this](TConstArrayView<FSoftObjectPath> Paths, float Shortest, float Longest)
+	{
+		for (const FSoftObjectPath& Path : Paths)
+		{
+			const FString Name = Path.GetAssetName();
+			const USoundWave* Cry = Cast<USoundWave>(Path.TryLoad());
+			if (!TestNotNull(*Name, Cry))
+			{
+				continue;
+			}
+			TestFalse(*(Name + TEXT(" plays once")), bool(Cry->bLooping));
+			TestEqual(*(Name + TEXT(" is in mono, to come from somewhere")), Cry->NumChannels, 1);
+			TestTrue(*FString::Printf(TEXT("%s is as long as it should be (%.2f s)"), *Name, Cry->Duration), Cry->Duration >= Shortest && Cry->Duration <= Longest);
+			const FSoundAttenuationSettings* Attenuation = Cry->GetAttenuationSettingsToApply();
+			TestTrue(*(Name + TEXT(" fades with distance")), Attenuation && Attenuation->bAttenuate && Attenuation->bSpatialize);
+		}
+	};
+	Check(Settings.DeathCrySounds, 0.2f, 1.3f);
+	Check(Settings.FallScreamSounds, 1.2f, 3.6f);
 	return true;
 }
 

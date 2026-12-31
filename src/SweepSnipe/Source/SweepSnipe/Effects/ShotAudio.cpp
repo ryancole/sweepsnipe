@@ -83,7 +83,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.CasingBounceSound, &Settings.VentSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
 	};
 	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds,
-		&Settings.ShieldHitSounds, &Settings.BodyThudSounds, &Settings.FootstepSounds })
+		&Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds, &Settings.BodyThudSounds, &Settings.FootstepSounds })
 	{
 		for (const FSoftObjectPath& Variation : *Variations)
 		{
@@ -160,6 +160,14 @@ namespace ShotAudio
 		{
 			UGameplayStatics::PlaySound2D(World, Asset, Volume);
 		}
+	}
+
+	void PlayDeathCry(USceneComponent* Body, bool bFell)
+	{
+		static int32 CryPlace = 0;
+		static int32 ScreamPlace = 0;
+		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+		PlayAttached(bFell ? NextVariation(Settings.FallScreamSounds, ScreamPlace) : NextVariation(Settings.DeathCrySounds, CryPlace), Body);
 	}
 
 	void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet)

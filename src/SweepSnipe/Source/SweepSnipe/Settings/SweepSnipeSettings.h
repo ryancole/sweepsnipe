@@ -977,6 +977,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath HeadshotSound;
 
+	/** The cry of someone killed, from their body: one after another. Mono, as it comes from somewhere. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> DeathCrySounds;
+
+	/** The scream of someone who fell off the map instead, going down with them. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> FallScreamSounds;
+
 	/** A ragdoll hitting the ground: one at random for each body part that lands, louder the harder it does. Single knocks, as a fall plays several. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> BodyThudSounds;

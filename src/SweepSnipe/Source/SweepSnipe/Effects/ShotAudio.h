@@ -52,6 +52,9 @@ namespace ShotAudio
 	/** Not positioned: the local player's own rifle and shield cues. */
 	SWEEPSNIPE_API void Play2D(UWorld* World, const FSoftObjectPath& Sound, float Volume = 1.f);
 
+	/** The voice of someone who just died, going where their body goes. bFell: they fell off the map. */
+	SWEEPSNIPE_API void PlayDeathCry(USceneComponent* Body, bool bFell);
+
 	/** A bullet hitting the world, or bouncing off it. */
 	SWEEPSNIPE_API void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet);
 
