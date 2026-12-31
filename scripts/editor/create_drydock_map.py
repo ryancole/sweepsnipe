@@ -2,7 +2,8 @@
 
 Run inside the editor (Python), after scripts/blender/create_drydock.py has written etc/art/drydock. Re-running rebuilds
 everything; run place_pickups.py and place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights and two
-player starts tagged Slot0 and Slot1, and its World Settings select ASweepSnipeDuelGameMode.
+player starts tagged Slot0 and Slot1, and its World Settings select ASweepSnipeDuelGameMode. Its props come from create_props.py,
+which has to run first.
 
 - /Game/SweepSnipe/Maps/Drydock/SM_Drydock_*: the modules (Nanite). Each collides with its plain *_Collision version, for
   players and shots alike, so chamfers and ribs never catch either.
@@ -23,6 +24,7 @@ import unreal
 MAP_PATH = "/Game/Maps/Drydock"
 FOLDER = "/Game/SweepSnipe/Maps/Drydock"
 SOURCE = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "..", "etc", "art", "drydock"))
+PROPS = "/Game/SweepSnipe/Props"
 M = 100.0  # cm per metre
 
 assets = unreal.AssetToolsHelpers.get_asset_tools()
@@ -273,6 +275,8 @@ def build_meshes(materials):
         meshes[name] = mesh
     for mesh in found.values():
         eal.save_loaded_asset(mesh)
+    for name in LAYOUT["props"]:
+        meshes[name] = unreal.load_asset(f"{PROPS}/SM_Prop_{name}")
     return meshes
 
 
@@ -297,6 +301,9 @@ def light(actor, component_class, **settings):
 
 def open_empty_map():
     """Opens the map with nothing in it, so the old meshes can go: reimporting over them would lose their slot names."""
+    for name in LAYOUT["props"]:
+        if not eal.does_asset_exist(f"{PROPS}/SM_Prop_{name}"):
+            raise RuntimeError(f"No prop {name}: run create_props.py")
     if eal.does_asset_exist(MAP_PATH):
         level_editor.load_level(MAP_PATH)
         for actor in actors.get_all_level_actors():
@@ -313,7 +320,7 @@ def build_map(meshes, materials):
         actor = spawn(unreal.StaticMeshActor, p["at"], f"{name}_{i}", f"Geometry/{name}", unreal.Rotator(roll=0, pitch=0, yaw=-p["yaw"]))
         component = actor.static_mesh_component
         component.set_static_mesh(meshes[name])
-        if name not in LAYOUT["collision"]:
+        if name not in LAYOUT["collision"] and name not in LAYOUT["props"]:
             component.set_collision_profile_name("NoCollision")  # Just turning collision off is lost when the map loads.
         if p["paint"]:
             for index, slot in enumerate(meshes[name].get_editor_property("static_materials")):

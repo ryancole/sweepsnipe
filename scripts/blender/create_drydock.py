@@ -4,7 +4,8 @@
 
 Writes to etc/art/drydock: Drydock.glb (one mesh per module), Drydock_Collision.glb (plain versions for collision),
 Drydock.json (surface colours, placements, lights and starts), the surface textures and Drydock.blend (to look at; edits there are
-lost on the next run). Then run scripts/editor/create_drydock_map.py in the Unreal editor.
+lost on the next run). Then run scripts/editor/create_drydock_map.py in the Unreal editor. PROPS are only placed here: the scripts in
+props/ model them, and have to run first.
 
 An original map: a ship-repair hall, 112 m x 64 m, that matches itself turned 180 degrees, so neither end has an
 advantage. Metres, +Z up. For the west side (x < 0; the east is the same, turned):
@@ -1432,30 +1433,6 @@ for s in (-1, 1):  # Doors with pressed panels, seals, hinges and locking bars.
 for line, z in (("DDKU", 2.16), ("417 062 5", 2.05), ("45G1", 1.94)):  # Between the bars.
     text(line, 0.085, facing((L / 2 - 0.005, 0.55, z), 180), "Marking", 0.002)
 
-module("Crate")
-box(-0.6, 0.6, -0.6, 0.6, 0, 1.2, "Wood", show=False)
-box(-0.53, 0.53, -0.53, 0.53, 0.05, 1.15, "WoodDark", 0, col=False)
-for turn in range(4):  # Each side: boards behind a frame with a brace, nailed on.
-    side = Matrix.Rotation(math.radians(90 * turn), 4, "Z")
-    planks(side @ Matrix.Translation((0, -0.545, 0.6)) @ Matrix.Rotation(math.radians(90), 4, "X"), (1.08, 1.06, 0.024), "Wood", 7, 0.007, 0.004, 0.003)
-    for z in (0.07, 1.13):
-        solid(side @ Matrix.Translation((0, -0.576, z)), (1.194 if turn % 2 else 1.15, 0.045, 0.135), "Wood", 0.008, col=False)
-    for s in (-1, 1):
-        solid(side @ Matrix.Translation((s * 0.53, -0.576, 0.6)) @ Matrix.Rotation(math.radians(90), 4, "Y"), (0.92, 0.045, 0.13), "Wood", 0.008, col=False)
-        for z in (0.045, 0.1, 1.1, 1.155):
-            for x in (0.49, 0.56):
-                lathe(side @ Vector((s * x, -0.598, z)), side @ Vector((0, -1, 0)), [(0, 0.008), (0.003, 0.006)], "SteelBare", 8, caps=(False, True))
-    beam(side @ Vector((-0.44, -0.572, 0.17)), side @ Vector((0.44, -0.572, 1.03)), 0.036, 0.12, "Wood", 0.007, col=False)
-    for s in (-1, 1):  # Steel straps round the corners.
-        for z in (0.33, 0.87):
-            solid(side @ Matrix.Translation((s * 0.52, -0.599, z)), (0.16, 0.006, 0.05), "SteelBare", 0.002, col=False)
-            for x in (0.46, 0.55):
-                lathe(side @ Vector((s * x, -0.602, z)), side @ Vector((0, -1, 0)), [(0, 0.011), (0.004, 0.007)], "SteelDark", 10, caps=(False, True))
-planks(Matrix.Translation((0, 0, 1.168)), (1.08, 1.06, 0.024), "Wood", 7, 0.007, 0.004, 0.003)
-for turn in range(4):
-    side = Matrix.Rotation(math.radians(90 * turn), 4, "Z")
-    solid(side @ Matrix.Translation((0, -0.54, 1.182)), (1.19 if turn % 2 else 0.95, 0.12, 0.036), "Wood", 0.008, col=False)
-
 module("PipeStack")  # Chest-high, with pipes you can see (and shoot) through.
 for row, count in enumerate((5, 4, 3)):
     for i in range(count):
@@ -1621,6 +1598,7 @@ curl = [Vector((0, -8.9, 8.8)), Vector((0, -8.9, 8.73))] + arc((0, -8.9, 8.5), (
 sweep(curl, [0.05, 0.05] + [0.055 + 0.022 * math.sin(math.pi * min(1, i / 20)) - 0.035 * max(0, (i - 18) / 8) for i in range(27)], "SteelBare", 20)
 
 # ---------------------------------------------------------------- Layout
+PROPS = ["Crate"]
 places = []
 
 
@@ -1878,6 +1856,11 @@ for name, m in modules.items():
     meshes[name] = make_mesh(f"SM_Drydock_{name}", m.verts, m.faces, m.slots, materials, m)
 collision = {name: make_mesh(f"SM_Drydock_{name}_Collision", m.cverts, m.cfaces) for name, m in modules.items() if m.cfaces}
 
+for name in PROPS:
+    with bpy.data.libraries.load(os.path.join(ROOT, "etc", "art", "props", f"{name}.blend")) as (_, wanted):
+        wanted.meshes = [f"SM_Prop_{name}"]
+    meshes[name] = wanted.meshes[0]
+
 for i, p in enumerate(places):
     obj = bpy.data.objects.new(f"{p['module']}_{i}", meshes[p["module"]])
     obj.location = p["at"]
@@ -1942,7 +1925,7 @@ scene.render.resolution_x, scene.render.resolution_y = 1280, 720
 scene.view_settings.exposure = 0.4
 
 triangles = {n: sum(len(f) - 2 for f in m.faces) for n, m in modules.items()}
-total = sum(triangles[p["module"]] for p in places)
+total = sum(triangles.get(p["module"], 0) for p in places)
 print("DRYDOCK: %d modules, %d placed, %d triangles in the map" % (len(modules), len(places), total))
 print("DRYDOCK:", ", ".join(f"{n} {t}" for n, t in triangles.items()))
 
@@ -1966,10 +1949,10 @@ def export(path, items):
 
 
 if "--no-export" not in ARGS and not globals().get("NO_EXPORT"):
-    export(os.path.join(OUT, "Drydock.glb"), meshes.values())
+    export(os.path.join(OUT, "Drydock.glb"), [meshes[name] for name in modules])
     export(os.path.join(OUT, "Drydock_Collision.glb"), collision.values())
     with open(os.path.join(OUT, "Drydock.json"), "w", newline="\n") as f:
-        json.dump({"surfaces": SURFACES, "places": places, "lights": lights, "starts": starts,
+        json.dump({"surfaces": SURFACES, "places": places, "props": PROPS, "lights": lights, "starts": starts,
                    "collision": sorted(collision), "size": {n: [[min(v[i] for v in m.verts) for i in range(3)], [max(v[i] for v in m.verts) for i in range(3)]] for n, m in modules.items()}}, f, indent=1)
     print("DRYDOCK: written to", OUT)
 bpy.context.preferences.filepaths.save_version = 0
