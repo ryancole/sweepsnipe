@@ -222,7 +222,7 @@ ASweepSnipeCharacter::ASweepSnipeCharacter(const FObjectInitializer& ObjectIniti
 
 	// Low, or they would stand above the head when the body leans forward to crouch. The rifle's stock is tipped in toward
 	// the shoulder and its barrel away from the legs.
-	RifleOnBack = Slung(FVector(0.f, -20.f, 100.f), FVector(53.f, 0.f, 1.5f), 55.f, 5.f);
+	RifleOnBack = Slung(FVector(0.f, -20.f, 100.f), FVector(37.5f, 0.f, 1.5f), 55.f, 5.f);
 	LauncherOnBack = Slung(FVector(0.f, -30.f, 110.f), FVector(10.f, 0.f, 9.f), 55.f, 0.f);
 	// One on each hip, with the spoked end out. The left hand throws, so the left one goes first.
 	GrenadesOnBelt = {

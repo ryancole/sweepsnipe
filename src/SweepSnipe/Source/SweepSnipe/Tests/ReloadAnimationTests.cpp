@@ -38,7 +38,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeReloadOrderTest, "SweepSnipe.Reload.
 bool FSweepSnipeReloadOrderTest::RunTest(const FString& Parameters)
 {
 	const FPose Swap = At(0.45f);
-	TestTrue(TEXT("The bolt is back for the magazine swap"), Swap.Bolt.TransformPosition(FVector(7.7f, 9.f, 2.8f)).X < 0.f);
+	TestTrue(TEXT("The bolt is back for the magazine swap"), Swap.Bolt.TransformPosition(FVector(-4.8f, 8.6f, 2.2f)).X < -12.f);
 	TestTrue(TEXT("The magazine is out"), Swap.Magazine.GetLocation().Z < -25.f);
 	const FPose Locked = At(0.8f);
 	TestTrue(TEXT("The magazine is in before the bolt closes"), Locked.Magazine.Equals(FTransform::Identity) && !Locked.Bolt.Equals(FTransform::Identity));

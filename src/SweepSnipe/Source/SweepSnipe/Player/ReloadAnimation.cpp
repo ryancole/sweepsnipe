@@ -13,8 +13,8 @@ namespace SweepSnipe::ReloadAnimation
 
 		/** The bolt turns about its body's axis. */
 		const FVector BoltAxis(0.f, 0.55f, 5.2f);
-		const FVector BoltKnob(7.7f, 9.f, 2.8f);
-		const FVector MagazineMiddle(13.3f, 0.f, -11.5f);
+		const FVector BoltKnob(-4.8f, 8.6f, 2.2f);
+		const FVector MagazineMiddle(13.1f, 0.f, -9.f);
 
 		// ---- Keys, in seconds. The bolt opens by 0.25, the magazine is in by 0.80, the bolt is home at 1.0. ----
 

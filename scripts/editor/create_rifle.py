@@ -4,8 +4,8 @@ Run inside the editor (Python), after scripts/blender/create_rifle.py has writte
 Re-running rebuilds everything. No logic: UScopeDisplayComponent and ULensReflectionComponent (C++) drive the screen
 and the glass.
 
-- SM_Rifle: forward is +X, up is +Z, the origin is the grip and the scale is real. Slots: Body, Metal, Polymer, Marking,
-  Screen and Lens.
+- SM_Rifle: forward is +X, up is +Z, the origin is the grip and the scale is real. Slots: Body, Optic, Metal, Polymer,
+  Marking, Screen and Lens.
 - SM_Rifle_Frame, SM_Rifle_Bolt, SM_Rifle_Magazine: the same rifle in pieces, sharing its origin, for a reload to
   move. SM_Rifle_ViewFrame is the frame in first person, with a longer stock that runs out of the view.
 - M_Rifle: the painted, metal and polymer surfaces, with an instance per slot (MI_Rifle*). T_Rifle_Mask gives it
@@ -306,14 +306,16 @@ mask = import_texture("T_Rifle_Mask", unreal.TextureCompressionSettings.TC_MASKS
 normal = import_texture("T_Rifle_Normal", unreal.TextureCompressionSettings.TC_NORMALMAP, flip_green=True)  # Blender's green is up.
 surface = rifle_material(mask, normal)
 materials = {
-    "Body": rifle_instance(surface, "Body", {"Color": (0.040, 0.046, 0.041), "EdgeColor": (0.20, 0.20, 0.19)},
-                           {"Metallic": 0.0, "EdgeMetallic": 0.9, "Roughness": 0.52, "EdgeRoughness": 0.38, "Wear": 0.7}),
-    "Metal": rifle_instance(surface, "Metal", {"Color": (0.085, 0.087, 0.095), "EdgeColor": (0.36, 0.36, 0.37)},
+    "Body": rifle_instance(surface, "Body", {"Color": (0.270, 0.162, 0.098), "EdgeColor": (0.42, 0.31, 0.22)},
+                           {"Metallic": 0.15, "EdgeMetallic": 0.6, "Roughness": 0.46, "EdgeRoughness": 0.34, "Wear": 0.6}),
+    "Optic": rifle_instance(surface, "Optic", {"Color": (0.135, 0.090, 0.060), "EdgeColor": (0.27, 0.20, 0.15)},
+                            {"Metallic": 0.2, "EdgeMetallic": 0.7, "Roughness": 0.48, "EdgeRoughness": 0.34, "Wear": 0.5}),
+    "Metal": rifle_instance(surface, "Metal", {"Color": (0.060, 0.060, 0.064), "EdgeColor": (0.32, 0.32, 0.33)},
                             {"Metallic": 1.0, "EdgeMetallic": 1.0, "Roughness": 0.40, "EdgeRoughness": 0.28, "Wear": 0.8}),
     "Polymer": rifle_instance(surface, "Polymer", {"Color": (0.010, 0.010, 0.011), "EdgeColor": (0.022, 0.022, 0.024)},
                               {"Metallic": 0.0, "EdgeMetallic": 0.0, "Roughness": 0.78, "EdgeRoughness": 0.6, "Wear": 0.6, "Specular": 0.3}),
-    "Marking": rifle_instance(surface, "Marking", {"Color": (0.42, 0.42, 0.38), "EdgeColor": (0.42, 0.42, 0.38)},
-                              {"Metallic": 0.0, "EdgeMetallic": 0.0, "Roughness": 0.6, "EdgeRoughness": 0.6, "Wear": 0.0}),
+    "Marking": rifle_instance(surface, "Marking", {"Color": (0.62, 0.42, 0.16), "EdgeColor": (0.62, 0.42, 0.16)},
+                              {"Metallic": 0.3, "EdgeMetallic": 0.3, "Roughness": 0.4, "EdgeRoughness": 0.4, "Wear": 0.0}),
     "Screen": screen_material(),
     "Lens": lens_material(),
 }
@@ -357,7 +359,7 @@ for whole in (mesh, pieces[0], pieces[1]):
 reduction = unreal.StaticMeshReductionOptions()
 reduction.set_editor_property("auto_compute_lod_screen_size", False)
 levels = []
-for triangles, screen_size in ((1.0, 1.0), (0.4, 0.35), (0.12, 0.12), (0.03, 0.04)):
+for triangles, screen_size in ((1.0, 1.0), (0.22, 0.35), (0.065, 0.12), (0.016, 0.04)):
     level = unreal.StaticMeshReductionSettings()
     level.set_editor_property("percent_triangles", triangles)
     level.set_editor_property("screen_size", screen_size)

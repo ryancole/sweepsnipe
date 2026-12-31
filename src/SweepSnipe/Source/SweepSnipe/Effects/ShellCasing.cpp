@@ -37,7 +37,7 @@ namespace
 	constexpr double ClinkMinInterval = 0.06;
 }
 
-const FVector AShellCasing::EjectionPort(20.f, 4.f, 5.3f);
+const FVector AShellCasing::EjectionPort(15.3f, 3.6f, 5.4f);
 
 AShellCasing::AShellCasing()
 {

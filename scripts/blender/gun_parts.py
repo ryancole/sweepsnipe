@@ -79,6 +79,7 @@ def finish(obj, slot, bevel=0.0, cuts=(), segments=2, smooth_angle=35):
         mod.limit_method = "ANGLE"
         mod.angle_limit = math.radians(32)
         mod.use_clamp_overlap = True
+        mod.face_strength_mode = "FSTR_ALL"  # So that flat faces, not bevels, set the normals and stay flat.
         bake_modifiers(obj)
     bm = bmesh.new()  # Slivers left by the cuts and bevels have no usable normals.
     bm.from_mesh(obj.data)
@@ -90,6 +91,7 @@ def finish(obj, slot, bevel=0.0, cuts=(), segments=2, smooth_angle=35):
     obj.data.set_sharp_from_angle(angle=math.radians(smooth_angle))
     mod = obj.modifiers.new("normals", "WEIGHTED_NORMAL")
     mod.keep_sharp = True
+    mod.use_face_influence = bevel > 0
     bake_modifiers(obj)
     obj.data.materials.clear()
     obj.data.materials.append(MATERIALS[slot])
@@ -354,7 +356,7 @@ def bake(gun, prefix, folder, size):
             else:
                 shader = new("ShaderNodeBsdfDiffuse")
                 bump = new("ShaderNodeBump")
-                grain = {"Polymer": (13.0, 0.010), "Body": (14.0, 0.006), "Metal": (16.0, 0.003)}.get(original.name)
+                grain = {"Polymer": (13.0, 0.010), "Body": (14.0, 0.006), "Optic": (14.0, 0.006), "Metal": (16.0, 0.003)}.get(original.name)
                 if grain:
                     texture = new("ShaderNodeTexVoronoi" if original.name == "Polymer" else "ShaderNodeTexNoise")
                     texture.inputs["Scale"].default_value = grain[0]
