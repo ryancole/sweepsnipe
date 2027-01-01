@@ -13,20 +13,35 @@ Graphs are binary, and [agents can't read those](../../CLAUDE.md), so **each Met
 
 ## In the game
 
-- `UShotAudioSubsystem` has some of each ready when a map starts: 16 of the steps and shots, 8 of the bolt, and 4 of each of the others. Otherwise the engine only begins to build one when it's played, and it's late. They go back and are used again, with new random numbers. In a replayed match of eight bots, all 466 heard came from there. It gets the recordings they play ready too (`ShotAudio::PrepareWaves`).
+- `UShotAudioSubsystem` has some of each ready when a map starts: 16 of each surface's steps and of the shots, 8 of the bolt, and 4 of each of the others. Otherwise the engine only begins to build one when it's played, and it's late. They go back and are used again, with new random numbers. In a replayed match of eight bots, all 466 heard came from there. It gets the recordings they play ready too (`ShotAudio::PrepareWaves`).
 - Everything after that is as for a recording: distance, walls, reverb and [binaural sound](binaural-audio.md).
-- **The engine keeps only 64 ready,** and with these nine sounds that's how many there are. Past that it drops the oldest without a word, so the game logs a warning as a map starts (`LogSweepSnipeShotAudio`). To add a sound, lower the others' numbers in `ShotAudio.cpp`, or raise the engine's with `au.MetaSound.Experimental.OperatorPool.SetMaxNumOperators`.
+- **The engine keeps only 112 ready,** and with these twelve sounds that's how many there are. Its own number is 64: `DefaultEngine.ini` raises it. Past that it drops the oldest without a word, so the game logs a warning as a map starts (`LogSweepSnipeShotAudio`). To add a sound, lower the others' numbers in `ShotAudio.cpp`, or raise it in both places (`au.MetaSound.Experimental.OperatorPool.SetMaxNumOperators` and `MostReady`).
 - **They start no later than a recording does.** Played through the whole mixer 14 times each, both begin in the same blocks of it, 21 ms apart.
 - **Cost:** about 1.7% of one core in that match, more than the recordings took: 0.4% for steps, most of the rest for shots. Frame times are the same.
 
 ## Footsteps
 
-`MS_Footstep` is made as the recorded ones were: a thump that drops in pitch, and grit in three bands of noise. The pitch, the drop, how fast it fades, how loud each band is and the noise itself are new for each step.
+A footstep is made as the recorded ones were: a thump that drops in pitch, and grit in three bands of noise. The pitch, the drop, how fast it fades, how loud each band is and the noise itself are new for each step.
 
-- **They must always be heard,** as [ambience.md](ambience.md#rules) asks. So how loud they are is kept within about 1 dB either way. The test `SweepSnipe.Audio.Footsteps` plays 48 without a sound device, checks that, and leaves them in `Saved/Footsteps`.
+- **They must always be heard,** as [ambience.md](ambience.md#rules) asks. So how loud they are is kept within about 1 dB either way. The test `SweepSnipe.Audio.Footsteps` plays 48 of each without a sound device, checks that, and leaves them in `Saved/Footsteps`.
 - `uv run --script scripts/audio/check_footsteps.py` then compares those with the recorded ones and the maps' beds. On every map, even the faintest keeps the rule, and nine in ten stand out as much as the faintest recorded one did.
 - **By ear,** they sounded good on Ropeway, beside the recorded ones (2027-01-01, one person).
-- **The recorded ones,** `S_Footstep1` to `6`, are still there: the checks of the ambience, the match's music and binaural sound use them, and they're as loud. To hear them again, list them in `FootstepSounds`.
+- **The recorded ones,** `S_Footstep1` to `6`, are still there: the checks of the ambience, the match's music and binaural sound use them, and they're as loud. To hear them again, list them in `Footsteps`.
+
+### By surface
+
+Someone running over a steel deck sounds unlike someone on grass: each [surface](surfaces.md) has its own, made by `footstep_tools.py` with other numbers. All have the same thump.
+
+| | On |
+|---|---|
+| `MS_Footstep` | Stone |
+| `MS_FootstepMetal` | Metal: less grit, and three notes that ring |
+| `MS_FootstepWood` | Wood: a hollow knock, and a short, sharp click |
+| `MS_FootstepEarth` | Earth: it gives and rustles, and lasts longer |
+
+**None may be easier to hear than another,** or where one walks would decide fights. `check_footsteps.py` allows 1.5 dB either way from stone, on each map's bed, in the open and behind a wall. They're within 0.8 dB. That holds because each octave is about as loud on every surface, so what differs is when it sounds, and whether it's a note or noise. Keep to that when changing one.
+
+**By ear,** they sounded good in a match on Farfield (2027-01-01, one person). Wood wasn't walked on there.
 
 ## Shots and bullets
 

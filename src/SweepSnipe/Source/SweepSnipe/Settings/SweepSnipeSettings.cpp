@@ -200,7 +200,12 @@ USweepSnipeSettings::USweepSnipeSettings()
 		DeathCrySounds.Add(Sound(*FString::Printf(TEXT("S_DeathCry%d"), Index)));
 		BodyThudSounds.Add(Sound(*FString::Printf(TEXT("S_BodyThud%d"), Index)));
 	}
-	FootstepSounds = { Sound(TEXT("MS_Footstep")) };
+	Footsteps = {
+		{ ESurface::Stone, { { Sound(TEXT("MS_Footstep")) } } },
+		{ ESurface::Metal, { { Sound(TEXT("MS_FootstepMetal")) } } },
+		{ ESurface::Wood, { { Sound(TEXT("MS_FootstepWood")) } } },
+		{ ESurface::Earth, { { Sound(TEXT("MS_FootstepEarth")) } } },
+	};
 	for (int32 Index = 1; Index <= 3; ++Index)
 	{
 		FallScreamSounds.Add(Sound(*FString::Printf(TEXT("S_FallScream%d"), Index)));

@@ -67,6 +67,17 @@ struct FSurfaceImpact
 	TArray<FSoftObjectPath> Sounds;
 };
 
+/** A footstep on a surface. */
+USTRUCT()
+struct FSurfaceFootsteps
+{
+	GENERATED_BODY()
+
+	/** Cycled through step by step. One is enough if it's a MetaSound that varies by itself. */
+	UPROPERTY(Config, EditAnywhere, Category = "Surface", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> Sounds;
+};
+
 UENUM(BlueprintType)
 enum class EDamageSection : uint8
 {
@@ -1098,9 +1109,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> BodyThudSounds;
 
-	/** Footsteps, cycled through step by step. One is enough if it's a MetaSound that varies by itself. How far they carry is set by the sounds' attenuation. */
-	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	TArray<FSoftObjectPath> FootstepSounds;
+	/** Footsteps, by what's underfoot. None may be easier to hear than another. How far they carry is set by the sounds' attenuation. A surface that isn't here is as stone. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio")
+	TMap<ESurface, FSurfaceFootsteps> Footsteps;
 
 	/** A surge vent throwing someone. It carries across the map. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))

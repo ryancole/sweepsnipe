@@ -3,6 +3,7 @@
 #include "Effects/FootstepComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Effects/ShotAudio.h"
+#include "Effects/Surface.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -31,6 +32,9 @@ namespace
 	/** Below this speed (cm/s) a foot is only being put down after stopping, which is softer. */
 	constexpr float StoppedSpeed = 50.f;
 	constexpr float StoppedVolume = 0.5f;
+
+	/** How far the ground under a foot may be above or below that under the middle of the body: on a slope, or at the edge of a step. */
+	constexpr double GroundReachCm = 45.0;
 
 	/** How much louder a landing is than a running step. */
 	constexpr float LandingVolume = 1.5f;
@@ -78,7 +82,7 @@ void UFootstepComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	float Volume = Character->bIsCrouched ? Settings.FootstepCrouchVolume : 1.f;
 	if (FallSpeed >= MinLandingSpeed)
 	{
-		PlayStep(Ground, Volume * LandingVolume);
+		PlayStep(Ground, Ground.Z, Volume * LandingVolume);
 		FallSpeed = 0.f;
 		return;
 	}
@@ -102,20 +106,26 @@ void UFootstepComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		else if (Foot.bLifted && Height < PlantedHeightCm)
 		{
 			Foot.bLifted = false;
-			PlayStep(Location, Volume);
+			PlayStep(Location, Ground.Z, Volume);
 		}
 	}
 }
 
-void UFootstepComponent::PlayStep(const FVector& Foot, float Volume)
+void UFootstepComponent::PlayStep(const FVector& Foot, double GroundZ, float Volume)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Settings.FootstepSounds.IsEmpty() || Now - LastStepTime < MinStepInterval)
+	if (Now - LastStepTime < MinStepInterval)
 	{
 		return;
 	}
 	LastStepTime = Now;
+	const ESurface Surface = SweepSnipe::FindSurface(*GetWorld(), FVector(Foot.X, Foot.Y, GroundZ), FVector::UpVector, GroundReachCm);
+	const TConstArrayView<FSoftObjectPath> Sounds = SweepSnipe::GetFootsteps(Surface);
+	if (Sounds.IsEmpty())
+	{
+		return;
+	}
 	FVector Location = Foot;
 	const bool bOwn = SweepSnipe::IsFirstPerson(GetOwner());
 	if (bOwn)
@@ -127,7 +137,7 @@ void UFootstepComponent::PlayStep(const FVector& Foot, float Volume)
 		// From the height of their eyes: walls muffle sounds, and low cover that someone looks over mustn't hide their steps.
 		Location.Z = Pawn->GetPawnViewLocation().Z;
 	}
-	const int32 Index = SoundIndex++ % Settings.FootstepSounds.Num();
-	UE_LOG(LogFootstep, Verbose, TEXT("%s step %d at volume %.2f, %.2f s"), *GetNameSafe(GetOwner()), Index + 1, Volume, Now);
-	ShotAudio::PlayAt(GetWorld(), Settings.FootstepSounds[Index], Location, Volume, FMath::FRandRange(0.95f, 1.05f), bOwn);
+	const int32 Index = SoundIndex++ % Sounds.Num();
+	UE_LOG(LogFootstep, Verbose, TEXT("%s step %d on %s at volume %.2f, %.2f s"), *GetNameSafe(GetOwner()), Index + 1, *UEnum::GetValueAsString(Surface), Volume, Now);
+	ShotAudio::PlayAt(GetWorld(), Sounds[Index], Location, Volume, FMath::FRandRange(0.95f, 1.05f), bOwn);
 }

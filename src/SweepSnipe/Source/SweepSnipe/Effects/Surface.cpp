@@ -5,10 +5,9 @@
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Settings/SweepSnipeSettings.h"
 
-ESurface SweepSnipe::FindSurface(const UWorld& World, const FVector& Location, const FVector& Normal)
+ESurface SweepSnipe::FindSurface(const UWorld& World, const FVector& Location, const FVector& Normal, double ReachCm)
 {
 	// From just outside to just inside. What comes over the network is rounded, and a cable car moves on a little meanwhile.
-	constexpr double ReachCm = 10.0;
 	const FVector Reach = Normal.GetSafeNormal() * ReachCm;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(SweepSnipeSurface), /*bTraceComplex*/ true);
 	Params.bReturnPhysicalMaterial = true;
@@ -37,4 +36,12 @@ const FSurfaceImpact& SweepSnipe::GetBulletImpact(ESurface Surface)
 	const FSurfaceImpact* Found = Impacts.Find(Surface);
 	Found = Found ? Found : Impacts.Find(ESurface::Stone);
 	return Found ? *Found : Nothing;
+}
+
+TConstArrayView<FSoftObjectPath> SweepSnipe::GetFootsteps(ESurface Surface)
+{
+	const TMap<ESurface, FSurfaceFootsteps>& Footsteps = USweepSnipeSettings::Get().Footsteps;
+	const FSurfaceFootsteps* Found = Footsteps.Find(Surface);
+	Found = Found ? Found : Footsteps.Find(ESurface::Stone);
+	return Found ? TConstArrayView<FSoftObjectPath>(Found->Sounds) : TConstArrayView<FSoftObjectPath>();
 }

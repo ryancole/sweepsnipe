@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 
 enum class ESurface : uint8;
+struct FSoftObjectPath;
 struct FSurfaceImpact;
 
 /**
@@ -13,9 +14,12 @@ struct FSurfaceImpact;
  */
 namespace SweepSnipe
 {
-	/** At a place where a bullet hit the map, which faces Normal there. Looked up on each machine, so nobody has to be sent it and replays from before have it too. */
-	SWEEPSNIPE_API ESurface FindSurface(const UWorld& World, const FVector& Location, const FVector& Normal);
+	/** At a place on the map, which faces Normal there. ReachCm: how far off the place may be, either way. Looked up on each machine, so nobody has to be sent it and replays from before have it too. */
+	SWEEPSNIPE_API ESurface FindSurface(const UWorld& World, const FVector& Location, const FVector& Normal, double ReachCm = 10.0);
 
 	/** What a bullet does there. Stone's, where the settings have nothing for it. */
 	SWEEPSNIPE_API const FSurfaceImpact& GetBulletImpact(ESurface Surface);
+
+	/** What a footstep sounds like there, to cycle through. Stone's, where the settings have nothing for it. */
+	SWEEPSNIPE_API TConstArrayView<FSoftObjectPath> GetFootsteps(ESurface Surface);
 }

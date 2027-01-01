@@ -420,7 +420,7 @@ bool FSweepSnipeBinauralTest::RunTest(const FString& Parameters)
 	}
 	SweepSnipeTests::FTestWorld World;
 	UShotAudioSubsystem* Audio = World.World->GetSubsystem<UShotAudioSubsystem>();
-	const USoundBase* Step = Cast<USoundBase>(USweepSnipeSettings::Get().FootstepSounds[0].TryLoad());
+	const USoundBase* Step = Cast<USoundBase>(SweepSnipe::GetFootsteps(ESurface::Stone)[0].TryLoad());
 	if (TestNotNull(TEXT("The sounds' subsystem"), Audio) && TestNotNull(TEXT("A footstep"), Step))
 	{
 		const USoundAttenuation* Own = Audio->GetPanned(*Step);
@@ -549,65 +549,69 @@ bool FSweepSnipeBinauralTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeFootstepsTest, "SweepSnipe.Audio.Footsteps", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FSweepSnipeFootstepsTest::RunTest(const FString& Parameters)
 {
-	// Made while it plays, and never the same twice. So play some, without a sound device.
-	USoundBase* Step = Cast<USoundBase>(USweepSnipeSettings::Get().FootstepSounds[0].TryLoad());
-	USoundWave* Made = Cast<USoundWave>(Step);
-	if (!TestTrue(TEXT("A footstep that's made while it plays"), Made && Made->bProcedural))
+	for (const ESurface Surface : { ESurface::Stone, ESurface::Metal, ESurface::Wood, ESurface::Earth })
 	{
-		return false;
-	}
-	Made->InitResources();
-	constexpr int32 SampleRate = 48000;
-	constexpr int32 BlockFrames = 480;
-	constexpr int32 NumSteps = 48;
-
-	TArray<double> Levels;
-	TSet<uint32> Different;
-	double Longest = 0.0;
-	double Seconds = 0.0;
-	for (int32 Index = 0; Index < NumSteps; ++Index)
-	{
-		const double Start = FPlatformTime::Seconds();
-		const TArray<float> Samples = RenderMetaSound(*Made, 1, Index + 1);
-		if (!TestFalse(TEXT("It can be made"), Samples.IsEmpty()))
+		// Made while it plays, and never the same twice. So play some, without a sound device.
+		const FString Name = UEnum::GetDisplayValueAsText(Surface).ToString();
+		USoundBase* Step = Cast<USoundBase>(SweepSnipe::GetFootsteps(Surface)[0].TryLoad());
+		USoundWave* Made = Cast<USoundWave>(Step);
+		if (!TestTrue(TEXT("A footstep that's made while it plays"), Made && Made->bProcedural))
 		{
 			return false;
 		}
-		Seconds += FPlatformTime::Seconds() - Start;
-		Longest = FMath::Max(Longest, double(Samples.Num()) / SampleRate);
-		Different.Add(FCrc::MemCrc32(Samples.GetData(), Samples.Num() * sizeof(float)));
+		Made->InitResources();
+		constexpr int32 SampleRate = 48000;
+		constexpr int32 BlockFrames = 480;
+		constexpr int32 NumSteps = 48;
 
-		// How loud the loudest 40 ms are, which is what makes it heard.
-		constexpr int32 Window = SampleRate / 25;
-		double Loudest = 0.0;
-		float Peak = 0.f;
-		for (int32 From = 0; From + Window <= Samples.Num(); From += BlockFrames)
+		TArray<double> Levels;
+		TSet<uint32> Different;
+		double Longest = 0.0;
+		double Seconds = 0.0;
+		for (int32 Index = 0; Index < NumSteps; ++Index)
 		{
-			double Sum = 0.0;
-			for (int32 At = From; At < From + Window; ++At)
+			const double Start = FPlatformTime::Seconds();
+			const TArray<float> Samples = RenderMetaSound(*Made, 1, Index + 1);
+			if (!TestFalse(TEXT("It can be made"), Samples.IsEmpty()))
 			{
-				Sum += FMath::Square(double(Samples[At]));
-				Peak = FMath::Max(Peak, FMath::Abs(Samples[At]));
+				return false;
 			}
-			Loudest = FMath::Max(Loudest, Sum / Window);
-		}
-		TestTrue(TEXT("It doesn't clip"), Peak < 0.95f);
-		Levels.Add(10.0 * FMath::LogX(10.0, FMath::Max(Loudest, 1e-12)));
+			Seconds += FPlatformTime::Seconds() - Start;
+			Longest = FMath::Max(Longest, double(Samples.Num()) / SampleRate);
+			Different.Add(FCrc::MemCrc32(Samples.GetData(), Samples.Num() * sizeof(float)));
 
-		SaveRendered(Samples, 1, FString::Printf(TEXT("Footsteps/Step%02d.wav"), Index)); // For scripts/audio/check_footsteps.py.
+			// How loud the loudest 40 ms are, which is what makes it heard.
+			constexpr int32 Window = SampleRate / 25;
+			double Loudest = 0.0;
+			float Peak = 0.f;
+			for (int32 From = 0; From + Window <= Samples.Num(); From += BlockFrames)
+			{
+				double Sum = 0.0;
+				for (int32 At = From; At < From + Window; ++At)
+				{
+					Sum += FMath::Square(double(Samples[At]));
+					Peak = FMath::Max(Peak, FMath::Abs(Samples[At]));
+				}
+				Loudest = FMath::Max(Loudest, Sum / Window);
+			}
+			TestTrue(TEXT("It doesn't clip"), Peak < 0.95f);
+			Levels.Add(10.0 * FMath::LogX(10.0, FMath::Max(Loudest, 1e-12)));
+
+			SaveRendered(Samples, 1, FString::Printf(TEXT("Footsteps/%s%02d.wav"), *Name, Index)); // For scripts/audio/check_footsteps.py.
+		}
+		double Average = 0.0;
+		for (const double Level : Levels)
+		{
+			Average += Level / NumSteps;
+		}
+		const double Faintest = FMath::Min(Levels);
+		const double Loudest = FMath::Max(Levels);
+		AddInfo(FString::Printf(TEXT("%s: %.1f dB on average, from %.1f to %.1f. At most %.0f ms long. %.2f ms to build and make one"), *Name, Average, Faintest, Loudest, 1000.0 * Longest, 1000.0 * Seconds / NumSteps));
+		TestEqual(TEXT("No two are the same"), Different.Num(), NumSteps);
+		TestTrue(TEXT("None is faint enough to miss"), Faintest > Average - 2.0);
+		TestTrue(TEXT("Nor stands out"), Loudest < Average + 2.0);
+		TestTrue(TEXT("It's a step, and ends"), Longest > 0.05 && Longest < 0.25);
 	}
-	double Average = 0.0;
-	for (const double Level : Levels)
-	{
-		Average += Level / NumSteps;
-	}
-	const double Faintest = FMath::Min(Levels);
-	const double Loudest = FMath::Max(Levels);
-	AddInfo(FString::Printf(TEXT("%.1f dB on average, from %.1f to %.1f. At most %.0f ms long. %.2f ms to build and make one"), Average, Faintest, Loudest, 1000.0 * Longest, 1000.0 * Seconds / NumSteps));
-	TestEqual(TEXT("No two are the same"), Different.Num(), NumSteps);
-	TestTrue(TEXT("None is faint enough to miss"), Faintest > Average - 2.0);
-	TestTrue(TEXT("Nor stands out"), Loudest < Average + 2.0);
-	TestTrue(TEXT("It's a step, and ends"), Longest > 0.05 && Longest < 0.25);
 	return true;
 }
 

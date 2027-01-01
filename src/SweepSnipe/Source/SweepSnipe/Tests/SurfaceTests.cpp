@@ -47,12 +47,14 @@ bool FSurfaceFindTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A container is metal"), Found(TEXT("SM_Prop_Container"), 4000) == ESurface::Metal);
 	TestTrue(TEXT("A boulder is stone"), Found(TEXT("SM_Prop_Boulder"), -3000) == ESurface::Stone);
 	TestTrue(TEXT("What doesn't say is stone"), SweepSnipe::FindSurface(*Test.World, FVector::ZeroVector, FVector::UpVector) == ESurface::Stone);
+	TestTrue(TEXT("A foot finds the ground under it a little lower"), SweepSnipe::FindSurface(*Test.World, FVector(2005, 5, 150), FVector::UpVector, 45.0) == ESurface::Wood);
 	TestTrue(TEXT("So is nothing at all"), SweepSnipe::FindSurface(*Test.World, FVector(0, 0, 900), FVector::UpVector) == ESurface::Stone);
 
 	for (const ESurface Surface : { ESurface::Stone, ESurface::Metal, ESurface::Wood, ESurface::Earth })
 	{
 		TestFalse(TEXT("It's seen"), SweepSnipe::GetBulletImpact(Surface).Effect.IsNull());
 		TestFalse(TEXT("And heard"), SweepSnipe::GetBulletImpact(Surface).Sounds.IsEmpty());
+		TestFalse(TEXT("So are steps"), SweepSnipe::GetFootsteps(Surface).IsEmpty());
 	}
 	return true;
 }

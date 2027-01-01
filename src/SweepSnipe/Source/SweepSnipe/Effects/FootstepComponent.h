@@ -7,7 +7,7 @@
 #include "FootstepComponent.generated.h"
 
 /**
- * Plays a footstep each time one of the owner's feet comes down, and a heavier one when they land from a jump or drop.
+ * Plays a footstep each time one of the owner's feet comes down, by what's under it (Effects/Surface.h), and a heavier one when they land from a jump or drop.
  * It watches the foot bones of the character's animated body, so steps match the legs at any speed and direction, and
  * nothing needs to be replicated: every client hears the bodies it animates. Does nothing on a dedicated server.
  */
@@ -31,11 +31,12 @@ private:
 		bool bLifted = false;
 	};
 
-	void PlayStep(const FVector& Foot, float Volume);
+	/** GroundZ: about how high the ground is there. */
+	void PlayStep(const FVector& Foot, double GroundZ, float Volume);
 
 	FFoot Feet[2] = { { TEXT("foot_l") }, { TEXT("foot_r") } };
 
-	/** Place in FootstepSounds. */
+	/** Place in the surface's sounds. */
 	int32 SoundIndex = 0;
 
 	double LastStepTime = -1.0;

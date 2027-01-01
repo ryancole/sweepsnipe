@@ -26,14 +26,14 @@ namespace
 	constexpr double SurfaceMargin = 10.0;
 
 	/**
-	 * How many of each MetaSound are ready to play. They're used again. Eight players' steps can overlap, two each, and so can
+	 * How many of each MetaSound are ready to play. They're used again. Eight players' steps can overlap, two each and all on one surface, and so can
 	 * their shots, which are long; then comes the bolt after each. The rest are short, and seldom heard together.
 	 */
 	constexpr int32 MostAtOnce = 16;
 	constexpr int32 BoltsAtOnce = 8;
 	constexpr int32 OthersAtOnce = 4;
-	/** The engine keeps no more than this (FOperatorPoolSettings), and drops the oldest without a word. */
-	constexpr int32 MostReady = 64;
+	/** The engine keeps no more than this, set in DefaultEngine.ini, and drops the oldest without a word. */
+	constexpr int32 MostReady = 112;
 
 	USoundBase* LoadSound(const FSoftObjectPath& Path)
 	{
@@ -103,11 +103,20 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.CasingBounceSound, &Settings.VentSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
 	};
 	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds,
-		&Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds, &Settings.BodyThudSounds, &Settings.FootstepSounds })
+		&Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds, &Settings.BodyThudSounds })
 	{
 		for (const FSoftObjectPath& Variation : *Variations)
 		{
 			Paths.Add(&Variation);
+		}
+	}
+	TSet<FSoftObjectPath> Steps;
+	for (const TPair<ESurface, FSurfaceFootsteps>& Footsteps : Settings.Footsteps)
+	{
+		for (const FSoftObjectPath& Variation : Footsteps.Value.Sounds)
+		{
+			Paths.Add(&Variation);
+			Steps.Add(Variation);
 		}
 	}
 	for (const TPair<ESurface, FSurfaceImpact>& Impact : Settings.BulletImpacts)
@@ -139,7 +148,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			ShotAudio::PrepareWaves(*MetaSound);
 			if (UMetaSoundCacheSubsystem* Cache = FAudioDevice::GetSubsystem<UMetaSoundCacheSubsystem>(InWorld.GetAudioDevice()))
 			{
-				const int32 Num = Settings.FootstepSounds.Contains(*Path) || Settings.FireSounds.Contains(*Path) ? MostAtOnce
+				const int32 Num = Steps.Contains(*Path) || Settings.FireSounds.Contains(*Path) ? MostAtOnce
 					: Settings.CycleSounds.Contains(*Path) ? BoltsAtOnce : OthersAtOnce;
 				Cache->TouchOrPrecacheMetaSound(MetaSound, Num);
 				NumReady += Num;

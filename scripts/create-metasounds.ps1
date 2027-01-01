@@ -36,6 +36,9 @@ if (-not $EngineDir) {
 # What each script makes.
 $Sounds = [ordered] @{
     'create_footstep.py' = 'MS_Footstep'
+    'create_metal_footstep.py' = 'MS_FootstepMetal'
+    'create_wood_footstep.py' = 'MS_FootstepWood'
+    'create_earth_footstep.py' = 'MS_FootstepEarth'
     'create_rifle_report.py' = 'MS_RifleReport'
     'create_rifle_cycle.py' = 'MS_RifleCycle'
     'create_ricochet.py' = 'MS_Ricochet'
