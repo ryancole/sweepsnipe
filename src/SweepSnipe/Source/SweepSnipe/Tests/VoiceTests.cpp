@@ -37,6 +37,7 @@ bool FSweepSnipeVoiceRangeTest::RunTest(const FString& Parameters)
 
 	const FSoundAttenuationSettings Everywhere = Voice::MakeAttenuation(true);
 	TestFalse(TEXT("The same everywhere before and after a match"), bool(Everywhere.bAttenuate) || bool(Everywhere.bSpatialize));
+	TestTrue(TEXT("Walls muffle it during a match only"), bool(Nearby.bEnableOcclusion) && !Everywhere.bEnableOcclusion);
 	return true;
 }
 

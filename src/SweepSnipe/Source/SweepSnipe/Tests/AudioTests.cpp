@@ -1,13 +1,18 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "Effects/ReverbSubsystem.h"
 #include "Effects/ShotAudio.h"
 #include "Game/MatchMusicSubsystem.h"
 #include "Misc/AutomationTest.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Sound/ReverbEffect.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundClass.h"
 #include "Sound/SoundConcurrency.h"
+#include "Player/PlayerVoiceComponent.h"
 #include "Sound/SoundWave.h"
+#include "Tests/TestWorld.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -273,6 +278,81 @@ bool FSweepSnipeAnnouncerLinesTest::RunTest(const FString& Parameters)
 			Priority = Line->Priority;
 		}
 		LastPriority = Priority;
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeWallsTest, "SweepSnipe.Audio.Walls", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeWallsTest::RunTest(const FString& Parameters)
+{
+	// Every sound from a place is muffled, and all alike.
+	const FSoundAttenuationSettings Voice = SweepSnipe::Voice::MakeAttenuation(false);
+	for (const TCHAR* Name : { TEXT("SA_Report"), TEXT("SA_Impact"), TEXT("SA_Casing"), TEXT("SA_Footstep"), TEXT("SA_AmbienceNear"), TEXT("SA_AmbienceFar") })
+	{
+		const USoundAttenuation* Asset = LoadObject<USoundAttenuation>(nullptr, *FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name));
+		if (!TestNotNull(Name, Asset))
+		{
+			continue;
+		}
+		const FSoundAttenuationSettings& Settings = Asset->Attenuation;
+		TestTrue(*FString::Printf(TEXT("%s: walls muffle it"), Name), bool(Settings.bEnableOcclusion));
+		TestTrue(*FString::Printf(TEXT("%s: only what hides someone does"), Name), Settings.OcclusionTraceChannel == ECC_Visibility);
+		TestEqual(*FString::Printf(TEXT("%s: as dull as a voice"), Name), Settings.OcclusionLowPassFilterFrequency, Voice.OcclusionLowPassFilterFrequency);
+		TestEqual(*FString::Printf(TEXT("%s: as quiet as a voice"), Name), Settings.OcclusionVolumeAttenuation, Voice.OcclusionVolumeAttenuation);
+	}
+
+	// What the engine finds from where a sound is played. The floor is at 0, and the wall from 500 to 520.
+	SweepSnipeTests::FTestWorld World;
+	World.Box(FVector(510.0, 0.0, 200.0), FVector(0.2, 20.0, 4.0));
+	const FVector Listener(0.0, 0.0, 160.0);
+	auto IsMuffled = [&World, &Listener](const FVector& Location)
+	{
+		return World.World->LineTraceTestByChannel(ShotAudio::ClearOfSurface(*World.World, Location, Listener), Listener, ECC_Visibility);
+	};
+	TestFalse(TEXT("In the open"), IsMuffled(FVector(300.0, 0.0, 100.0)));
+	TestTrue(TEXT("Behind the wall"), IsMuffled(FVector(800.0, 0.0, 100.0)));
+	TestFalse(TEXT("A bullet hitting the near side"), IsMuffled(FVector(500.0, 50.0, 120.0)));
+	TestTrue(TEXT("A bullet hitting the far side"), IsMuffled(FVector(520.0, 50.0, 120.0)));
+	TestFalse(TEXT("On the ground, nearby"), IsMuffled(FVector(200.0, 100.0, 0.0)));
+	TestFalse(TEXT("On the ground, far off"), IsMuffled(FVector(-4000.0, 0.0, 0.0)));
+	TestTrue(TEXT("On the ground behind the wall"), IsMuffled(FVector(900.0, 0.0, 0.0)));
+	TestEqual(TEXT("At your ear, where it is"), ShotAudio::ClearOfSurface(*World.World, Listener, Listener), Listener);
+
+	World.Dummy(FVector(-300.0, 0.0, 0.0));
+	TestFalse(TEXT("Players muffle nothing"), IsMuffled(FVector(-600.0, 0.0, 120.0)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeReverbTest, "SweepSnipe.Audio.Reverb", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeReverbTest::RunTest(const FString& Parameters)
+{
+	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
+	{
+		const UReverbEffect* Effect = UReverbSubsystem::MakeEffect(GetTransientPackage(), Map.Reverb);
+		const FString Name = Map.Map.GetAssetName();
+		TestTrue(*(Name + TEXT(" has a reverb")), Effect->Gain > 0.f && Effect->ReflectionsGain > 0.f);
+		TestTrue(*(Name + TEXT("'s is within what the engine takes")), Effect->Gain <= 1.f && Effect->ReflectionsGain <= 3.16f && Effect->ReflectionsDelay <= 0.3f
+			&& Effect->LateDelay <= 0.1f && Effect->DecayTime >= 0.1f && Effect->DecayTime <= 20.f);
+	}
+
+	auto SendOf = [this](const TCHAR* Name)
+	{
+		const USoundAttenuation* Asset = LoadObject<USoundAttenuation>(nullptr, *FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name));
+		const bool bSet = Asset && Asset->Attenuation.bEnableReverbSend && Asset->Attenuation.ReverbSendMethod == EReverbSendMethod::Manual;
+		TestTrue(*FString::Printf(TEXT("%s says how much"), Name), bSet);
+		return bSet ? Asset->Attenuation.ManualReverbSendLevel : -1.f;
+	};
+	const float Report = SendOf(TEXT("SA_Report"));
+	const float Footstep = SendOf(TEXT("SA_Footstep"));
+	TestTrue(TEXT("Shots ring out"), Report > SendOf(TEXT("SA_Impact")));
+	TestTrue(TEXT("Footsteps hardly do"), Footstep > 0.f && Footstep < 0.3f);
+	TestEqual(TEXT("Ambience has its own"), SendOf(TEXT("SA_AmbienceNear")) + SendOf(TEXT("SA_AmbienceFar")), 0.f);
+	const USoundClass* Gunfire = LoadObject<USoundClass>(nullptr, TEXT("/Game/SweepSnipe/Audio/SCL_Gunfire.SCL_Gunfire"));
+	TestTrue(TEXT("A player's own shots ring out as others' do"), Gunfire && Gunfire->Properties.Default2DReverbSendAmount == Report);
+	for (const FSoftObjectPath& Path : USweepSnipeSettings::Get().FireSounds)
+	{
+		const USoundBase* Sound = Cast<USoundBase>(Path.TryLoad());
+		TestTrue(*(Path.GetAssetName() + TEXT(" is gunfire")), Sound && Sound->GetSoundClass() == Gunfire);
 	}
 	return true;
 }

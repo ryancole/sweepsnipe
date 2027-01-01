@@ -111,6 +111,32 @@ struct FAmbientSource
 	bool IsLoop() const { return MaxWaitSeconds <= 0.f; }
 };
 
+/** What a map does to the sounds in it. Measure a change against footsteps: see etc/design/ambience.md. */
+USTRUCT()
+struct FMapReverb
+{
+	GENERATED_BODY()
+
+	/** How long it rings on. The engine's own scale, not seconds: 0.3 gives about 1.6 s, 1 gives 2.3 and 3.5 gives 3.5. */
+	UPROPERTY(EditAnywhere, Category = "Reverb", meta = (ClampMin = "0.1", ClampMax = "20"))
+	float Decay = 1.f;
+
+	/** Until the first echo: how far off the walls are. */
+	UPROPERTY(EditAnywhere, Category = "Reverb", meta = (ClampMin = "0", ClampMax = "0.3", Units = "s"))
+	float EchoSeconds = 0.05f;
+
+	UPROPERTY(EditAnywhere, Category = "Reverb", meta = (ClampMin = "0", ClampMax = "3.16"))
+	float EchoGain = 0.f;
+
+	/** Of everything after the first echoes. 0 is none. */
+	UPROPERTY(EditAnywhere, Category = "Reverb", meta = (ClampMin = "0", ClampMax = "1"))
+	float Gain = 0.f;
+
+	/** How much of the treble comes back: less from grass and far walls. */
+	UPROPERTY(EditAnywhere, Category = "Reverb", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float Treble = 0.5f;
+};
+
 /** A level the main menu offers. */
 USTRUCT(BlueprintType)
 struct FPlayableMap
@@ -142,6 +168,10 @@ struct FPlayableMap
 
 	UPROPERTY(EditAnywhere, Category = "Map")
 	TArray<FAmbientSource> Ambience;
+
+	/** UReverbSubsystem. */
+	UPROPERTY(EditAnywhere, Category = "Map")
+	FMapReverb Reverb;
 };
 
 /**

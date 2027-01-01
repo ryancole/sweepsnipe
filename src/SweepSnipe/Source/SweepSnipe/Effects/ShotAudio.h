@@ -40,11 +40,17 @@ namespace ShotAudio
 	/** The next of a sound's variations, stepping through them in order. Null if there are none. */
 	SWEEPSNIPE_API FSoftObjectPath NextVariation(TConstArrayView<FSoftObjectPath> Variations, int32& Place);
 
+	/**
+	 * Location, moved a little so that the engine's check for walls, a line from there to Listener, doesn't start on the
+	 * surface the sound was made on: towards Listener if nothing is in between, and away from them if something is.
+	 */
+	SWEEPSNIPE_API FVector ClearOfSurface(const UWorld& World, const FVector& Location, const FVector& Listener);
+
 	/** At a point in the world, with the sound's own attenuation. */
 	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
 
-	/** Moving with a component. Null if nothing played. */
-	SWEEPSNIPE_API UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component);
+	/** Moving with a component, or one of its bones. Null if nothing played. */
+	SWEEPSNIPE_API UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component, FName Bone = NAME_None);
 
 	/** Like Play2D, for a sound that may have to be cut short. Null if nothing played. */
 	SWEEPSNIPE_API UAudioComponent* Start2D(UWorld* World, const FSoftObjectPath& Sound);
@@ -52,8 +58,8 @@ namespace ShotAudio
 	/** Not positioned: the local player's own rifle and shield cues. */
 	SWEEPSNIPE_API void Play2D(UWorld* World, const FSoftObjectPath& Sound, float Volume = 1.f);
 
-	/** The voice of someone who just died, going where their body goes. bFell: they fell off the map. */
-	SWEEPSNIPE_API void PlayDeathCry(USceneComponent* Body, bool bFell);
+	/** The voice of someone who just died, going where their head goes. bFell: they fell off the map. */
+	SWEEPSNIPE_API void PlayDeathCry(USceneComponent* Body, FName Head, bool bFell);
 
 	/** A bullet hitting the world, or bouncing off it. */
 	SWEEPSNIPE_API void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet);

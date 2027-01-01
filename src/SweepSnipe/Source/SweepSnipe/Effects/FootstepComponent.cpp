@@ -107,7 +107,7 @@ void UFootstepComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	}
 }
 
-void UFootstepComponent::PlayStep(const FVector& Location, float Volume)
+void UFootstepComponent::PlayStep(const FVector& Foot, float Volume)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -116,9 +116,15 @@ void UFootstepComponent::PlayStep(const FVector& Location, float Volume)
 		return;
 	}
 	LastStepTime = Now;
+	FVector Location = Foot;
 	if (SweepSnipe::IsFirstPerson(GetOwner()))
 	{
 		Volume *= Settings.FootstepOwnVolume;
+	}
+	else if (const APawn* Pawn = Cast<APawn>(GetOwner()))
+	{
+		// From the height of their eyes: walls muffle sounds, and low cover that someone looks over mustn't hide their steps.
+		Location.Z = Pawn->GetPawnViewLocation().Z;
 	}
 	const int32 Index = SoundIndex++ % Settings.FootstepSounds.Num();
 	UE_LOG(LogFootstep, Verbose, TEXT("%s step %d at volume %.2f, %.2f s"), *GetNameSafe(GetOwner()), Index + 1, Volume, Now);

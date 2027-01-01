@@ -15,6 +15,9 @@
 
 namespace
 {
+	/** How far ClearOfSurface moves a sound (cm): enough to be off the surface also when it's seen at a shallow angle. */
+	constexpr double SurfaceMargin = 10.0;
+
 	USoundBase* LoadSound(const FSoftObjectPath& Path)
 	{
 		if (Path.IsNull())
@@ -124,6 +127,20 @@ namespace ShotAudio
 		return Variations.IsEmpty() ? FSoftObjectPath() : Variations[Place++ % Variations.Num()];
 	}
 
+	FVector ClearOfSurface(const UWorld& World, const FVector& Location, const FVector& Listener)
+	{
+		const double Distance = FVector::Dist(Location, Listener);
+		if (Distance < 2.0 * SurfaceMargin)
+		{
+			return Location;
+		}
+		// From the listener, as a line that starts on a surface may or may not hit it.
+		FHitResult Hit;
+		const bool bBlocked = World.LineTraceSingleByChannel(Hit, Listener, Location, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(SweepSnipeSoundSurface)))
+			&& Hit.Distance < Distance - SurfaceMargin;
+		return Location + (Listener - Location) / Distance * (bBlocked ? -SurfaceMargin : SurfaceMargin);
+	}
+
 	void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume, float Pitch)
 	{
 		if (!CanPlay(World) || Volume <= 0.f)
@@ -132,16 +149,18 @@ namespace ShotAudio
 		}
 		if (USoundBase* Asset = LoadSound(Sound))
 		{
-			UGameplayStatics::PlaySoundAtLocation(World, Asset, Location, Volume, Pitch);
+			const APlayerController* LocalPlayer = World->GetFirstPlayerController();
+			const APlayerCameraManager* Camera = LocalPlayer ? LocalPlayer->PlayerCameraManager : nullptr;
+			UGameplayStatics::PlaySoundAtLocation(World, Asset, Camera ? ClearOfSurface(*World, Location, Camera->GetCameraLocation()) : Location, Volume, Pitch);
 		}
 	}
 
-	UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component)
+	UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component, FName Bone)
 	{
 		const UWorld* World = Component ? Component->GetWorld() : nullptr;
 		USoundBase* Asset = IsHeard(World) ? LoadSound(Sound) : nullptr;
 		// What goes on, such as a rocket's flight, is still to be heard after a jump.
-		return Asset && (CanPlay(World) || Asset->IsLooping()) ? UGameplayStatics::SpawnSoundAttached(Asset, Component, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true) : nullptr;
+		return Asset && (CanPlay(World) || Asset->IsLooping()) ? UGameplayStatics::SpawnSoundAttached(Asset, Component, Bone, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true) : nullptr;
 	}
 
 	UAudioComponent* Start2D(UWorld* World, const FSoftObjectPath& Sound)
@@ -162,12 +181,12 @@ namespace ShotAudio
 		}
 	}
 
-	void PlayDeathCry(USceneComponent* Body, bool bFell)
+	void PlayDeathCry(USceneComponent* Body, FName Head, bool bFell)
 	{
 		static int32 CryPlace = 0;
 		static int32 ScreamPlace = 0;
 		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-		PlayAttached(bFell ? NextVariation(Settings.FallScreamSounds, ScreamPlace) : NextVariation(Settings.DeathCrySounds, CryPlace), Body);
+		PlayAttached(bFell ? NextVariation(Settings.FallScreamSounds, ScreamPlace) : NextVariation(Settings.DeathCrySounds, CryPlace), Body, Head);
 	}
 
 	void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet)

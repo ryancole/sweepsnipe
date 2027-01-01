@@ -91,6 +91,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	// Where things are comes from etc/art/<map>/<Map>.json, whose +Y is Unreal's -Y.
 	FPlayableMap& Drydock = Maps[0];
 	Drydock.AmbienceBed = AudioPath(TEXT("S_DrydockBed"));
+	Drydock.Reverb = { 3.5f, 0.03f, 0.8f, 0.9f, 0.65f }; // A great steel hall.
 	Drydock.Ambience = {
 		// The slip: the trench under the hull.
 		MakeLoop(TEXT("S_DrydockWater"), 1.f, { FVector(-1800.0, 0.0, -240.0) }),
@@ -104,6 +105,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	};
 	FPlayableMap& Farfield = Maps[1];
 	Farfield.AmbienceBed = AudioPath(TEXT("S_FarfieldBed"));
+	Farfield.Reverb = { 1.f, 0.22f, 0.6f, 0.6f, 0.4f }; // Hills, far off and soft.
 	Farfield.Ambience = {
 		// Stands of larch: above the bench, and beside the gallery and the station.
 		MakeLoop(TEXT("S_FarfieldLarch"), 1.f, { FVector(-4800.0, -4050.0, 1100.0), FVector(-1250.0, -4200.0, 900.0), FVector(-4100.0, 2800.0, 500.0), FVector(-5600.0, -1650.0, 700.0) }),
@@ -119,6 +121,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 
 	FPlayableMap& Ropeway = Maps[2];
 	Ropeway.AmbienceBed = AudioPath(TEXT("S_RopewayBed"));
+	Ropeway.Reverb = { 0.3f, 0.28f, 0.6f, 0.5f, 0.3f }; // Next to nothing to come back from.
 	Ropeway.Ambience = {
 		// The rope running over the towers' rollers, beside each footbridge.
 		MakeLoop(TEXT("S_RopewayRope"), 1.f, { FVector(-1200.0, 2650.0, 1200.0), FVector(1200.0, 2650.0, 1200.0) }),
@@ -132,6 +135,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 
 	FPlayableMap& Spillway = Maps[3];
 	Spillway.AmbienceBed = AudioPath(TEXT("S_SpillwayBed"));
+	Spillway.Reverb = { 2.5f, 0.12f, 1.f, 0.9f, 0.5f }; // A gorge of rock and concrete.
 	Spillway.Ambience = {
 		// Water going down the drains.
 		MakeLoop(TEXT("S_SpillwayFalls"), 1.f, { FVector(-1900.0, 1300.0, -1100.0) }),

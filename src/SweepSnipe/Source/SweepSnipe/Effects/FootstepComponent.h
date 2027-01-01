@@ -31,7 +31,7 @@ private:
 		bool bLifted = false;
 	};
 
-	void PlayStep(const FVector& Location, float Volume);
+	void PlayStep(const FVector& Foot, float Volume);
 
 	FFoot Feet[2] = { { TEXT("foot_l") }, { TEXT("foot_r") } };
 

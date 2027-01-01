@@ -30,7 +30,39 @@ The levels are initial values, to tune by play.
 ## Open questions
 
 - **Open microphones.** Voice chat sends when it hears something. Ambience from someone's speakers could set it off; not tried yet.
-- **Walls don't muffle it,** nor any other sound.
+- **How much walls should muffle.** The levels [below](#walls) have been played on Drydock and sound good there; the other maps haven't.
+- **Whether the [reverbs](#reverb) sound right.** Drydock's has been played and sounds good; the others are measured, but initial values, to tune by play.
+- **Rooms.** A map has one reverb everywhere, so Farfield's control rooms and Ropeway's winding houses sound like the open air outside them. The engine can change it by volume (`AAudioVolume`).
+
+## Walls
+
+Walls muffle every sound that comes from a place: ambience, shots, footsteps, voices. They don't touch what plays in 2D: the beds, music, the announcer and a player's own gun.
+
+- **The engine does it** (occlusion, on each `SoundAttenuation`): ten times a second it draws a line from the sound to the listener. If the world is in the way, the sound goes through a 1500 Hz low-pass at 0.7 of its volume, changing over 0.15 s. Players, corpses and things lying about don't muffle anything.
+- **It's all or nothing.** The engine draws one line, so a thin post muffles as much as a hall, and sound doesn't come round corners.
+- **Footsteps behind a wall are harder to hear, on purpose, but not gone.** Calculated from the sounds, one 12 m off is still 8 to 13 dB above the maps' beds in its plainest octave, and one 18 m off 4 to 9 dB. The rule at the top of this page is for steps with nothing in between.
+- **Footsteps come from the height of the eyes,** for everyone but the player themself. From the feet, a crate that someone looks over would hide their steps.
+- **Sounds made on a surface are moved 10 cm off it** (`ShotAudio::ClearOfSurface`), or the line could start inside the wall a bullet hit.
+- **A new map's sounds must be in the open,** not inside a mesh, or they're always muffled.
+- `scripts/editor/set_occlusion.py` sets it on all the attenuations; run it after making a new one. `SweepSnipe::Voice::MakeAttenuation` has the same numbers for voices, and the test `SweepSnipe.Audio.Walls` checks that they agree.
+- `au.DisableOcclusion 1` in the console turns it off, to compare.
+
+## Reverb
+
+Each map answers sounds like the place it is, with the engine's built-in reverb.
+
+| | Rings on for | First echo after | |
+|---|---|---|---|
+| Drydock | 3.5 s | 30 ms | A great steel hall: the strongest and brightest |
+| Spillway | 3.4 s | 120 ms | A gorge of rock and concrete |
+| Farfield | 2.3 s | 220 ms | Hills, far off and soft |
+| Ropeway | 1.6 s | 280 ms | Next to nothing to come back from |
+
+- **Shots get the most of it,** a player's own too. Impacts get half as much, casings less, footsteps and voices little, so that it's plain where they come from. The ambience gets none: it was made with its place's sound in it. Music, the announcer and the other 2D sounds get none either.
+- **It hardly hides footsteps.** A player's own shot hides a step 18 m off for 2.2 s even without reverb (until the step is 10 dB clear in some octave). On Drydock the reverb makes that up to 0.3 s longer, on Spillway about 0.1 s, and on the other two no longer. Measured by recording the engine's reverb submix; do that again before making one stronger.
+- **What's behind a wall is muffled in the reverb too.**
+- `FPlayableMap::Reverb` in `USweepSnipeSettings` is what it's like, and a new map needs one. `UReverbSubsystem` (`Effects/`) turns it on, on clients only. The engine's `DecayTime` isn't in seconds, whatever its tooltip says; the times above are measured.
+- `scripts/editor/set_reverb_sends.py` sets how much of each kind of sound goes to it, on the attenuations and `SCL_Gunfire`. Run it after making a new attenuation. The test `SweepSnipe.Audio.Reverb` checks the result.
 
 ## Music in matches
 

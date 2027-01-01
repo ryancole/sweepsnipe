@@ -136,7 +136,7 @@ ACorpse* ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshCom
 	{
 		Corpse->DropRifle(*Rifle, Velocity);
 	}
-	ShotAudio::PlayDeathCry(Corpse->Mesh, Blow.bFell);
+	ShotAudio::PlayDeathCry(Corpse->Mesh, HeadBone(), Blow.bFell);
 	return Corpse;
 }
 

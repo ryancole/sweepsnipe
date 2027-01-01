@@ -16,6 +16,14 @@ namespace
 {
 	/** Sent this far past where a voice falls silent, so that nobody walks into the middle of a word (cm). */
 	constexpr float SendMargin = 500.f;
+
+	/** What a wall does to a voice: the same as to every other sound (scripts/editor/set_occlusion.py). */
+	constexpr float WallLowPassHz = 1500.f;
+	constexpr float WallVolume = 0.7f;
+	constexpr float WallSeconds = 0.15f;
+
+	/** How much of a voice goes to the map's reverb: little, to keep it clear. */
+	constexpr float ReverbSend = 0.15f;
 }
 
 FSoundAttenuationSettings SweepSnipe::Voice::MakeAttenuation(bool bForEveryone)
@@ -30,6 +38,14 @@ FSoundAttenuationSettings SweepSnipe::Voice::MakeAttenuation(bool bForEveryone)
 	Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
 	Attenuation.dBAttenuationAtMax = -30.f;
 	Attenuation.FalloffMode = ENaturalSoundFalloffMode::Silent;
+	Attenuation.bEnableOcclusion = !bForEveryone;
+	Attenuation.OcclusionTraceChannel = ECC_Visibility;
+	Attenuation.OcclusionLowPassFilterFrequency = WallLowPassHz;
+	Attenuation.OcclusionVolumeAttenuation = WallVolume;
+	Attenuation.OcclusionInterpolationTime = WallSeconds;
+	Attenuation.bEnableReverbSend = true;
+	Attenuation.ReverbSendMethod = EReverbSendMethod::Manual;
+	Attenuation.ManualReverbSendLevel = bForEveryone ? 0.f : ReverbSend;
 	return Attenuation;
 }
 
