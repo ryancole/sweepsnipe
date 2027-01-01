@@ -6,7 +6,9 @@
 #include "Effects/SurfaceMark.h"
 #include "BulletMark.generated.h"
 
-/** The hole a bullet leaves in a wall or the ground. */
+enum class ESurface : uint8;
+
+/** What a bullet leaves in a wall or the ground, by what that's made of (Effects/Surface.h). */
 UCLASS(NotPlaceable, Transient)
 class SWEEPSNIPE_API ABulletMark : public ASurfaceMark
 {
@@ -14,5 +16,5 @@ class SWEEPSNIPE_API ABulletMark : public ASurfaceMark
 
 public:
 	/** Mark the surface at Location, facing Normal. The oldest mark goes once there are more than MaxBulletMarks. */
-	static void Place(UWorld* World, const FVector& Location, const FVector& Normal);
+	static void Place(UWorld* World, const FVector& Location, const FVector& Normal, ESurface Surface);
 };

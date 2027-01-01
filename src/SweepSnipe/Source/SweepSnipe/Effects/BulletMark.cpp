@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Effects/BulletMark.h"
+#include "Effects/Surface.h"
 #include "Settings/SweepSnipeSettings.h"
 
 namespace
@@ -9,9 +10,10 @@ namespace
 	constexpr float MarkSizeVariation = 0.15f;
 }
 
-void ABulletMark::Place(UWorld* World, const FVector& Location, const FVector& Normal)
+void ABulletMark::Place(UWorld* World, const FVector& Location, const FVector& Normal, ESurface Surface)
 {
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	const float Size = Settings.BulletMarkSizeCm * FMath::FRandRange(1.f - MarkSizeVariation, 1.f + MarkSizeVariation);
-	PlaceMark(World, StaticClass(), Location, Normal, Settings.BulletMarkMaterial, Size, Settings.MaxBulletMarks);
+	const FSurfaceImpact& Impact = SweepSnipe::GetBulletImpact(Surface);
+	const float Size = Settings.BulletMarkSizeCm * Impact.MarkScale * FMath::FRandRange(1.f - MarkSizeVariation, 1.f + MarkSizeVariation);
+	PlaceMark(World, StaticClass(), Location, Normal, Impact.Mark, Size, Settings.MaxBulletMarks);
 }

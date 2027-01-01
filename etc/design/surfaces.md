@@ -9,7 +9,14 @@ What the maps are made of: stone, metal, wood or earth (`ESurface`). It decides 
 | Wood | Timber, trees, and rubber and cloth, which don't spark or ring either | Splinters and pale dust, no sparks: `NS_ImpactWood` | A hollow knock: `MS_ImpactWood` |
 | Earth | Soil and grass | Soil thrown up, and brown dust: `NS_ImpactEarth` | A dull thump: `MS_ImpactEarth` |
 
-`USweepSnipeSettings::BulletImpacts` has what each looks and sounds like, and `Footsteps` has the steps. A bullet that bounces has the surface's effect, but always the ricochet's sound. The mark it leaves is the same everywhere.
+`USweepSnipeSettings::BulletImpacts` has what each looks and sounds like, and `Footsteps` has the steps. A bullet that bounces has the surface's effect, but always the ricochet's sound. 
+
+The mark it leaves differs too, drawn by `scripts/editor/create_bullet_mark_materials.py`:
+
+- **Stone:** a hole in a chipped crater, scorched around.
+- **Metal:** a small, clean hole with a raised lip, in a dent where the paint has flaked off down to steel. On bare metal there's no paint to lose, so only the hole and the brighter dent show.
+- **Wood:** a small hole in pale, freshly torn wood that ends in splinters.
+- **Earth:** no hole, but a wider, shallow bowl of dark soil, with crumbs thrown around it.
 
 ## How it works
 

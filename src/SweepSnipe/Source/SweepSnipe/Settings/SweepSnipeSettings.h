@@ -65,6 +65,14 @@ struct FSurfaceImpact
 	/** Cycled through hit by hit. */
 	UPROPERTY(Config, EditAnywhere, Category = "Surface", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> Sounds;
+
+	/** The decal it leaves. Made by scripts/editor/create_bullet_mark_materials.py. */
+	UPROPERTY(Config, EditAnywhere, Category = "Surface", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath Mark;
+
+	/** How large that is, next to BulletMarkSizeCm. */
+	UPROPERTY(Config, EditAnywhere, Category = "Surface", meta = (ClampMin = "0.1"))
+	float MarkScale = 1.f;
 };
 
 /** A footstep on a surface. */
@@ -696,7 +704,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Bullet Marks", meta = (ClampMin = "0"))
 	int32 MaxBulletMarks = 200;
 
-	/** Width of a whole mark, chipped edge included. The hole itself is about a quarter of it. */
+	/** Width of a whole mark on stone, chipped edge included. The hole itself is about a quarter of it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bullet Marks", meta = (ClampMin = "0.1", Units = "cm"))
 	float BulletMarkSizeCm = 20.f;
 
@@ -926,10 +934,6 @@ public:
 	/** A vent throwing someone. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
 	FSoftObjectPath VentSprayEffect;
-
-	/** The decal a bullet leaves on what it hits. Made by scripts/editor/create_bullet_mark_material.py. */
-	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
-	FSoftObjectPath BulletMarkMaterial;
 
 	/** What drops of blood are drawn with. This and the next two are made by scripts/editor/create_blood_materials.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))

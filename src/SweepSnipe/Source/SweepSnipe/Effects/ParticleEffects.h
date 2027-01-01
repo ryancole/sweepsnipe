@@ -8,6 +8,7 @@
 
 class AActor;
 enum class ESurface : uint8;
+class UMaterialInterface;
 class UNiagaraComponent;
 class UNiagaraSystem;
 
@@ -33,6 +34,10 @@ public:
 private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UNiagaraSystem>> Systems;
+
+	/** What bullets leave (BulletMark.h). Loaded with the level too: run through the editor's binary, the first of each would else be a grey square. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInterface>> Marks;
 
 	TArray<TWeakObjectPtr<UNiagaraComponent>> Playing;
 };

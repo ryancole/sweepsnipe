@@ -62,7 +62,7 @@ bool FSweepSnipeBloodTest::RunTest(const FString& Parameters)
 	Vitals->ApplyHit(EDamageSection::Body, 1.f, nullptr, Chest, FVector::ForwardVector);
 	TestEqual(TEXT("A hit that does no damage draws none"), All<ABloodSpray>(Test.World).Num(), 2);
 
-	ABulletMark::Place(Test.World, FVector(0, 500, 0), FVector::UpVector);
+	ABulletMark::Place(Test.World, FVector(0, 500, 0), FVector::UpVector, ESurface::Stone);
 	const int32 Most = USweepSnipeSettings::Get().MaxBloodStains;
 	for (int32 Index = 0; Index <= Most; ++Index)
 	{

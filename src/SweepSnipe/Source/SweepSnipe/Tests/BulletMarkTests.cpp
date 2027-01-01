@@ -4,7 +4,9 @@
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Components/DecalComponent.h"
 #include "Effects/BulletMark.h"
+#include "Effects/Surface.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Tests/TestWorld.h"
@@ -66,10 +68,23 @@ bool FSweepSnipeBulletMarkTest::RunTest(const FString& Parameters)
 	Shoot(Test.World, FVector(0, 0, 160), FVector::UpVector);
 	TestEqual(TEXT("One at the sky leaves none"), Marks(Test.World).Num(), 2);
 
+	TSet<UMaterialInterface*> Looks;
+	for (const ESurface Surface : { ESurface::Stone, ESurface::Metal, ESurface::Wood, ESurface::Earth })
+	{
+		const int32 Before = Marks(Test.World).Num();
+		ABulletMark::Place(Test.World, FVector(0, 300, 0), FVector::UpVector, Surface);
+		Found = Marks(Test.World);
+		if (TestEqual(TEXT("Each surface takes a mark"), Found.Num(), Before + 1))
+		{
+			Looks.Add(Found.Last()->FindComponentByClass<UDecalComponent>()->GetDecalMaterial());
+		}
+	}
+	TestEqual(TEXT("And each has its own"), Looks.Num(), 4);
+
 	const int32 Most = USweepSnipeSettings::Get().MaxBulletMarks;
 	for (int32 Index = 0; Index < Most; ++Index)
 	{
-		ABulletMark::Place(Test.World, FVector(Index, 500, 0), FVector::UpVector);
+		ABulletMark::Place(Test.World, FVector(Index, 500, 0), FVector::UpVector, ESurface::Stone);
 	}
 	Found = Marks(Test.World);
 	TestEqual(TEXT("Never more than the limit"), Found.Num(), Most);

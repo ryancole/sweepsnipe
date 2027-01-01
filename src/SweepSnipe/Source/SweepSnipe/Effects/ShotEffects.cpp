@@ -168,7 +168,7 @@ namespace ShotEffects
 			return;
 		}
 		ParticleEffects::PlayImpact(World, Location, Normal, Surface);
-		ABulletMark::Place(World, Location, Normal);
+		ABulletMark::Place(World, Location, Normal, Surface);
 	}
 
 	void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction)

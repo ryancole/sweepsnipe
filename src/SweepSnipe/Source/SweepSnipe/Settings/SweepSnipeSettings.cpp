@@ -174,7 +174,6 @@ USweepSnipeSettings::USweepSnipeSettings()
 	ShieldHitEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ShieldHit.NS_ShieldHit"));
 	ShieldBreakEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ShieldBreak.NS_ShieldBreak"));
 	VentSprayEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_VentSpray.NS_VentSpray"));
-	BulletMarkMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark"));
 	BloodDropMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodDrop.M_BloodDrop"));
 	BloodMistMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodMist.M_BloodMist"));
 	BloodStainMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodStain.M_BloodStain"));
@@ -185,10 +184,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	FireSounds = { Sound(TEXT("MS_RifleReport")) };
 	CycleSounds = { Sound(TEXT("MS_RifleCycle")) };
 	BulletImpacts = {
-		{ ESurface::Stone, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_BulletImpact.NS_BulletImpact")), { Sound(TEXT("MS_WorldImpact")) } } },
-		{ ESurface::Metal, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactMetal.NS_ImpactMetal")), { Sound(TEXT("MS_ImpactMetal")) } } },
-		{ ESurface::Wood, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactWood.NS_ImpactWood")), { Sound(TEXT("MS_ImpactWood")) } } },
-		{ ESurface::Earth, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactEarth.NS_ImpactEarth")), { Sound(TEXT("MS_ImpactEarth")) } } },
+		{ ESurface::Stone, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_BulletImpact.NS_BulletImpact")), { Sound(TEXT("MS_WorldImpact")) }, FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark")), 1.f } },
+		{ ESurface::Metal, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactMetal.NS_ImpactMetal")), { Sound(TEXT("MS_ImpactMetal")) }, FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMarkMetal.M_BulletMarkMetal")), 0.9f } },
+		{ ESurface::Wood, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactWood.NS_ImpactWood")), { Sound(TEXT("MS_ImpactWood")) }, FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMarkWood.M_BulletMarkWood")), 1.f } },
+		{ ESurface::Earth, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactEarth.NS_ImpactEarth")), { Sound(TEXT("MS_ImpactEarth")) }, FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMarkEarth.M_BulletMarkEarth")), 1.6f } },
 	};
 	for (int32 Index = 1; Index <= 4; ++Index)
 	{

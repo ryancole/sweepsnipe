@@ -4,6 +4,7 @@
 #include "Effects/Surface.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -41,6 +42,7 @@ void UParticleEffectsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	for (const TPair<ESurface, FSurfaceImpact>& Impact : Settings.BulletImpacts)
 	{
 		Paths.Add(Impact.Value.Effect);
+		Marks.Add(Cast<UMaterialInterface>(Impact.Value.Mark.TryLoad()));
 	}
 	for (const FSoftObjectPath& Path : Paths)
 	{
