@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Player/AirTransition.h"
 #include "Player/TurnInPlace.h"
 #include "BodyAnimationComponent.generated.h"
 
@@ -16,6 +17,7 @@ class UBlendSpace;
  * playing an idle pose, a 2D movement blend space or the falling loop, standing or crouched, chosen from the owner's
  * velocity and crouch state. Crouching or standing up while still plays a transition once.
  * Turning on the spot, the legs follow in steps (see TurnInPlace.h), on bodies that can show it (UBodyMeshComponent).
+ * Leaving the ground and landing, the body eases from one to the other (AirTransition.h), on those bodies too.
  * Every mesh added gets the same pose, so the owner's own body matches what others see; the server animates too, so
  * damage sections that follow the bones get lower when crouched.
  */
@@ -77,6 +79,7 @@ private:
 	TObjectPtr<UAnimationAsset> CrouchExitAnimation;
 
 	SweepSnipe::TurnInPlace::FTurn Turn;
+	SweepSnipe::AirTransition::FTransition AirTransition;
 	EState State = EState::None;
 	bool bWasCrouched = false;
 

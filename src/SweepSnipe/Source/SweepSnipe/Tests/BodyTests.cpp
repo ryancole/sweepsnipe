@@ -260,6 +260,102 @@ bool FSweepSnipeAirCrouchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeLandingTest, "SweepSnipe.Combat.Landing", TestFlags)
+bool FSweepSnipeLandingTest::RunTest(const FString& Parameters)
+{
+	for (const bool bFar : { false, true })
+	{
+		SweepSnipeTests::FTestWorld Test;
+		ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+		UCharacterMovementComponent* Movement = Player->GetCharacterMovement();
+		Movement->bRunPhysicsWithNoController = true;
+		Movement->SetMovementMode(MOVE_Walking);
+		Test.Run(1.f);
+		const TCHAR* const Names[] = { TEXT("foot_l"), TEXT("foot_r"), TEXT("calf_l"), TEXT("calf_r"), TEXT("pelvis"), TEXT("head") };
+		constexpr int32 Num = UE_ARRAY_COUNT(Names);
+		constexpr int32 Pelvis = 4, Head = 5;
+		auto Bone = [&](int32 Index) { return Player->GetMesh()->GetSocketTransform(Names[Index], RTS_Component).GetLocation(); };
+		FVector Rest[Num], Last[Num];
+		for (int32 Index = 0; Index < Num; ++Index)
+		{
+			Rest[Index] = Bone(Index);
+		}
+		if (bFar)
+		{
+			Player->SetActorLocation(FVector(0, 0, 600));
+			Movement->SetMovementMode(MOVE_Falling);
+		}
+		else
+		{
+			Movement->DoJump(false, 1.f / 60.f);
+		}
+		int32 Frames = 0;
+		double Takeoff[Num] = {};
+		do
+		{
+			for (int32 Index = 0; Index < Num; ++Index)
+			{
+				const FVector Now = Bone(Index);
+				Takeoff[Index] = FMath::Max(Takeoff[Index], Frames > 0 ? FVector::Dist(Now, Last[Index]) : 0.0);
+				Last[Index] = Now;
+			}
+			Test.Run(1.f / 60.f);
+		}
+		while (Movement->IsFalling() && ++Frames < 200);
+
+		double Snap[Num], Step[Num] = {};
+		for (int32 Index = 0; Index < Num; ++Index)
+		{
+			Snap[Index] = FVector::Dist(Last[Index], Rest[Index]); // All in one frame, without any easing.
+		}
+		double Dip = 0.0, FeetLowest = 0.0, FeetLate = 0.0;
+		for (int32 Frame = 0; Frame < 40; ++Frame)
+		{
+			for (int32 Index = 0; Index < Num; ++Index)
+			{
+				const FVector Now = Bone(Index);
+				Step[Index] = FMath::Max(Step[Index], FVector::Dist(Now, Last[Index]));
+				Last[Index] = Now;
+				if (Index < 2)
+				{
+					FeetLowest = FMath::Min(FeetLowest, Now.Z - Rest[Index].Z);
+					FeetLate = Frame >= 5 ? FMath::Max(FeetLate, FMath::Abs(Now.Z - Rest[Index].Z)) : 0.0;
+				}
+			}
+			Dip = FMath::Max(Dip, Rest[Pelvis].Z - Last[Pelvis].Z);
+			Test.Run(1.f / 60.f);
+		}
+		for (int32 Index = 0; Index < Num; ++Index)
+		{
+			AddInfo(FString::Printf(TEXT("LAND %s %s: %.1f cm from the fall to the stance, at most %.1f in a frame, and %.1f leaving the ground"), bFar ? TEXT("far") : TEXT("jump"), Names[Index], Snap[Index], Step[Index], Takeoff[Index]));
+			TestTrue(TEXT("Nor leaving the ground"), Takeoff[Index] < FMath::Max(0.45 * Snap[Index], 5.0));
+			TestTrue(TEXT("Nothing snaps"), Step[Index] < FMath::Max(0.45 * Snap[Index], 5.0));
+			TestTrue(TEXT("It ends up in the stance"), FVector::Dist(Last[Index], Rest[Index]) < 1.5);
+		}
+		AddInfo(FString::Printf(TEXT("LAND %s: the hips dip %.1f cm, the feet go %.1f below the ground, and are %.1f off it once down"), bFar ? TEXT("far") : TEXT("jump"), Dip, -FeetLowest, FeetLate));
+		TestTrue(TEXT("The knees give"), Dip > 3.0 && Dip < 12.0);
+		TestTrue(TEXT("The feet stay on the ground"), FeetLowest > -4.0 && FeetLate < 1.0);
+		TestTrue(TEXT("The head hardly moves"), Step[Head] < 3.0 && Takeoff[Head] < 3.0);
+
+		// Jumping again before the knees are back.
+		double Again = 0.0;
+		for (int32 Jump = 0; Jump < 2; ++Jump)
+		{
+			Movement->DoJump(false, 1.f / 60.f);
+			for (int32 Frame = 0; Frame < 200 && (Frame < 5 || Movement->IsFalling()); ++Frame)
+			{
+				const FVector Before = Bone(0);
+				Test.Run(1.f / 60.f);
+				Again = FMath::Max(Again, FVector::Dist(Bone(0), Before));
+			}
+			Test.Run(0.05f);
+		}
+		AddInfo(FString::Printf(TEXT("LAND hopping: a foot moves at most %.1f cm in a frame"), Again));
+		TestTrue(TEXT("Nor hopping"), Again < 20.0);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeBodyAimTest, "SweepSnipe.Combat.BodyAim", TestFlags)
 bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 {

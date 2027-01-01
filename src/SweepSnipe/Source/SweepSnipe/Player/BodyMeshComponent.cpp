@@ -4,6 +4,7 @@
 #include "Animation/AnimationAsset.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Misc/ScopeExit.h"
 #include "Player/ForeEndGrip.h"
 #include "Player/LimbPose.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -115,6 +116,7 @@ void UBodyMeshComponent::SetReload(const SweepSnipe::ReloadAnimation::FPose& InR
 void UBodyMeshComponent::FinalizeBoneTransform()
 {
 	TArray<FTransform>& Pose = GetEditableComponentSpaceTransforms();
+	EaseAir(Pose);
 	AimHead(Pose);
 	Lower(Pose);
 	TurnLegs(Pose);
@@ -134,6 +136,72 @@ FVector UBodyMeshComponent::GetHeadCenter() const
 		}
 	}
 	return GetSocketLocation(TEXT("head"));
+}
+
+void UBodyMeshComponent::EaseAir(TArray<FTransform>& Pose)
+{
+	using namespace SweepSnipe;
+	if (AirTransition.bFalling != bWasFalling)
+	{
+		bWasFalling = AirTransition.bFalling;
+		PoseBefore = LastPose;
+	}
+	ON_SCOPE_EXIT { LastPose = Pose; };
+	const USkeletalMesh* Asset = GetSkeletalMeshAsset();
+	if (!Asset || Pose.Num() != Asset->GetRefSkeleton().GetNum() || PoseBefore.Num() != Pose.Num() || (AirTransition.Before <= 0.f && AirTransition.Dip <= 0.f))
+	{
+		return;
+	}
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	const int32 Pelvis = Skeleton.FindBoneIndex(TEXT("pelvis"));
+	const int32 Waist = Skeleton.FindBoneIndex(TEXT("spine_02"));
+	const int32 Chest = Skeleton.FindBoneIndex(TEXT("spine_04"));
+	const LimbPose::FLimb Legs[] = { LimbPose::FLimb::Leg(Skeleton, true), LimbPose::FLimb::Leg(Skeleton, false) };
+	if (Pelvis == INDEX_NONE || Waist == INDEX_NONE || Chest == INDEX_NONE || !Legs[0].IsValid() || !Legs[1].IsValid())
+	{
+		return;
+	}
+	const double Ground[] = { Pose[Legs[0].End].GetLocation().Z, Pose[Legs[1].End].GetLocation().Z };
+	if (AirTransition.Before > 0.f)
+	{
+		// Each bone relative to its parent, or the limbs would shorten on the way.
+		const TArray<FTransform> Target = Pose;
+		for (int32 Bone = 0; Bone < Pose.Num(); ++Bone)
+		{
+			const int32 Parent = Skeleton.GetParentIndex(Bone);
+			if (Parent == INDEX_NONE)
+			{
+				Pose[Bone] = Blend(Target[Bone], PoseBefore[Bone], AirTransition.Before);
+			}
+			else
+			{
+				Pose[Bone] = Blend(Target[Bone].GetRelativeTransform(Target[Parent]), PoseBefore[Bone].GetRelativeTransform(PoseBefore[Parent]), AirTransition.Before) * Pose[Parent];
+			}
+		}
+	}
+
+	if (AirTransition.bFalling)
+	{
+		return;
+	}
+
+	// The feet get to the ground and the hips sink between them and the chest, which stays: the head is what others aim at.
+	const FVector Down(0.f, 0.f, -AirTransition.Dip);
+	LimbPose::FMoves Moves;
+	Moves.Add(Pelvis, FTransform(Down));
+	Moves.Add(Waist, FTransform(Down * 0.5));
+	Moves.Add(Chest, FTransform::Identity);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const LimbPose::FLimb& Leg = Legs[Side];
+		FTransform Foot = Pose[Leg.End];
+		FVector Place = Foot.GetLocation();
+		Place.Z = FMath::Lerp(Ground[Side], Place.Z, double(AirTransition.FootHeight));
+		Foot.SetLocation(Place);
+		const FVector Knee = Pose[Leg.Lower].GetLocation() + Down + FVector(0.f, KneeForward * FMath::Min(AirTransition.Dip / 4.f, 1.f), 0.f);
+		LimbPose::Reach(Pose, Leg, Pose[Leg.Upper].GetLocation() + Down, Knee, Foot, Moves);
+	}
+	LimbPose::MoveBones(Skeleton, Pose, Moves);
 }
 
 void UBodyMeshComponent::AimHead(TArray<FTransform>& Pose)

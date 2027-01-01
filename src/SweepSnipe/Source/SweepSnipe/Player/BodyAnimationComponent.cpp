@@ -134,6 +134,14 @@ void UBodyAnimationComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	const bool bCrouched = Character->bIsCrouched;
 
 	UpdateTurn(DeltaTime, !bMoving && !bFalling);
+	AirTransition.Update(DeltaTime, bFalling, bCrouched, float(Velocity.Z));
+	for (USkeletalMeshComponent* Mesh : Meshes)
+	{
+		if (UBodyMeshComponent* Body = Cast<UBodyMeshComponent>(Mesh))
+		{
+			Body->SetAirTransition(AirTransition.GetPose());
+		}
+	}
 
 	// Crouching or standing up while still: play the transition once, unless there's nothing to play.
 	if (bCrouched != bWasCrouched)

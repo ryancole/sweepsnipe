@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Player/AirTransition.h"
 #include "Player/MeleeAnimation.h"
 #include "Player/RecoilAnimation.h"
 #include "Player/ReloadAnimation.h"
@@ -20,6 +21,7 @@ class UStaticMeshComponent;
  *   the running animations carry it low, and the crouched ones have empty hands;
  * - keeps its feet planted as it turns on the spot, twisting at the waist, until they step after it;
  * - stoops under a height, so a crouched player is no taller moving than still;
+ * - eases into the falling animation as it leaves the ground and out of it as it lands, when its knees give;
  * - tucks its legs up when crouched in the air;
  * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold;
  * - throws grenades with the left hand, along the aim, with the rifle lowered in the right;
@@ -80,6 +82,9 @@ public:
 	/** How high a step in a turn has each foot picked up (left, then right; cm). */
 	float GetTurnLift(int32 Foot) const { return TurnSteps.GetFoot(Foot).Lift; }
 
+	/** Shown from the next time the pose updates. */
+	void SetAirTransition(const SweepSnipe::AirTransition::FPose& InTransition) { AirTransition = InTransition; }
+
 	/** The body turns about a point this far in front of it, rather than about itself (cm). */
 	void SetTurnPivot(float Ahead) { TurnPivot = Ahead; }
 
@@ -100,6 +105,7 @@ protected:
 	virtual void FinalizeBoneTransform() override;
 
 private:
+	void EaseAir(TArray<FTransform>& Pose);
 	void AimHead(TArray<FTransform>& Pose);
 	void Lower(TArray<FTransform>& Pose);
 	void TurnLegs(TArray<FTransform>& Pose);
@@ -111,6 +117,12 @@ private:
 	float Air = 0.f;
 	float AirDrop = 0.f;
 	float Tuck = 0.f;
+
+	SweepSnipe::AirTransition::FPose AirTransition;
+	/** As EaseAir last left it, and as it was when the body last left the ground or landed, in component space. */
+	TArray<FTransform> LastPose;
+	TArray<FTransform> PoseBefore;
+	bool bWasFalling = false;
 
 	SweepSnipe::TurnInPlace::FTurn TurnSteps;
 	float TurnPivot = 0.f;
