@@ -85,6 +85,8 @@ public:
 	UGunComponent* GetHeldGun() const;
 	/** The rifle in the body's hands, as others see it. */
 	UStaticMeshComponent* GetWorldRifle() const { return WorldRifle; }
+	/** How far through a reload the hands are shown, 0..1; 0 for none. */
+	float GetShownReload() const;
 
 	/** The bore of the rifle's mesh, above its origin in cm (see scripts/blender/create_rifle.py). */
 	static constexpr double RifleBoreHeightCm = 4.5;
@@ -353,8 +355,8 @@ private:
 	/** Which gun is in the owner's view and in the body's hands. */
 	bool bLauncherShown = false;
 
-	/** When the reload being shown began on this machine; negative for none. */
-	double ReloadStartTime = -1.0;
+	/** When the reload being shown began on this machine; not set for none. In a replay it can be before the world did. */
+	TOptional<double> ReloadStartTime;
 
 	/** When the bolt last began to cycle after a shot, or the launcher last fired; negative for none. */
 	double BoltCycleStartTime = -1.0;

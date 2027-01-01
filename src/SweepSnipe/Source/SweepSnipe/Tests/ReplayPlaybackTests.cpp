@@ -22,6 +22,7 @@
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/RocketLauncherComponent.h"
 #include "Weapons/SniperRifleComponent.h"
+#include "Weapons/WeaponSlotsComponent.h"
 #include "UObject/StrongObjectPtr.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -62,6 +63,9 @@ namespace SweepSnipeReplayPlaybackTests
 		float LastPickups[2] = { -1.f, -1.f };
 		float LastTold = -1.f;
 	};
+
+	/** When someone holds the launcher in the recorded match. */
+	constexpr float PausedAtSeconds = 35.7f;
 
 	struct FLook
 	{
@@ -211,6 +215,10 @@ namespace SweepSnipeReplayPlaybackTests
 			{
 				return false;
 			}
+			if (bPaused)
+			{
+				return WatchPaused(*Viewer);
+			}
 			if (bBack)
 			{
 				if (Now < NextLook - UE_KINDA_SMALL_NUMBER)
@@ -219,8 +227,14 @@ namespace SweepSnipeReplayPlaybackTests
 				}
 				TArray<FString> Again;
 				Look(*Viewer, NextLook, Again);
-				Compare(Again, TEXT("After going back in time"), true);
-				return true;
+				if (!Compare(Again, TEXT("After going back in time"), true))
+				{
+					return true;
+				}
+				bPaused = true;
+				Viewer->TogglePause();
+				Viewer->GoTo(PausedAtSeconds);
+				return false;
 			}
 			for (int32 Slot = 0; Slot < 2; ++Slot)
 			{
@@ -253,6 +267,38 @@ namespace SweepSnipeReplayPlaybackTests
 				Viewer->TogglePause();
 			}
 			return false;
+		}
+
+		/** A paused jump still shows everything as it is at that moment. True once the test is over. */
+		bool WatchPaused(const ASweepSnipeReplayController& Viewer)
+		{
+			if (++PausedFrames < 10)
+			{
+				return false;
+			}
+			Test.TestTrue(TEXT("It's paused"), Viewer.IsPaused() && Viewer.GetWorld()->IsPaused());
+			Test.TestEqual(TEXT("Where it was sent"), Now, PausedAtSeconds, 0.05f);
+			int32 Launchers = 0;
+			for (int32 Slot = 0; Slot < 2; ++Slot)
+			{
+				const ASweepSnipeCharacter* Character = Find(Viewer, Slot);
+				const UWeaponSlotsComponent* Slots = Character ? Character->FindComponentByClass<UWeaponSlotsComponent>() : nullptr;
+				if (!Slots || Character->GetVitals()->IsDead())
+				{
+					continue;
+				}
+				const bool bLauncher = Slots->GetHeld() == EHeldWeapon::Launcher;
+				Launchers += bLauncher;
+				Test.TestFalse(TEXT("Nobody is changing guns because of the jump"), Slots->IsSwitching());
+				const UGunComponent* Gun = Slots->GetHeldGun();
+				if (const float Began = Gun->GetReloadRecordedTime(); Began >= 0.f)
+				{
+					Test.TestEqual(TEXT("A reload is as far as it was then"), Character->GetShownReload(), FMath::Min((Now - Began) / Gun->GetStats().ReloadSeconds, 1.f), 0.05f);
+				}
+				Test.TestEqual(TEXT("The gun they hold is the one that's shown"), Character->GetWorldRifle()->IsVisible(), !bLauncher);
+			}
+			Test.TestTrue(TEXT("Someone holds the launcher then, or this shows nothing"), Launchers > 0);
+			return true;
 		}
 
 		/** What has replicated about a player. */
@@ -435,6 +481,9 @@ namespace SweepSnipeReplayPlaybackTests
 		float LastLook = 0.f;
 		/** The whole match was right, and it has jumped back. */
 		bool bBack = false;
+		/** That was right too, and it has jumped once more, paused. */
+		bool bPaused = false;
+		int32 PausedFrames = 0;
 		FSeenPlayer Players[2];
 		/** When, and whose. */
 		TArray<TPair<float, int32>> Kills;

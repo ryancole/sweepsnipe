@@ -35,6 +35,7 @@ It records what clients other than the owner get, and multicasts. That leaves ga
 | Hit markers | They're client RPCs | From `Multicast_HitCue`, which says who shot |
 | Announcements | The same | `FRecordedAnnouncement` for kills, on the player state. The game mode and match point follow from what's recorded anyway |
 | Picking something up | The same | `PickedUpTime` on the grenades and the launcher. Counts don't tell: a grenade can be thrown in the same tick |
+| When a reload began | Only that one is under way, which isn't enough for a jump into the middle of it | `ReloadRecordedTime` on the guns. Replays from before 2027 don't have it: there, a jump starts the reload over |
 | Which kills to mark | Nobody gets that | [Kills](#highlights), as events in the replay |
 | The match's clock | The engine's estimate of the server's time is wrong for a while after a jump | `ReplayStartServerTime` on the game state |
 
@@ -68,6 +69,8 @@ That's why a shot is recorded with the targets' positions as they were judged. W
 - **`SweepSnipe::IsFirstPerson`** is what makes the view through a player's eyes: whether what's on screen is what this pawn sees. In a match that's `IsLocalHuman`. Use it for anything only the player sees or hears, or replays won't have it. `IsLocalHuman` is for what they see or hear early because they pressed the key: a replay gets that from the server, like other players. The engine shows what's marked `SetOnlyOwnerSee` by itself, as the pawn is the view target.
 - **The view is a tick late** (`FViewHistory`). It moves evenly between recorded views, which come 30 times a second, and so needs the next one.
 - **Jumping in time** loads the engine's nearest checkpoint and runs on from there, without effects. Corpses, blood and bullet marks are cleared, as they'd be from another moment, so those from before are missing.
+- **After a jump, a paused replay runs two frames** at a hundredth of the speed before it stops again. What arrives in a jump is only posed and placed when the world ticks: without this, players had the wrong gun in their hands, and a rocket just fired was drawn round the camera.
+- **What arrives in a jump didn't just happen.** An `OnRep` that starts an animation or a clock must ask `ASweepSnipeReplayController::IsJumping`, as `UWeaponSlotsComponent` does, or everyone seems to change guns at once. `GetSecondsBefore` says how far along something recorded with its time is, as for a reload.
 - **What each client simulates for itself,** such as casings, corpses and [dropped weapons](knocking.md), may land differently from in the match.
 - **What only a player hears,** such as picking something up and what the [announcer](announcer.md) tells them about a kill, is heard through their eyes and with no other camera.
 - **The match's [music](ambience.md#music-in-matches)** and what the announcer says with it are everyone's, so they're heard with every camera. Victory or defeat is that of the player the camera is, or was last, with.
@@ -118,7 +121,7 @@ A replay holds what the game replicated, not what it looked like. After an updat
 - **Replays have a version of our own,** a number in the code (`Replay::Version`), stored with each. The game only opens those with its own number. The others still show in *Past matches*, as *Other version*.
 - **Raise it only when old replays would be wrong,** so that most updates don't cost players theirs.
 - **A test plays an old match:** `SweepSnipe.Replay.OldOnesPlay` (`Tests/ReplayPlaybackTests.cpp`), with all the others. It's 76 s between two bots on Ropeway, in `Tests/Replays/v1.replay`. The test plays all of it, and compares the kills, shots, pickups and announcements, and every 5 s where both players were and looked, with `v1.txt`. Then it jumps back and looks again. When it fails and the change has to stay, raise the number and [record it anew](#recording-the-tests-match).
-- **It won't notice a wall that has moved,** as it only sees what's in the recording: whoever changes a map has to think of it. Nor does it notice that new recordings lack something, or anything about pictures and sound.
+- **It won't notice a wall that has moved,** as it only sees what's in the recording: whoever changes a map has to think of it. Its match is from before reloads had their time, so that part of it only counts once it's recorded anew. Nor does it notice that new recordings lack something, or anything about pictures and sound.
 - **Clips break with their replay.** Only videos last, so *Clips* shows those of an older version as *Other version*.
 
 ### Recording the test's match

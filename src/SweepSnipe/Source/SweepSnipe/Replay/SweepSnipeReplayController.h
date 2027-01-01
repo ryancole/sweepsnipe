@@ -51,6 +51,8 @@ public:
 	static bool IsJumping(const UWorld& World);
 	/** Whether what was recorded at this time has just happened, rather than come with a jump or from the match before. */
 	static bool IsNow(const UWorld& World, float Time);
+	/** On its way to another moment: how long before it something recorded at this time began. 0 otherwise, or if the time isn't known. */
+	static float GetSecondsBefore(const UWorld& World, float Time);
 
 	/** None, or everyone in the match would see another player. */
 	virtual void InitPlayerState() override {}
@@ -170,6 +172,8 @@ private:
 	int32 FollowedSlot = 0;
 
 	bool bWantPause = false;
+	/** After a jump, frames the world still has to run before it may pause: until then nothing in it has been posed or placed. */
+	int32 FramesToSettle = 0;
 	float Speed = 1.f;
 	/** Where it's going, until it's there. */
 	TOptional<float> Target;

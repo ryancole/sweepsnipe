@@ -203,6 +203,8 @@ bool FSweepSnipeRocketWorldTest::RunTest(const FString& Parameters)
 		// A grenade going off beside its path sends it tumbling, and it explodes where it lands.
 		FTestWorld Test;
 		ARocket* Rocket = ARocket::Launch(*Test.World, nullptr, FVector(0, 0, 400), FVector(1, 0, 0));
+		TestTrue(TEXT("Drawn at the tube from the start, not round the shooter's eye: a paused replay may never tick it"),
+			Rocket->GetActorLocation().Equals(URocketLauncherComponent::GetMuzzleLocation(FVector(0, 0, 400), FVector(1, 0, 0)), 0.1));
 		Test.Run(0.1f);
 		ARocket::KnockAll(*Test.World, Rocket->GetSimPosition() + FVector(0, -150, 0), 500.f);
 		TestTrue(TEXT("Tumbles"), Rocket->IsTumbling() && !Rocket->HasExploded());

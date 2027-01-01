@@ -43,6 +43,10 @@ using namespace SweepSnipe;
 
 namespace
 {
+	/** How long the world runs after a jump before it may pause, and how fast. */
+	constexpr int32 SettlingFrames = 2;
+	constexpr float SettlingSpeed = 0.01f;
+
 	constexpr float SkipSeconds = 5.f;
 	/** Going to a kill goes this long before it. */
 	constexpr float KillLeadSeconds = 3.f;
@@ -242,8 +246,13 @@ void ASweepSnipeReplayController::PlayerTick(float DeltaTime)
 		Benchmark->Tick(*this);
 	}
 	UpdateClip();
-	GetWorldSettings()->DemoPlayTimeDilation = Speed;
+	// It hardly moves on while it settles, or it would pause later than where it was sent.
+	GetWorldSettings()->DemoPlayTimeDilation = bWantPause && FramesToSettle > 0 ? SettlingSpeed : Speed;
 	UpdatePause();
+	if (!Target && FramesToSettle > 0)
+	{
+		--FramesToSettle;
+	}
 	UpdateViewTarget();
 }
 
@@ -473,6 +482,7 @@ void ASweepSnipeReplayController::Jump(float Time)
 	{
 		UE_CLOG(!bSucceeded, LogSweepSnipeReplay, Warning, TEXT("Couldn't go to %.1f s"), Target.Get(0.f));
 		Target.Reset();
+		FramesToSettle = SettlingFrames;
 		ClearEffects();
 		StopSounds();
 		LastHit = FHit();
@@ -491,7 +501,7 @@ void ASweepSnipeReplayController::UpdatePause()
 	// Kept up every frame: a jump in time replaces the player state it's kept with. The engine wants someone's, and we have none.
 	const AGameStateBase* State = GetWorld()->GetGameState();
 	APlayerState* Anyone = State && !State->PlayerArray.IsEmpty() ? ToRawPtr(State->PlayerArray[0]) : nullptr;
-	GetWorldSettings()->SetPauserPlayerState(bWantPause && !Target ? Anyone : nullptr);
+	GetWorldSettings()->SetPauserPlayerState(bWantPause && !Target && FramesToSettle <= 0 ? Anyone : nullptr);
 }
 
 void ASweepSnipeReplayController::TogglePause()
@@ -557,6 +567,12 @@ bool ASweepSnipeReplayController::IsNow(const UWorld& World, float Time)
 {
 	const ASweepSnipeReplayController* Viewer = Get(World);
 	return Viewer && !Viewer->Target && Time >= 0.f && FMath::Abs(Viewer->GetTime() - Time) <= MaxAge;
+}
+
+float ASweepSnipeReplayController::GetSecondsBefore(const UWorld& World, float Time)
+{
+	const UDemoNetDriver* Replay = World.GetDemoNetDriver();
+	return Replay && Time >= 0.f && IsJumping(World) ? FMath::Max(Replay->GetDemoCurrentTime() - Time, 0.f) : 0.f;
 }
 
 void ASweepSnipeReplayController::NoteAnnouncement(const UWorld& World, const ASweepSnipePlayerState* To, EAnnouncement What)

@@ -50,6 +50,9 @@ namespace
 
 	constexpr float GlowIntensity = 9000.f;
 	constexpr float GlowRadiusCm = 500.f;
+	/** Right beside the launcher, all of it would turn that white: it starts at this much, and is all there after this far. */
+	constexpr float StartGlow = 0.04f;
+	constexpr float FullGlowCm = 400.f;
 	const FLinearColor GlowColor(1.f, 0.55f, 0.2f);
 
 	const FRotator TumbleDegreesPerSecond(-420.f, 150.f, 90.f);
@@ -74,7 +77,7 @@ ARocket::ARocket()
 	Glow->SetupAttachment(Mesh);
 	Glow->SetRelativeLocation(FVector(-NozzleCm - 10.0, 0.0, 0.0));
 	Glow->SetCastShadows(false);
-	Glow->SetIntensity(GlowIntensity);
+	Glow->SetIntensity(GlowIntensity * StartGlow);
 	Glow->SetAttenuationRadius(GlowRadiusCm);
 	Glow->SetLightColor(GlowColor);
 }
@@ -128,6 +131,8 @@ void ARocket::BeginPlay()
 		Smoke->SetWorldLocation(Body.Position);
 		FlightAudio = ShotAudio::PlayAttached(Settings.RocketFlightSound, Mesh);
 		VisualError = URocketLauncherComponent::GetMuzzleLocation(Body.Position, Body.Velocity.GetSafeNormal()) - Body.Position;
+		// Now, not at the first tick: a paused replay has none, and the rocket would be drawn round the camera.
+		SetActorLocation(Body.Position + VisualError);
 	}
 }
 
@@ -405,6 +410,7 @@ void ARocket::Tick(float DeltaSeconds)
 	SetActorLocationAndRotation(DrawnPosition, Body.Velocity.Rotation());
 	if (GetNetMode() != NM_DedicatedServer)
 	{
+		Glow->SetIntensity(GlowIntensity * FMath::Lerp(StartGlow, 1.f, FMath::Square(FMath::Clamp(Body.DistanceTravelled / FullGlowCm, 0.f, 1.f))));
 		EmitTrail(TrailFrom, DrawnPosition);
 	}
 }

@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/MeleeComponent.h"
@@ -143,7 +144,8 @@ void UWeaponSlotsComponent::StartSwitch(EHeldWeapon Weapon)
 	}
 	Previous = Held;
 	Held = Weapon;
-	SwitchStartTime = GetWorld()->GetTimeSeconds();
+	// A jump in a replay only finds another gun in the hands: they changed some time before.
+	SwitchStartTime = ASweepSnipeReplayController::IsJumping(*GetWorld()) ? -1000.0 : GetWorld()->GetTimeSeconds();
 	const FSoftObjectPath& Sound = USweepSnipeSettings::Get().WeaponSwitchSound;
 	if (SweepSnipe::IsFirstPerson(GetOwner()))
 	{

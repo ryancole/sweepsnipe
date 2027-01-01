@@ -36,6 +36,7 @@
 #include "Player/ThrowAnimation.h"
 #include "Player/ViewArmComponent.h"
 #include "Settings/PlayerSettings.h"
+#include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/LauncherPickup.h"
@@ -672,19 +673,22 @@ void ASweepSnipeCharacter::UpdateBody(float DeltaSeconds)
 
 void ASweepSnipeCharacter::StartReload()
 {
-	ReloadStartTime = GetWorld()->GetTimeSeconds();
+	const UGunComponent* Gun = GetHeldGun();
+	// After a jump in a replay it's already some way through, and what it sounded like is past.
+	const float Since = ASweepSnipeReplayController::GetSecondsBefore(*GetWorld(), Gun->GetReloadRecordedTime());
+	ReloadStartTime = GetWorld()->GetTimeSeconds() - Since;
 	ReloadFromRockets = Launcher->GetMagazineAmmo();
 	ReloadToRockets = Launcher->GetRocketsAfterReload();
-	LastReloadFraction = 0.f;
+	LastReloadFraction = FMath::Min(Since / FMath::Max(Gun->GetStats().ReloadSeconds, 0.01f), 1.f);
 	if (!SweepSnipe::IsLocalHuman(this)) // The owner hears theirs 2D.
 	{
-		ReloadAudio = ShotAudio::PlayAttached(GetHeldGun()->GetStats().ReloadSound, bLauncherShown ? WorldLauncher : WorldRifle);
+		ReloadAudio = ShotAudio::PlayAttached(Gun->GetStats().ReloadSound, bLauncherShown ? WorldLauncher : WorldRifle);
 	}
 }
 
 void ASweepSnipeCharacter::StopReload()
 {
-	ReloadStartTime = -1.0;
+	ReloadStartTime.Reset();
 	if (ReloadAudio.IsValid())
 	{
 		ReloadAudio->FadeOut(0.05f, 0.f);
@@ -754,23 +758,24 @@ void ASweepSnipeCharacter::UpdateCarried()
 	}
 }
 
+float ASweepSnipeCharacter::GetShownReload() const
+{
+	const float Seconds = GetHeldGun()->GetStats().ReloadSeconds;
+	return !ReloadStartTime ? 0.f : Seconds > 0.f ? FMath::Min(float(GetWorld()->GetTimeSeconds() - *ReloadStartTime) / Seconds, 1.f) : 1.f;
+}
+
 void ASweepSnipeCharacter::UpdateRifle()
 {
 	using namespace SweepSnipe;
-	float Fraction = 0.f;
-	if (ReloadStartTime >= 0.0)
+	float Fraction = GetShownReload();
+	if (Fraction >= 1.f || Vitals->IsDead())
 	{
-		const float Seconds = GetHeldGun()->GetStats().ReloadSeconds;
-		Fraction = Seconds > 0.f ? float(GetWorld()->GetTimeSeconds() - ReloadStartTime) / Seconds : 1.f;
-		if (Fraction >= 1.f || Vitals->IsDead())
-		{
-			ReloadStartTime = -1.0;
-			Fraction = 0.f;
-		}
+		ReloadStartTime.Reset();
+		Fraction = 0.f;
 	}
 	FVector BodyOffset = FVector::ZeroVector;
 	ReloadAnimation::FPose Pose = bLauncherShown ? UpdateLauncher(Fraction, BodyOffset) : ReloadAnimation::Evaluate(Fraction);
-	const bool bReloading = ReloadStartTime >= 0.0;
+	const bool bReloading = ReloadStartTime.IsSet();
 	if (bReloading)
 	{
 		ReloadAnimation::FPose OnBody = Pose;
@@ -853,7 +858,7 @@ SweepSnipe::ReloadAnimation::FPose ASweepSnipeCharacter::UpdateLauncher(float Re
 	else
 	{
 		// The rockets just loaded only count once the server says so, but they're in there.
-		Pose = EvaluateRest(ReloadStartTime < 0.0 && LastReloadFraction > 0.f && Launcher->IsReloading() ? ReloadToRockets : Launcher->GetMagazineAmmo());
+		Pose = EvaluateRest(!ReloadStartTime && LastReloadFraction > 0.f && Launcher->IsReloading() ? ReloadToRockets : Launcher->GetMagazineAmmo());
 	}
 
 	const float Seconds = BoltCycleStartTime >= 0.0 ? float(GetWorld()->GetTimeSeconds() - BoltCycleStartTime) : ShotSeconds;

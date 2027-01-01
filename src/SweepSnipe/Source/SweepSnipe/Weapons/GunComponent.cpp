@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LocalPlayer.h"
+#include "Replay/MatchReplay.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/MeleeComponent.h"
@@ -43,6 +44,7 @@ void UGunComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(UGunComponent, MagazineAmmo, COND_ReplayOrOwner);
 	DOREPLIFETIME_CONDITION(UGunComponent, ReserveAmmo, COND_ReplayOrOwner);
 	DOREPLIFETIME(UGunComponent, bReloading);
+	DOREPLIFETIME_CONDITION(UGunComponent, ReloadRecordedTime, COND_ReplayOnly);
 	DOREPLIFETIME_CONDITION(UGunComponent, ZoomIndex, COND_SkipOwner);
 }
 
@@ -369,6 +371,7 @@ void UGunComponent::Server_Reload_Implementation()
 		return;
 	}
 	bReloading = true;
+	ReloadRecordedTime = SweepSnipe::Replay::GetRecordingTime(*GetWorld()).Get(-1.f);
 	ZoomIndex = 0;
 	ReloadEndTime = GetWorld()->GetTimeSeconds() + Stats.ReloadSeconds;
 	OnRep_Reloading();

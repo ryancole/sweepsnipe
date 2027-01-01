@@ -60,6 +60,8 @@ public:
 	int32 GetMagazineAmmo() const { return MagazineAmmo; }
 	int32 GetReserveAmmo() const { return ReserveAmmo; }
 	bool IsReloading() const { return bReloading || bReloadRequested; }
+	/** Seconds into the replay, for a reload under way in one; negative in a match, and in replays from before this was recorded. */
+	float GetReloadRecordedTime() const { return bReloading ? ReloadRecordedTime : -1.f; }
 	/** 0 = unscoped, then one per zoom level. */
 	int32 GetZoomIndex() const { return ZoomIndex; }
 	bool IsScoped() const { return ZoomIndex > 0; }
@@ -124,6 +126,10 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Reloading)
 	bool bReloading = false;
+
+	/** When the last one began, in the recording. Only replays get it, for a jump into the middle of one. */
+	UPROPERTY(Replicated)
+	float ReloadRecordedTime = -1.f;
 
 	UPROPERTY(Replicated)
 	uint8 ZoomIndex = 0;
