@@ -717,6 +717,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (ClampMin = "0", Units = "s"))
 	float LoadingScreenFadeSeconds = 0.25f;
 
+	/** How much longer the loading screen may stay for shaders to compile. Mostly the first time a level is played, or after a driver update. 0 doesn't wait. */
+	UPROPERTY(Config, EditAnywhere, Category = "Menu", meta = (ClampMin = "0", Units = "s"))
+	float LoadingScreenMaxShaderSeconds = 20.f;
+
 	// ---- Penetration ----
 
 	/** Fraction of damage lost each time the bullet passes through a player (0 = none). */

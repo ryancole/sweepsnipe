@@ -24,6 +24,10 @@ struct FWorldContext;
  * and the local player has a pawn or is in the lobby. While LoadMap blocks the game thread, the engine's movie player keeps the same screen
  * animating from its own thread; in the editor, which has no movie player, the screen just holds still.
  *
+ * It also waits for the level's shaders to compile, up to a limit: until they have, the engine leaves out what needs them.
+ * Only in a packaged game, as the editor's binary doesn't compile them ahead.
+ * Not for someone who joins a match being played, though: they're already in it, and could be shot behind the screen.
+ *
  * When the host changes the map in the lobby, there's no loading screen: everyone stays connected while it loads (seamless
  * travel), and SLobby stays up and covers it.
  *
@@ -89,6 +93,9 @@ public:
 	/** What players call a map, given its package or object path. */
 	static FText GetMapTitle(const FString& MapName);
 
+	/** Whether to keep the loading screen up for shaders, after waiting this long for them. */
+	static bool ShouldWaitForShaders(uint32 NumCompiling, double WaitedSeconds, double MaxSeconds, bool bPlaying);
+
 	/** "host" or "host:port" to "host:port". False if it can't be a server address. */
 	static bool NormalizeAddress(const FString& Input, FString& OutAddress);
 
@@ -103,6 +110,8 @@ private:
 	bool Tick(float DeltaSeconds);
 	/** Whether the local player can start playing (or using the menu). */
 	bool IsWorldReady() const;
+	/** The level is ready: whether its shaders still have to compile. Says so on the screen. */
+	bool WaitForShaders(double Now);
 	/** Connecting to a server, or waiting to hear which. */
 	bool IsConnecting() const;
 	bool HasPendingNetGame() const;
@@ -142,5 +151,7 @@ private:
 	/** When the new world finished loading; the player still has to spawn. */
 	double MapLoadedTime = 0.0;
 	double FadeStartTime = 0.0;
+	/** When the wait for shaders began. 0 before it has. */
+	double ShaderWaitStartTime = 0.0;
 	int32 ReadyFrames = 0;
 };

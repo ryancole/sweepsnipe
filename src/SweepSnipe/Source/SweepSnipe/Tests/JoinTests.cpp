@@ -35,6 +35,17 @@ bool FSweepSnipeJoinAddressTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShaderWaitTest, "SweepSnipe.Game.ShaderWait", TestFlags)
+bool FShaderWaitTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Waits while shaders compile"), USweepSnipeTravelSubsystem::ShouldWaitForShaders(3, 5.0, 20.0, false));
+	TestFalse(TEXT("Not once they're done"), USweepSnipeTravelSubsystem::ShouldWaitForShaders(0, 5.0, 20.0, false));
+	TestFalse(TEXT("Not past the limit"), USweepSnipeTravelSubsystem::ShouldWaitForShaders(3, 20.0, 20.0, false));
+	TestFalse(TEXT("Not with a limit of 0"), USweepSnipeTravelSubsystem::ShouldWaitForShaders(3, 0.0, 0.0, false));
+	TestFalse(TEXT("Not when the player is already in a match"), USweepSnipeTravelSubsystem::ShouldWaitForShaders(3, 5.0, 20.0, true));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJoinCodeBoxTest, "SweepSnipe.Game.JoinCodeBox", TestFlags)
 bool FJoinCodeBoxTest::RunTest(const FString& Parameters)
 {

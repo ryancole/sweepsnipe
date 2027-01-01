@@ -14,6 +14,7 @@
 #include "MoviePlayer.h"
 #include "Online/JoinCode.h"
 #include "Online/SteamLobby.h"
+#include "PipelineStateCache.h"
 #include "Player/SweepSnipePlayerController.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "UI/SLoadingScreen.h"
@@ -447,6 +448,7 @@ void USweepSnipeTravelSubsystem::BeginLoading(const FText& Title, const FText& S
 	LoadingStatus = Status;
 	bFading = false;
 	ReadyFrames = 0;
+	ShaderWaitStartTime = 0.0;
 	if (!bLoading)
 	{
 		bLoading = true;
@@ -526,6 +528,34 @@ bool USweepSnipeTravelSubsystem::IsWorldReady() const
 	return !PC->IsA<ASweepSnipePlayerController>() || (PC->PlayerState && (PC->GetPawn() || (State && State->IsInLobby())));
 }
 
+bool USweepSnipeTravelSubsystem::ShouldWaitForShaders(uint32 NumCompiling, double WaitedSeconds, double MaxSeconds, bool bPlaying)
+{
+	return NumCompiling > 0 && !bPlaying && WaitedSeconds < MaxSeconds;
+}
+
+bool USweepSnipeTravelSubsystem::WaitForShaders(double Now)
+{
+	const uint32 NumCompiling = PipelineStateCache::NumActivePrecacheRequests();
+	if (ShaderWaitStartTime == 0.0)
+	{
+		ShaderWaitStartTime = Now;
+		UE_LOG(LogSweepSnipeTravel, Log, TEXT("The level is ready, with %u shaders left to compile"), NumCompiling);
+	}
+	const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	const double Waited = Now - ShaderWaitStartTime;
+	const double MaxSeconds = USweepSnipeSettings::Get().LoadingScreenMaxShaderSeconds;
+	if (ShouldWaitForShaders(NumCompiling, Waited, MaxSeconds, PC && PC->GetPawn()))
+	{
+		LoadingStatus = LOCTEXT("Shaders", "Preparing shaders");
+		return true;
+	}
+	if (ReadyFrames == 0 && NumCompiling > 0)
+	{
+		UE_LOG(LogSweepSnipeTravel, Log, TEXT("Not waiting for the last %u shaders, after %.1f s"), NumCompiling, Waited);
+	}
+	return false;
+}
+
 bool USweepSnipeTravelSubsystem::Tick(float DeltaSeconds)
 {
 	const double Now = FPlatformTime::Seconds();
@@ -568,6 +598,10 @@ bool USweepSnipeTravelSubsystem::Tick(float DeltaSeconds)
 	{
 		UE_LOG(LogSweepSnipeTravel, Warning, TEXT("The player still hasn't spawned after %.0f s; showing the level anyway"), SpawnTimeoutSeconds);
 		bReady = true;
+	}
+	else if (bReady && WaitForShaders(Now))
+	{
+		bReady = false;
 	}
 	ReadyFrames = bReady ? ReadyFrames + 1 : 0;
 	if (ReadyFrames > WarmUpFrames && Now - LoadingStartTime >= USweepSnipeSettings::Get().LoadingScreenMinSeconds)
