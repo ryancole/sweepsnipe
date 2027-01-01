@@ -39,4 +39,14 @@ public class PassSigner(string secret)
 	public string Sign(string code, string player) =>
 		// The engine has no other HMAC built in. SHA-1's weakness, collisions, doesn't matter to one.
 		$"{player}-{Convert.ToHexString(HMACSHA1.HashData(Encoding.ASCII.GetBytes(KeyFor(code)), Encoding.ASCII.GetBytes(player)))}";
+
+	/// <summary>What this player's game and the match's server encrypt their traffic with: AES-256. The server works it out from its own key.</summary>
+	/// <returns>In hexadecimal. Only for that player, over HTTPS.</returns>
+	public string TrafficKeyFor(string code, string player)
+	{
+		// Two signatures, as one is 20 bytes and the key 32. They start with a letter, so they're never a pass's or a result's.
+		var key = Encoding.ASCII.GetBytes(KeyFor(code));
+		byte[] Part(int number) => HMACSHA1.HashData(key, Encoding.ASCII.GetBytes($"sweepsnipe traffic key {number} {player}"));
+		return Convert.ToHexString([.. Part(1), .. Part(2)[..12]]);
+	}
 }

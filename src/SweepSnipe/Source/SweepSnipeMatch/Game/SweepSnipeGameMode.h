@@ -41,6 +41,8 @@ public:
 	virtual void StartPlay() override;
 	/** Refuses anyone without a valid pass for this match (PlayerPass.h), and anyone it wasn't made for (MatchedPlayers.h). */
 	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+	/** Refuses anyone whose traffic isn't encrypted with the key of the account their pass is for (MatchEncryption.h). */
+	virtual APlayerController* Login(UPlayer* NewPlayer, ENetRole InRemoteRole, const FString& Portal, const FString& Options, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	/** Notes whose account they play with. */
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;

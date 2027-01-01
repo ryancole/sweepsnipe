@@ -28,6 +28,11 @@ bool FPlayerPassTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Not hexadecimal"), PlayerPass::Check(Pass.LeftChop(1) + TEXT("G"), Key), FString());
 	TestEqual(TEXT("No pass"), PlayerPass::Check(FString(), Key), FString());
 
+	const TArray<uint8> TrafficKey = PlayerPass::GetTrafficKey(Id, Key);
+	TestEqual(TEXT("The service's traffic key"), BytesToHex(TrafficKey.GetData(), TrafficKey.Num()), FString(TEXT("7EFDDC5667768582DE5C2086F79D8B31A29AD6F850264048DEC72FC8F36D4088")));
+	TestTrue(TEXT("No traffic key for what isn't a Steam ID"), PlayerPass::GetTrafficKey(TEXT("1 2"), Key).IsEmpty());
+	TestTrue(TEXT("No traffic key without the server's"), PlayerPass::GetTrafficKey(Id, FString()).IsEmpty());
+
 	TestTrue(TEXT("Required with a key"), PlayerPass::IsRequired(Key, false));
 	TestTrue(TEXT("Nothing gets around a key"), PlayerPass::IsRequired(Key, true));
 	TestTrue(TEXT("A server that lost its key takes nobody"), PlayerPass::IsRequired(FString(), false));

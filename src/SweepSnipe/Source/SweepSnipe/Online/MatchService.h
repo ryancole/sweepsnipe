@@ -17,6 +17,8 @@ struct FMatchInfo
 	FString Address;
 	/** Tells the server who this player is (FMatchService::GetPass). Empty: only a server for testing lets them in. */
 	FString Pass;
+	/** Encrypts the traffic with the server: 32 bytes in hexadecimal. There's always one with a pass. */
+	FString TrafficKey;
 	/** The service paired its players, so the code is no use to anyone else. */
 	bool bMatchmade = false;
 };
@@ -38,7 +40,7 @@ enum class EMatchStatus : uint8
  *
  * A service on the internet only starts servers for players who prove who they are with a Steam ticket. The game sends one
  * if it can, and the service says if it needed one. For another ticket it gives a pass, which tells a match's server who
- * the player is: the server never gets the ticket itself.
+ * the player is: the server never gets the ticket itself. With the pass comes the key to encrypt the traffic with that server.
  */
 class SWEEPSNIPE_API FMatchService
 {
@@ -71,8 +73,10 @@ public:
 	static EMatchStatus ParseMatch(const FString& Json, FMatchInfo& OutMatch);
 	/** Whether a Steam ticket can be sent there without others reading it on the way. */
 	static bool IsPrivate(const FString& Url);
-	/** Reads a pass from the service's answer. Empty unless it's one that fits in a URL. */
-	static FString ParsePass(const FString& Json);
+	/** Reads the pass and the traffic key from the service's answer. False unless both are there and the pass fits in a URL. */
+	static bool ParsePass(const FString& Json, FMatchInfo& OutMatch);
+	/** Who a pass is for: the part before the signature. The server needs it to work out the player's traffic key. */
+	static FString GetPassOwner(const FString& Pass);
 
 private:
 	void Send(const TCHAR* Verb, const FString& Path, const FString& Body = FString());

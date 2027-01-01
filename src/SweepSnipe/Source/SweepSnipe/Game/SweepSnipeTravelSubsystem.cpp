@@ -8,8 +8,10 @@
 #include "Engine/PendingNetGame.h"
 #include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
+#include "Game/SweepSnipeGameInstance.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
 #include "MoviePlayer.h"
 #include "Online/JoinCode.h"
@@ -32,6 +34,18 @@ namespace
 	constexpr int32 WarmUpFrames = 5;
 	/** A match that hasn't given the player a pawn by now is shown anyway, rather than loading forever. */
 	constexpr double SpawnTimeoutSeconds = 20.0;
+
+	FAutoConsoleCommandWithWorldAndArgs JoinCommand(
+		TEXT("ss.Join"),
+		TEXT("ss.Join <code or address>: join a match, as the menu does."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			USweepSnipeTravelSubsystem* Travel = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USweepSnipeTravelSubsystem>() : nullptr;
+			if (FText Error; Travel && !Travel->Join(Args.IsEmpty() ? FString() : Args[0], Error))
+			{
+				UE_LOG(LogSweepSnipeTravel, Display, TEXT("%s"), *Error.ToString());
+			}
+		}));
 }
 
 FText USweepSnipeTravelSubsystem::GetMapTitle(const FString& MapName)
@@ -226,8 +240,14 @@ void USweepSnipeTravelSubsystem::ConnectTo(const FMatchInfo& Match)
 	UE_LOG(LogSweepSnipeTravel, Log, TEXT("Connecting to %s, join code %s"), *Match.Address, Match.Code.IsEmpty() ? TEXT("unknown") : *Match.Code);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
-		// The engine keeps the option for when the server changes maps and everyone has to reconnect.
-		PC->ClientTravel(Match.Pass.IsEmpty() ? Match.Address : Match.Address + TEXT("?Pass=") + Match.Pass, TRAVEL_Absolute);
+		if (USweepSnipeGameInstance* GameInstance = Cast<USweepSnipeGameInstance>(GetGameInstance()))
+		{
+			GameInstance->SetTrafficKey(Match.TrafficKey);
+		}
+		// The engine keeps the options for when the server changes maps and everyone has to reconnect. With the token, which others can
+		// read, the server works out the key before it gets the pass, which they can't.
+		PC->ClientTravel(Match.Pass.IsEmpty() ? Match.Address : FString::Printf(TEXT("%s?Pass=%s?EncryptionToken=%s"),
+			*Match.Address, *Match.Pass, *FMatchService::GetPassOwner(Match.Pass)), TRAVEL_Absolute);
 	}
 }
 

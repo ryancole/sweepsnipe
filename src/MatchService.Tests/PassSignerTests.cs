@@ -18,6 +18,14 @@ public class PassSignerTests
 	{
 		Assert.Equal("B3E083823F51170DC52D221D03D6C12C84EFAB9810C3C25F853753C6F7CAD3F2", signer.KeyFor("AAAA-2222"));
 		Assert.Equal("76561198000000001-A506ABBE05E31785DB5B85B97A3772776408D98B", signer.Sign("AAAA-2222", "76561198000000001"));
+		Assert.Equal("7EFDDC5667768582DE5C2086F79D8B31A29AD6F850264048DEC72FC8F36D4088", signer.TrafficKeyFor("AAAA-2222", "76561198000000001"));
+	}
+
+	[Fact]
+	public void EachPlayerHasTheirOwnTrafficKeyInEachMatch()
+	{
+		Assert.NotEqual(signer.TrafficKeyFor("AAAA-2222", "1"), signer.TrafficKeyFor("AAAA-2222", "2"));
+		Assert.NotEqual(signer.TrafficKeyFor("AAAA-2222", "1"), signer.TrafficKeyFor("BBBB-3333", "1"));
 	}
 
 	[Fact]

@@ -233,7 +233,7 @@ app.MapPost("/matches/{code}/pass", async (string code, HttpRequest http, IServe
 	{
 		places.Note(code, account, http.HttpContext.Connection.RemoteIpAddress);
 	}
-	return Results.Ok(new { pass = passes.Sign(code, player) });
+	return Results.Ok(new { pass = passes.Sign(code, player), key = passes.TrafficKeyFor(code, player) });
 }).RequireRateLimiting(PassLimit);
 
 // Doesn't look for the match: its server may be gone by the time a result gets through.

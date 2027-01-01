@@ -232,7 +232,7 @@ public class ApiTests
 	public async Task GivesAnyoneOnSteamAPassForAMatch()
 	{
 		// Not on the list of hosts.
-		Assert.Equal((HttpStatusCode.OK, $$"""{"pass":"{{new PassSigner("k").Sign("AAAA-2222", "33")}}"}"""), await AskForPass(Create(true), "AAAA-2222", "33"));
+		Assert.Equal((HttpStatusCode.OK, $$"""{"pass":"{{new PassSigner("k").Sign("AAAA-2222", "33")}}","key":"{{new PassSigner("k").TrafficKeyFor("AAAA-2222", "33")}}"}"""), await AskForPass(Create(true), "AAAA-2222", "33"));
 	}
 
 	[Theory]

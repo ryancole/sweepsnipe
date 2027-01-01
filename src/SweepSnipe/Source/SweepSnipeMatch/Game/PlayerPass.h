@@ -25,4 +25,7 @@ namespace SweepSnipe::PlayerPass
 
 	/** The Steam ID a pass is for, or empty if it isn't valid. */
 	SWEEPSNIPEMATCH_API FString Check(const FString& Pass, const FString& Key);
+
+	/** What the traffic with the player who has this Steam ID is encrypted with, which the service gives them with their pass. Empty if it isn't an ID. */
+	SWEEPSNIPEMATCH_API TArray<uint8> GetTrafficKey(const FString& Id, const FString& Key);
 }

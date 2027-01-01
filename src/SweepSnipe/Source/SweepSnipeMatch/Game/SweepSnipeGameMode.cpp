@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/MatchEncryption.h"
 #include "Online/ReplayUploader.h"
 #include "Online/ResultReporter.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -128,6 +129,7 @@ void ASweepSnipeGameMode::InitGame(const FString& MapName, const FString& Option
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	SpawnRandom.GenerateNewSeed();
+	SweepSnipe::MatchEncryption::Start();
 	MatchedPlayers = SweepSnipe::FMatchedPlayers::FromEnvironment();
 	FParse::Value(FCommandLine::Get(), TEXT("EmptyExitSeconds="), EmptyExitSeconds);
 	const FString Difficulty = UGameplayStatics::ParseOption(Options, TEXT("BotDifficulty"));
@@ -306,6 +308,17 @@ void ASweepSnipeGameMode::PreLogin(const FString& Options, const FString& Addres
 		UE_LOG(LogSweepSnipeGame, Log, TEXT("Refused %s: not one of the players this match is for"), *Address);
 		ErrorMessage = TEXT("This match is between two other players.");
 	}
+}
+
+APlayerController* ASweepSnipeGameMode::Login(UPlayer* NewPlayer, ENetRole InRemoteRole, const FString& Portal, const FString& Options, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	if (SweepSnipe::PlayerPass::IsRequired() && !SweepSnipe::MatchEncryption::IsFrom(NewPlayer, AccountIn(Options)))
+	{
+		UE_LOG(LogSweepSnipeGame, Log, TEXT("Refused a player: the pass isn't for the account whose key they use"));
+		ErrorMessage = TEXT("This match couldn't confirm who you are. Join again with the match's code.");
+		return nullptr;
+	}
+	return Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
 }
 
 FString ASweepSnipeGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)

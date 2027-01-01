@@ -93,6 +93,7 @@ void FMatchService::GetPass(const FMatchInfo& Match, FOnMatch InOnDone)
 	OnDone = MoveTemp(InOnDone);
 	PassMatch = Match;
 	PassMatch->Pass.Reset();
+	PassMatch->TrafficKey.Reset();
 	if (Match.Code.IsEmpty())
 	{
 		Finish(FText::GetEmpty(), Match);
@@ -208,8 +209,7 @@ void FMatchService::HandleAnswer(int32 Status, const FString& Content)
 	if (PassMatch)
 	{
 		FMatchInfo Match = *PassMatch;
-		Match.Pass = Status == 200 ? ParsePass(Content) : FString();
-		if (!Match.Pass.IsEmpty() || Status == 204)
+		if (Status == 204 || (Status == 200 && ParsePass(Content, Match)))
 		{
 			Finish(FText::GetEmpty(), Match);
 		}
@@ -301,24 +301,43 @@ EMatchStatus FMatchService::ParseMatch(const FString& Json, FMatchInfo& OutMatch
 		&& USweepSnipeTravelSubsystem::NormalizeAddress(Address, OutMatch.Address) ? EMatchStatus::Ready : EMatchStatus::Invalid;
 }
 
-FString FMatchService::ParsePass(const FString& Json)
+bool FMatchService::ParsePass(const FString& Json, FMatchInfo& OutMatch)
 {
 	constexpr int32 MaxLength = 100;
+	constexpr int32 KeyLength = 64;
 	TSharedPtr<FJsonObject> Object;
 	FString Pass;
+	FString Key;
 	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid()
-		|| !Object->TryGetStringField(TEXT("pass"), Pass) || Pass.Len() > MaxLength)
+		|| !Object->TryGetStringField(TEXT("pass"), Pass) || Pass.Len() > MaxLength || GetPassOwner(Pass).IsEmpty()
+		|| !Object->TryGetStringField(TEXT("key"), Key) || Key.Len() != KeyLength)
 	{
-		return FString();
+		return false;
 	}
 	for (const TCHAR Char : Pass)
 	{
 		if (!FChar::IsAlnum(Char) && Char != TEXT('-'))
 		{
-			return FString();
+			return false;
 		}
 	}
-	return Pass;
+	for (const TCHAR Char : Key)
+	{
+		if (!FChar::IsHexDigit(Char))
+		{
+			return false;
+		}
+	}
+	OutMatch.Pass = Pass;
+	OutMatch.TrafficKey = Key;
+	return true;
+}
+
+FString FMatchService::GetPassOwner(const FString& Pass)
+{
+	FString Owner;
+	FString Signature;
+	return Pass.Split(TEXT("-"), &Owner, &Signature) ? Owner : FString();
 }
 
 bool FMatchService::IsPrivate(const FString& Url)

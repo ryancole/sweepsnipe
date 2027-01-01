@@ -2,6 +2,8 @@
 
 #include "Game/SweepSnipeGameInstance.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/CommandLine.h"
 #include "Misc/OutputDeviceRedirector.h"
@@ -21,6 +23,27 @@ FString USweepSnipeGameInstance::FindMapProblem(const FString& Name, bool bServe
 	const FString Package = FPackageName::ObjectPathToPackageName(Url.Map);
 	const bool bExists = FPackageName::IsShortPackageName(Package) ? FPackageName::SearchForPackageOnDisk(Package) : FPackageName::DoesPackageExist(Package);
 	return bExists ? FString() : FString::Printf(TEXT("There's no map %s"), *Package);
+}
+
+void USweepSnipeGameInstance::SetTrafficKey(const FString& Hex)
+{
+	TrafficKey.SetNumZeroed(Hex.Len() / 2);
+	HexToBytes(Hex, TrafficKey.GetData());
+}
+
+void USweepSnipeGameInstance::ReceivedNetworkEncryptionAck(const FOnEncryptionKeyResponse& Delegate)
+{
+	FEncryptionKeyResponse Response(TrafficKey.IsEmpty() ? EEncryptionResponse::Failure : EEncryptionResponse::Success, TEXT("No key for this server"));
+	Response.EncryptionData.Key = TrafficKey;
+	UE_LOG(LogSweepSnipeStart, Log, TEXT("Traffic with the server: %s"), TrafficKey.IsEmpty() ? TEXT("no key to encrypt it with") : TEXT("encrypted"));
+	Delegate.ExecuteIfBound(Response);
+}
+
+EEncryptionFailureAction USweepSnipeGameInstance::ReceivedNetworkEncryptionFailure(UNetConnection* Connection)
+{
+	// Never for a server: should the match's own answer be missing, it takes nobody.
+	const bool bClient = Connection && Connection->Driver && !Connection->Driver->IsServer();
+	return bClient ? EEncryptionFailureAction::AllowConnection : EEncryptionFailureAction::Default;
 }
 
 void USweepSnipeGameInstance::StartGameInstance()

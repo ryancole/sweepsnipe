@@ -107,6 +107,7 @@ namespace SweepSnipeMatchServiceTests
 
 	constexpr const TCHAR* Starting = TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"starting\"}");
 	constexpr const TCHAR* Ready = TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"ready\",\"address\":\"20.1.2.3:7777\"}");
+	constexpr const TCHAR* TrafficKey = TEXT("A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1");
 	constexpr const TCHAR* Failed = TEXT("{\"code\":\"7K3M-Q2XP\",\"status\":\"failed\"}");
 }
 
@@ -158,6 +159,7 @@ static void ExpectPass(FAutomationTestBase* Test, const FAnswer& Answer, bool bJ
 		Test->TestEqual(TEXT("Keeps the address"), Run->Match.Address, FString(bJoins ? TEXT("20.1.2.3:7777") : TEXT("")));
 		Test->TestEqual(TEXT("Keeps the code"), Run->Match.Code, FString(bJoins ? TEXT("7K3M-Q2XP") : TEXT("")));
 		Test->TestEqual(TEXT("Pass"), Run->Match.Pass, Pass);
+		Test->TestEqual(TEXT("A key with every pass"), Run->Match.TrafficKey, FString(Pass.IsEmpty() ? TEXT("") : TrafficKey));
 		Test->TestEqual(TEXT("Times asked"), Run->Asked, 1);
 		return true;
 	}));
@@ -166,7 +168,7 @@ static void ExpectPass(FAutomationTestBase* Test, const FAnswer& Answer, bool bJ
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServicePassTest, "SweepSnipe.Game.MatchService.GetsAPass", TestFlags)
 bool FMatchServicePassTest::RunTest(const FString& Parameters)
 {
-	ExpectPass(this, { 200, TEXT("{\"pass\":\"76561198000000001-A5\"}") }, true, TEXT("76561198000000001-A5"));
+	ExpectPass(this, { 200, TEXT("{\"pass\":\"76561198000000001-A5\",\"key\":\"A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1\"}") }, true, TEXT("76561198000000001-A5"));
 	return true;
 }
 
@@ -194,9 +196,20 @@ bool FMatchServiceBadPassTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchServiceParsePassTest, "SweepSnipe.Game.MatchService.ParsePass", TestFlags)
 bool FMatchServiceParsePassTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("A pass"), FMatchService::ParsePass(TEXT("{\"pass\":\"1-A5\"}")), FString(TEXT("1-A5")));
-	TestEqual(TEXT("Can't add options to the URL"), FMatchService::ParsePass(TEXT("{\"pass\":\"1-A5?Name=x\"}")), FString());
-	TestEqual(TEXT("Not JSON"), FMatchService::ParsePass(TEXT("oops")), FString());
+	auto Parsed = [](const FString& Pass, const FString& Key)
+	{
+		FMatchInfo Match;
+		return FMatchService::ParsePass(FString::Printf(TEXT("{\"pass\":\"%s\",\"key\":\"%s\"}"), *Pass, *Key), Match) ? Match.Pass + TEXT(" ") + Match.TrafficKey : FString();
+	};
+	FMatchInfo Ignored;
+	TestEqual(TEXT("A pass and its key"), Parsed(TEXT("1-A5"), TrafficKey), FString::Printf(TEXT("1-A5 %s"), TrafficKey));
+	TestEqual(TEXT("Can't add options to the URL"), Parsed(TEXT("1-A5?Name=x"), TrafficKey), FString());
+	TestEqual(TEXT("Nobody's"), Parsed(TEXT("A5"), TrafficKey), FString());
+	TestEqual(TEXT("Too short a key"), Parsed(TEXT("1-A5"), TEXT("A1")), FString());
+	TestEqual(TEXT("Not a key"), Parsed(TEXT("1-A5"), FString(TrafficKey).LeftChop(1) + TEXT("G")), FString());
+	TestFalse(TEXT("A pass without a key"), FMatchService::ParsePass(TEXT("{\"pass\":\"1-A5\"}"), Ignored));
+	TestFalse(TEXT("Not JSON"), FMatchService::ParsePass(TEXT("oops"), Ignored));
+	TestEqual(TEXT("Whose pass it is"), FMatchService::GetPassOwner(TEXT("76561198000000001-A5")), FString(TEXT("76561198000000001")));
 
 	// Without a join code there's nobody to ask.
 	FMatchService Service;

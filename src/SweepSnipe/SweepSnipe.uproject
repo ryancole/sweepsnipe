@@ -63,6 +63,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "AESGCMHandlerComponent",
+			"Enabled": true
+		},
+		{
 			"Name": "BinauralAudio",
 			"Enabled": true,
 			"TargetDenyList": [

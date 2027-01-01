@@ -24,8 +24,23 @@ A player's account is their Steam ID. There are no passwords or accounts of our 
 - **Join by code or invite.** An address alone has no pass, so it only works with a server for testing.
 - **Keep stats under the account ID** (`GetAccountId`), never a name: anyone can claim one. Bots have none.
 - **Each match has its own key,** which its server gets as `SWEEPSNIPE_PASS_KEY`. It's derived from the Steam Web API key and the join code, so the service needs no second secret and remembers nothing. A new Steam key makes later passes useless in matches already running.
-- **A pass lasts as long as its match,** as everyone may have to reconnect with it when the map changes. Game traffic isn't encrypted, so someone who can read it could join that one match as that player. The ticket itself never goes to a match's server.
+- **A pass lasts as long as its match,** as everyone may have to reconnect with it when the map changes. Nobody can read it on the way, as the traffic is [encrypted](#encryption). The ticket itself never goes to a match's server.
 - **For testing, a server can let anyone in.** That takes `SWEEPSNIPE_ALLOW_ANYONE=1`, which the service sets for its servers when it has no Steam key, or running through the editor's binary, as `launch.ps1` does. Any other server without a key lets nobody in. The Azure host can't run without a Steam key, so its servers always check.
+
+## Encryption
+
+Everything between a player and a match's server is encrypted, voices included: AES-256-GCM, by the engine's `AESGCMHandlerComponent` plugin.
+
+1. With the pass, the service gives the player a **traffic key** (`PassSigner.TrafficKeyFor`). It's made from the match's key and their Steam ID, so each player has their own in each match, and the server can work it out by itself. The game keeps it in `USweepSnipeGameInstance`; it never goes to the server.
+2. The game opens the connection with its Steam ID, as the engine's `EncryptionToken`. The server makes the key from that (`SweepSnipeMatch/Online/MatchEncryption`), and both encrypt from there on. Only then does the game send its pass.
+3. The server checks that the pass and the key are the same player's (`ASweepSnipeGameMode::Login`), so a stolen pass is no use without its key.
+
+- **Servers refuse whoever doesn't encrypt** (`net.AllowEncryption=2` in `DefaultEngine.ini`), except those that [let anyone in](#accounts) for testing: without the match service there are no keys.
+- **Deploy the service and the server, and release the game, together.** The plugin changes what every packet looks like, so a game from before it can't join a server with it, or the other way round.
+- **Someone listening can still see** the Steam ID a connection opens with, who talks to which server, and how much.
+- **It's against listening, not against someone who can change packets on the way.** The engine's plugin encrypts all it sends, but takes unencrypted packets too, at any time. Someone in between could slip those in, or pose as the server and get the pass; the key never travels this way, so they still couldn't read the match or play as that player.
+- **It adds 28 bytes to each packet.**
+- `ss.Join <code>` in the console joins as the menu does, for trying this from a script. The log says *Traffic with the server: encrypted*.
 
 ## The lobby
 
