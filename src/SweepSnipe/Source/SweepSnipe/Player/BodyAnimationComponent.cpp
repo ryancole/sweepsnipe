@@ -47,6 +47,7 @@ void UBodyAnimationComponent::AddMesh(USkeletalMeshComponent* Mesh)
 	{
 		Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		Meshes.AddUnique(Mesh);
+		Mesh->AddTickPrerequisiteComponent(this); // Or its pose may be a frame behind the steps of a turn.
 		State = EState::None;
 	}
 }

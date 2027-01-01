@@ -69,6 +69,12 @@ public:
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
+	/**
+	 * After crouching or standing up in the air has put the feet FeetRise higher (cm): the eye goes on from EyeBefore (its
+	 * height in the world) and the body's head from where it was. The legs follow.
+	 */
+	void KeepHeadInAir(double EyeBefore, double FeetRise);
+
 	/** The middle of the head as shots hit it, in the world. */
 	FVector GetHeadCenter() const;
 
@@ -119,6 +125,9 @@ private:
 	void ShowLauncherShot();
 	void StartRecoil();
 	void UpdateBody(float DeltaSeconds);
+	/** Hands the body how low and how tucked up it is. */
+	void PoseBodyHeight();
+	float GetStandingHeight() const;
 	/** Puts the gun to show in the hands. */
 	void UpdateShownGun();
 	/** Puts the other gun, if there is one, on the back, and the grenades not in the hand on the belt. */
@@ -303,8 +312,14 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Body", meta = (ClampMin = "0"))
 	float CrouchedBodyHeight = 115.f;
 
-	/** How far the body has gone down into a crouch (0..1). */
+	/** How far the body has gone down into a crouch (0..1). At once in the air, where it's the feet that come up. */
 	float CrouchAlpha = 0.f;
+
+	/** How far the body is into being in the air (0..1), where its feet aren't held by the ground. */
+	float AirAlpha = 0.f;
+
+	/** How far the legs are tucked up, crouched in the air (0..1). */
+	float TuckAlpha = 0.f;
 
 	/** Where the player looks, up or down, as the body shows it (degrees). */
 	float AimPitch = 0.f;

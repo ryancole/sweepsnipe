@@ -13,6 +13,14 @@ namespace
 	/** Knees that must bend further bend this way (cm, mesh space: +Y is forward). */
 	constexpr float KneeForward = 20.f;
 
+	/**
+	 * Legs tucked up in the air, left then right, from the hip joint (cm, mesh space: +X is left, +Y forward): thighs a little
+	 * above level, which puts the knees in front of the lower chest, and shins hanging from them. The feet are no lower than
+	 * on the ground, so they clear what the player jumps onto.
+	 */
+	const FVector TuckedFoot[] = { FVector(2.f, 22.f, -19.f), FVector(-2.f, 9.f, -18.f) };
+	const FVector TuckedKnee[] = { FVector(6.f, 38.f, 21.f), FVector(-7.f, 42.f, 10.f) };
+
 	/** How far the hips go round with the feet in a turn on the spot; the legs turn the rest of the way. */
 	constexpr float HipsFollowFeet = 0.7f;
 
@@ -164,10 +172,13 @@ void UBodyMeshComponent::Lower(TArray<FTransform>& Pose)
 	{
 		HipDrop = Leader->HipDrop;
 		LeanRadians = Leader->LeanRadians;
+		Air = Leader->Air;
+		Tuck = Leader->Tuck;
 	}
 	else
 	{
-		const float Drop = MaxHeight > 0.f ? FMath::Max(HeadTop(Skeleton, Pose) - MaxHeight, 0.f) : 0.f;
+		const float Stoop = MaxHeight > 0.f ? FMath::Max(HeadTop(Skeleton, Pose) - MaxHeight, 0.f) : 0.f;
+		const float Drop = FMath::Lerp(Stoop, AirDrop, Air);
 		HipDrop = FMath::Min(Drop, FMath::Max(float(Pose[Pelvis].GetLocation().Z) - LowestHips, 0.f));
 		// The head swings forward and down around the base of the spine, staying level.
 		const FVector Reach = Pose[Head].GetLocation() - Pose[Spine].GetLocation();
@@ -175,12 +186,12 @@ void UBodyMeshComponent::Lower(TArray<FTransform>& Pose)
 		LeanRadians = Drop > HipDrop && Length > 1.0
 			? FMath::Max(float(FMath::Acos(FMath::Clamp((Reach.Z - (Drop - HipDrop)) / Length, 0.0, 1.0)) - FMath::Atan2(Reach.Y, Reach.Z)), 0.f) : 0.f;
 	}
-	if (HipDrop <= 0.f && LeanRadians <= 0.f)
+	if (HipDrop <= 0.f && LeanRadians <= 0.f && Tuck <= 0.f)
 	{
 		return;
 	}
 
-	// The hips sink and the knees bend; the feet stay where the animation puts them.
+	// The hips sink and the knees bend; the feet stay where the animation puts them or, in the air, come along and tuck up.
 	const FVector Down(0.f, 0.f, -HipDrop);
 	LimbPose::FMoves Moves;
 	Moves.Add(Pelvis, FTransform(Down));
@@ -192,9 +203,16 @@ void UBodyMeshComponent::Lower(TArray<FTransform>& Pose)
 		Moves.Add(Spine, FTransform(Lean, Leaned(FVector::ZeroVector)));
 		Moves.Add(Head, FTransform(Leaned(Pose[Head].GetLocation()) - Pose[Head].GetLocation()));
 	}
-	for (const LimbPose::FLimb& Leg : Legs)
+	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		LimbPose::Reach(Pose, Leg, Pose[Leg.Upper].GetLocation() + Down, Pose[Leg.Lower].GetLocation() + FVector(0.f, KneeForward, 0.f), Pose[Leg.End], Moves);
+		const LimbPose::FLimb& Leg = Legs[Side];
+		const FVector Hip = Pose[Leg.Upper].GetLocation() + Down;
+		const FVector Along = Down * Air;
+		const FVector Knee = Pose[Leg.Lower].GetLocation() + Along + FVector(0.f, KneeForward * (1.f - Air), 0.f);
+		FTransform Foot = Pose[Leg.End];
+		Foot.AddToTranslation(Along);
+		Foot.SetLocation(FMath::Lerp(Foot.GetLocation(), Hip + TuckedFoot[Side], Tuck));
+		LimbPose::Reach(Pose, Leg, Hip, FMath::Lerp(Knee, Hip + TuckedKnee[Side], Tuck), Foot, Moves);
 	}
 	LimbPose::MoveBones(Skeleton, Pose, Moves);
 }

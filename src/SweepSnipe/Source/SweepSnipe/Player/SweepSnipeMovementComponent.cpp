@@ -1,7 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Player/SweepSnipeMovementComponent.h"
-#include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
+#include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/MeleeComponent.h"
 #include "World/SurgeVent.h"
@@ -84,6 +85,83 @@ FNetworkPredictionData_Client* USweepSnipeMovementComponent::GetPredictionData_C
 		const_cast<USweepSnipeMovementComponent*>(this)->ClientPredictionData = new FPredictionData(*this);
 	}
 	return ClientPredictionData;
+}
+
+void USweepSnipeMovementComponent::Crouch(bool bClientSimulation)
+{
+	IsFalling() ? ChangeCrouchInAir(true, bClientSimulation) : Super::Crouch(bClientSimulation);
+}
+
+void USweepSnipeMovementComponent::UnCrouch(bool bClientSimulation)
+{
+	IsFalling() ? ChangeCrouchInAir(false, bClientSimulation) : Super::UnCrouch(bClientSimulation);
+}
+
+void USweepSnipeMovementComponent::ChangeCrouchInAir(bool bCrouch, bool bClientSimulation)
+{
+	ASweepSnipeCharacter* Character = Cast<ASweepSnipeCharacter>(CharacterOwner);
+	if (!Character || !HasValidData())
+	{
+		bCrouch ? Super::Crouch(bClientSimulation) : Super::UnCrouch(bClientSimulation);
+		return;
+	}
+	const UCapsuleComponent& Capsule = *Character->GetCapsuleComponent();
+	const double EyeBefore = Character->GetPawnViewLocation().Z;
+	const double FeetBefore = GetActorFeetLocation().Z;
+	const float HalfHeightBefore = Capsule.GetScaledCapsuleHalfHeight();
+
+	// The engine shrinks the capsule about its middle, which the eye is nearer to when crouched: it moves by the difference,
+	// so that the eye, and with it the head, doesn't.
+	const ACharacter* Default = GetDefault<ACharacter>(Character->GetClass());
+	const FVector Shift(0.0, 0.0, Default->BaseEyeHeight - Default->CrouchedEyeHeight);
+	auto Move = [this](const FVector& By, bool bSweep)
+	{
+		UpdatedComponent->MoveComponent(By, UpdatedComponent->GetComponentQuat(), bSweep, nullptr, MOVECOMP_NoFlags, ETeleportType::TeleportPhysics);
+	};
+
+	if (bClientSimulation)
+	{
+		// Someone else's player: the new place comes from the server.
+		bCrouch ? Super::Crouch(true) : Super::UnCrouch(true);
+		const double Shrunk = HalfHeightBefore - Capsule.GetScaledCapsuleHalfHeight();
+		if (FMath::IsNearlyZero(Shrunk))
+		{
+			return;
+		}
+		const double Rise = Shrunk + (bCrouch ? Shift.Z : -Shift.Z);
+		FNetworkPredictionData_Client_Character* ClientData = GetPredictionData_Client_Character();
+		if (ClientData && Character->GetLocalRole() == ROLE_SimulatedProxy)
+		{
+			// Not smoothed, or the head would dip: neither what the engine just put in, which is for feet that stay, nor the shift.
+			ClientData->MeshTranslationOffset.Z += Rise;
+			ClientData->OriginalMeshTranslationOffset = ClientData->MeshTranslationOffset;
+		}
+		Character->KeepHeadInAir(Character->GetPawnViewLocation().Z, Rise);
+		return;
+	}
+
+	if (bCrouch)
+	{
+		Super::Crouch(false);
+		if (Character->bIsCrouched)
+		{
+			Move(Shift, true);
+		}
+	}
+	else
+	{
+		// Down first, to grow back into the space it had.
+		const FVector Before = UpdatedComponent->GetComponentLocation();
+		Move(-Shift, true);
+		Super::UnCrouch(false);
+		if (Character->bIsCrouched)
+		{
+			Move(Before - UpdatedComponent->GetComponentLocation(), false); // No room to stand.
+			return;
+		}
+	}
+	// Near the ground there may be no room for the legs below: then the head does rise, smoothly.
+	Character->KeepHeadInAir(EyeBefore, GetActorFeetLocation().Z - FeetBefore);
 }
 
 float USweepSnipeMovementComponent::GetMaxSpeed() const

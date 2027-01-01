@@ -60,6 +60,9 @@ namespace
 	/** For the body to get down to its crouched height, or back up. About as long as the eye takes. */
 	constexpr float CrouchSeconds = 0.2f;
 
+	/** For a body to go from standing on its feet to hanging in the air, or back; tucked legs come down in it too. */
+	constexpr float AirSeconds = 0.1f;
+
 	/** How quickly another player's rifle follows their aim up and down (higher is faster). */
 	constexpr float AimPitchInterpSpeed = 25.f;
 
@@ -561,14 +564,54 @@ void ASweepSnipeCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHal
 	// Crouching drops the capsule and the eye height at once; start the eye where it was and ease it down.
 	const float OldEyeHeight = BaseEyeHeight;
 	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
-	CrouchEyeOffset += OldEyeHeight - BaseEyeHeight + ScaledHalfHeightAdjust;
+	if (!GetCharacterMovement()->IsFalling()) // There, see KeepHeadInAir.
+	{
+		CrouchEyeOffset += OldEyeHeight - BaseEyeHeight + ScaledHalfHeightAdjust;
+	}
 }
 
 void ASweepSnipeCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
 {
 	const float OldEyeHeight = BaseEyeHeight;
 	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
-	CrouchEyeOffset += OldEyeHeight - BaseEyeHeight - ScaledHalfHeightAdjust;
+	if (!GetCharacterMovement()->IsFalling())
+	{
+		CrouchEyeOffset += OldEyeHeight - BaseEyeHeight - ScaledHalfHeightAdjust;
+	}
+}
+
+void ASweepSnipeCharacter::KeepHeadInAir(double EyeBefore, double FeetRise)
+{
+	CrouchEyeOffset += EyeBefore - GetPawnViewLocation().Z;
+
+	// The body is as much lower over its feet as they have come up.
+	const double Full = GetStandingHeight() - CrouchedBodyHeight;
+	const double Lowered = FMath::Clamp(FMath::SmoothStep(0.0, 1.0, double(CrouchAlpha)) + FeetRise / Full, 0.0, 1.0);
+	CrouchAlpha = 0.5 - FMath::Sin(FMath::Asin(1.0 - 2.0 * Lowered) / 3.0); // SmoothStep, backward.
+
+	// Now, as Tick may already have been this frame: neither the view nor the head may jump for one.
+	PoseBodyHeight();
+	if (!SweepSnipe::IsWatched(this))
+	{
+		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight + CrouchEyeOffset - EyeDuck));
+	}
+}
+
+void ASweepSnipeCharacter::PoseBodyHeight()
+{
+	if (!BodyMesh)
+	{
+		return; // Someone already crouched in the air when this client joined: the next Tick does it.
+	}
+	const float StandingHeight = GetStandingHeight();
+	const float MaxHeight = FMath::Lerp(StandingHeight, CrouchedBodyHeight - BodyDuck, FMath::SmoothStep(0.f, 1.f, CrouchAlpha));
+	BodyMesh->SetMaxHeight(CrouchAlpha > 0.f ? MaxHeight : 0.f);
+	BodyMesh->SetAir(FMath::SmoothStep(0.f, 1.f, AirAlpha), StandingHeight - MaxHeight, FMath::SmoothStep(0.f, 1.f, TuckAlpha));
+}
+
+float ASweepSnipeCharacter::GetStandingHeight() const
+{
+	return 2.f * GetDefault<ASweepSnipeCharacter>(GetClass())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
 }
 
 void ASweepSnipeCharacter::UpdateCamera(float DeltaSeconds)
@@ -606,8 +649,11 @@ void ASweepSnipeCharacter::UpdateBody(float DeltaSeconds)
 {
 	// On the server too: the damage sections follow the body. The crouched walk is too tall by itself.
 	CrouchAlpha = FMath::FInterpConstantTo(CrouchAlpha, bIsCrouched ? 1.f : 0.f, DeltaSeconds, 1.f / CrouchSeconds);
-	const float StandingHeight = 2.f * GetDefault<ASweepSnipeCharacter>(GetClass())->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
-	BodyMesh->SetMaxHeight(CrouchAlpha > 0.f ? FMath::Lerp(StandingHeight, CrouchedBodyHeight - BodyDuck, FMath::SmoothStep(0.f, 1.f, CrouchAlpha)) : 0.f);
+
+	const bool bInAir = GetCharacterMovement()->IsFalling();
+	AirAlpha = FMath::FInterpConstantTo(AirAlpha, bInAir ? 1.f : 0.f, DeltaSeconds, 1.f / AirSeconds);
+	TuckAlpha = FMath::FInterpConstantTo(TuckAlpha, bInAir && bIsCrouched ? 1.f : 0.f, DeltaSeconds, 1.f / (bInAir ? CrouchSeconds : AirSeconds));
+	PoseBodyHeight();
 
 	// The owner and the server have the controller. Everyone else gets the pitch now and then, so ease between.
 	if (const AController* Looking = GetController())

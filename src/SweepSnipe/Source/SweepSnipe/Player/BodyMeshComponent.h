@@ -20,6 +20,7 @@ class UStaticMeshComponent;
  *   the running animations carry it low, and the crouched ones have empty hands;
  * - keeps its feet planted as it turns on the spot, twisting at the waist, until they step after it;
  * - stoops under a height, so a crouched player is no taller moving than still;
+ * - tucks its legs up when crouched in the air;
  * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold;
  * - throws grenades with the left hand, along the aim, with the rifle lowered in the right;
  * - takes the kick of a shot in the right shoulder;
@@ -47,6 +48,12 @@ public:
 
 	/** The body sinks at the knees, then leans forward, to stay under this (cm above its feet). 0 for no limit. */
 	void SetMaxHeight(float InMaxHeight) { MaxHeight = InMaxHeight; }
+
+	/**
+	 * On the ground, the feet stay where the animation has them as the body sinks. In the air (InAir, 0..1) the whole body
+	 * goes down instead, by exactly InAirDrop (cm), and the legs tuck up under the hips as far as InTuck (0..1).
+	 */
+	void SetAir(float InAir, float InAirDrop, float InTuck) { Air = InAir; AirDrop = InAirDrop; Tuck = InTuck; }
 
 	/** Sinks just as far as another body, whose head may be the only one shown. */
 	void SetLeader(const UBodyMeshComponent* InLeader) { Leader = InLeader; }
@@ -101,6 +108,9 @@ private:
 	float MaxHeight = 0.f;
 	float HipDrop = 0.f;
 	float LeanRadians = 0.f;
+	float Air = 0.f;
+	float AirDrop = 0.f;
+	float Tuck = 0.f;
 
 	SweepSnipe::TurnInPlace::FTurn TurnSteps;
 	float TurnPivot = 0.f;

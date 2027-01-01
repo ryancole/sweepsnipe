@@ -101,6 +101,165 @@ bool FSweepSnipeHitboxHeightTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeAirCrouchTest, "SweepSnipe.Combat.AirCrouch", TestFlags)
+bool FSweepSnipeAirCrouchTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test;
+	ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	UCharacterMovementComponent* Movement = Player->GetCharacterMovement();
+	Movement->bRunPhysicsWithNoController = true;
+	Movement->SetMovementMode(MOVE_Walking);
+	Test.Run(0.5f);
+	auto Bone = [Player](const TCHAR* Name) { return Player->GetMesh()->GetSocketTransform(Name, RTS_Component).GetLocation(); };
+	auto EyeZ = [Player]() { return Player->GetPawnViewLocation().Z; };
+
+	// High enough up to stay there for a while.
+	Player->SetActorLocation(FVector(0, 0, 3000));
+	Movement->SetMovementMode(MOVE_Falling);
+	Movement->GravityScale = 0.f;
+	Movement->Velocity = FVector::ZeroVector;
+	Test.Run(0.5f);
+	const double EyeBefore = EyeZ();
+	auto FeetZ = [Player, Movement]() { return Movement->GetActorFeetLocation().Z; };
+	const double FeetBefore = FeetZ();
+	Player->GetMesh()->GlobalAnimRateScale = 0.f; // So that only crouching moves the body.
+	Test.Run(0.1f);
+	auto BoneZ = [Player](const TCHAR* Name) { return Player->GetMesh()->GetSocketLocation(Name).Z; };
+	const double HeadBefore = BoneZ(TEXT("head"));
+	// Runs, and says how far the eye and the head got from where they were, and the furthest a foot went in a frame.
+	auto Watch = [&](const TCHAR* What)
+	{
+		double Eye = 0.0, Head = 0.0, FootStep = 0.0;
+		double Foot = BoneZ(TEXT("foot_l"));
+		for (int32 Frame = 0; Frame < 30; ++Frame)
+		{
+			Movement->Velocity = FVector(0, 0, 0.01); // The engine doesn't update a body that hasn't moved.
+			Test.Run(1.f / 60.f);
+			Eye = FMath::Max(Eye, FMath::Abs(EyeZ() - EyeBefore));
+			Head = FMath::Max(Head, FMath::Abs(BoneZ(TEXT("head")) - HeadBefore));
+			FootStep = FMath::Max(FootStep, FMath::Abs(BoneZ(TEXT("foot_l")) - Foot));
+			Foot = BoneZ(TEXT("foot_l"));
+		}
+		AddInfo(FString::Printf(TEXT("AIR %s: the eye moved up to %.1f cm, the head %.1f, a foot %.1f in a frame; feet now %.0f up"), What, Eye, Head, FootStep, FeetZ() - FeetBefore));
+		TestTrue(TEXT("The eye stays put"), Eye < 0.5);
+		TestTrue(TEXT("So does the head"), Head < 1.0);
+		TestTrue(TEXT("The legs move smoothly"), FootStep < 12.0);
+	};
+	Player->Crouch();
+	Watch(TEXT("crouching"));
+	TestTrue(TEXT("The feet came up"), FeetZ() - FeetBefore > 60.0);
+	Player->UnCrouch();
+	Watch(TEXT("standing up"));
+	TestTrue(TEXT("And went back down"), !Player->bIsCrouched && FMath::IsNearlyEqual(FeetZ(), FeetBefore, 0.5));
+	Player->Crouch();
+	Watch(TEXT("crouching again"));
+	Player->GetMesh()->GlobalAnimRateScale = 1.f;
+	TestTrue(TEXT("Crouched in the air"), Player->bIsCrouched && Movement->IsFalling());
+
+	// Through the whole falling animation.
+	for (const TCHAR* Side : { TEXT("l"), TEXT("r") })
+	{
+		double KneeLowest = UE_BIG_NUMBER, KneeHighest = -UE_BIG_NUMBER, KneeNearest = UE_BIG_NUMBER, AnkleHighest = -UE_BIG_NUMBER, AnkleLowest = UE_BIG_NUMBER, ToHigh = UE_BIG_NUMBER;
+		for (int32 Frame = 0; Frame < 120; ++Frame)
+		{
+			Test.Run(1.f / 60.f);
+			const FVector Hip = Bone(*FString::Printf(TEXT("thigh_%s"), Side));
+			const FVector Knee = Bone(*FString::Printf(TEXT("calf_%s"), Side));
+			const FVector Ankle = Bone(*FString::Printf(TEXT("foot_%s"), Side));
+			KneeLowest = FMath::Min(KneeLowest, Knee.Z - Hip.Z);
+			KneeHighest = FMath::Max(KneeHighest, Knee.Z - Hip.Z);
+			KneeNearest = FMath::Min(KneeNearest, Knee.Y - Hip.Y);
+			ToHigh = FMath::Min(ToHigh, Bone(TEXT("spine_05")).Z - Knee.Z);
+			AnkleHighest = FMath::Max(AnkleHighest, Ankle.Z - Hip.Z);
+			AnkleLowest = FMath::Min(AnkleLowest, Ankle.Z);
+		}
+		AddInfo(FString::Printf(TEXT("AIR leg %s: knee %.0f to %.0f cm above the hip, at least %.0f in front and %.0f below the top of the chest; ankle %.0f from the hip's height, %.0f above the ground's"),
+			Side, KneeLowest, KneeHighest, KneeNearest, ToHigh, AnkleHighest, AnkleLowest));
+		TestTrue(TEXT("The thighs come up"), KneeLowest > 0.0);
+		TestTrue(TEXT("But not into the chest"), KneeHighest < 28.0 && KneeNearest > 30.0);
+		TestTrue(TEXT("The shins hang"), AnkleHighest < -10.0);
+		TestTrue(TEXT("The feet clear what a standing player's would"), AnkleLowest > 0.0);
+	}
+	// The falling animation is a little taller than the stance, and the head stays where that has it.
+	const double CrouchedTop = HitboxTop(*Player);
+	AddInfo(FString::Printf(TEXT("AIR %.1f cm tall crouched"), CrouchedTop));
+	TestTrue(TEXT("About as tall as crouched on the ground"), CrouchedTop > 110.0 && CrouchedTop < 127.0);
+
+	// Landed, the feet are where the crouch has them.
+	Movement->GravityScale = 1.f;
+	Player->SetActorLocation(FVector(0, 0, 60));
+	Test.Run(1.f);
+	TestTrue(TEXT("Landed"), Movement->IsMovingOnGround() && Player->bIsCrouched);
+	const FVector Landed = Bone(TEXT("foot_l"));
+	TestTrue(TEXT("The eye is at its crouched height"), FMath::IsNearlyEqual(EyeZ() - FeetZ(), 95.0, 1.0));
+	Player->UnCrouch();
+	Test.Run(1.f);
+	Player->Crouch();
+	Test.Run(2.f);
+	TestTrue(TEXT("The tuck is gone on the ground"), FVector::Dist(Bone(TEXT("foot_l")), Landed) < 3.0);
+
+	// Standing up just over the ground, there's no room for the legs: the eye rises, without a jump.
+	Movement->SetMovementMode(MOVE_Falling);
+	Movement->GravityScale = 0.f;
+	Movement->Velocity = FVector::ZeroVector;
+	Player->SetActorLocation(FVector(0, 0, 60));
+	Test.Run(0.2f);
+	double Last = EyeZ(), LastHead = BoneZ(TEXT("head")), EyeStep = 0.0, HeadStep = 0.0;
+	Player->UnCrouch();
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Test.Run(1.f / 60.f);
+		EyeStep = FMath::Max(EyeStep, FMath::Abs(EyeZ() - Last));
+		HeadStep = FMath::Max(HeadStep, FMath::Abs(BoneZ(TEXT("head")) - LastHead));
+		Last = EyeZ();
+		LastHead = BoneZ(TEXT("head"));
+	}
+	AddInfo(FString::Printf(TEXT("AIR standing up over the ground: up to %.1f cm a frame for the eye, %.1f for the head"), EyeStep, HeadStep));
+	TestTrue(TEXT("Stood up"), !Player->bIsCrouched && FeetZ() > -1.0);
+	TestTrue(TEXT("No jump in the view"), EyeStep < 15.0);
+
+	// Two jump, and one crouches on the way up and stands on the way down: their heads go the same way.
+	ASweepSnipeCharacter* Jumpers[2];
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Jumpers[Index] = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(1000, 1000 * Index, 91), FRotator::ZeroRotator);
+		Jumpers[Index]->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+		Jumpers[Index]->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	}
+	Test.Run(0.5f);
+	for (ASweepSnipeCharacter* Jumper : Jumpers)
+	{
+		Jumper->GetCharacterMovement()->DoJump(false, 1.f / 60.f);
+	}
+	auto HeadZ = [](const ASweepSnipeCharacter* Of) { return Of->GetHeadCenter().Z; };
+	double EyeApart = 0.0, HeadApart = 0.0, FeetApart = 0.0;
+	int32 Frames = 0;
+	for (; Frames < 120; ++Frames)
+	{
+		if (Frames == 9)
+		{
+			Jumpers[0]->Crouch();
+		}
+		if (Jumpers[0]->bIsCrouched && Jumpers[0]->GetVelocity().Z < -50.0)
+		{
+			Jumpers[0]->UnCrouch();
+		}
+		Test.Run(1.f / 60.f);
+		if (!Jumpers[0]->GetCharacterMovement()->IsFalling() || !Jumpers[1]->GetCharacterMovement()->IsFalling())
+		{
+			break;
+		}
+		EyeApart = FMath::Max(EyeApart, FMath::Abs(Jumpers[0]->GetPawnViewLocation().Z - Jumpers[1]->GetPawnViewLocation().Z));
+		HeadApart = FMath::Max(HeadApart, FMath::Abs(HeadZ(Jumpers[0]) - HeadZ(Jumpers[1])));
+		FeetApart = FMath::Max(FeetApart, Jumpers[0]->GetCharacterMovement()->GetActorFeetLocation().Z - Jumpers[1]->GetCharacterMovement()->GetActorFeetLocation().Z);
+	}
+	AddInfo(FString::Printf(TEXT("AIR in a jump of %d frames, crouching moved the eye by up to %.1f cm, the head %.1f and the feet %.0f"), Frames, EyeApart, HeadApart, FeetApart));
+	TestTrue(TEXT("It was a jump, and a crouch in it"), Frames > 20 && FeetApart > 60.0);
+	TestTrue(TEXT("The view goes as in any jump"), EyeApart < 1.0);
+	TestTrue(TEXT("So does the head"), HeadApart < 2.0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeBodyAimTest, "SweepSnipe.Combat.BodyAim", TestFlags)
 bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 {
