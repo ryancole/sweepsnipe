@@ -28,6 +28,11 @@ protected:
 	/** Call from Construct, with a Layout that has MakeRows() in it. */
 	void Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, const TSharedRef<SWidget>& Layout);
 	TSharedRef<SWidget> MakeRows();
+	/** Optional, for a column of its own: where a page's settings go. Without it they're among the rows. */
+	TSharedRef<SWidget> MakeSettingRows();
+	bool HasSettingsOpen() const { return FirstSetting.IsValid(); }
+	/** Null while they aren't open. */
+	TSharedPtr<SWidget> GetSettingFocus() const { return FirstSetting.Pin(); }
 
 	/** Heading for the page on screen. */
 	FText GetTitle(const FText& MainTitle) const;
@@ -63,6 +68,8 @@ private:
 
 	FSimpleDelegate OnLeave;
 	TSharedPtr<SVerticalBox> Rows;
+	TSharedPtr<SVerticalBox> SettingRows;
+	TWeakPtr<SWidget> FirstSetting;
 	TWeakPtr<SWidget> FirstFocus;
 	FText Notice;
 	/** Empty on the main page. */

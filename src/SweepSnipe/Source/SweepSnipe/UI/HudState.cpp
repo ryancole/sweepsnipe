@@ -253,8 +253,8 @@ void FHudState::UpdateDuel(const APlayerController& PC, const FSubject& Subject)
 	const int32 MyTeam = Mine->GetTeam();
 	const int32 TheirTeam = 1 - MyTeam;
 	const bool bTeams = State->HasTeammates();
-	Scores[0] = { State->GetTeamScore(MyTeam), true, true };
-	Scores[1] = { State->GetTeamScore(TheirTeam), false, !State->GetTeamPlayers(TheirTeam).IsEmpty() };
+	Scores[0] = { MyTeam, State->GetTeamScore(MyTeam), true, true };
+	Scores[1] = { TheirTeam, State->GetTeamScore(TheirTeam), false, !State->GetTeamPlayers(TheirTeam).IsEmpty() };
 	KillsToWin = FMath::Max(1, State->GetKillsToWin());
 	Mode = bTeams ? FText::Format(LOCTEXT("TeamMode", "{0} v {1} to {2}"), State->GetTeamPlayers(MyTeam).Num(), State->GetTeamPlayers(TheirTeam).Num(), KillsToWin)
 		: FText::Format(LOCTEXT("Mode", "Duel to {0}"), KillsToWin);

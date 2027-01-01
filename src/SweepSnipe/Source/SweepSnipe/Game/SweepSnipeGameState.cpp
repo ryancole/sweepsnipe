@@ -151,7 +151,7 @@ bool ASweepSnipeGameState::HasTeammates() const
 
 FText ASweepSnipeGameState::GetTeamText(int32 Team)
 {
-	return Team == 0 ? LOCTEXT("AlphaTeam", "Alpha team") : LOCTEXT("BravoTeam", "Bravo team");
+	return Team == 0 ? LOCTEXT("RedTeam", "Red team") : LOCTEXT("BlueTeam", "Blue team");
 }
 
 void ASweepSnipeGameState::SetHostKillsToWin(int32 Kills)

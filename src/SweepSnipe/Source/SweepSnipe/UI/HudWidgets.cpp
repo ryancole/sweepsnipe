@@ -567,7 +567,7 @@ TSharedRef<SWidget> SHudScoreboard::MakeRow(const FHudState* State, int32 Row) c
 	{
 		return TAttribute<FSlateColor>::CreateLambda([State, Row, Opacity]()
 		{
-			return FSlateColor((State->Scores[Row].bMine ? HudStyle::Shield : HudStyle::Foe).CopyWithNewOpacity(Opacity));
+			return FSlateColor(HudStyle::TeamColor(State->Scores[Row].Team).CopyWithNewOpacity(Opacity));
 		});
 	};
 	return SNew(SHorizontalBox)
@@ -700,7 +700,7 @@ TSharedRef<SWidget> SHudScoreScreen::MakeRow(int32 Row) const
 		+ SOverlay::Slot()
 		[
 			SNew(SImage).Image(MenuStyle::White())
-			.ColorAndOpacity_Lambda([Line]() { return FSlateColor(Line().bMine ? HudStyle::OwnRow : Line().bFriendly ? HudStyle::FriendlyRow : HudStyle::FoeRow); })
+			.ColorAndOpacity_Lambda([Line]() { return FSlateColor(HudStyle::TeamRow(Line().Team, Line().bMine)); })
 		]
 		+ SOverlay::Slot().Padding(12.f, 5.f)
 		[

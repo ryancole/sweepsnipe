@@ -48,7 +48,7 @@ namespace SweepSnipe::MenuStyle
 	/** Plain white, to tint. */
 	const FSlateBrush* White();
 	/** A small title with a line under it, above the rows that follow. */
-	TSharedRef<SWidget> Section(const FText& Title);
+	TSharedRef<SWidget> Section(const FText& Title, const FLinearColor& Color = Dim);
 	struct FInfoLine
 	{
 		TAttribute<FText> Text;

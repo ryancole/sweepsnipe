@@ -13,8 +13,8 @@ class SRatingChange;
 
 /**
  * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
- * its title, the two teams side by side, each with a way to join it. Below them the host picks the map and sets bots and the
- * score. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once everyone is ready.
+ * its title, the two teams, one above the other, each with a way to join it. In a column just left of them the host picks the
+ * map and sets bots and the score, and the player's own settings take its place while they're open. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once everyone is ready.
  * A matchmade match has only the two players, and nothing to pick.
  *
  * It stays up while the map changes, hiding the level until the new one is there. The player gets a new controller on the way.
@@ -41,12 +41,13 @@ private:
 		int32 Row = 0;
 	};
 
-	/** A team's players, and under them the ways to join it and to give it bots. */
+	/** A team's players, and under them the way to join it. */
 	TSharedRef<SWidget> MakeTeam(int32 Team);
 	/** Every map. Only the host sees them. */
 	TSharedRef<SWidget> MakeMaps();
-	/** Kills to win and how good bots are. Only the host sees them. */
+	/** Kills to win, how many bots each team has and how good they are. Only the host sees them. */
 	TSharedRef<SWidget> MakeRules();
+	TSharedRef<SMenuButton> MakeBotRow(int32 Team);
 	TSharedRef<SWidget> MakePlayerRow(FPlace Place) const;
 	/** Whether they're this player, the host or a bot. Empty for none of these. */
 	FText GetPlayerTag(FPlace Place) const;
@@ -73,8 +74,10 @@ private:
 	int32 CountHumans(int32 Team) const;
 	/** How many bots the host has given a team, as far as there's room. */
 	int32 GetBots(int32 Team) const;
-	/** What to focus in a team's column, or null if there's nothing to press in it. */
-	TSharedPtr<SWidget> GetTeamFocus(int32 Team) const;
+	/** What to focus among the teams, or null if there's nothing to press: only the one this player isn't on can be joined. */
+	TSharedPtr<SWidget> GetTeamFocus() const;
+	/** The same for the column beside them. */
+	TSharedPtr<SWidget> GetOptionFocus() const;
 	bool IsHost() const;
 	/** The map, the score to reach and the join code, if there is one. */
 	FText GetMatchText() const;
@@ -92,9 +95,7 @@ private:
 	mutable bool bWasHost = false;
 	/** What takes the focus when it comes over from another column. */
 	TWeakPtr<SWidget> JoinRows[SweepSnipe::NumTeams];
-	TWeakPtr<SWidget> BotRows[SweepSnipe::NumTeams];
 	TWeakPtr<SWidget> FirstMap;
-	TWeakPtr<SWidget> FirstRule;
 	/** What the last match did to this player's rating and rank, in the middle of the screen. */
 	TSharedPtr<SRatingChange> RatingChange;
 };

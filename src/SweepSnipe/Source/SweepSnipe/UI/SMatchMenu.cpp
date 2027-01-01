@@ -38,6 +38,18 @@ TSharedRef<SWidget> SMatchMenu::MakeRows()
 		];
 }
 
+TSharedRef<SWidget> SMatchMenu::MakeSettingRows()
+{
+	return SNew(SBox).MaxDesiredHeight(740.f)
+		[
+			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+			+ SScrollBox::Slot()
+			[
+				SAssignNew(SettingRows, SVerticalBox)
+			]
+		];
+}
+
 FText SMatchMenu::GetTitle(const FText& MainTitle) const
 {
 	return IsOnMainPage() ? MainTitle : PageTitle;
@@ -46,6 +58,11 @@ FText SMatchMenu::GetTitle(const FText& MainTitle) const
 void SMatchMenu::ClearPage()
 {
 	Rows->ClearChildren();
+	if (SettingRows.IsValid())
+	{
+		SettingRows->ClearChildren();
+	}
+	FirstSetting.Reset();
 	FirstFocus.Reset();
 	Notice = FText::GetEmpty();
 }
@@ -145,10 +162,22 @@ void SMatchMenu::ShowSettings()
 	{
 		auto AddRows = [this](const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows)
 		{
-			Rows->AddSlot().AutoHeight().Padding(20.f, 16.f, 0.f, 6.f)[ MenuStyle::Section(Title) ];
+			const bool bOwnColumn = SettingRows.IsValid();
+			SVerticalBox& Column = bOwnColumn ? *SettingRows : *Rows;
+			// The first is level with what's beside the column.
+			Column.AddSlot().AutoHeight().Padding(20.f, bOwnColumn && !FirstSetting.IsValid() ? 0.f : 16.f, 0.f, 6.f)[ MenuStyle::Section(Title) ];
 			for (const TSharedRef<SMenuButton>& Row : NewRows)
 			{
-				AddRow(Row);
+				if (!bOwnColumn)
+				{
+					AddRow(Row);
+					continue;
+				}
+				Column.AddSlot().AutoHeight()[ Row ];
+				if (!FirstSetting.IsValid())
+				{
+					FirstSetting = Row->GetFocusTarget();
+				}
 			}
 		};
 		AddRows(SettingsRows::MouseTitle(), SettingsRows::Mouse());

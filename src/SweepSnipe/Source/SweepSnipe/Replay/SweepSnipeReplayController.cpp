@@ -353,7 +353,7 @@ FLinearColor ASweepSnipeReplayController::GetColor(int32 Slot) const
 		return HudStyle::Empty.CopyWithNewOpacity(1.f);
 	}
 	const ASweepSnipePlayerState* Who = GetPlayer(Slot);
-	return Slot == FollowedSlot ? HudStyle::Text : Who && Who->IsTeammate(GetPlayer(FollowedSlot)) ? HudStyle::Good : HudStyle::Foe;
+	return Who ? HudStyle::TeamColor(Who->GetTeam()) : HudStyle::Text; // Someone who has left.
 }
 
 TArray<int32> ASweepSnipeReplayController::GetSlots() const

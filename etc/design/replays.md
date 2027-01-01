@@ -62,7 +62,7 @@ That's why a shot is recorded with the targets' positions as they were judged. W
 *Show sweeps* is the part that is ours alone: it shows players why a shot hit, and teaches the mechanic. It's seen best from the side, as through the shooter's own eyes the area is edge-on.
 
 - **It starts through the player's own eyes,** as the service says which of them they were.
-- **The player the camera is with is blue,** as in their own game, their teammates are green and opponents red.
+- **Names and kills have the colour of their [team](teams.md),** red or blue. The player the camera is with is underlined.
 - **The keys from 1 to 8** go to each player, team by team. With more than two, their buttons are at the top.
 - **Every button has a key,** which it names (`ASweepSnipeReplayController::SetupInputComponent`). The pointer stays on screen for the timeline, so the free camera turns while the right button is held.
 - **`SweepSnipe::IsFirstPerson`** is what makes the view through a player's eyes: whether what's on screen is what this pawn sees. In a match that's `IsLocalHuman`. Use it for anything only the player sees or hears, or replays won't have it. `IsLocalHuman` is for what they see or hear early because they pressed the key: a replay gets that from the server, like other players. The engine shows what's marked `SetOnlyOwnerSee` by itself, as the pawn is the view target.

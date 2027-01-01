@@ -89,6 +89,7 @@ struct SWEEPSNIPE_API FHudState
 	/** One team's row on the score board. */
 	struct FScore
 	{
+		int32 Team = 0;
 		int32 Kills = 0;
 		bool bMine = false;
 		bool bPresent = false;

@@ -1,6 +1,6 @@
 # Teams
 
-A match is between two teams, *Alpha* and *Bravo*, of one to four players each. They needn't be as large as each other, and any player can be a [bot](bots.md): two people and two bots can play four people. One against one is a duel, and [matchmaking](matchmaking.md) only makes those.
+A match is between two teams, *Red* and *Blue*, of one to four players each. They needn't be as large as each other, and any player can be a [bot](bots.md): two people and two bots can play four people. One against one is a duel, and [matchmaking](matchmaking.md) only makes those.
 
 ## Rules
 
@@ -12,7 +12,7 @@ A match is between two teams, *Alpha* and *Bravo*, of one to four players each. 
 
 ## Picking a team
 
-In the [lobby](match-service.md#the-lobby), the teams are side by side.
+In the [lobby](match-service.md#the-lobby), the teams are listed one above the other. The host's options for the match are in a column just left of them, and the player's own *Settings* open there too.
 
 - **Newcomers go to the smaller team,** counting its bots. Everyone can change to the other while it has fewer than four people. Whoever changes has to get ready again.
 - **The host sets bots for each team,** how well they play, and the kills to win. Everyone has to get ready again for that.
@@ -20,7 +20,7 @@ In the [lobby](match-service.md#the-lobby), the teams are side by side.
 
 ## Telling them apart
 
-Everyone wears the same, and colours go by whose side you're on: yours is blue, the other red. Living teammates have their name and a mark over their head, also behind walls. Scoped, it's only the mark. The crosshair turns green on a teammate and red on an opponent.
+Everyone wears the same. Red is red and Blue is blue for everyone, in the lobby, scores and replays (`HudStyle::TeamColor`). Your own row is the lighter one, and your team's score has an arrow. Living teammates have their name and a mark over their head, also behind walls. Scoped, it's only the mark. The crosshair turns green on a teammate and red on an opponent, whatever your team.
 
 ## How it works
 

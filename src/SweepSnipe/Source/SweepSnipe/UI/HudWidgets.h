@@ -85,7 +85,7 @@ private:
 	TSharedRef<SWidget> MakeRow(const FHudState* State, int32 Row) const;
 };
 
-/** The score screen: everyone's kills, deaths, assists and KDA in a section per team, yours blue and others red, with your own row lit. */
+/** The score screen: everyone's kills, deaths, assists and KDA in a section per team, in its colour, with your own row lit. */
 class SHudScoreScreen : public SCompoundWidget
 {
 public:

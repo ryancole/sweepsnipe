@@ -115,18 +115,18 @@ void MenuStyle::LinkColumn(const TSharedRef<SWidget>& Column, EUINavigation Dire
 	Column->AddMetadata(Navigation);
 }
 
-TSharedRef<SWidget> MenuStyle::Section(const FText& Title)
+TSharedRef<SWidget> MenuStyle::Section(const FText& Title, const FLinearColor& Color)
 {
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(Title).Font(Font(11)).ColorAndOpacity(Dim)
+			SNew(STextBlock).Text(Title).Font(Font(11)).ColorAndOpacity(Color)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 		[
 			SNew(SBox).HeightOverride(2.f) // Thinner ones can vanish when the UI is scaled down.
 			[
-				SNew(SImage).Image(White()).ColorAndOpacity(Dim.CopyWithNewOpacity(0.5f))
+				SNew(SImage).Image(White()).ColorAndOpacity(Color.CopyWithNewOpacity(0.5f))
 			]
 		];
 }

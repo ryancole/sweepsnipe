@@ -82,7 +82,7 @@ public:
 	TArray<const ASweepSnipePlayerState*> GetTeamPlayers(int32 Team) const;
 	/** Someone has a teammate. If not, it's a duel. */
 	bool HasTeammates() const;
-	/** Such as "Alpha team". */
+	/** Such as "Red team". */
 	static FText GetTeamText(int32 Team);
 
 	/** The match service paired the players: nobody else can join, there's no host, and it's rated. */
@@ -195,7 +195,7 @@ public:
 	int32 GetDuelSlot() const { return DuelSlot; }
 	void SetDuelSlot(int32 Slot) { DuelSlot = int8(Slot); }
 
-	/** 0 or 1. INDEX_NONE without teams. In a duel, each is a team of one. */
+	/** 0, red, or 1, blue. INDEX_NONE without teams. In a duel, each is a team of one. */
 	int32 GetTeam() const { return Team != INDEX_NONE || DuelSlot >= SweepSnipe::NumTeams ? Team : DuelSlot; } // Replays from before there were teams only have the slot, which was the same.
 	/** Server only. */
 	void SetTeam(int32 NewTeam);
