@@ -13,7 +13,8 @@ just over the water.
   and algae up to where the water reaches.
 - M_SpillwayRock: the cliffs and rubble, textured from three sides, so that nothing stretches. Moss grows where they're level, and
   the meshes' vertex colours say what juts out (red), what lies deep (blue) and each block's own tone (green).
-- M_SpillwayWater foams where T_Spillway_Foam says something stands in it. M_SpillwayFalls and M_SpillwayJet move.
+- M_SpillwayWater foams where T_Spillway_Foam says something stands in it. M_SpillwayFalls and M_SpillwayJet move, and
+  M_SpillwayPool, where the falls land, moves its mesh up and down as well. NS_DrainFroth is over that (create_effects.py).
 - M_SpillwayLamp: the unlit lamp faces.
 
 The layout comes from Spillway.json. Blender's +Y is Unreal's -Y.
@@ -298,6 +299,7 @@ return normalize(float3((A.xy + B.xy) * 0.16, 1.0));""", FLOAT3)), inputs)
 def falls_material(stone):
     """Streaks of white water sliding over the rim and down the shaft, darker with depth."""
     material = fresh_material("M_SpillwayFalls")
+    material.set_editor_property("two_sided", True)  # Or the sun shines in through the back of the shaft, onto the pool.
     x, y = LAYOUT["drain"]
     inputs = {**moving(material), "Streaks": texture_object(material, "Streaks", stone["Mask"], MASKS, 0)}
     white = f"""
@@ -308,11 +310,60 @@ float Down = max(0.0, -8.4 - P.z * 0.01);
 float Along = R * 0.12 - Down * 0.05;
 float Thin = Texture2DSampleLevel(Streaks, StreaksSampler, float2(Turn * 46.0, Along * 0.5 + T * 0.30), 1).r;
 float Broad = Texture2DSampleLevel(Streaks, StreaksSampler, float2(Turn * 13.0, Along * 0.3 + T * 0.17), 1).r;
-float White = smoothstep(0.42, 0.95, Thin * 0.7 + Broad * 0.6) * smoothstep(12.4, 8.4, R);
+float White = smoothstep(0.42, 0.95, Thin * 0.7 + Broad * 0.6 + smoothstep(7.0, 0.0, P.z * 0.01 - ({LAYOUT["pool"]:.1f})) * 0.3) * smoothstep(12.4, 8.4, R);
+// As white as the pool where it goes into it, with a ragged edge.
+float Foot = smoothstep(3.2, 0.6, P.z * 0.01 - ({LAYOUT["pool"]:.1f}) + (Thin - 0.5) * 3.0 + (Broad - 0.5) * 2.0);
 """
     return finish(material, (
-        ("MP_BASE_COLOR", white + "return lerp(float3(0.012, 0.04, 0.038), float3(0.40, 0.53, 0.56), White) * exp(-Down * 0.07);", FLOAT3),
+        ("MP_BASE_COLOR", white + "return lerp(lerp(float3(0.012, 0.04, 0.038), float3(0.40, 0.53, 0.56), White) * exp(-Down * 0.04), float3(0.46, 0.58, 0.60), Foot * 0.85);", FLOAT3),
         ("MP_ROUGHNESS", white + "return lerp(0.15, 0.7, White);", FLOAT1)), inputs)
+
+
+def pool_material(stone):
+    """Water churning white where the falls land: it heaves as much as a metre, most at the edge, with dark water between the froth."""
+    material = fresh_material("M_SpillwayPool")
+    material.set_editor_property("tangent_space_normal", False)
+    x, y = LAYOUT["drain"]
+    inputs = {**moving(material), "Froth": texture_object(material, "Froth", stone["Mask"], MASKS, 0)}
+    shape = f"""
+struct FPool
+{{
+
+	float Time;
+	float Noise(Texture2D Tex, SamplerState Sampler, float2 Q) {{ return Tex.SampleLevel(Sampler, Q, 1).r; }}
+	// How high the water stands (m), Q being metres from the middle.
+	float Height(Texture2D Tex, SamplerState Sampler, float2 Q)
+	{{
+		float Slow = Noise(Tex, Sampler, Q * 0.075 + Time * float2(0.055, 0.035));
+		float Quick = Noise(Tex, Sampler, Q * 0.16 - Time * float2(0.085, -0.06));
+		float Chop = Noise(Tex, Sampler, Q * 0.37 + Time * float2(-0.13, 0.15));
+		return (Slow * 0.5 + Quick * 0.33 + Chop * 0.17 - 0.45) * lerp(1.1, 2.4, smoothstep(2.0, 5.6, length(Q)));
+	}}
+}} Pool;
+Pool.Time = T;
+float2 Q = (P.xy - (P.x < 0.0 ? float2({x * M:.1f}, {-y * M:.1f}) : float2({-x * M:.1f}, {y * M:.1f}))) * 0.01;
+float R = length(Q);
+"""
+    white = shape + """
+// Foam comes from the edge and is drawn to the middle, swirling: two copies take turns, each starting over while it can't be seen.
+float2 Bend = float2(Pool.Noise(Froth, FrothSampler, Q * 0.11 + T * 0.03), Pool.Noise(Froth, FrothSampler, Q * 0.11 + 0.5 - T * 0.025)) - 0.5;
+float Foam = 0.0;
+for (int i = 0; i < 2; i++)
+{
+	float Turn = T * 0.45 + i * 0.5, Age = frac(Turn);
+	float2 At = Q + Bend * 2.2 + (Q / max(R, 0.5) * 1.5 + float2(-Q.y, Q.x) * 0.16) * (Age - 0.5) * 1.6 + floor(Turn) * float2(3.7, 5.3);
+	Foam += (Pool.Noise(Froth, FrothSampler, At * 0.17) * 0.62 + Pool.Noise(Froth, FrothSampler, At * 0.6) * 0.38) * (1.0 - abs(Age * 2.0 - 1.0));
+}
+float White = smoothstep(0.47, 0.68, Foam + Pool.Height(Froth, FrothSampler, Q) * 0.12 + smoothstep(2.5, 6.4, R) * 0.13);
+"""
+    return finish(material, (
+        ("MP_BASE_COLOR", white + "return lerp(float3(0.008, 0.05, 0.052), float3(0.46, 0.58, 0.60), White);", FLOAT3),
+        ("MP_ROUGHNESS", white + "return lerp(0.15, 0.85, White);", FLOAT1),
+        ("MP_NORMAL", shape + """
+float2 D = float2(0.3, 0.0);
+return normalize(float3(Pool.Height(Froth, FrothSampler, Q - D.xy) - Pool.Height(Froth, FrothSampler, Q + D.xy),
+	Pool.Height(Froth, FrothSampler, Q - D.yx) - Pool.Height(Froth, FrothSampler, Q + D.yx), 2.0 * D.x));""", FLOAT3),
+        ("MP_WORLD_POSITION_OFFSET", shape + "return float3(0.0, 0.0, Pool.Height(Froth, FrothSampler, Q) * 100.0);", FLOAT3)), inputs)
 
 
 def jet_material(stone):
@@ -358,7 +409,7 @@ def build_materials():
     foam = import_texture("T_Spillway_Foam", masks)
     stone = {use: unreal.load_asset(f"{FARFIELD}/T_Farfield_Stone_{use}") for use in ("Mask", "Normal")}
     surface, lamp = surface_material(textures), lamp_material()
-    result = {"Rock": rock_material(textures["Rock"]), "Water": water_material(stone, foam), "Falls": falls_material(stone), "Jet": jet_material(stone)}
+    result = {"Rock": rock_material(textures["Rock"]), "Water": water_material(stone, foam), "Falls": falls_material(stone), "Pool": pool_material(stone), "Jet": jet_material(stone)}
     for slot, (tint, metallic, roughness, texture, glow) in LAYOUT["surfaces"].items():
         if slot in result:
             continue
@@ -405,7 +456,7 @@ def build_meshes(materials):
             proxy.set_editor_property("fallback_relative_error", 0.2)
             mesh.set_editor_property("ray_tracing_proxy_settings", proxy)
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, nanite, True)
-        if name == "Jet":  # Nanite draws nothing translucent.
+        if name in ("Jet", "Pool"):  # Nanite draws nothing translucent, and the pool's points have to stay for its material to move.
             nanite = mesh.get_editor_property("nanite_settings")
             nanite.set_editor_property("enabled", False)
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, nanite, True)
@@ -459,8 +510,9 @@ def build_map(meshes):
         component.set_static_mesh(meshes[name])
         if name not in LAYOUT["collision"] and name not in LAYOUT["props"]:
             component.set_collision_profile_name("NoCollision")  # Just turning collision off is lost when the map loads.
-        if name == "Water":
+        if name in ("Water", "Pool"):
             component.set_editor_property("cast_shadow", False)
+        if name == "Water":
             # Bodies float in it. Shots, cameras and bots don't know it's there.
             component.set_collision_profile_name("Custom")
             component.set_collision_object_type(unreal.CollisionChannel.ECC_WORLD_STATIC)

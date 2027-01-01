@@ -8,7 +8,7 @@ Most effects are C++ (`Effects/`): trails, smoke, blood, flashes. These are Niag
 | `NS_ShieldHit` | A shield takes a hit and holds | A small ring and arcs along it, where it was hit |
 | `NS_ShieldBreak` | A shield breaks | A ring as tall as the body, and shards |
 | `NS_VentSpray` | A vent throws someone, on [Spillway](spillway.md) | Water, the way they go |
-| `NS_DrainMist` | Always, in Spillway's drains | Mist below the walkways. Faint: it hardly shows from above |
+| `NS_DrainFroth` | Always, on the pools at the bottom of Spillway's drains | Froth and drops thrown up where the water lands, and mist rolling up the shaft. It stays below the walkways, so nobody can hide in it |
 
 ## Rules
 
@@ -26,7 +26,7 @@ Most effects are C++ (`Effects/`): trails, smoke, blood, flashes. These are Niag
 - **The editor runs twice,** because what the plugin has just edited is saved with an older compile of it (5.9.0): some emitters then play as their template, as white blobs. The second run compiles everything and saves it again.
 - `UParticleEffectsSubsystem` (`Effects/ParticleEffects`) loads them with the level and plays them. `Multicast_HitCue` says what a hit did to a shield. What a map has all the time is in `FPlayableMap::Effects`.
 - **A shield's effects move with whoever wears it:** their particles are placed from the effect's owner each frame, not once.
-- The test `SweepSnipe.Effects.Particles` checks that they're compiled and take what C++ gives them.
+- The test `SweepSnipe.Effects.Particles` checks that they're compiled and take what C++ gives them. It can't run them, as tests have no graphics: the script's second run checks that what should go on for ever does.
 
 ## Cost
 

@@ -42,7 +42,7 @@ function Invoke-Editor([string] $What, [string] $LogName, [string[]] $Arguments)
     $Result = @{ Done = $false }
     Wait-Program $What $Editor $Log -Minutes 8 -QuietMinutes 3 -OnLine {
         param($Line)
-        if ($Line -match 'EFFECT (READY|COMPILED): (.*)') { Write-Output "$($Matches[1].ToLower()): $($Matches[2])" }
+        if ($Line -match 'EFFECT (READY|COMPILED|LASTS): (.*)') { Write-Output "$($Matches[1].ToLower()): $($Matches[2])" }
         elseif ($Line -match 'EFFECTS DONE') { $Result.Done = $true }
         elseif ($Line -match '^\w*(Error|RuntimeError): ') { Write-Output $Line }
     }

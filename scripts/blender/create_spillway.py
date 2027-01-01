@@ -41,6 +41,7 @@ LOW_Z, PLATFORM_Z, ROOF_Z, WATER_Z, DEEP_Z = -4.0, 3.0, 5.0, -8.2, -16.0
 SUNK_Z = -9.6  # As deep as anything needs to be drawn.
 DRAIN = (-19.0, -13.0)
 DRAIN_R, WALK_R, DECK_R = 9.0, 12.0, 11.0
+POOL_Z = WATER_Z - 13.0  # Where the water going down the drain lands: near enough to see it churn from the walkway.
 
 # Slot: colour, metallic, roughness, texture set, glow. Concrete is cast flat, Board against planks.
 SURFACES = {
@@ -65,6 +66,7 @@ SURFACES = {
     "PaintLime": ((0.33, 0.48, 0.05), 0.1, 0.5, "Steel", 0),
     "Black": ((0.012, 0.013, 0.014), 0.0, 0.7, "Concrete", 0),
     "LampWarm": ((1.0, 0.72, 0.42), 0.0, 0.5, None, 10),
+    "Pool": ((0.7, 0.8, 0.8), 0.0, 0.5, "Water", 0),
 }
 SLOTS[:] = list(SURFACES)
 
@@ -290,10 +292,16 @@ collide([(x, y, WATER_Z - 0.3) for x in near for y in near], [(i * n + j, (i + 1
 
 module("Falls")  # The water bending over the rim and down the shaft. Origin at the drain's middle.
 profile = [(13.2, WATER_Z - 0.02), (12.2, WATER_Z + 0.03), (10.6, WATER_Z), (9.6, WATER_Z - 0.25), (8.8, WATER_Z - 0.9), (8.1, WATER_Z - 2.1), (7.4, WATER_Z - 4.2),
-           (6.8, WATER_Z - 7.5), (6.4, WATER_Z - 12.0), (6.2, WATER_Z - 20.0), (6.2, WATER_Z - 34.0), (0.02, WATER_Z - 34.5)]
+           (6.8, WATER_Z - 7.5), (6.4, WATER_Z - 12.0), (6.3, WATER_Z - 15.0)]  # On into the pool.
 sides = 144
 emit([polar(r, 360 * k / sides, z=z) for r, z in profile for k in range(sides)],
      [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k) for i in range(len(profile) - 1) for k in range(sides)], "Falls", vary=False)
+
+module("Pool")  # What it lands in. Its material heaves it up and down, so it needs the points. Banked up where the water comes in.
+rings, sides = 44, 112
+radii = [0.02 + 6.68 * i / rings for i in range(rings + 1)]
+emit([polar(r, 360 * k / sides, z=POOL_Z + 0.5 * smooth(3.2, 6.0, r)) for r in radii for k in range(sides)],
+     [(i * sides + k, (i + 1) * sides + k, (i + 1) * sides + (k + 1) % sides, i * sides + (k + 1) % sides) for i in range(rings) for k in range(sides)], "Pool", vary=False)
 
 # ---------------------------------------------------------------- Shore (in place, west)
 module("Shore")
@@ -885,6 +893,7 @@ for name in (*PIECES, "Shore", "Walkway", "Road", "Links", "Platform", "Gatehous
 put("Tower", 0, 0)
 put("Water", 0, 0)
 both("Falls", *DRAIN)
+both("Pool", *DRAIN)
 put("MarkPlum", 0, 0)
 put("MarkLime", 0, 0, 0, 180)
 
@@ -1087,7 +1096,7 @@ collision = {n: make_mesh(f"SM_Spillway_{n}_Collision", m.cverts, m.cfaces) for 
 export(os.path.join(OUT, "Spillway.glb"), meshes.values())
 export(os.path.join(OUT, "Spillway_Collision.glb"), collision.values())
 with open(os.path.join(OUT, "Spillway.json"), "w", newline="\n") as f:
-    json.dump({"surfaces": SURFACES, "vents": vents, "drain": DRAIN, "starts": starts, "lights": lights, "modules": sorted(modules), "collision": sorted(collision),
+    json.dump({"surfaces": SURFACES, "vents": vents, "drain": DRAIN, "pool": POOL_Z, "starts": starts, "lights": lights, "modules": sorted(modules), "collision": sorted(collision),
                "props": PROPS, "places": places}, f, indent=1)
 
 for name in PROPS:

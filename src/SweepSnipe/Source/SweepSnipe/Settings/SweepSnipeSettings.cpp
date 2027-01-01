@@ -136,10 +136,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	FPlayableMap& Spillway = Maps[3];
 	Spillway.AmbienceBed = AudioPath(TEXT("S_SpillwayBed"));
 	Spillway.Reverb = { 2.5f, 0.12f, 1.f, 0.9f, 0.5f }; // A gorge of rock and concrete.
-	// Down in the drains, under every walkway.
-	FMapEffect& DrainMist = Spillway.Effects.AddDefaulted_GetRef();
-	DrainMist.Effect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_DrainMist.NS_DrainMist"));
-	DrainMist.Places = { FVector(-1900.0, 1300.0, -1100.0), FVector(1900.0, -1300.0, -1100.0) };
+	// On the pools at the bottom of the drains (POOL_Z in create_spillway.py), under every walkway.
+	FMapEffect& DrainFroth = Spillway.Effects.AddDefaulted_GetRef();
+	DrainFroth.Effect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_DrainFroth.NS_DrainFroth"));
+	DrainFroth.Places = { FVector(-1900.0, 1300.0, -2100.0), FVector(1900.0, -1300.0, -2100.0) };
 	Spillway.Ambience = {
 		// Water going down the drains.
 		MakeLoop(TEXT("S_SpillwayFalls"), 1.f, { FVector(-1900.0, 1300.0, -1100.0) }),

@@ -4,7 +4,7 @@
 - NS_ShieldHit: a shield crackling where it's hit, while it holds. User.Normal: back along the shot.
 - NS_ShieldBreak: the shield bursting off the whole body. At the middle of the body.
 - NS_VentSpray: water thrown up as a vent throws someone. User.Direction: the way they go.
-- NS_DrainMist: mist hanging over a drain, for ever.
+- NS_DrainFroth: foam, drops and mist over the pool at the bottom of a drain, for ever.
 
 Nothing here may hide a player: what's big is faint, and what's bright is small and gone at once.
 
@@ -113,6 +113,11 @@ def make_materials():
         "Puff": sprite_material("M_FxPuff", translucent, NOISE + """
             float Edge = saturate(1.0 - dot(P, P));
             return smoothstep(0.1, 0.8, Edge * (0.3 + 1.3 * Noise.Cloud(P * 1.6 + Seed * 50.0))) * Opacity;""", lit=True, fade=25.0),
+        # Water thrown up and torn into rags and beads, more so as it thins.
+        "Splash": sprite_material("M_FxSplash", translucent, NOISE + """
+            float Edge = saturate(1.0 - dot(P, P));
+            float Rags = Noise.Cloud(P * 3.2 + Seed * 50.0) * 0.6 + Noise.Cloud(P * 8.5 + Seed * 91.0) * 0.4;
+            return smoothstep(0.0, 0.22, Rags * sqrt(Edge) - lerp(0.66, 0.31, Opacity)) * saturate(Opacity * 1.6) * 0.9;""", lit=True, fade=15.0),
     }
 
 
@@ -150,7 +155,7 @@ FLAT = {"bCastShadows": False}
 
 
 def effects(materials):
-    spark, glow, ring, puff = (materials[key] for key in ("Spark", "Glow", "Ring", "Puff"))
+    spark, glow, ring, puff, splash = (materials[key] for key in ("Spark", "Glow", "Ring", "Puff", "Splash"))
     shield = "float3(0.55, 1.9, 1.75)"  # Pale green-blue: not a grenade's blue, nor either team's red or blue.
 
     def once(size, seconds, tint, grow=None):
@@ -217,15 +222,31 @@ def effects(materials):
             update=moving(40, 2.0) + [growing(), fading(1.3)]),
     ]
 
-    yield "NS_DrainMist", {}, [
-        dict(name="Mist", rate=3.0, material=puff, renderer=FLAT, spawn=[
+    # At the level of the pool, 17 m under the walkway. Nothing gets up to where people stand.
+    round_it = "float3(cos(Particles.Turn), sin(Particles.Turn), 0)"
+    yield "NS_DrainFroth", {}, [
+        # Heaps of foam thrown up where the falls land, round the edge.
+        dict(name="Froth", rate=150.0, material=splash, renderer=FLAT, spawn=[
             {"Particles.Turn": "rand(6.2832)"},
-            {"Particles.Position": "Engine.Owner.Position + float3(cos(Particles.Turn), sin(Particles.Turn), 0) * sqrt(rand(1.0)) * 650.0",
-             "Particles.Velocity": "float3(rand(40.0) - 20.0, rand(40.0) - 20.0, lerp(20.0, 55.0, rand(1.0)))",
-             "Particles.Lifetime": "lerp(6.0, 9.0, rand(1.0))", "Particles.Tint:color": "float4(0.8, 0.84, 0.88, 0.14)",
-             "Particles.StartSize": "lerp(300.0, 450.0, rand(1.0))", "Particles.EndSize": "lerp(650.0, 900.0, rand(1.0))", "Particles.MaterialRandom": "rand(1.0)", "Particles.SpriteRotation": "rand(360.0)"}],
-            # In gently, and out.
-            update=moving(0, 0.0) + [growing(1.0), {"Particles.Color": "float4(Particles.Tint.rgb, Particles.Tint.a * sin(saturate(Particles.NormalizedAge) * 3.14159))"}]),
+            {"Particles.Position": f"Engine.Owner.Position + {round_it} * lerp(330.0, 630.0, sqrt(rand(1.0))) + float3(0, 0, -30)",
+             "Particles.Velocity": f"{round_it} * lerp(-130.0, 20.0, rand(1.0)) + float3(0, 0, lerp(260.0, 620.0, rand(1.0)))",
+             "Particles.Lifetime": "lerp(1.1, 1.9, rand(1.0))", "Particles.Tint:color": "float4(float3(0.94, 0.98, 1.0) * lerp(0.55, 1.0, rand(1.0)), 0.95)",
+             "Particles.StartSize": "lerp(50.0, 110.0, rand(1.0))", "Particles.EndSize": "lerp(140.0, 300.0, rand(1.0))", "Particles.MaterialRandom": "rand(1.0)", "Particles.SpriteRotation": "rand(360.0)"}],
+            update=moving(430, 0.5) + [growing(0.7), {"Particles.Color": "float4(Particles.Tint.rgb, Particles.Tint.a * pow(sin(saturate(Particles.NormalizedAge) * 3.14159), 0.7))"}]),
+        dict(name="Drops", rate=320.0, material=puff, renderer=STREAK, spawn=[
+            {"Particles.Turn": "rand(6.2832)"},
+            {"Particles.Position": f"Engine.Owner.Position + {round_it} * lerp(250.0, 610.0, sqrt(rand(1.0)))",
+             "Particles.Velocity": f"{round_it} * lerp(-260.0, 60.0, rand(1.0)) + float3(0, 0, lerp(400.0, 950.0, rand(1.0)))",
+             "Particles.Lifetime": "lerp(0.6, 1.3, rand(1.0))", "Particles.Tint:color": "float4(0.95, 0.98, 1.0, 0.95)", "Particles.Width": "lerp(5.0, 15.0, pow(rand(1.0), 2.0))", "Particles.MaterialRandom": "rand(1.0)"}],
+            update=moving(980, 0.3) + [fading(0.6), {"Particles.SpriteSize": "float2(Particles.Width, Particles.Width + clamp(length(Particles.Velocity) * 0.04, 0.0, 34.0))"}]),
+        # Rolls up the shaft and is gone below the rim.
+        dict(name="Mist", rate=6.0, material=puff, renderer=FLAT, spawn=[
+            {"Particles.Turn": "rand(6.2832)"},
+            {"Particles.Position": f"Engine.Owner.Position + {round_it} * sqrt(rand(1.0)) * 480.0 + float3(0, 0, 60)",
+             "Particles.Velocity": "float3(rand(50.0) - 25.0, rand(50.0) - 25.0, lerp(90.0, 165.0, rand(1.0)))",
+             "Particles.Lifetime": "lerp(5.0, 7.5, rand(1.0))", "Particles.Tint:color": "float4(0.95, 0.98, 1.0, 0.15)",
+             "Particles.StartSize": "lerp(260.0, 400.0, rand(1.0))", "Particles.EndSize": "lerp(650.0, 900.0, rand(1.0))", "Particles.MaterialRandom": "rand(1.0)", "Particles.SpriteRotation": "rand(360.0)"}],
+            update=moving(0, 0.05) + [growing(1.0), {"Particles.Color": "float4(Particles.Tint.rgb, Particles.Tint.a * sin(saturate(Particles.NormalizedAge) * 3.14159))"}]),
     ]
 
 
@@ -237,4 +258,4 @@ def make():
         yield from niagara_tools.create_system(FOLDER, name, user, emitters)
 
 
-niagara_tools.run(niagara_tools.compile_systems(FOLDER) if "-CompileEffects" in unreal.SystemLibrary.get_command_line() else make())
+niagara_tools.run(niagara_tools.compile_systems(FOLDER, ("NS_DrainFroth",)) if "-CompileEffects" in unreal.SystemLibrary.get_command_line() else make())

@@ -81,9 +81,10 @@ def add_emitter(system, name, material, spawn, update, burst=0, rate=0.0, render
         yield from call("SetEmitterData", emitterRef=emitter, emitterData={"propertyValues": json.dumps(properties)})
     module = "SpawnBurst_Instantaneous" if burst else "SpawnRate"
     added = yield from call("AddModule", moduleLocationRef={**emitter, "scriptName": "EmitterUpdateScript"}, moduleAsset=ref(f"{MODULES}/{module}.{module}"))
+    # Left to the system, even one with a rate stops after a few seconds.
+    yield from choose(system, name, "EmitterState", "Life Cycle Mode", "ENiagaraEmitterLifeCycleMode", "Self")
+    yield from choose(system, name, "EmitterState", "Loop Behavior", "ENiagara_EmitterStateOptions", "Once" if burst else "Infinite")
     if burst:
-        yield from choose(system, name, "EmitterState", "Life Cycle Mode", "ENiagaraEmitterLifeCycleMode", "Self")
-        yield from choose(system, name, "EmitterState", "Loop Behavior", "ENiagara_EmitterStateOptions", "Once")
         yield from set_input(system, name, "EmitterUpdateScript", added["moduleName"], "Spawn Count", "/Script/Niagara.NiagaraInt32", {"value": burst})
     else:
         yield from set_input(system, name, "EmitterUpdateScript", added["moduleName"], "SpawnRate", TYPES["float"], {"value": rate})
@@ -132,8 +133,23 @@ def create_system(folder, name, user, emitters):
     unreal.log(f"EFFECT READY: {path}, {len(emitters)} emitters")
 
 
-def compile_systems(folder):
-    """The second run: see above."""
+def check_lasting(path):
+    """Runs it for half a minute: one that goes on for ever must still be going. The tests can't, as Niagara runs nothing without graphics."""
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    component = unreal.NiagaraFunctionLibrary.spawn_system_at_location(world, unreal.load_asset(path), unreal.Vector(), auto_destroy=False)
+    component.set_force_solo(True)
+    component.reinitialize_system()
+    component.advance_simulation(600, 0.05)
+    yield
+    lasts = component.is_active()
+    component.destroy_component(component)
+    if not lasts:
+        raise RuntimeError(f"{path} stops by itself")
+    unreal.log(f"EFFECT LASTS: {path}")
+
+
+def compile_systems(folder, lasting=()):
+    """The second run: see above. lasting: the names of those that go on for ever."""
     if not unreal.SystemLibrary.get_console_variable_bool_value("fx.ForceCompileOnLoad"):
         raise RuntimeError("Run this with fx.ForceCompileOnLoad on")
     for _ in range(20):
@@ -148,6 +164,8 @@ def compile_systems(folder):
         if not unreal.EditorAssetLibrary.save_loaded_asset(system, only_if_is_dirty=False):
             raise RuntimeError(f"Couldn't save {path}")
         unreal.log(f"EFFECT COMPILED: {path}")
+        if name in lasting:
+            yield from check_lasting(path)
 
 
 def run(steps, seconds=240.0):
