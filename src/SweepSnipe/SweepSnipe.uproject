@@ -59,6 +59,13 @@
 			]
 		},
 		{
+			"Name": "BinauralAudio",
+			"Enabled": true,
+			"TargetDenyList": [
+				"Server"
+			]
+		},
+		{
 			"Name": "LiveDebugViewMcp",
 			"Enabled": true,
 			"TargetDenyList": [

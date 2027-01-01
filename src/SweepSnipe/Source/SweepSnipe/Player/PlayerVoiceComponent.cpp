@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Online/VoiceChat.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Settings/PlayerSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/SoundAttenuation.h"
 
@@ -32,6 +33,7 @@ FSoundAttenuationSettings SweepSnipe::Voice::MakeAttenuation(bool bForEveryone)
 	FSoundAttenuationSettings Attenuation;
 	Attenuation.bAttenuate = !bForEveryone;
 	Attenuation.bSpatialize = !bForEveryone;
+	Attenuation.SpatializationAlgorithm = bForEveryone ? SPATIALIZATION_Default : SPATIALIZATION_HRTF; // As set_binaural.py does.
 	Attenuation.AttenuationShape = EAttenuationShape::Sphere;
 	Attenuation.AttenuationShapeExtents = FVector(Settings.VoiceFullVolumeMetres * 100.f, 0.0, 0.0);
 	Attenuation.FalloffDistance = FMath::Max(1.f, Settings.VoiceRangeMetres - Settings.VoiceFullVolumeMetres) * 100.f;
@@ -124,10 +126,19 @@ void UPlayerVoiceComponent::UpdatePlacement()
 
 	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
 	bForEveryone = State && State->IsVoiceForEveryone();
+	if (bBinaural != UPlayerSettings::Get().IsBinaural())
+	{
+		bBinaural = !bBinaural;
+		Silence(); // As below.
+	}
 	if (Settings.AttenuationSettings && bool(Settings.AttenuationSettings->Attenuation.bAttenuate) == bForEveryone)
 	{
 		Settings.AttenuationSettings->Attenuation = SweepSnipe::Voice::MakeAttenuation(bForEveryone);
-		if (UAudioComponent* Playing = Audio.Get())
+		if (bBinaural)
+		{
+			Silence(); // A sound can't change to or from binaural as it plays. The next packet starts another.
+		}
+		else if (UAudioComponent* Playing = Audio.Get())
 		{
 			Playing->AdjustAttenuation(Settings.AttenuationSettings->Attenuation);
 		}

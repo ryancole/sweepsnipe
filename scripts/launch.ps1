@@ -72,6 +72,9 @@ param(
     [ValidateSet('Easy', 'Normal', 'Hard')]
     [string] $BotDifficulty = 'Normal',
 
+    # Bots that only walk about: they never notice anyone. A shot still brings them to where it was fired. For listening.
+    [switch] $PeacefulBots,
+
     # Have the server record each match into src\SweepSnipe\Saved\Demos, bots or not. Watch one with -Replay.
     [switch] $RecordReplays,
 
@@ -159,6 +162,7 @@ $NoMcpServer = '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.
 # Joining by address doesn't need Steam. From the menu it's left on, for invites.
 $SteamArgs = if ($Menu) { @() } else { @('-nosteam') }
 $ServiceArgs = if ($MatchService) { @("-MatchService=$MatchService") } else { @() }
+$BotArgs = if ($PeacefulBots) { @("`"-ini:Game:[/Script/SweepSnipeMatch.SweepSnipeMatchSettings]:$($BotDifficulty)Bot=(ReactionSeconds=1000000,GrenadeChance=0)`"") } else { @() }
 $RecordArgs = if ($RecordReplays) { @('-RecordReplays') } else { @() }
 $ReplayArgs = if ($Replay) { @("-Replay=$Replay") } else { @() }
 
@@ -168,7 +172,7 @@ if (-not $Menu) {
     Write-Host "Server:  $Map on port $Port"
     $Server = Start-Process -FilePath $Editor -PassThru -ArgumentList (@(
         "`"$ProjectFile`"", $Map, '-server', '-log', 'LOG=Server.log', "-port=$Port", '-NoSplash', '-Unattended', $NoMcpServer, '-nosteam'
-    ) + $RecordArgs)
+    ) + $RecordArgs + $BotArgs)
 
     # Give the server a head start so clients don't time out while it loads the map.
     if ($Server.WaitForExit(5000)) { throw "The server ended right away (exit code $($Server.ExitCode)). See src\SweepSnipe\Saved\Logs\Server.log." }

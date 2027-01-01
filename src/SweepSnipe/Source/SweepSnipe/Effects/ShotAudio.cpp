@@ -10,6 +10,7 @@
 #include "Player/LocalPlayer.h"
 #include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
 
@@ -120,6 +121,23 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 }
 
+USoundAttenuation* UShotAudioSubsystem::GetPanned(const USoundBase& Sound)
+{
+	const USoundAttenuation* Usual = Sound.AttenuationSettings;
+	if (!Usual)
+	{
+		return nullptr;
+	}
+	TObjectPtr<USoundAttenuation>& Copy = Panned.FindOrAdd(Usual);
+	if (!Copy)
+	{
+		Copy = NewObject<USoundAttenuation>(this);
+		Copy->Attenuation = Usual->Attenuation;
+		Copy->Attenuation.SpatializationAlgorithm = SPATIALIZATION_Default;
+	}
+	return Copy;
+}
+
 namespace ShotAudio
 {
 	FSoftObjectPath NextVariation(TConstArrayView<FSoftObjectPath> Variations, int32& Place)
@@ -141,7 +159,7 @@ namespace ShotAudio
 		return Location + (Listener - Location) / Distance * (bBlocked ? -SurfaceMargin : SurfaceMargin);
 	}
 
-	void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume, float Pitch)
+	void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume, float Pitch, bool bOwn)
 	{
 		if (!CanPlay(World) || Volume <= 0.f)
 		{
@@ -151,7 +169,9 @@ namespace ShotAudio
 		{
 			const APlayerController* LocalPlayer = World->GetFirstPlayerController();
 			const APlayerCameraManager* Camera = LocalPlayer ? LocalPlayer->PlayerCameraManager : nullptr;
-			UGameplayStatics::PlaySoundAtLocation(World, Asset, Camera ? ClearOfSurface(*World, Location, Camera->GetCameraLocation()) : Location, Volume, Pitch);
+			UShotAudioSubsystem* Audio = bOwn ? World->GetSubsystem<UShotAudioSubsystem>() : nullptr;
+			UGameplayStatics::PlaySoundAtLocation(World, Asset, Camera ? ClearOfSurface(*World, Location, Camera->GetCameraLocation()) : Location, Volume, Pitch,
+				0.f, Audio ? Audio->GetPanned(*Asset) : nullptr);
 		}
 	}
 

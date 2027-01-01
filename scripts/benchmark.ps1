@@ -40,6 +40,16 @@ param(
     [ValidateSet('Off', 'On', 'Boost')]
     [string] $LowLatency = 'Off',
 
+    # Binaural sound, for headphones.
+    [switch] $Binaural,
+
+    # How many play in the match: 2 to 8. Each number has its own recording.
+    [ValidateRange(2, 8)]
+    [int] $Bots = 2,
+
+    # Also measure what sound costs the processor: <map>-sound.csv.
+    [switch] $Sound,
+
     # Console variables to set, as name=value.
     [string[]] $CVars = @(),
 
@@ -60,6 +70,7 @@ $ProjectFile = Join-Path $ProjectDir 'SweepSnipe.uproject'
 $Demos = Join-Path $ProjectDir 'Saved\Demos'
 $Output = Join-Path $ProjectDir "Saved\Benchmark\$Label"
 New-Item -ItemType Directory -Force $Output | Out-Null
+$Prefix = if ($Bots -eq 2) { 'Bench' } else { "Bench$Bots" }
 
 if (-not $EngineDir) {
     $Association = (Get-Content $ProjectFile -Raw | ConvertFrom-Json).EngineAssociation
@@ -79,12 +90,12 @@ function Invoke-Recording([string] $Name) {
     $Log = Join-Path $ProjectDir "Saved\Logs\BenchRecord$Name.log"
     Remove-Item $Log -ErrorAction SilentlyContinue
     $Server = Start-Process $Editor -PassThru -WindowStyle Hidden -ArgumentList ($Common + @(
-        "/Game/Maps/$Name`?Bots=2", '-server', '-port=7801', "LOG=BenchRecord$Name.log", '-RecordReplays'))
+        "/Game/Maps/$Name`?Bots=$Bots", '-server', '-port=7801', "LOG=BenchRecord$Name.log", '-RecordReplays'))
     try {
         Wait-Program "Recording $Name" $Server $Log -Minutes 15 -QuietMinutes 4 -Until 'LogSweepSnipeRecorder: Recorded'
         # The first one: the bots go on to play another.
         $First = (Select-String -Path $Log -Pattern 'LogSweepSnipeRecorder: Recording (\S+)')[0].Matches[0].Groups[1].Value
-        Copy-Item (Join-Path $Demos "$First.replay") (Join-Path $Demos "Bench-$Name.replay") -Force
+        Copy-Item (Join-Path $Demos "$First.replay") (Join-Path $Demos "$Prefix-$Name.replay") -Force
     }
     finally {
         if (-not $Server.HasExited) { Stop-Process -Id $Server.Id -Force }
@@ -96,11 +107,11 @@ $Level = [array]::IndexOf(@('Low', 'Medium', 'High', 'Ultra'), $Quality)
 $Groups = 'ViewDistance', 'AntiAliasing', 'Shadow', 'GlobalIllumination', 'Reflection', 'PostProcess', 'Texture', 'Effects', 'Foliage', 'Shading', 'Landscape'
 $Settings = Join-Path $Output 'GameUserSettings.ini'
 $SettingsText = @('[ScalabilityGroups]', 'sg.ResolutionQuality=0') + @($Groups | ForEach-Object { "sg.$($_)Quality=$Level" }) +
-    @('[/Script/SweepSnipe.PlayerSettings]', "LowLatency=$LowLatency")
-$Commands = @('t.MaxFPS 0', 'r.VSync 0', 'r.GPUCsvStatsEnabled 1') + @($CVars | ForEach-Object { $_ -replace '=', ' ' })
+    @('[/Script/SweepSnipe.PlayerSettings]', "LowLatency=$LowLatency", "bBinaural=$Binaural")
+$Commands = @('t.MaxFPS 0', 'r.VSync 0', 'r.GPUCsvStatsEnabled 1') + @($CVars | ForEach-Object { $_ -replace '=', ' ' }) + @(if ($Sound) { 'CsvCategory Audio Enable' })
 
 $Rows = foreach ($Name in $Map) {
-    if ($Record -or -not (Test-Path (Join-Path $Demos "Bench-$Name.replay"))) { Invoke-Recording $Name }
+    if ($Record -or -not (Test-Path (Join-Path $Demos "$Prefix-$Name.replay"))) { Invoke-Recording $Name }
     $Csv = Join-Path $Output "$Name.csv"
     $Mode = if ($Shots) { "-ReplayShots=$Output" } else { "-ReplayBenchmark=$Csv" }
     $LogName = "Bench$Name.log"
@@ -109,7 +120,7 @@ $Rows = foreach ($Name in $Map) {
     $Log = Join-Path $ProjectDir "Saved\Logs\$LogName"
     Remove-Item $Log -ErrorAction SilentlyContinue
     $Game = Start-Process $Editor -PassThru -ArgumentList ($Common + @('/Game/Maps/MainMenu', '-game', '-windowed', "-ResX=$ResX", "-ResY=$ResY",
-        '-WinX=0', '-WinY=0', "-GameUserSettingsINI=$Settings", "-Replay=Bench-$Name", $Mode, "LOG=$LogName", "-ExecCmds=`"$($Commands -join ', ')`""))
+        '-WinX=0', '-WinY=0', "-GameUserSettingsINI=$Settings", "-Replay=$Prefix-$Name", $Mode, "LOG=$LogName", "-ExecCmds=`"$($Commands -join ', ')`""))
     Wait-Program "The game on $Name" $Game $Log -Minutes 15 -QuietMinutes 4
     Copy-Item $Log (Join-Path $Output "$Name$($Shots ? '-Shots' : '').log")
     if ($Shots) { continue }
@@ -131,6 +142,15 @@ $Rows = foreach ($Name in $Map) {
     # Each pass on the graphics card, in ms, most expensive first. Not async compute, which r.RDG.AsyncCompute=0 turns off.
     $Averages.GetEnumerator() | Where-Object { $_.Key -like 'GPU/*' -and $_.Value -ge 0.02 } | Sort-Object Value -Descending |
         Select-Object @{ n = 'Pass'; e = { $_.Key.Substring(4) } }, @{ n = 'Ms'; e = { $_.Value } } | Export-Csv (Join-Path $Output "$Name-gpu.csv")
+    if ($Sound) {
+        # Each part of the mixer, in ms of work for each second of the match, over all its threads. Some are inside others.
+        $Seconds = ($Frames | ForEach-Object { [double] $_[[array]::IndexOf($Columns, 'FrameTime')] } | Measure-Object -Sum).Sum / 1000
+        0..($Columns.Count - 1) | Where-Object { $Columns[$_] -match '/Audio/|^Audio/' } | ForEach-Object {
+            $Column = $_
+            $Sum = ($Frames | ForEach-Object { if ($Column -lt $_.Count -and $_[$Column]) { [double] $_[$Column] } } | Measure-Object -Sum).Sum
+            [pscustomobject] @{ Part = $Columns[$Column]; MsPerSecond = [math]::Round($Sum / $Seconds, 3) }
+        } | Sort-Object MsPerSecond -Descending | Export-Csv (Join-Path $Output "$Name-sound.csv")
+    }
     $Index = [array]::IndexOf($Columns, 'FrameTime')
     $Slowest = [double[]] @(foreach ($Row in $Frames) { $Row[$Index] })
     [array]::Sort($Slowest)

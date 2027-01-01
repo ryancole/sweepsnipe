@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Binaural Audio",
+	"Description": "Filters sounds that come from a place as a head and ears do, for headphones, with Valve's Steam Audio SDK.",
+	"Category": "Audio",
+	"CreatedBy": "Sweep Snipe",
+	"EnabledByDefault": false,
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "BinauralAudio",
+			"Type": "ClientOnly",
+			"LoadingPhase": "PreDefault",
+			"PlatformAllowList": [
+				"Win64"
+			],
+			"PlatformArchitectureDenyList": [
+				"Win64:arm64"
+			]
+		}
+	]
+}

@@ -18,6 +18,7 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
+#include "Settings/PlayerSettings.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/RocketLauncherComponent.h"
 
@@ -130,6 +131,7 @@ void ARocket::BeginPlay()
 		Mesh->SetStaticMesh(Cast<UStaticMesh>(Settings.RocketMesh.TryLoad()));
 		Smoke->SetWorldLocation(Body.Position);
 		FlightAudio = ShotAudio::PlayAttached(Settings.RocketFlightSound, Mesh);
+		bFlightBinaural = UPlayerSettings::Get().IsBinaural();
 		VisualError = URocketLauncherComponent::GetMuzzleLocation(Body.Position, Body.Velocity.GetSafeNormal()) - Body.Position;
 		// Now, not at the first tick: a paused replay has none, and the rocket would be drawn round the camera.
 		SetActorLocation(Body.Position + VisualError);
@@ -390,6 +392,11 @@ void ARocket::Tick(float DeltaSeconds)
 	if (State.bExploded)
 	{
 		return;
+	}
+	if (FlightAudio && bFlightBinaural != UPlayerSettings::Get().IsBinaural())
+	{
+		bFlightBinaural = !bFlightBinaural;
+		FlightAudio->Play();
 	}
 	FVector Position = Body.Position;
 	if (LastSimTime > 0.0)

@@ -56,12 +56,24 @@ public:
 	float GetAnnouncerVolume() const { return Clean(AnnouncerVolume, 0.f, 1.f); }
 	void SetAnnouncerVolume(float New);
 
+	/** Whether sounds from a place are filtered as a head and ears do, for headphones. Without the plugin it does nothing. */
+	bool IsBinaural() const { return bBinaural; }
+	void SetBinaural(bool bNew);
+	/** Whether this build and platform have the plugin. */
+	static bool HasBinaural();
+
 	/** FGraphicsSettings applies it. */
 	ELowLatency GetLowLatency() const { return LowLatency < ELowLatency::MAX ? LowLatency : ELowLatency::On; }
 	void SetLowLatency(ELowLatency New) { LowLatency = New; }
 
 	/** Tells the sound devices the volume. The game does this as it starts, and SetVolume after that. */
 	void ApplyVolume() const;
+
+	/**
+	 * Tells the engine whether to use the plugin, at the same moments. It counts for sounds that start from then on: whatever
+	 * plays for long has to start again (UAmbienceSubsystem, UPlayerVoiceComponent and ARocket do).
+	 */
+	void ApplyBinaural() const;
 
 private:
 	/** The file can be edited by hand. */
@@ -81,6 +93,10 @@ private:
 
 	UPROPERTY(Config)
 	float AnnouncerVolume = 1.f;
+
+	/** Off, as it sounds wrong on speakers. */
+	UPROPERTY(Config)
+	bool bBinaural = false;
 
 	UPROPERTY(Config)
 	ELowLatency LowLatency = ELowLatency::On;

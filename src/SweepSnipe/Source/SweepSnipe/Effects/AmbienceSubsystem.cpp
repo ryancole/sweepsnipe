@@ -110,6 +110,12 @@ void UAmbienceSubsystem::Tick(float DeltaTime)
 		}
 	}
 
+	if (bBinaural != UPlayerSettings::Get().IsBinaural())
+	{
+		bBinaural = !bBinaural;
+		RestartPlaced();
+	}
+
 	for (int32 Index = 0; Index < Waits.Num() && Index < Map->Ambience.Num(); ++Index)
 	{
 		const FAmbientSource& Source = Map->Ambience[Index];
@@ -124,6 +130,7 @@ void UAmbienceSubsystem::Tick(float DeltaTime)
 void UAmbienceSubsystem::Start(const FPlayableMap& Map)
 {
 	Volume = GetVolume();
+	bBinaural = UPlayerSettings::Get().IsBinaural();
 	auto FadeIn = [this](UAudioComponent* Component, float StartTime)
 	{
 		if (Component) // Null without an audio device.
@@ -166,6 +173,17 @@ void UAmbienceSubsystem::Stop()
 	}
 	Playing.Empty(); // They destroy themselves.
 	UE_LOG(LogSweepSnipeAmbience, Log, TEXT("Ambience stops in %s"), *GetWorldRef().GetMapName());
+}
+
+void UAmbienceSubsystem::RestartPlaced()
+{
+	for (UAudioComponent* Component : Playing)
+	{
+		if (Component->bAllowSpatialization && Component->Sound && Component->Sound->IsLooping()) // Not the bed.
+		{
+			Component->FadeIn(AdjustSeconds, Volume, FMath::FRandRange(0.f, Component->Sound->GetDuration()));
+		}
+	}
 }
 
 void UAmbienceSubsystem::PlayOccasional(const FAmbientSource& Source)

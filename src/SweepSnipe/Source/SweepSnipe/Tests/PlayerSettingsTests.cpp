@@ -1,5 +1,6 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Performance/MaxTickRateHandlerModule.h"
 #include "Settings/GraphicsSettings.h"
@@ -16,6 +17,7 @@ bool FSweepSnipePlayerSettingsTest::RunTest(const FString& Parameters)
 	const float Music = Settings.GetMusicVolume();
 	const float Ambience = Settings.GetAmbienceVolume();
 	const float Announcer = Settings.GetAnnouncerVolume();
+	const bool bBinaural = Settings.IsBinaural();
 
 	Settings.SetSensitivity(1.234f);
 	TestEqual(TEXT("Rounded to a step"), Settings.GetSensitivity(), 1.25f, 0.0001f);
@@ -31,24 +33,36 @@ bool FSweepSnipePlayerSettingsTest::RunTest(const FString& Parameters)
 	Settings.SetMusicVolume(0.35f);
 	Settings.SetAmbienceVolume(0.6f);
 	Settings.SetAnnouncerVolume(0.45f);
+	Settings.SetBinaural(true);
 	Settings.SaveConfig();
 	Settings.SetSensitivity(2.f);
 	Settings.SetVolume(1.f);
 	Settings.SetMusicVolume(1.f);
 	Settings.SetAmbienceVolume(1.f);
 	Settings.SetAnnouncerVolume(1.f);
+	Settings.SetBinaural(false);
 	Settings.ReloadConfig();
 	TestEqual(TEXT("Sensitivity is saved"), Settings.GetSensitivity(), 0.7f, 0.0001f);
 	TestEqual(TEXT("So is silence"), Settings.GetVolume(), 0.f);
 	TestEqual(TEXT("And the music's volume"), Settings.GetMusicVolume(), 0.35f, 0.0001f);
 	TestEqual(TEXT("And the ambience's"), Settings.GetAmbienceVolume(), 0.6f, 0.0001f);
 	TestEqual(TEXT("And the announcer's"), Settings.GetAnnouncerVolume(), 0.45f, 0.0001f);
+	TestTrue(TEXT("And binaural sound"), Settings.IsBinaural());
 
+	const IConsoleVariable* Disable = IConsoleManager::Get().FindConsoleVariable(TEXT("au.DisableBinauralSpatialization"));
+	if (TestNotNull(TEXT("The engine's switch for it"), Disable))
+	{
+		Settings.SetBinaural(true);
+		TestEqual(TEXT("On at once"), Disable->GetInt(), 0);
+		Settings.SetBinaural(false);
+		TestEqual(TEXT("And off"), Disable->GetInt(), 1);
+	}
 	Settings.SetSensitivity(Sensitivity);
 	Settings.SetVolume(Volume);
 	Settings.SetMusicVolume(Music);
 	Settings.SetAmbienceVolume(Ambience);
 	Settings.SetAnnouncerVolume(Announcer);
+	Settings.SetBinaural(bBinaural);
 	Settings.SaveConfig();
 	return true;
 }

@@ -10,6 +10,7 @@
 class AActor;
 class UAudioComponent;
 class USceneComponent;
+class USoundAttenuation;
 class USoundBase;
 class UWorld;
 
@@ -26,9 +27,16 @@ public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
+	/** How the sound fades, but never binaural. Null if it doesn't. */
+	USoundAttenuation* GetPanned(const USoundBase& Sound);
+
 private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USoundBase>> Sounds;
+
+	/** By the sounds' own attenuation. */
+	UPROPERTY(Transient)
+	TMap<TObjectPtr<const USoundAttenuation>, TObjectPtr<USoundAttenuation>> Panned;
 };
 
 /**
@@ -46,8 +54,8 @@ namespace ShotAudio
 	 */
 	SWEEPSNIPE_API FVector ClearOfSurface(const UWorld& World, const FVector& Location, const FVector& Listener);
 
-	/** At a point in the world, with the sound's own attenuation. */
-	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
+	/** At a point in the world, with the sound's own attenuation. bOwn: made by the local player, so never binaural. */
+	SWEEPSNIPE_API void PlayAt(UWorld* World, const FSoftObjectPath& Sound, const FVector& Location, float Volume = 1.f, float Pitch = 1.f, bool bOwn = false);
 
 	/** Moving with a component, or one of its bones. Null if nothing played. */
 	SWEEPSNIPE_API UAudioComponent* PlayAttached(const FSoftObjectPath& Sound, USceneComponent* Component, FName Bone = NAME_None);

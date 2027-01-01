@@ -35,6 +35,8 @@ private:
 	static float GetVolume();
 	void Start(const FPlayableMap& Map);
 	void Stop();
+	/** Starts the loops that come from a place again, where they are. */
+	void RestartPlaced();
 	void PlayOccasional(const FAmbientSource& Source);
 
 	/** Loaded with the level, so none has to be while playing. */
@@ -51,4 +53,6 @@ private:
 	bool bPlaying = false;
 	/** What it was last set to. */
 	float Volume = 0.f;
+	/** The player's setting when the loops started: they can't change to or from binaural as they play. */
+	bool bBinaural = false;
 };

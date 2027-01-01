@@ -14,6 +14,7 @@ void USweepSnipeLocalPlayer::PlayerAdded(UGameViewportClient* InViewportClient, 
 {
 	Super::PlayerAdded(InViewportClient, InUserId);
 	UPlayerSettings::Get().ApplyVolume();
+	UPlayerSettings::Get().ApplyBinaural();
 }
 
 FString USweepSnipeLocalPlayer::GetNickname() const

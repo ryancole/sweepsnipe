@@ -63,4 +63,6 @@ private:
 	TWeakObjectPtr<UAudioComponent> Audio;
 	bool bTalking = false;
 	bool bForEveryone = false;
+	/** What the player's setting was last. */
+	bool bBinaural = false;
 };

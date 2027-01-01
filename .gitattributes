@@ -60,5 +60,9 @@
 # monody projects: JSON, with their audio inside
 *.monody.json filter=lfs diff=lfs merge=lfs -text
 
+# Libraries by others, as built
+**/ThirdParty/**/*.dll filter=lfs diff=lfs merge=lfs -text
+**/ThirdParty/**/*.lib filter=lfs diff=lfs merge=lfs -text
+
 # Recorded matches, for tests
 *.replay filter=lfs diff=lfs merge=lfs -text

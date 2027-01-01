@@ -1,8 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "AudioPluginUtilities.h"
 #include "Effects/ReverbSubsystem.h"
 #include "Effects/ShotAudio.h"
 #include "Game/MatchMusicSubsystem.h"
+#include "IAudioExtensionPlugin.h"
 #include "Misc/AutomationTest.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Sound/ReverbEffect.h"
@@ -354,6 +356,135 @@ bool FSweepSnipeReverbTest::RunTest(const FString& Parameters)
 		const USoundBase* Sound = Cast<USoundBase>(Path.TryLoad());
 		TestTrue(*(Path.GetAssetName() + TEXT(" is gunfire")), Sound && Sound->GetSoundClass() == Gunfire);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeBinauralTest, "SweepSnipe.Audio.Binaural", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeBinauralTest::RunTest(const FString& Parameters)
+{
+	// Every sound from a place asks for it, and the player's own don't.
+	for (const TCHAR* Name : { TEXT("SA_Report"), TEXT("SA_Impact"), TEXT("SA_Casing"), TEXT("SA_Footstep"), TEXT("SA_AmbienceNear"), TEXT("SA_AmbienceFar") })
+	{
+		const USoundAttenuation* Asset = LoadObject<USoundAttenuation>(nullptr, *FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name));
+		TestTrue(*FString::Printf(TEXT("%s is binaural for those who want it"), Name), Asset && Asset->Attenuation.SpatializationAlgorithm == SPATIALIZATION_HRTF);
+	}
+	SweepSnipeTests::FTestWorld World;
+	UShotAudioSubsystem* Audio = World.World->GetSubsystem<UShotAudioSubsystem>();
+	const USoundBase* Step = Cast<USoundBase>(USweepSnipeSettings::Get().FootstepSounds[0].TryLoad());
+	if (TestNotNull(TEXT("The sounds' subsystem"), Audio) && TestNotNull(TEXT("A footstep"), Step))
+	{
+		const USoundAttenuation* Own = Audio->GetPanned(*Step);
+		TestTrue(TEXT("One's own steps never are"), Own && Own->Attenuation.SpatializationAlgorithm == SPATIALIZATION_Default);
+		TestTrue(TEXT("They fade as others' do"), Own && Own->Attenuation.FalloffDistance == Step->AttenuationSettings->Attenuation.FalloffDistance);
+		TestTrue(TEXT("Made once"), Audio->GetPanned(*Step) == Own);
+	}
+
+#if PLATFORM_WINDOWS
+	IAudioSpatializationFactory* Factory = AudioPluginUtilities::GetDesiredSpatializationPlugin();
+	if (!TestNotNull(TEXT("The plugin"), Factory))
+	{
+		return false;
+	}
+	TestFalse(TEXT("It goes through the mix, and so to the reverb"), Factory->IsExternalSend());
+	const TAudioSpatializationPtr Plugin = Factory->CreateNewSpatializationPlugin(nullptr);
+	constexpr int32 NumFrames = 1024;
+	FAudioPluginInitializationParams Params;
+	Params.NumSources = 2;
+	Params.NumOutputChannels = 2;
+	Params.SampleRate = 48000;
+	Params.BufferLength = NumFrames;
+	Plugin->Initialize(Params);
+	if (!TestTrue(TEXT("It starts"), Plugin->IsSpatializationEffectInitialized()))
+	{
+		return false;
+	}
+
+	struct FHeard
+	{
+		double Left = 0.0;
+		double Right = 0.0;
+		/** How much of it is high: the energy of its slope against its own. */
+		double Brightness = 0.0;
+		/** How much of it is round 7.5 kHz, where the outer ear dulls what comes from below. */
+		double Band = 0.0;
+		float Peak = 0.f;
+		double Total() const { return Left + Right; }
+	};
+	double Seconds = 0.0;
+	constexpr int32 NumBlocks = 40;
+	// The same noise each time. The engine gives the direction as up, right, back.
+	auto Hear = [&](const FVector& Direction, float Loudness = 0.1f)
+	{
+		Plugin->OnInitSource(1, NAME_None, 1, nullptr);
+		FRandomStream Random(7);
+		FSpatializationParams Where;
+		Where.EmitterPosition = Direction;
+		Audio::FAlignedFloatBuffer In;
+		In.SetNumUninitialized(NumFrames);
+		FAudioPluginSourceInputData Input{};
+		Input.SourceId = 1;
+		Input.AudioBuffer = &In;
+		Input.NumChannels = 1;
+		Input.SpatializationParams = &Where;
+		FHeard Heard;
+		double Slope = 0.0;
+		const double Turn = 2.0 * UE_DOUBLE_PI * 7500.0 / Params.SampleRate;
+		const double Width = 0.5 * FMath::Sin(Turn);
+		double Before[2][4] = {}; // For each ear, the last two samples in, and out of the filter.
+		for (int32 Block = 0; Block < NumBlocks; ++Block)
+		{
+			for (float& Sample : In)
+			{
+				Sample = Random.FRandRange(-Loudness, Loudness);
+			}
+			FAudioPluginSourceOutputData Output;
+			Output.AudioBuffer.SetNumZeroed(2 * NumFrames);
+			const double Start = FPlatformTime::Seconds();
+			Plugin->ProcessAudio(Input, Output);
+			Seconds += FPlatformTime::Seconds() - Start;
+			for (int32 Index = 0; Index < 2 * NumFrames; ++Index)
+			{
+				(Index % 2 ? Heard.Right : Heard.Left) += FMath::Square(double(Output.AudioBuffer[Index]));
+				const double Sample = Output.AudioBuffer[Index];
+				double (&Last)[4] = Before[Index % 2];
+				const double Filtered = (Width * (Sample - Last[1]) + 2.0 * FMath::Cos(Turn) * Last[2] - (1.0 - Width) * Last[3]) / (1.0 + Width);
+				Last[1] = Last[0];
+				Last[0] = Sample;
+				Last[3] = Last[2];
+				Last[2] = Filtered;
+				Heard.Band += FMath::Square(Filtered);
+				Heard.Peak = FMath::Max(Heard.Peak, FMath::Abs(Output.AudioBuffer[Index]));
+				Slope += Index < 2 ? 0.0 : FMath::Square(double(Output.AudioBuffer[Index]) - Output.AudioBuffer[Index - 2]);
+			}
+		}
+		Heard.Brightness = Slope / FMath::Max(Heard.Total(), 1e-9);
+		Heard.Band /= FMath::Max(Heard.Total(), 1e-9);
+		return Heard;
+	};
+	auto Decibels = [](double Ratio) { return 10.0 * FMath::LogX(10.0, Ratio); };
+	const FHeard Ahead = Hear(FVector(0.0, 0.0, -1.0));
+	const FHeard Behind = Hear(FVector(0.0, 0.0, 1.0));
+	const FHeard Right = Hear(FVector(0.0, 1.0, 0.0));
+	const FHeard Left = Hear(FVector(0.0, -1.0, 0.0));
+	const FHeard Above = Hear(FVector(1.0, 0.0, 0.0));
+	const FHeard Below = Hear(FVector(-1.0, 0.0, 0.0));
+	AddInfo(FString::Printf(TEXT("Brightness: ahead %.3f, behind %.3f. Round 7.5 kHz: above %.3f, below %.3f. %.1f us for each sound and block of 21 ms"), Ahead.Brightness, Behind.Brightness, Above.Band,
+		Below.Band, 1e6 * Seconds / (6 * NumBlocks)));
+	TestTrue(TEXT("From the right, in the right ear"), Decibels(Right.Right / Right.Left) > 6.0);
+	TestTrue(TEXT("From the left, in the left ear"), Decibels(Left.Left / Left.Right) > 6.0);
+	TestTrue(TEXT("Behind is duller than ahead"), Behind.Brightness < 0.97 * Ahead.Brightness);
+	TestTrue(TEXT("Below is duller than above, where ears tell height"), Below.Band < 0.5 * Above.Band);
+	for (const FHeard& Heard : { Ahead, Behind, Right, Left, Above, Below })
+	{
+		// Against the noise itself. Panned, half of its power is left ahead, and all of it at the sides.
+		const double Level = Decibels(Heard.Total() / (NumBlocks * NumFrames * 0.01 / 3.0));
+		TestTrue(*FString::Printf(TEXT("About as loud as panned (%.1f dB)"), Level), Level > -4.0 && Level < 4.0);
+	}
+	const float Blast = Hear(FVector(0.0, 1.0, 0.0), 1.f).Peak;
+	TestTrue(*FString::Printf(TEXT("A blast beside one doesn't clip (%.2f)"), Blast), Blast > 0.8f && Blast <= 0.951f);
+	const FHeard AtTheEar = Hear(FVector::ZeroVector);
+	TestTrue(TEXT("At the listener, still heard"), AtTheEar.Total() > 0.5 * Ahead.Total());
+#endif
 	return true;
 }
 

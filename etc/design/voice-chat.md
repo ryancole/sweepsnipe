@@ -4,7 +4,7 @@ Players hear each other by proximity, as in Halo 3: during a match a voice comes
 
 ## Rules
 
-- **During a match,** a voice is at full volume within 5 m and fades to nothing at 40 m. It has a direction, so talking gives you away. Walls [muffle it](ambience.md#walls), as they do every sound.
+- **During a match,** a voice is at full volume within 5 m and fades to nothing at 40 m. It has a direction, so talking gives you away. Walls [muffle it](ambience.md#walls), as they do every sound, and it can be [binaural](binaural-audio.md).
 - **In the lobby, and once a match is over,** everyone hears everyone, at the same volume wherever they are.
 - **The dead still talk and hear,** from their body, until they respawn, as far as the living do.
 - **The microphone is open by default,** and sends when it hears speech. *Settings*, under the player's button in the main menu and in the menus of a match, changes that to push to talk (hold **V** unless they changed the key, in menus too) or *Off*, which closes the microphone and hears nobody. It's the player's own choice for every match, not a match setting: servers always support voice chat. It's kept in the player's `GameUserSettings.ini`. The microphone is never open outside a match or its lobby.

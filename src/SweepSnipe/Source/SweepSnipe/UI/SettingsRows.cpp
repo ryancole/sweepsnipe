@@ -54,19 +54,32 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Mouse()
 
 TArray<TSharedRef<SMenuButton>> SettingsRows::Sound()
 {
-	return {
+	TArray<TSharedRef<SMenuButton>> Rows = {
 		MakeSlider(LOCTEXT("Volume", "Volume"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetVolume, &UPlayerSettings::SetVolume, &ToPercent),
 		MakeSlider(LOCTEXT("MusicVolume", "Music"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetMusicVolume, &UPlayerSettings::SetMusicVolume, &ToPercent),
 		MakeSlider(LOCTEXT("AmbienceVolume", "Ambience"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetAmbienceVolume, &UPlayerSettings::SetAmbienceVolume, &ToPercent),
 		MakeSlider(LOCTEXT("AnnouncerVolume", "Announcer"), 0.f, 1.f, UPlayerSettings::VolumeStep, &UPlayerSettings::GetAnnouncerVolume, &UPlayerSettings::SetAnnouncerVolume, &ToPercent),
+	};
+	if (UPlayerSettings::HasBinaural())
+	{
+		Rows.Add(SNew(SMenuButton).Label(LOCTEXT("Binaural", "Headphones (binaural)")).Detail(LOCTEXT("BinauralDetail", "Hear what's behind, above and below"))
+			.Value_Lambda([]() { return UPlayerSettings::Get().IsBinaural() ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"); })
+			.OnStep_Lambda([](int32)
+			{
+				UPlayerSettings& Settings = UPlayerSettings::Get();
+				Settings.SetBinaural(!Settings.IsBinaural());
+				Settings.SaveConfig();
+			}));
+	}
+	Rows.Add(
 		SNew(SMenuButton).Label(LOCTEXT("VoiceChat", "Voice chat")).Detail(LOCTEXT("VoiceChatDetail", "In every lobby and match"))
 			.Value_Static(&UVoiceChatSettings::GetModeText)
 			.OnStep_Lambda([](int32 Direction)
 			{
 				constexpr int32 Num = int32(EVoiceMode::Off) + 1;
 				UVoiceChatSettings::SetMode(EVoiceMode((int32(UVoiceChatSettings::GetMode()) + Direction + Num) % Num));
-			}),
-	};
+			}));
+	return Rows;
 }
 
 TArray<TSharedRef<SMenuButton>> SettingsRows::Graphics()

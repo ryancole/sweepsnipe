@@ -104,6 +104,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> FlightAudio;
+	/** The player's setting when that started: it can't change to or from binaural as it plays. */
+	bool bFlightBinaural = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	FRocketNetState State;

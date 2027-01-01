@@ -117,7 +117,8 @@ void UFootstepComponent::PlayStep(const FVector& Foot, float Volume)
 	}
 	LastStepTime = Now;
 	FVector Location = Foot;
-	if (SweepSnipe::IsFirstPerson(GetOwner()))
+	const bool bOwn = SweepSnipe::IsFirstPerson(GetOwner());
+	if (bOwn)
 	{
 		Volume *= Settings.FootstepOwnVolume;
 	}
@@ -128,5 +129,5 @@ void UFootstepComponent::PlayStep(const FVector& Foot, float Volume)
 	}
 	const int32 Index = SoundIndex++ % Settings.FootstepSounds.Num();
 	UE_LOG(LogFootstep, Verbose, TEXT("%s step %d at volume %.2f, %.2f s"), *GetNameSafe(GetOwner()), Index + 1, Volume, Now);
-	ShotAudio::PlayAt(GetWorld(), Settings.FootstepSounds[Index], Location, Volume, FMath::FRandRange(0.95f, 1.05f));
+	ShotAudio::PlayAt(GetWorld(), Settings.FootstepSounds[Index], Location, Volume, FMath::FRandRange(0.95f, 1.05f), bOwn);
 }

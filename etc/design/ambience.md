@@ -45,6 +45,7 @@ Walls muffle every sound that comes from a place: ambience, shots, footsteps, vo
 - **Sounds made on a surface are moved 10 cm off it** (`ShotAudio::ClearOfSurface`), or the line could start inside the wall a bullet hit.
 - **A new map's sounds must be in the open,** not inside a mesh, or they're always muffled.
 - `scripts/editor/set_occlusion.py` sets it on all the attenuations; run it after making a new one. `SweepSnipe::Voice::MakeAttenuation` has the same numbers for voices, and the test `SweepSnipe.Audio.Walls` checks that they agree.
+- [Binaural sound](binaural-audio.md), for headphones, needs a script run on new attenuations too.
 - `au.DisableOcclusion 1` in the console turns it off, to compare.
 
 ## Reverb
