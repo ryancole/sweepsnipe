@@ -32,6 +32,17 @@ Most effects are C++ (`Effects/`): trails, smoke, blood, flashes. These are Niag
 
 At Ultra, 2560 x 1440, on an RTX 4090: nothing measurable on Drydock, and 0.1 ms on Spillway. One run each.
 
+## Local fog
+
+Ropeway's cloud and Spillway's drains have the engine's local fog volumes: balls of fog, placed by `scripts/editor/place_local_fog.py`, which has all their numbers. **Change those, not the actors,** and run it again after rebuilding either map.
+
+- **It's never between two players.** Each map's fog ends below the lowest place one can stand on, and the script refuses any that reaches higher.
+- **It's the same at every graphics quality,** unlike volumetric fog, which Low and Medium turn off.
+- **Nothing shades it,** so there are no shafts of light in it. Those take volumetric fog, as Drydock has.
+- **Particles and other translucent things aren't fogged** (`r.LocalFogVolume.ApplyOnTranslucent` is off), so the froth in the drains shows through it.
+- It starts 1 m from the camera, not the engine's 10 (`DefaultEngine.ini`), so that the death camera gets it too.
+- **Cost:** nothing measurable on either map, at Ultra, 2560 x 1440, on an RTX 4090 (two runs each, before and after). With the screen full of it, as when falling, it wasn't measured.
+
 ## When to use Niagara
 
 For many particles, or ones that should take the light where they are. A few soft puffs are as easy in C++ (`Effects/PlasmaSmoke`), where they can be tested.

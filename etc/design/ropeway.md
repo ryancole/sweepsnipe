@@ -39,11 +39,12 @@ Their number and speed are initial values, to tune by play.
 - **What's drawn is finer than what it collides with,** and keeps to it wherever one can stand. Steps are drawn half above and half below the plain ramp they collide as. The rock stands out or lies back by up to 0.8 m, but only below the edge.
 - **The mesas and the Stack are hidden meshes that collide** (`MesaSolid`, `StackSolid`), drawn in pieces. Without a mesh of their own, navigation would overlook them.
 - **The cloud lights itself,** so nothing throws a hard shadow on it, and the rock fades into it at its foot.
+- **Banks of [local fog](effects.md#local-fog) lie in the cloud,** so that the cliffs, the towers and the fallen sink into it rather than meet a surface.
 - **Grass and sage stay below the knee,** so that they hide nobody, and stop nothing.
 
 ## Making it
 
 1. The scripts in `scripts/blender/props/` for `sandstone_boulders`, `rope_drum` and `freight_crate`, then `scripts/editor/create_props.py`, make its loose props. Other maps can place them too.
 2. `scripts/blender/create_ropeway.py` models the rest and writes `etc/art/ropeway`.
-3. In the editor, in one session: `scripts/editor/create_ropeway_map.py`, `place_pickups.py`, `place_respawn_points.py`. In a new session, the last can fail with "no ground" if it runs as soon as the map has loaded. The map uses Drydock's and Farfield's textures.
+3. In the editor, in one session: `scripts/editor/create_ropeway_map.py`, `place_pickups.py`, `place_local_fog.py`, `place_respawn_points.py`. In a new session, the last can fail with "no ground" if it runs as soon as the map has loaded. The map uses Drydock's and Farfield's textures.
 4. `scripts/audio/make_ambience.py` and `scripts/editor/import_ambience.py` make its sounds: see [ambience.md](ambience.md).

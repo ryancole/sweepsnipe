@@ -2,8 +2,8 @@
 
 Run inside the editor (Python), after scripts/blender/create_spillway.py has written etc/art/spillway, and with Drydock's and
 Farfield's assets in place: concrete and steel look the same everywhere, and the water moves Farfield's
-stone. Its props come from create_props.py, which has to run first. Re-running rebuilds everything; run place_pickups.py and
-place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights, two player starts tagged Slot0
+stone. Its props come from create_props.py, which has to run first. Re-running rebuilds everything; run place_pickups.py,
+place_local_fog.py and place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights, two player starts tagged Slot0
 and Slot1, and the vents (ASurgeVent) with their targets. Its World Settings select ASweepSnipeDuelGameMode, and a Kill Z
 just over the water.
 

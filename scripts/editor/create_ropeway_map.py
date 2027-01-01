@@ -1,8 +1,8 @@
 """Import the Ropeway art and build its map (/Game/Maps/Ropeway) in the Unreal Editor.
 
 Run inside the editor (Python), after scripts/blender/create_ropeway.py has written etc/art/ropeway, and with Drydock's and Farfield's
-assets in place: it uses their textures, and Farfield's leaves. Re-running rebuilds everything; run place_pickups.py and
-place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights, two player starts tagged Slot0
+assets in place: it uses their textures, and Farfield's leaves. Re-running rebuilds everything; run place_pickups.py,
+place_local_fog.py and place_respawn_points.py after it. No logic is placed in the map: it holds geometry, lights, two player starts tagged Slot0
 and Slot1, and the cable cars (ARopeway) with their path. Its World Settings select ASweepSnipeDuelGameMode, and a Kill Z
 just below the lowest ground.
 
