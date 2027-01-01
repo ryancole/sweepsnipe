@@ -80,7 +80,7 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Graphics()
 		.Value(FText::GetEmpty())
 		.OnClicked_Lambda([Window]() { Window->ApplyWindow(); });
 	Apply->SetEnabled(TAttribute<bool>::CreateLambda([Window]() { return Window->HasWindowChanges(); }));
-	return {
+	TArray<TSharedRef<SMenuButton>> Rows = {
 		SNew(SMenuButton).Label(LOCTEXT("Quality", "Quality"))
 			.Value_Static(&FGraphicsSettings::GetQualityText)
 			.OnStep_Lambda([](int32 Direction) { FGraphicsSettings::SetQuality(FGraphicsSettings::StepQuality(FGraphicsSettings::GetQuality(), Direction)); }),
@@ -90,12 +90,21 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Graphics()
 		SNew(SMenuButton).Label(LOCTEXT("FrameRateLimit", "Frame rate limit"))
 			.Value_Static(&FGraphicsSettings::GetFrameRateLimitText)
 			.OnStep_Lambda([](int32 Direction) { FGraphicsSettings::SetFrameRateLimit(FGraphicsSettings::StepFrameRateLimit(FGraphicsSettings::GetFrameRateLimit(), Direction)); }),
+	};
+	if (FGraphicsSettings::HasLowLatency())
+	{
+		Rows.Add(SNew(SMenuButton).Label(LOCTEXT("LowLatency", "NVIDIA Reflex")).Detail(LOCTEXT("LowLatencyDetail", "Less delay between mouse and screen"))
+			.Value_Static(&FGraphicsSettings::GetLowLatencyText)
+			.OnStep_Lambda([](int32 Direction) { FGraphicsSettings::SetLowLatency(FGraphicsSettings::StepLowLatency(UPlayerSettings::Get().GetLowLatency(), Direction)); }));
+	}
+	Rows.Append({
 		SNew(SMenuButton).Label(LOCTEXT("Display", "Display"))
 			.Value_Lambda([Window]() { return Window->GetModeText(); })
 			.OnStep_Lambda([Window](int32 Direction) { Window->StepMode(Direction); }),
 		Resolution,
 		Apply,
-	};
+	});
+	return Rows;
 }
 
 #undef LOCTEXT_NAMESPACE

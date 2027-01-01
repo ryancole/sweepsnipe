@@ -6,6 +6,17 @@
 #include "UObject/Object.h"
 #include "PlayerSettings.generated.h"
 
+/** NVIDIA Reflex: whether the game waits for the graphics card before it reads the mouse, so that a frame shows newer input. */
+UENUM()
+enum class ELowLatency : uint8
+{
+	Off,
+	On,
+	/** Also keeps the card's clock up when the processor is what holds it back. Takes more power. */
+	Boost,
+	MAX UMETA(Hidden)
+};
+
 /**
  * What this player chose for the mouse and the sound, kept in their GameUserSettings.ini. Changes count at once; call
  * SaveConfig to keep them. Their keys are in UKeyBinds, voice chat in UVoiceChatSettings, and graphics in the engine's
@@ -45,6 +56,10 @@ public:
 	float GetAnnouncerVolume() const { return Clean(AnnouncerVolume, 0.f, 1.f); }
 	void SetAnnouncerVolume(float New);
 
+	/** FGraphicsSettings applies it. */
+	ELowLatency GetLowLatency() const { return LowLatency < ELowLatency::MAX ? LowLatency : ELowLatency::On; }
+	void SetLowLatency(ELowLatency New) { LowLatency = New; }
+
 	/** Tells the sound devices the volume. The game does this as it starts, and SetVolume after that. */
 	void ApplyVolume() const;
 
@@ -66,4 +81,7 @@ private:
 
 	UPROPERTY(Config)
 	float AnnouncerVolume = 1.f;
+
+	UPROPERTY(Config)
+	ELowLatency LowLatency = ELowLatency::On;
 };

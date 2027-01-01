@@ -36,6 +36,10 @@ param(
     [int] $ResX = 2560,
     [int] $ResY = 1440,
 
+    # NVIDIA Reflex. Off unless asked for, as runs from before the game had it.
+    [ValidateSet('Off', 'On', 'Boost')]
+    [string] $LowLatency = 'Off',
+
     # Console variables to set, as name=value.
     [string[]] $CVars = @(),
 
@@ -91,7 +95,8 @@ function Invoke-Recording([string] $Name) {
 $Level = [array]::IndexOf(@('Low', 'Medium', 'High', 'Ultra'), $Quality)
 $Groups = 'ViewDistance', 'AntiAliasing', 'Shadow', 'GlobalIllumination', 'Reflection', 'PostProcess', 'Texture', 'Effects', 'Foliage', 'Shading', 'Landscape'
 $Settings = Join-Path $Output 'GameUserSettings.ini'
-$SettingsText = @('[ScalabilityGroups]', 'sg.ResolutionQuality=0') + @($Groups | ForEach-Object { "sg.$($_)Quality=$Level" })
+$SettingsText = @('[ScalabilityGroups]', 'sg.ResolutionQuality=0') + @($Groups | ForEach-Object { "sg.$($_)Quality=$Level" }) +
+    @('[/Script/SweepSnipe.PlayerSettings]', "LowLatency=$LowLatency")
 $Commands = @('t.MaxFPS 0', 'r.VSync 0', 'r.GPUCsvStatsEnabled 1') + @($CVars | ForEach-Object { $_ -replace '=', ' ' })
 
 $Rows = foreach ($Name in $Map) {
@@ -118,7 +123,7 @@ $Rows = foreach ($Name in $Map) {
     }
     $Averages = @{}
     for ($Index = 0; $Index -lt $Columns.Count; $Index++) {
-        if ($Columns[$Index] -notmatch '^GPU/|^(Frame|GameThread|RenderThread|RHIThread|GPU)Time$') { continue }
+        if ($Columns[$Index] -notmatch '^GPU/|^(Frame|GameThread|RenderThread|RHIThread|GPU)Time$|^SweepSnipe/LatencyMs$') { continue }
         $Sum = 0.0
         foreach ($Row in $Frames) { if ($Index -lt $Row.Count -and $Row[$Index]) { $Sum += [double] $Row[$Index] } }
         $Averages[$Columns[$Index]] = [math]::Round($Sum / $Frames.Count, 2)
@@ -136,6 +141,7 @@ $Rows = foreach ($Name in $Map) {
         P99 = [math]::Round($Slowest[[int] ($Slowest.Count * 0.01)], 2)
         Game = $Averages['GameThreadTime']; Render = $Averages['RenderThreadTime']
         Rhi = $Averages['RHIThreadTime']; Gpu = $Averages['GPUTime']
+        Latency = $Averages['SweepSnipe/LatencyMs'] # Start of the simulation until drawn. 0 without an NVIDIA card.
     }
 }
 if ($Rows) {

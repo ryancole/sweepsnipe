@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "GenericPlatform/GenericWindow.h"
 
+enum class ELowLatency : uint8;
+
 /**
  * The player's graphics choices, on top of the engine's UGameUserSettings, which keeps and applies them. Quality, vertical
  * sync and the frame rate limit count at once. The window's mode and resolution wait for ApplyWindow, as changing them can
@@ -16,7 +18,7 @@ public:
 	/** Low, medium, high and ultra, as the engine numbers them. */
 	static constexpr int32 NumQualities = 4;
 
-	/** Once, as the game starts: keeps the resolution right for the quality and the window. Not on servers. */
+	/** Once, as the game starts: keeps the resolution right for the quality and the window, and applies the low latency. Not on servers. */
 	static void Initialize();
 
 	/** Unset when the file has a mix of its own. */
@@ -36,6 +38,16 @@ public:
 	static FText GetFrameRateLimitText();
 	/** 0 is none. */
 	static float StepFrameRateLimit(float Limit, int32 Step);
+
+	/** Whether this graphics card and its driver have NVIDIA Reflex. Never in the editor itself. */
+	static bool HasLowLatency();
+	/** Counts at once, and is saved. Kept in UPlayerSettings. */
+	static void SetLowLatency(ELowLatency New);
+	static FText GetLowLatencyText();
+	/** The one Step further, round and round. */
+	static ELowLatency StepLowLatency(ELowLatency Current, int32 Step);
+	/** From the start of a frame's simulation until the card has drawn it, in ms. 0 if it isn't known. */
+	static float GetLatencyMs();
 
 	EWindowMode::Type GetMode() const;
 	void StepMode(int32 Step);

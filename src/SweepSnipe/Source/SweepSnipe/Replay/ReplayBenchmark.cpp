@@ -9,9 +9,11 @@
 #include "Misc/Paths.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "Replay/SweepSnipeReplayController.h"
+#include "Settings/GraphicsSettings.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeBenchmark, Log, All);
+CSV_DEFINE_CATEGORY(SweepSnipe, true);
 
 namespace
 {
@@ -76,6 +78,10 @@ void FReplayBenchmark::TickFrames(ASweepSnipeReplayController& Viewer)
 	{
 		bCapturing = false;
 		Written = FCsvProfiler::Get()->EndCapture();
+	}
+	if (bCapturing)
+	{
+		CSV_CUSTOM_STAT(SweepSnipe, LatencyMs, FGraphicsSettings::GetLatencyMs(), ECsvCustomStatOp::Set);
 	}
 #endif
 }

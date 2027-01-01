@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+#include "Performance/MaxTickRateHandlerModule.h"
 #include "Settings/GraphicsSettings.h"
 #include "Settings/PlayerSettings.h"
 
@@ -49,6 +50,51 @@ bool FSweepSnipePlayerSettingsTest::RunTest(const FString& Parameters)
 	Settings.SetAmbienceVolume(Ambience);
 	Settings.SetAnnouncerVolume(Announcer);
 	Settings.SaveConfig();
+	return true;
+}
+
+namespace
+{
+	/** Stands in for the Reflex plugin, which needs an NVIDIA card. */
+	struct FFakeTickRateHandler : IMaxTickRateHandlerModule
+	{
+		bool bEnabled = false;
+		uint32 Flags = 0;
+
+		virtual void Initialize() override {}
+		virtual void SetEnabled(bool bInEnabled) override { bEnabled = bInEnabled; }
+		virtual bool GetEnabled() override { return bEnabled; }
+		virtual bool GetAvailable() override { return true; }
+		virtual void SetFlags(uint32 InFlags) override { Flags = InFlags; }
+		virtual uint32 GetFlags() override { return Flags; }
+		virtual bool HandleMaxTickRate(float) override { return false; }
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeLowLatencyTest, "SweepSnipe.Settings.LowLatency", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeLowLatencyTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Up"), FGraphicsSettings::StepLowLatency(ELowLatency::Off, 1) == ELowLatency::On);
+	TestTrue(TEXT("Round from the top"), FGraphicsSettings::StepLowLatency(ELowLatency::Boost, 1) == ELowLatency::Off);
+	TestTrue(TEXT("And from the bottom"), FGraphicsSettings::StepLowLatency(ELowLatency::Off, -1) == ELowLatency::Boost);
+
+	UPlayerSettings& Settings = UPlayerSettings::Get();
+	const ELowLatency Before = Settings.GetLowLatency();
+	FFakeTickRateHandler Handler;
+	IModularFeatures::Get().RegisterModularFeature(IMaxTickRateHandlerModule::GetModularFeatureName(), &Handler);
+	TestTrue(TEXT("It's there with a card that has it"), FGraphicsSettings::HasLowLatency());
+	FGraphicsSettings::SetLowLatency(ELowLatency::On);
+	TestTrue(TEXT("On"), Handler.bEnabled && Handler.Flags == 1);
+	FGraphicsSettings::SetLowLatency(ELowLatency::Boost);
+	TestTrue(TEXT("With boost"), Handler.bEnabled && Handler.Flags == 3);
+	FGraphicsSettings::SetLowLatency(ELowLatency::Off);
+	TestFalse(TEXT("Off"), Handler.bEnabled);
+	Settings.SetLowLatency(ELowLatency::On);
+	Settings.ReloadConfig();
+	TestTrue(TEXT("The choice is saved"), Settings.GetLowLatency() == ELowLatency::Off);
+
+	FGraphicsSettings::SetLowLatency(Before);
+	IModularFeatures::Get().UnregisterModularFeature(IMaxTickRateHandlerModule::GetModularFeatureName(), &Handler);
 	return true;
 }
 

@@ -7,7 +7,11 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "LegacyScreenPercentageDriver.h"
+#include "Misc/CoreDelegates.h"
+#include "Performance/LatencyMarkerModule.h"
+#include "Performance/MaxTickRateHandlerModule.h"
 #include "Scalability.h"
+#include "Settings/PlayerSettings.h"
 #include "UnrealClient.h"
 
 #define LOCTEXT_NAMESPACE "SweepSnipeGraphics"
@@ -65,6 +69,27 @@ namespace
 		Engine().SaveSettings();
 	}
 
+	/** Through the engine's interfaces, which the Reflex plugin implements: it only exists on Windows. */
+	template <typename ModuleType>
+	TArray<ModuleType*> GetModules()
+	{
+		return IModularFeatures::Get().GetModularFeatureImplementations<ModuleType>(ModuleType::GetModularFeatureName());
+	}
+
+	void ApplyLowLatency()
+	{
+		const ELowLatency Mode = UPlayerSettings::Get().GetLowLatency();
+		for (IMaxTickRateHandlerModule* Module : GetModules<IMaxTickRateHandlerModule>())
+		{
+			Module->SetEnabled(Mode != ELowLatency::Off);
+			Module->SetFlags(Mode == ELowLatency::Off ? 0 : Mode == ELowLatency::On ? 1 : 3); // EReflexMode
+		}
+		for (ILatencyMarkerModule* Module : GetModules<ILatencyMarkerModule>())
+		{
+			Module->SetEnabled(true); // Also when off: they only tell the driver, and GetLatencyMs, where a frame is.
+		}
+	}
+
 	Scalability::FQualityLevels GetLevels(int32 Quality)
 	{
 		Scalability::FQualityLevels Levels;
@@ -109,6 +134,12 @@ void FGraphicsSettings::Initialize()
 {
 	IConsoleManager::Get().RegisterConsoleVariableSink_Handle(FConsoleCommandDelegate::CreateStatic(&UpdateScreenPercentage));
 	FViewport::ViewportResizedEvent.AddLambda([](FViewport*, uint32) { UpdateScreenPercentage(); });
+	// By then the plugin has asked the graphics card.
+	FCoreDelegates::GetOnPostEngineInit().AddLambda([]()
+	{
+		ApplyLowLatency();
+		UE_LOG(LogSweepSnipeGraphics, Log, TEXT("NVIDIA Reflex: %s"), HasLowLatency() ? *GetLowLatencyText().ToString() : TEXT("not available"));
+	});
 }
 
 FText FGraphicsSettings::GetQualityText()
@@ -168,6 +199,45 @@ float FGraphicsSettings::StepFrameRateLimit(float Limit, int32 Step)
 		++Index;
 	}
 	return FrameRateLimits[Wrap(Index + Step, UE_ARRAY_COUNT(FrameRateLimits))];
+}
+
+bool FGraphicsSettings::HasLowLatency()
+{
+	return GetModules<IMaxTickRateHandlerModule>().ContainsByPredicate([](IMaxTickRateHandlerModule* Module) { return Module->GetAvailable(); });
+}
+
+void FGraphicsSettings::SetLowLatency(ELowLatency New)
+{
+	UPlayerSettings::Get().SetLowLatency(New);
+	UPlayerSettings::Get().SaveConfig();
+	ApplyLowLatency();
+}
+
+FText FGraphicsSettings::GetLowLatencyText()
+{
+	switch (UPlayerSettings::Get().GetLowLatency())
+	{
+	case ELowLatency::Off: return LOCTEXT("LowLatencyOff", "Off");
+	case ELowLatency::Boost: return LOCTEXT("LowLatencyBoost", "On + Boost");
+	default: return LOCTEXT("LowLatencyOn", "On");
+	}
+}
+
+ELowLatency FGraphicsSettings::StepLowLatency(ELowLatency Current, int32 Step)
+{
+	return ELowLatency(Wrap(int32(Current) + Step, int32(ELowLatency::MAX)));
+}
+
+float FGraphicsSettings::GetLatencyMs()
+{
+	for (ILatencyMarkerModule* Module : GetModules<ILatencyMarkerModule>())
+	{
+		if (const float Latency = Module->GetTotalLatencyInMs(); Latency > 0.f)
+		{
+			return Latency;
+		}
+	}
+	return 0.f;
 }
 
 EWindowMode::Type FGraphicsSettings::GetMode() const
