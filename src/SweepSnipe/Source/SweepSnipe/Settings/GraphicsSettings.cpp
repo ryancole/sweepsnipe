@@ -3,6 +3,7 @@
 #include "Settings/GraphicsSettings.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -137,6 +138,10 @@ void FGraphicsSettings::Initialize()
 	// By then the plugin has asked the graphics card.
 	FCoreDelegates::GetOnPostEngineInit().AddLambda([]()
 	{
+		if (!FSlateApplication::IsInitialized())
+		{
+			return; // Cooking and other commandlets have no windows, and the plugin crashes without.
+		}
 		ApplyLowLatency();
 		UE_LOG(LogSweepSnipeGraphics, Log, TEXT("NVIDIA Reflex: %s"), HasLowLatency() ? *GetLowLatencyText().ToString() : TEXT("not available"));
 	});
