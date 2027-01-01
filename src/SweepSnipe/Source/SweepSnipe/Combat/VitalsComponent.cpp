@@ -232,4 +232,5 @@ void UVitalsComponent::Multicast_HitCue_Implementation(uint8 Cue, FVector_NetQua
 void UVitalsComponent::Multicast_Blood_Implementation(FVector_NetQuantize Location, FVector_NetQuantizeNormal Direction)
 {
 	ABloodSpray::Burst(GetWorld(), Location, Direction);
+	OnHurt.Broadcast(Location, Direction);
 }

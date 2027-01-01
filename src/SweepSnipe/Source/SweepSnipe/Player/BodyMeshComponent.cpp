@@ -120,8 +120,64 @@ void UBodyMeshComponent::FinalizeBoneTransform()
 	AimHead(Pose);
 	Lower(Pose);
 	TurnLegs(Pose);
-	PoseRifle(Pose);
+
+	HitPose.Reset();
+	SweepSnipe::FlinchAnimation::FPose Flinch;
+	if (!Hits.IsEmpty())
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		Hits.RemoveAll([Now](const SweepSnipe::FlinchAnimation::FHit& Hit) { return Now < Hit.Time || Now > Hit.Time + SweepSnipe::FlinchAnimation::FlinchSeconds; });
+		Flinch = SweepSnipe::FlinchAnimation::Evaluate(Hits, Now);
+	}
+	if (!Flinch.IsRest())
+	{
+		HitPose = Pose;
+		PoseRifle(HitPose, {});
+		PushChest(Pose, Flinch.Push);
+	}
+	PoseRifle(Pose, Flinch); // Last, as it also places the rifle.
 	Super::FinalizeBoneTransform();
+}
+
+void UBodyMeshComponent::AddHit(const FVector& Location, const FVector& Direction)
+{
+	const int32 Chest = GetBoneIndex(TEXT("spine_04"));
+	if (Chest == INDEX_NONE || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	SweepSnipe::FlinchAnimation::FHit& Hit = Hits.AddDefaulted_GetRef();
+	Hit.Direction = GetComponentTransform().InverseTransformVectorNoScale(Direction.GetSafeNormal());
+	Hit.Offset = GetComponentTransform().InverseTransformVectorNoScale(Location - GetBoneTransform(Chest).GetLocation());
+	Hit.Time = GetWorld()->GetTimeSeconds();
+}
+
+FTransform UBodyMeshComponent::GetHitTransform(FName Bone) const
+{
+	const int32 Index = GetBoneIndex(Bone);
+	return HitPose.IsValidIndex(Index) ? HitPose[Index] * GetComponentTransform() : GetSocketTransform(Bone, RTS_World);
+}
+
+void UBodyMeshComponent::PushChest(TArray<FTransform>& Pose, const FVector& Push)
+{
+	const USkeletalMesh* Asset = GetSkeletalMeshAsset();
+	if (!Asset || Pose.Num() != Asset->GetRefSkeleton().GetNum())
+	{
+		return;
+	}
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	const int32 Waist = Skeleton.FindBoneIndex(TEXT("spine_02"));
+	const int32 Chest = Skeleton.FindBoneIndex(TEXT("spine_04"));
+	const int32 Neck = Skeleton.FindBoneIndex(TEXT("neck_01"));
+	if (Waist == INDEX_NONE || Chest == INDEX_NONE || Neck == INDEX_NONE)
+	{
+		return;
+	}
+	SweepSnipe::LimbPose::FMoves Moves;
+	Moves.Add(Waist, FTransform(Push * 0.5));
+	Moves.Add(Chest, FTransform(Push));
+	Moves.Add(Neck, FTransform::Identity); // The head is what others aim at.
+	SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Moves);
 }
 
 FVector UBodyMeshComponent::GetHeadCenter() const
@@ -365,7 +421,7 @@ void UBodyMeshComponent::TurnLegs(TArray<FTransform>& Pose)
 	LimbPose::MoveBones(Skeleton, Pose, Moves);
 }
 
-void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
+void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose, const SweepSnipe::FlinchAnimation::FPose& Flinch)
 {
 	using namespace SweepSnipe;
 	const USkeletalMesh* Asset = GetSkeletalMeshAsset();
@@ -389,7 +445,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 		return FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X));
 	};
 	const float Squaring = FMath::Clamp(float(FMath::FindDeltaAngleDegrees(ShoulderYaw(Pose), ShoulderYaw(Stance))), -FurthestSquaring, FurthestSquaring);
-	LimbPose::TwistTorso(Skeleton, Pose, Squaring + Throw.TorsoTwist + Melee.TorsoTwist + Recoil.TorsoTwist);
+	LimbPose::TwistTorso(Skeleton, Pose, Squaring + Throw.TorsoTwist + Melee.TorsoTwist + Recoil.TorsoTwist + Flinch.TorsoTwist);
 
 	// Held as in the stance from the right shoulder, where the stock rests, whichever way the shoulders lean. It turns to the
 	// aim about the point midway between them, and the hands and elbows turn with it, so they stay in reach.
@@ -418,6 +474,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose)
 	// At rest these change nothing. A throw is never during a reload.
 	NewRifle = FTransform(Throw.RifleTurn * RifleMovement, Throw.RifleOffset * RifleMovement) * NewRifle;
 	NewRifle = FTransform(Recoil.RifleTurn, Recoil.RifleOffset) * NewRifle;
+	NewRifle = FTransform(Flinch.RifleTurn) * NewRifle;
 	NewRifle = FTransform(Melee.RifleTurn, Melee.RifleOffset) * NewRifle;
 	NewRifle = FTransform(SwitchTurn * RifleMovement, SwitchOffset * RifleMovement) * NewRifle;
 	// Along the aim, X forward and Y right, from between the shoulders.

@@ -4,6 +4,7 @@
 #include "Combat/SweepSnipeSimSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
+#include "Player/BodyMeshComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 
 using namespace SweepSnipe::Ballistics;
@@ -62,7 +63,10 @@ FTransform UDamageSectionsComponent::BoneTransform(FName Bone) const
 
 FVector UDamageSectionsComponent::ResolvePoint(FName Bone, const FVector& Offset) const
 {
-	return BoneTransform(Bone).TransformPositionNoScale(Offset);
+	// What's drawn may flinch, which shots don't see.
+	const UBodyMeshComponent* Body = Cast<UBodyMeshComponent>(SourceMesh);
+	const bool bHasBone = Body && !Bone.IsNone() && Body->GetBoneIndex(Bone) != INDEX_NONE;
+	return (bHasBone ? Body->GetHitTransform(Bone) : BoneTransform(Bone)).TransformPositionNoScale(Offset);
 }
 
 FTransform UDamageSectionsComponent::GetSectionTransform(int32 SectionIndex) const

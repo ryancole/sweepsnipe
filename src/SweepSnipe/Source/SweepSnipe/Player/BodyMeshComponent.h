@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Player/AirTransition.h"
+#include "Player/FlinchAnimation.h"
 #include "Player/MeleeAnimation.h"
 #include "Player/RecoilAnimation.h"
 #include "Player/ReloadAnimation.h"
@@ -27,7 +28,8 @@ class UStaticMeshComponent;
  * - throws grenades with the left hand, along the aim, with the rifle lowered in the right;
  * - takes the kick of a shot in the right shoulder;
  * - swings the rifle's stock round in a melee attack, with both hands on it.
- * It works on the finished pose, so the damage sections follow, on the server as on every client.
+ * It works on the finished pose, so the damage sections follow, on the server as on every client. All but the last:
+ * - flinches when hit, which is only for show.
  */
 UCLASS(ClassGroup = (SweepSnipe))
 class SWEEPSNIPE_API UBodyMeshComponent : public USkeletalMeshComponent
@@ -97,6 +99,13 @@ public:
 	/** From LauncherAnimation::EvaluateSwitch; its rest pose for no change of weapons. */
 	void SetSwitch(const FVector& Offset, const FRotator& Turn) { SwitchOffset = Offset; SwitchTurn = Turn; }
 
+	/** Flinch from a hit at Location going along Direction (world). Never on a dedicated server, which has nobody to show it to. A UFUNCTION for the scripts that picture it. */
+	UFUNCTION()
+	void AddHit(const FVector& Location, const FVector& Direction);
+
+	/** Where a bone is for shots: without the flinch, which the server doesn't know of. */
+	FTransform GetHitTransform(FName Bone) const;
+
 	/** How much of the first-person rifle's movement this one makes: that is exaggerated to show the pieces to the player. */
 	UPROPERTY(EditAnywhere, Category = "Reload", meta = (ClampMin = "0"))
 	float RifleMovement = 0.5f;
@@ -109,7 +118,8 @@ private:
 	void AimHead(TArray<FTransform>& Pose);
 	void Lower(TArray<FTransform>& Pose);
 	void TurnLegs(TArray<FTransform>& Pose);
-	void PoseRifle(TArray<FTransform>& Pose);
+	void PushChest(TArray<FTransform>& Pose, const FVector& Push);
+	void PoseRifle(TArray<FTransform>& Pose, const SweepSnipe::FlinchAnimation::FPose& Flinch);
 
 	float MaxHeight = 0.f;
 	float HipDrop = 0.f;
@@ -149,5 +159,9 @@ private:
 	SweepSnipe::MeleeAnimation::FPose Melee;
 	SweepSnipe::RecoilAnimation::FPose Recoil;
 	FVector SwitchOffset = FVector::ZeroVector;
+
+	TArray<SweepSnipe::FlinchAnimation::FHit> Hits;
+	/** The pose without the flinch, in component space. Empty when there's none. */
+	TArray<FTransform> HitPose;
 	FRotator SwitchTurn = FRotator::ZeroRotator;
 };

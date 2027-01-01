@@ -12,6 +12,7 @@
 class APawn;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnVitalsDeath, AController* /*Killer*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVitalsHurt, const FVector& /*Location*/, const FVector& /*Direction*/);
 
 /** What someone was killed with. */
 enum class EWeaponKind : uint8
@@ -115,6 +116,8 @@ public:
 
 	FOnVitalsDeath OnDeath;
 	FSimpleMulticastDelegate OnDeadChanged;
+	/** Everywhere, for show: a hit did damage. May get lost on the way. */
+	FOnVitalsHurt OnHurt;
 
 protected:
 	virtual void BeginPlay() override;

@@ -376,6 +376,8 @@ void ASweepSnipeCharacter::BeginPlay()
 	Rifle->OnShotAccepted.AddWeakLambda(this, [this](int32) { StartRecoil(); }); // On the server too: the damage sections follow the arms.
 	Rifle->OnActionCycled.AddUObject(this, &ASweepSnipeCharacter::CycleBolt);
 	Vitals->OnDeadChanged.AddUObject(this, &ASweepSnipeCharacter::HandleDeadChanged);
+	// Only the body others see: a hit doesn't move the player's own view or hands.
+	Vitals->OnHurt.AddUObject(BodyMesh.Get(), &UBodyMeshComponent::AddHit);
 }
 
 void ASweepSnipeCharacter::PawnClientRestart()
