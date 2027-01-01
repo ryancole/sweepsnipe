@@ -8,6 +8,7 @@
 #include "Player/RecoilAnimation.h"
 #include "Player/ReloadAnimation.h"
 #include "Player/ThrowAnimation.h"
+#include "Player/TurnInPlace.h"
 #include "BodyMeshComponent.generated.h"
 
 class UStaticMeshComponent;
@@ -17,6 +18,7 @@ class UStaticMeshComponent;
  * - holds the rifle at the shoulder as in the standing stance, pointed where the player looks, with the chest turned to stand
  *   behind it, and turns the head with it:
  *   the running animations carry it low, and the crouched ones have empty hands;
+ * - keeps its feet planted as it turns on the spot, twisting at the waist, until they step after it;
  * - stoops under a height, so a crouched player is no taller moving than still;
  * - reloads: the rifle moves from where it's held, and the arms reach for what the hands hold;
  * - throws grenades with the left hand, along the aim, with the rifle lowered in the right;
@@ -62,6 +64,18 @@ public:
 	/** From ThrowAnimation::EvaluateBody; its rest pose for no throw. Shown from the next time the pose updates. */
 	void SetThrow(const SweepSnipe::ThrowAnimation::FPose& InThrow) { Throw = InThrow; }
 
+	/** The way the body faces, in the world (degrees). */
+	float GetHeading() const;
+
+	/** Where the feet are in a turn on the spot. Shown from the next time the pose updates. */
+	void SetTurn(const SweepSnipe::TurnInPlace::FTurn& InTurn) { TurnSteps = InTurn; }
+
+	/** How high a step in a turn has each foot picked up (left, then right; cm). */
+	float GetTurnLift(int32 Foot) const { return TurnSteps.GetFoot(Foot).Lift; }
+
+	/** The body turns about a point this far in front of it, rather than about itself (cm). */
+	void SetTurnPivot(float Ahead) { TurnPivot = Ahead; }
+
 	/** From MeleeAnimation::EvaluateBody; its rest pose for no attack. Shown from the next time the pose updates. */
 	void SetMelee(const SweepSnipe::MeleeAnimation::FPose& InMelee) { Melee = InMelee; }
 
@@ -81,11 +95,15 @@ protected:
 private:
 	void AimHead(TArray<FTransform>& Pose);
 	void Lower(TArray<FTransform>& Pose);
+	void TurnLegs(TArray<FTransform>& Pose);
 	void PoseRifle(TArray<FTransform>& Pose);
 
 	float MaxHeight = 0.f;
 	float HipDrop = 0.f;
 	float LeanRadians = 0.f;
+
+	SweepSnipe::TurnInPlace::FTurn TurnSteps;
+	float TurnPivot = 0.f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UBodyMeshComponent> Leader;

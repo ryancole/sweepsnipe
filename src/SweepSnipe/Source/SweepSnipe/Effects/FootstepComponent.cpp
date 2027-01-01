@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Player/BodyMeshComponent.h"
 #include "Player/LocalPlayer.h"
 #include "Settings/SweepSnipeSettings.h"
 
@@ -87,10 +88,13 @@ void UFootstepComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		Volume *= StoppedVolume;
 	}
 
-	for (FFoot& Foot : Feet)
+	const UBodyMeshComponent* Turning = Cast<UBodyMeshComponent>(Body);
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Feet); ++Index)
 	{
+		FFoot& Foot = Feet[Index];
 		const FVector Location = Body->GetSocketLocation(Foot.Bone);
-		const float Height = Location.Z - Ground.Z;
+		// Turning on the spot is silent: looking around mustn't give a player away.
+		const float Height = Location.Z - Ground.Z - (Turning ? Turning->GetTurnLift(Index) : 0.f);
 		if (Height > LiftedHeightCm)
 		{
 			Foot.bLifted = true;

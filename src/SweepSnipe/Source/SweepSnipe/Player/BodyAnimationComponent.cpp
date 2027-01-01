@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Player/BodyMeshComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 
 namespace
@@ -96,6 +97,24 @@ void UBodyAnimationComponent::SetBlendPosition(float Direction, float Speed)
 	}
 }
 
+void UBodyAnimationComponent::UpdateTurn(float DeltaTime, bool bStanding)
+{
+	// The mesh's heading, not the actor's: other players' are smoothed between network updates.
+	const UBodyMeshComponent* First = Meshes.Num() > 0 ? Cast<UBodyMeshComponent>(Meshes[0]) : nullptr;
+	if (!First)
+	{
+		return;
+	}
+	Turn.Update(DeltaTime, First->GetHeading(), bStanding);
+	for (USkeletalMeshComponent* Mesh : Meshes)
+	{
+		if (UBodyMeshComponent* Body = Cast<UBodyMeshComponent>(Mesh))
+		{
+			Body->SetTurn(Turn);
+		}
+	}
+}
+
 void UBodyAnimationComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -112,6 +131,8 @@ void UBodyAnimationComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	const bool bMoving = Speed > MoveThreshold;
 	const bool bFalling = Character->GetCharacterMovement() && Character->GetCharacterMovement()->IsFalling();
 	const bool bCrouched = Character->bIsCrouched;
+
+	UpdateTurn(DeltaTime, !bMoving && !bFalling);
 
 	// Crouching or standing up while still: play the transition once, unless there's nothing to play.
 	if (bCrouched != bWasCrouched)

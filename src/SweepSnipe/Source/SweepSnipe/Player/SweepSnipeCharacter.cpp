@@ -344,6 +344,7 @@ void ASweepSnipeCharacter::BeginPlay()
 	BackGun->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, BackBone);
 	BodyMesh = CastChecked<UBodyMeshComponent>(GetMesh());
 	OwnerBody->SetLeader(BodyMesh);
+	OwnerBody->SetTurnPivot(OwnerBodyBackOffset); // It goes round the view, which it's behind.
 	BodyMesh->SetRifle(WorldRifle, RifleHandBone, Cast<UAnimationAsset>(Settings.IdleAnimation.TryLoad()));
 	BodyMesh->SetHeldGun(WorldRifle, RifleHoldOffset, true);
 	if (GetNetMode() != NM_DedicatedServer)

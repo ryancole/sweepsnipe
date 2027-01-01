@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Player/TurnInPlace.h"
 #include "BodyAnimationComponent.generated.h"
 
 class USkeletalMeshComponent;
@@ -14,6 +15,7 @@ class UBlendSpace;
  * Animates character bodies from C++ without an Animation Blueprint: each mesh runs a single-node animation instance
  * playing an idle pose, a 2D movement blend space or the falling loop, standing or crouched, chosen from the owner's
  * velocity and crouch state. Crouching or standing up while still plays a transition once.
+ * Turning on the spot, the legs follow in steps (see TurnInPlace.h), on bodies that can show it (UBodyMeshComponent).
  * Every mesh added gets the same pose, so the owner's own body matches what others see; the server animates too, so
  * damage sections that follow the bones get lower when crouched.
  */
@@ -48,6 +50,7 @@ private:
 	void Play(EState NewState);
 	UAnimationAsset* AssetFor(EState InState) const;
 	void SetBlendPosition(float Direction, float Speed);
+	void UpdateTurn(float DeltaTime, bool bStanding);
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Meshes;
@@ -73,6 +76,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimationAsset> CrouchExitAnimation;
 
+	SweepSnipe::TurnInPlace::FTurn Turn;
 	EState State = EState::None;
 	bool bWasCrouched = false;
 
