@@ -11,6 +11,9 @@
 #>
 [CmdletBinding()]
 param(
+    # Just these, such as MS_Ricochet.
+    [string[]] $Only,
+
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
     [string] $EngineDir
 )
@@ -31,15 +34,18 @@ if (-not $EngineDir) {
 }
 
 # What each script makes.
-$Sounds = @{ 'create_footstep.py' = 'MS_Footstep' }
-foreach ($Name in $Sounds.Keys) {
+$Sounds = [ordered] @{ 'create_footstep.py' = 'MS_Footstep'; 'create_rifle_report.py' = 'MS_RifleReport'; 'create_ricochet.py' = 'MS_Ricochet' }
+$Only = @($Only -split ',' | Where-Object { $_ }) # A list from another shell comes as one string.
+$Unknown = $Only | Where-Object { $_ -notin $Sounds.Values }
+if ($Unknown) { throw "No such MetaSound: $($Unknown -join ', '). There are: $($Sounds.Values -join ', ')" }
+foreach ($Name in $Sounds.Keys | Where-Object { -not $Only -or $Sounds[$_] -in $Only }) {
     $Asset = Join-Path $ProjectDir "Content\SweepSnipe\Audio\$($Sounds[$Name]).uasset"
     $Before = if (Test-Path $Asset) { [IO.File]::ReadAllBytes($Asset) }
     Remove-Item $Asset, $Log -ErrorAction SilentlyContinue
     $Script = (Join-Path $PSScriptRoot "editor\$Name") -replace '\\', '/'
-    # As in launch.ps1: the open editor's MCP server keeps its port.
+    # With sound: without, the engine leaves out part of saving a MetaSound. As in launch.ps1, the open editor's MCP server keeps its port.
     $Editor = Start-Process (Join-Path $EngineDir 'Engine\Binaries\Win64\UnrealEditor.exe') -PassThru -ArgumentList "`"$ProjectFile`"",
-        '-unattended', '-nosteam', '-nosound', '-NoSplash', '-RenderOffscreen', 'LOG=CreateMetaSound.log',
+        '-unattended', '-nosteam', '-NoSplash', '-RenderOffscreen', 'LOG=CreateMetaSound.log',
         '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False',
         "-ExecCmds=`"py $Script`""
     try {
@@ -47,6 +53,7 @@ foreach ($Name in $Sounds.Keys) {
     }
     finally {
         if (-not $Editor.HasExited) { Stop-Process -Id $Editor.Id -Force }
+        $Editor.WaitForExit() # Or the next would find the log and the assets still in use.
     }
     if (-not (Select-String $Log -Pattern 'METASOUND READY' -Quiet) -or -not (Test-Path $Asset)) {
         if ($Before) { [IO.File]::WriteAllBytes($Asset, $Before) }

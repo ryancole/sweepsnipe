@@ -118,20 +118,14 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (UMetaSoundSource* MetaSound = Cast<UMetaSoundSource>(Sound))
 		{
 			// Made while it plays, and the engine would only start to build what makes it at that moment: the sound would be late.
+			ShotAudio::PrepareWaves(*MetaSound);
 			if (UMetaSoundCacheSubsystem* Cache = FAudioDevice::GetSubsystem<UMetaSoundCacheSubsystem>(InWorld.GetAudioDevice()))
 			{
 				Cache->TouchOrPrecacheMetaSound(MetaSound, MetaSoundsAtOnce);
 			}
 			continue;
 		}
-		if (USoundWave* Wave = Cast<USoundWave>(Sound))
-		{
-			// Uncooked runs (the editor binary) build a wave's compressed audio from editor data the first time it's
-			// needed, which made the first shot start late. Build it and load it into memory now, while the map loads.
-			const FName Format = Wave->GetRuntimeFormat();
-			Wave->GetCompressedData(Format);
-			Wave->InitAudioResource(Format);
-		}
+		ShotAudio::PrepareWaves(*Sound);
 		UGameplayStatics::PrimeSound(Sound);
 	}
 }
@@ -155,6 +149,27 @@ USoundAttenuation* UShotAudioSubsystem::GetPanned(const USoundBase& Sound)
 
 namespace ShotAudio
 {
+	void PrepareWaves(USoundBase& Sound)
+	{
+		TArray<UObject*> Waves = { &Sound };
+		if (Sound.IsA<UMetaSoundSource>())
+		{
+			Waves.Reset();
+			FReferenceFinder(Waves, nullptr, false, true).FindReferences(&Sound); // The recordings it plays.
+		}
+		for (UObject* Object : Waves)
+		{
+			if (USoundWave* Wave = Cast<USoundWave>(Object); Wave && !Wave->bProcedural)
+			{
+				// Uncooked runs (the editor binary) build a wave's compressed audio from editor data the first time it's
+				// needed, which made the first shot start late. Build it and load it into memory now, while the map loads.
+				const FName Format = Wave->GetRuntimeFormat();
+				Wave->GetCompressedData(Format);
+				Wave->InitAudioResource(Format);
+			}
+		}
+	}
+
 	FSoftObjectPath NextVariation(TConstArrayView<FSoftObjectPath> Variations, int32& Place)
 	{
 		return Variations.IsEmpty() ? FSoftObjectPath() : Variations[Place++ % Variations.Num()];

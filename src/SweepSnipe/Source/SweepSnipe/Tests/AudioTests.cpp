@@ -5,6 +5,7 @@
 #include "Effects/ShotAudio.h"
 #include "Game/MatchMusicSubsystem.h"
 #include "IAudioExtensionPlugin.h"
+#include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -20,6 +21,46 @@
 #include "Tests/TestWorld.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	/** What a MetaSound plays, without a sound device: interleaved, at 48 kHz. Empty if it can't be made. */
+	TArray<float> RenderMetaSound(USoundWave& Sound, int32 NumChannels, uint64 Instance)
+	{
+		constexpr int32 SampleRate = 48000;
+		constexpr int32 BlockFrames = 480;
+		FSoundGeneratorInitParams Params;
+		Params.SampleRate = SampleRate;
+		Params.AudioMixerNumOutputFrames = BlockFrames;
+		Params.NumChannels = 2;
+		Params.NumFramesPerCallback = BlockFrames;
+		Params.InstanceID = Instance;
+		Params.GraphName = Sound.GetPathName();
+		Params.RenderMode = Audio::EDeviceRenderMode::Deterministic; // From the first block on.
+		TArray<float> Samples;
+		if (const ISoundGeneratorPtr Generator = Sound.CreateSoundGenerator(Params, {}))
+		{
+			while (!Generator->IsFinished() && Samples.Num() < 8 * SampleRate * NumChannels)
+			{
+				const int32 At = Samples.AddZeroed(BlockFrames * NumChannels);
+				Generator->GetNextBuffer(&Samples[At], BlockFrames * NumChannels);
+			}
+		}
+		return Samples;
+	}
+
+	void SaveRendered(const TArray<float>& Samples, int32 NumChannels, const FString& Name)
+	{
+		TArray<int16> Pcm;
+		for (const float Sample : Samples)
+		{
+			Pcm.Add(int16(FMath::Clamp(Sample, -1.f, 1.f) * 32767.f));
+		}
+		TArray<uint8> File;
+		SerializeWaveFile(File, reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16), NumChannels, 48000);
+		FFileHelper::SaveArrayToFile(File, *(FPaths::ProjectSavedDir() / Name));
+	}
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeShotDistanceTest, "SweepSnipe.Effects.ShotDistance", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FSweepSnipeShotDistanceTest::RunTest(const FString& Parameters)
@@ -57,6 +98,11 @@ bool FSweepSnipeSoundVariationsTest::RunTest(const FString& Parameters)
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds, &Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds })
 	{
+		const USoundWave* First = Variations->IsEmpty() ? nullptr : Cast<USoundWave>((*Variations)[0].TryLoad());
+		if (First && First->bProcedural)
+		{
+			continue; // A MetaSound varies by itself.
+		}
 		if (!TestTrue(TEXT("More than one"), Variations->Num() > 1))
 		{
 			continue;
@@ -416,18 +462,18 @@ bool FSweepSnipeBinauralTest::RunTest(const FString& Parameters)
 	double Seconds = 0.0;
 	constexpr int32 NumBlocks = 40;
 	// The same noise each time. The engine gives the direction as up, right, back.
-	auto Hear = [&](const FVector& Direction, float Loudness = 0.1f)
+	auto Hear = [&](const FVector& Direction, float Loudness = 0.1f, int32 NumChannels = 1)
 	{
-		Plugin->OnInitSource(1, NAME_None, 1, nullptr);
+		Plugin->OnInitSource(1, NAME_None, NumChannels, nullptr);
 		FRandomStream Random(7);
 		FSpatializationParams Where;
 		Where.EmitterPosition = Direction;
 		Audio::FAlignedFloatBuffer In;
-		In.SetNumUninitialized(NumFrames);
+		In.SetNumUninitialized(NumFrames * NumChannels);
 		FAudioPluginSourceInputData Input{};
 		Input.SourceId = 1;
 		Input.AudioBuffer = &In;
-		Input.NumChannels = 1;
+		Input.NumChannels = NumChannels;
 		Input.SpatializationParams = &Where;
 		FHeard Heard;
 		double Slope = 0.0;
@@ -436,9 +482,9 @@ bool FSweepSnipeBinauralTest::RunTest(const FString& Parameters)
 		double Before[2][4] = {}; // For each ear, the last two samples in, and out of the filter.
 		for (int32 Block = 0; Block < NumBlocks; ++Block)
 		{
-			for (float& Sample : In)
+			for (int32 Index = 0; Index < In.Num(); ++Index)
 			{
-				Sample = Random.FRandRange(-Loudness, Loudness);
+				In[Index] = Index % NumChannels ? In[Index - 1] : Random.FRandRange(-Loudness, Loudness) / NumChannels;
 			}
 			FAudioPluginSourceOutputData Output;
 			Output.AudioBuffer.SetNumZeroed(2 * NumFrames);
@@ -483,6 +529,14 @@ bool FSweepSnipeBinauralTest::RunTest(const FString& Parameters)
 		const double Level = Decibels(Heard.Total() / (NumBlocks * NumFrames * 0.01 / 3.0));
 		TestTrue(*FString::Printf(TEXT("About as loud as panned (%.1f dB)"), Level), Level > -4.0 && Level < 4.0);
 	}
+	// The rifle's reports are in stereo.
+	const FHeard Stereo = Hear(FVector(0.0, 1.0, 0.0), 0.1f, 2);
+	TestTrue(TEXT("A stereo sound comes from its place too"), Decibels(Stereo.Right / Stereo.Left) > 6.0 && FMath::IsNearlyEqual(Decibels(Stereo.Total() / Right.Total()), 0.0, 0.1));
+	for (const TCHAR* Name : { TEXT("S_RifleReport1"), TEXT("S_LauncherFire"), TEXT("S_GrenadeExplosion"), TEXT("S_RocketExplosion") })
+	{
+		const USoundWave* Shot = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/SweepSnipe/Audio/%s.%s"), Name, Name));
+		TestTrue(*FString::Printf(TEXT("The plugin takes %s"), Name), Shot && Shot->NumChannels <= Factory->GetMaxSupportedChannels());
+	}
 	const float Blast = Hear(FVector(0.0, 1.0, 0.0), 1.f).Peak;
 	TestTrue(*FString::Printf(TEXT("A blast beside one doesn't clip (%.2f)"), Blast), Blast > 0.8f && Blast <= 0.951f);
 	const FHeard AtTheEar = Hear(FVector::ZeroVector);
@@ -505,13 +559,6 @@ bool FSweepSnipeFootstepsTest::RunTest(const FString& Parameters)
 	constexpr int32 SampleRate = 48000;
 	constexpr int32 BlockFrames = 480;
 	constexpr int32 NumSteps = 48;
-	FSoundGeneratorInitParams Params;
-	Params.SampleRate = SampleRate;
-	Params.AudioMixerNumOutputFrames = BlockFrames;
-	Params.NumChannels = 2;
-	Params.NumFramesPerCallback = BlockFrames;
-	Params.GraphName = Step->GetPathName();
-	Params.RenderMode = Audio::EDeviceRenderMode::Deterministic; // From the first block on.
 
 	TArray<double> Levels;
 	TSet<uint32> Different;
@@ -519,18 +566,11 @@ bool FSweepSnipeFootstepsTest::RunTest(const FString& Parameters)
 	double Seconds = 0.0;
 	for (int32 Index = 0; Index < NumSteps; ++Index)
 	{
-		Params.InstanceID = Index + 1;
 		const double Start = FPlatformTime::Seconds();
-		const ISoundGeneratorPtr Generator = Made->CreateSoundGenerator(Params, {});
-		if (!TestTrue(TEXT("It can be made"), Generator.IsValid()))
+		const TArray<float> Samples = RenderMetaSound(*Made, 1, Index + 1);
+		if (!TestFalse(TEXT("It can be made"), Samples.IsEmpty()))
 		{
 			return false;
-		}
-		TArray<float> Samples;
-		while (!Generator->IsFinished() && Samples.Num() < SampleRate)
-		{
-			const int32 At = Samples.AddZeroed(BlockFrames);
-			Generator->GetNextBuffer(&Samples[At], BlockFrames);
 		}
 		Seconds += FPlatformTime::Seconds() - Start;
 		Longest = FMath::Max(Longest, double(Samples.Num()) / SampleRate);
@@ -553,15 +593,7 @@ bool FSweepSnipeFootstepsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("It doesn't clip"), Peak < 0.95f);
 		Levels.Add(10.0 * FMath::LogX(10.0, FMath::Max(Loudest, 1e-12)));
 
-		// For scripts/audio/check_footsteps.py.
-		TArray<int16> Pcm;
-		for (const float Sample : Samples)
-		{
-			Pcm.Add(int16(FMath::Clamp(Sample, -1.f, 1.f) * 32767.f));
-		}
-		TArray<uint8> File;
-		SerializeWaveFile(File, reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16), 1, SampleRate);
-		FFileHelper::SaveArrayToFile(File, *(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Footsteps/Step%02d.wav"), Index)));
+		SaveRendered(Samples, 1, FString::Printf(TEXT("Footsteps/Step%02d.wav"), Index)); // For scripts/audio/check_footsteps.py.
 	}
 	double Average = 0.0;
 	for (const double Level : Levels)
@@ -575,6 +607,62 @@ bool FSweepSnipeFootstepsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("None is faint enough to miss"), Faintest > Average - 2.0);
 	TestTrue(TEXT("Nor stands out"), Loudest < Average + 2.0);
 	TestTrue(TEXT("It's a step, and ends"), Longest > 0.05 && Longest < 0.25);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeVariedShotsTest, "SweepSnipe.Audio.VariedShots", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeVariedShotsTest::RunTest(const FString& Parameters)
+{
+	struct FVaried
+	{
+		const TCHAR* Name;
+		FSoftObjectPath Path;
+		int32 NumChannels;
+		double MinSeconds;
+		double MaxSeconds;
+	};
+	if (!FApp::CanEverRenderAudio())
+	{
+		AddWarning(TEXT("Not tried: with -nosound the engine can't play recordings. check.ps1 uses -DeterministicAudio, which is silent too."));
+		return true;
+	}
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	// A player's own shot is heard in both ears, so it's in stereo. A ricochet always comes from somewhere.
+	for (const FVaried& Varied : { FVaried{ TEXT("Shot"), Settings.FireSounds[0], 2, 3.0, 3.8 }, FVaried{ TEXT("Ricochet"), Settings.RicochetSound, 1, 0.5, 1.2 } })
+	{
+		USoundWave* Made = Cast<USoundWave>(Varied.Path.TryLoad());
+		if (!TestTrue(*FString::Printf(TEXT("%s is made while it plays"), Varied.Name), Made && Made->bProcedural))
+		{
+			continue;
+		}
+		ShotAudio::PrepareWaves(*Made);
+		Made->InitResources();
+		constexpr int32 Num = 16;
+		TSet<uint32> Different;
+		double Latest = 0.0;
+		for (int32 Index = 0; Index < Num; ++Index)
+		{
+			const TArray<float> Samples = RenderMetaSound(*Made, Varied.NumChannels, Index + 1);
+			if (!TestFalse(*FString::Printf(TEXT("%s can be made"), Varied.Name), Samples.IsEmpty()))
+			{
+				break;
+			}
+			Different.Add(FCrc::MemCrc32(Samples.GetData(), Samples.Num() * sizeof(float)));
+			float Peak = 0.f;
+			for (const float Sample : Samples)
+			{
+				Peak = FMath::Max(Peak, FMath::Abs(Sample));
+			}
+			TestTrue(*FString::Printf(TEXT("%s doesn't clip (%.2f)"), Varied.Name, Peak), Peak < 0.97f && Peak > 0.4f);
+			const int32 Onset = Samples.IndexOfByPredicate([Peak](float Sample) { return FMath::Abs(Sample) > 0.1f * Peak; });
+			Latest = FMath::Max(Latest, double(Onset / Varied.NumChannels) / 48.0);
+			const double Seconds = Samples.Num() / Varied.NumChannels / 48000.0;
+			TestTrue(*FString::Printf(TEXT("%s lasts as long as the recorded ones (%.2f s)"), Varied.Name, Seconds), Seconds > Varied.MinSeconds && Seconds < Varied.MaxSeconds);
+			SaveRendered(Samples, Varied.NumChannels, FString::Printf(TEXT("Shots/%s%02d.wav"), Varied.Name, Index)); // For scripts/audio/check_shots.py.
+		}
+		TestEqual(*FString::Printf(TEXT("No two are the same: %s"), Varied.Name), Different.Num(), Num);
+		TestTrue(*FString::Printf(TEXT("%s is heard at once (%.1f ms)"), Varied.Name, Latest), Latest < 4.0);
+	}
 	return true;
 }
 

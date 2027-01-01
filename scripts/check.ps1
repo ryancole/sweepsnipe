@@ -85,9 +85,9 @@ if (-not $SkipTests) {
     $Count = @{ Total = 0; Done = 0; Failed = 0; Finished = $false }
     $Log = Join-Path $Logs 'CheckTests.log'
     Remove-Item $Log -ErrorAction SilentlyContinue
-    # As in launch.ps1: the open editor's MCP server keeps its port.
+    # As in launch.ps1: the open editor's MCP server keeps its port. The sound device is a silent one, which renders what tests play.
     $Editor = Start-Process (Join-Path $EngineDir 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -WindowStyle Hidden -ArgumentList "`"$ProjectFile`"",
-        '-unattended', '-nosteam', '-nullrhi', '-nosplash', '-nosound', 'LOG=CheckTests.log',
+        '-unattended', '-nosteam', '-nullrhi', '-nosplash', '-DeterministicAudio', 'LOG=CheckTests.log',
         '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False',
         "`"-ExecCmds=Automation RunTests $Tests;Quit`""
     Wait-Program 'The test run' $Editor $Log -Minutes 20 -QuietMinutes 4 -OnLine {

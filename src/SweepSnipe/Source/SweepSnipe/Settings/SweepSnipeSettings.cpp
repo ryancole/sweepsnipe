@@ -183,7 +183,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	ScopeThermalMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/M_ThermalFeed.M_ThermalFeed"));
 
 	auto Sound = [](const TCHAR* Name) { return AudioPath(Name); };
-	FireSounds = { Sound(TEXT("S_RifleReport1")), Sound(TEXT("S_RifleReport2")), Sound(TEXT("S_RifleReport3")), Sound(TEXT("S_RifleReport4")) };
+	FireSounds = { Sound(TEXT("MS_RifleReport")) };
 	for (int32 Index = 1; Index <= 4; ++Index)
 	{
 		CycleSounds.Add(Sound(*FString::Printf(TEXT("S_RifleCycle%d"), Index)));
@@ -207,7 +207,7 @@ USweepSnipeSettings::USweepSnipeSettings()
 	ZoomOutSound = Sound(TEXT("S_ZoomOut"));
 	ReloadSound = Sound(TEXT("S_RifleReload"));
 	NearMissSound = Sound(TEXT("S_NearMiss"));
-	RicochetSound = Sound(TEXT("S_Ricochet"));
+	RicochetSound = Sound(TEXT("MS_Ricochet"));
 	ShieldBreakSound = Sound(TEXT("S_ShieldBreak"));
 	BodyHitSound = Sound(TEXT("S_BodyHit"));
 	HeadshotSound = Sound(TEXT("S_Headshot"));

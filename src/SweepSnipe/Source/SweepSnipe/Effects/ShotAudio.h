@@ -45,6 +45,9 @@ private:
  */
 namespace ShotAudio
 {
+	/** Gets a sound's recording ready to play at once, or those a MetaSound plays. */
+	SWEEPSNIPE_API void PrepareWaves(USoundBase& Sound);
+
 	/** The next of a sound's variations, stepping through them in order. Null if there are none. */
 	SWEEPSNIPE_API FSoftObjectPath NextVariation(TConstArrayView<FSoftObjectPath> Variations, int32& Place);
 

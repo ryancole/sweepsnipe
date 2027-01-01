@@ -1,6 +1,6 @@
 # MetaSounds
 
-A MetaSound is a sound that the engine makes while it plays, from a graph of nodes, so it can be a little different each time. Footsteps are the first: everyone used to cycle through six recorded ones, and now no two are the same.
+A MetaSound is a sound that the engine makes while it plays, from a graph of nodes, so it can be a little different each time. Footsteps, the rifle's shots and ricochets are. Before, everyone cycled through six recorded footsteps and four shots, and every ricochet was the same.
 
 ## Made by scripts
 
@@ -13,9 +13,10 @@ Graphs are binary, and [agents can't read those](../../CLAUDE.md), so **each Met
 
 ## In the game
 
-- `UShotAudioSubsystem` has 16 of each ready when a map starts. Otherwise the engine only begins to build one when it's played, and it's late. They go back and are used again, with new random numbers. In a replayed match of eight bots, all 414 steps heard came from there.
+- `UShotAudioSubsystem` has 16 of each ready when a map starts. Otherwise the engine only begins to build one when it's played, and it's late. They go back and are used again, with new random numbers. In a replayed match of eight bots, all 444 steps and shots heard came from there. It gets the recordings they play ready too (`ShotAudio::PrepareWaves`).
 - Everything after that is as for a recording: distance, walls, reverb and [binaural sound](binaural-audio.md).
-- **Cost:** about 0.4% of one core in that match, more than the recordings took. Frame times are the same. A step takes 0.4 ms to build and make.
+- **They start no later than a recording does.** Played through the whole mixer 14 times each, both begin in the same blocks of it, 21 ms apart.
+- **Cost:** about 1.5% of one core in that match, more than the recordings took: 0.4% for steps, the rest for shots. Frame times are the same.
 
 ## Footsteps
 
@@ -26,6 +27,16 @@ Graphs are binary, and [agents can't read those](../../CLAUDE.md), so **each Met
 - **By ear,** they sounded good on Ropeway, beside the recorded ones (2027-01-01, one person).
 - **The recorded ones,** `S_Footstep1` to `6`, are still there: the checks of the ambience, the match's music and binaural sound use them, and they're as loud. To hear them again, list them in `FootstepSounds`.
 
+## Shots and ricochets
+
+These were recorded and mixed with care, so they still play the recordings, and vary what can be varied without making it another gun.
+
+- **A shot,** `MS_RifleReport`, picks one of the four recordings, never the same twice in a row, up to a third of a semitone higher or lower. It has more or less weight and bite each time, and a fresh crack on top that's over in a few hundredths of a second. It's in stereo, as a player's own is heard in both ears.
+- **A ricochet,** `MS_Ricochet`, has one recording, so that varies more: two semitones, its weight and bite, and a faint whine that starts somewhere else each time, falls and flutters.
+- **They must sound like the same rifle, and hide footsteps no longer.** The test `SweepSnipe.Audio.VariedShots` leaves 16 of each in `Saved/Shots`, and `uv run --script scripts/audio/check_shots.py` compares them with the recordings: a shot is within about 1.5 dB in every octave, and hides a step 18 m off for about 2.2 s, as the recorded ones do.
+- **By ear,** they sounded good (2027-01-01, one person).
+- To hear the recordings again, list `S_RifleReport1` to `4` in `FireSounds`, and `S_Ricochet` as `RicochetSound`.
+
 ## Open questions
 
-- **What's next:** shots and ricochets, which were recorded and mixed with care, so layers that vary over those rather than sounds made from nothing.
+- **What's next:** bullets hitting the world, bolts and near misses repeat as shots did.
