@@ -63,6 +63,11 @@ public:
 	bool IsCombatAllowed() const;
 	static bool IsCombatAllowed(const UWorld* World);
 
+	/** Players move as the engine has it, without inertia, to compare the two (ss.StockMovement). */
+	bool IsStockMovement() const { return bStockMovement; }
+	/** Server only. */
+	void SetStockMovement(bool bNewStockMovement) { bStockMovement = bNewStockMovement; }
+
 	bool IsDuel() const { return bIsDuel; }
 	/** Players are gathering for a match: nobody has a pawn, and SLobby is on screen. */
 	bool IsInLobby() const { return bIsDuel && GetDuelPhase() == SweepSnipe::EDuelPhase::Lobby; }
@@ -129,6 +134,10 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bIsDuel = false;
+
+	/** Everyone has to agree on it, or the server corrects every move. */
+	UPROPERTY(Replicated)
+	bool bStockMovement = false;
 
 	UPROPERTY(Replicated)
 	bool bMatchmade = false;

@@ -93,6 +93,8 @@ private:
 	/** Steps out of the way of a rocket it can see coming. */
 	bool DodgeRocket(FVector& OutDirection) const;
 	FVector Strafe(const FContact& Target);
+	/** What to ask for to go in Direction: less speed while the way it was going would carry it off an edge or into a wall. */
+	FVector ShedDrift(const FVector& Direction) const;
 	void ChooseErrand(const FContact* Target);
 	bool StartErrand(EErrand NewErrand, const FVector& Destination);
 	bool FindCover(const FVector& From, FVector& OutPoint) const;

@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/PlayerVoiceComponent.h"
 #include "Replay/SweepSnipeReplayController.h"
@@ -15,12 +16,33 @@ using namespace SweepSnipe;
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeMessages, Log, All);
 
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	FAutoConsoleCommandWithWorldAndArgs StockMovementCommand(
+		TEXT("ss.StockMovement"),
+		TEXT("ss.StockMovement [0|1]: whether everyone moves without inertia, as the engine has it. Without a number, the other way from now. Only where the match runs: from a client, ServerExec ss.StockMovement."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			ASweepSnipeGameState* State = World && World->GetNetMode() != NM_Client ? World->GetGameState<ASweepSnipeGameState>() : nullptr;
+			if (!State)
+			{
+				UE_LOG(LogSweepSnipeMessages, Display, TEXT("ss.StockMovement only works where the match runs. From a client: ServerExec ss.StockMovement"));
+				return;
+			}
+			State->SetStockMovement(Args.IsEmpty() ? !State->IsStockMovement() : FCString::Atoi(*Args[0]) != 0);
+			State->Multicast_ServerMessage(FText::AsCultureInvariant(State->IsStockMovement() ? TEXT("Movement: stock") : TEXT("Movement: inertia")));
+		}));
+}
+#endif
+
 void ASweepSnipeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	// The game has no match game modes, only the server does, so clients couldn't find the class.
 	DISABLE_REPLICATED_PRIVATE_PROPERTY(AGameStateBase, GameModeClass);
 	DOREPLIFETIME(ASweepSnipeGameState, bIsDuel);
+	DOREPLIFETIME(ASweepSnipeGameState, bStockMovement);
 	DOREPLIFETIME(ASweepSnipeGameState, bMatchmade);
 	DOREPLIFETIME(ASweepSnipeGameState, DuelPhase);
 	DOREPLIFETIME(ASweepSnipeGameState, PhaseEndServerTime);

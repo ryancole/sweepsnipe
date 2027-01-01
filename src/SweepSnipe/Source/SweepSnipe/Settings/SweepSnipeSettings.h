@@ -173,6 +173,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Simulation", meta = (ClampMin = "0.01", Units = "cm"))
 	float CmPerWorldUnit = 304.8f;
 
+	// ---- Movement ----
+
+	/** How fast a player on the ground gets up to speed, stops and turns round (wu/s^2). Lower is heavier. See etc/design/movement.md. */
+	UPROPERTY(Config, EditAnywhere, Category = "Movement", meta = (ClampMin = "0.1"))
+	float GroundAccelerationWU = 9.6f;
+
+	/** The same while crouched and no faster than one crouches (wu/s^2). */
+	UPROPERTY(Config, EditAnywhere, Category = "Movement", meta = (ClampMin = "0.1"))
+	float CrouchedAccelerationWU = 4.8f;
+
 	// ---- Rifle: ballistics ----
 
 	/** Shots resolve instantly (and sweep) out to this distance; beyond it the bullet is a projectile. */

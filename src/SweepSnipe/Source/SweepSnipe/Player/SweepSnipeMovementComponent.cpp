@@ -2,6 +2,8 @@
 
 #include "Player/SweepSnipeMovementComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "Game/SweepSnipeGameState.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "Weapons/MeleeComponent.h"
@@ -11,6 +13,9 @@ namespace
 {
 	/** Up to full speed at once (cm/s^2). */
 	constexpr float LungeAcceleration = 100000.f;
+
+	/** How far a lunge on the ground slides on, at most (cm). At a run it would be into or past the target. */
+	constexpr float LungeSlideCm = 25.f;
 }
 
 /** A move, and whether it was part of a lunge. */
@@ -164,6 +169,39 @@ void USweepSnipeMovementComponent::ChangeCrouchInAir(bool bCrouch, bool bClientS
 	Character->KeepHeadInAir(EyeBefore, GetActorFeetLocation().Z - FeetBefore);
 }
 
+bool USweepSnipeMovementComponent::HasInertia() const
+{
+	const ASweepSnipeGameState* State = GetWorld()->GetGameState<ASweepSnipeGameState>();
+	return !State || !State->IsStockMovement();
+}
+
+float USweepSnipeMovementComponent::GetGroundAcceleration(float Speed) const
+{
+	// Crouching at a run isn't a slide: it brakes as hard as standing until down to a crouched walk.
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const bool bCrouchedWalk = IsCrouching() && Speed <= MaxWalkSpeedCrouched + 1.f;
+	return Settings.WuToCm(bCrouchedWalk ? Settings.CrouchedAccelerationWU : Settings.GroundAccelerationWU);
+}
+
+float USweepSnipeMovementComponent::GetStoppingDistance(float Speed) const
+{
+	return HasInertia() ? FMath::Square(Speed) / (2.f * GetGroundAcceleration(Speed)) : Speed / FMath::Max(GroundFriction * BrakingFrictionFactor, 1.f);
+}
+
+void USweepSnipeMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
+{
+	const double Speed = Velocity.Size();
+	// Faster than a run, such as landing from a vent's throw, the engine's friction takes the excess, or it'd be a long slide.
+	if (!IsMovingOnGround() || bLunging || Speed > MaxWalkSpeed + 1.f || bHasRequestedVelocity || HasAnimRootMotion() || !HasValidData()
+		|| DeltaTime < MIN_TICK_TIME || CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy || !HasInertia())
+	{
+		Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
+		return;
+	}
+	const FVector Wanted = Acceleration.GetSafeNormal() * GetMaxSpeed() * AnalogInputModifier;
+	Velocity += (Wanted - Velocity).GetClampedToMaxSize(GetGroundAcceleration(Speed) * DeltaTime);
+}
+
 float USweepSnipeMovementComponent::GetMaxSpeed() const
 {
 	return bLunging ? USweepSnipeSettings::Get().MeleeLungeSpeed : Super::GetMaxSpeed();
@@ -216,7 +254,12 @@ void USweepSnipeMovementComponent::UpdateCharacterStateBeforeMovement(float Delt
 	if (bWasLunging && !bLunging)
 	{
 		// No flying on past the target, or using a lunge to get about.
-		const FVector Horizontal = FVector(Velocity.X, Velocity.Y, 0.0).GetClampedToMaxSize(MaxWalkSpeed);
+		float Fastest = MaxWalkSpeed;
+		if (IsMovingOnGround() && HasInertia())
+		{
+			Fastest = FMath::Min(Fastest, FMath::Sqrt(2.f * GetGroundAcceleration(MaxWalkSpeed) * LungeSlideCm));
+		}
+		const FVector Horizontal = FVector(Velocity.X, Velocity.Y, 0.0).GetClampedToMaxSize(Fastest);
 		Velocity = FVector(Horizontal.X, Horizontal.Y, Velocity.Z);
 	}
 	bWasLunging = bLunging;

@@ -10,6 +10,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/BodyAnimationComponent.h"
+#include "Player/SweepSnipeMovementComponent.h"
 #include "Settings/SweepSnipeSettings.h"
 #include "TimerManager.h"
 #include "Weapons/ScopeDisplayComponent.h"
@@ -17,7 +18,7 @@
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeDummy, Log, All);
 
 ASweepSnipeDummy::ASweepSnipeDummy(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<USweepSnipeMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	AutoPossessAI = EAutoPossessAI::Disabled;

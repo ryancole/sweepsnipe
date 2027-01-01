@@ -13,6 +13,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/BodyMeshComponent.h"
 #include "Player/SweepSnipeCharacter.h"
+#include "Player/SweepSnipeMovementComponent.h"
 #include "Settings/SweepSnipeMatchSettings.h"
 #include "Weapons/GrenadeComponent.h"
 #include "Weapons/GrenadePickup.h"
@@ -97,6 +98,8 @@ namespace
 	constexpr double OffPathCm = 150.0;
 	constexpr float StepCm = 150.f;
 	constexpr float StuckSpeed = 60.f;
+	/** Beyond where its momentum would carry it, this much more ground has to be safe. */
+	constexpr double DriftMarginCm = 30.0;
 	constexpr double ProgressCm = 20.0;
 	/** Stuck, it steps back for a moment, then takes a run at whatever it is and jumps. */
 	constexpr float StepBackAfterSeconds = 0.4f;
@@ -674,9 +677,28 @@ void ASweepSnipeBotController::UpdateMovement(const FContact* Target, float Delt
 	WalkDirection = Direction;
 	if (!Direction.IsNearlyZero())
 	{
-		Me->AddMovementInput(Direction);
+		Me->AddMovementInput(ShedDrift(Direction));
 	}
 	NoticeBeingStuck(!Direction.IsNearlyZero(), DeltaSeconds);
+}
+
+FVector ASweepSnipeBotController::ShedDrift(const FVector& Direction) const
+{
+	const USweepSnipeMovementComponent* Movement = Cast<USweepSnipeMovementComponent>(GetLivingCharacter()->GetCharacterMovement());
+	if (!Movement || !Movement->IsMovingOnGround())
+	{
+		return Direction;
+	}
+	const FVector Velocity(Movement->Velocity.X, Movement->Velocity.Y, 0.0);
+	const double Along = FMath::Max(FVector::DotProduct(Velocity, Direction), 0.0);
+	const FVector Drift = Velocity - Direction * Along;
+	const double Speed = Drift.Size();
+	if (Speed < StuckSpeed || GetNavigation()->CanWalkStraight(GetFeet(), GetFeet() + Drift / Speed * (Movement->GetStoppingDistance(float(Speed)) + DriftMarginCm)))
+	{
+		return Direction;
+	}
+	// Keeping the speed it has that way, all of the acceleration goes into losing the rest.
+	return Direction * FMath::Min(Along / FMath::Max(Movement->GetMaxSpeed(), 1.f), 1.0);
 }
 
 bool ASweepSnipeBotController::FleeGrenade(FVector& OutDirection) const
