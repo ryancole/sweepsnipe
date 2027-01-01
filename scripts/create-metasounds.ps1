@@ -1,0 +1,56 @@
+<#
+.SYNOPSIS
+    Makes the MetaSounds in /Game/SweepSnipe/Audio from their scripts, such as scripts/editor/create_footstep.py.
+
+.DESCRIPTION
+    Deletes each one's file first, as the engine can't build over a MetaSound, and runs the editor once, out of sight. Takes about 20 s
+    each. Close the editor first: it has them all loaded. The log is Saved\Logs\CreateMetaSound.log.
+
+.EXAMPLE
+    .\scripts\create-metasounds.ps1
+#>
+[CmdletBinding()]
+param(
+    # Engine root (the folder containing Engine\). Found from the registry when omitted.
+    [string] $EngineDir
+)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'wait-program.ps1')
+$ProjectDir = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SweepSnipe')).Path
+$ProjectFile = Join-Path $ProjectDir 'SweepSnipe.uproject'
+$Log = Join-Path $ProjectDir 'Saved\Logs\CreateMetaSound.log'
+
+if (-not $EngineDir) {
+    $Association = (Get-Content $ProjectFile -Raw | ConvertFrom-Json).EngineAssociation
+    $EngineDir = @(
+        (Get-ItemProperty 'HKCU:\SOFTWARE\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue).$Association
+        (Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Association" -ErrorAction SilentlyContinue).InstalledDirectory
+    ) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $EngineDir) { throw "Couldn't find Unreal Engine $Association in the registry. Pass -EngineDir <engine root>." }
+}
+
+# What each script makes.
+$Sounds = @{ 'create_footstep.py' = 'MS_Footstep' }
+foreach ($Name in $Sounds.Keys) {
+    $Asset = Join-Path $ProjectDir "Content\SweepSnipe\Audio\$($Sounds[$Name]).uasset"
+    $Before = if (Test-Path $Asset) { [IO.File]::ReadAllBytes($Asset) }
+    Remove-Item $Asset, $Log -ErrorAction SilentlyContinue
+    $Script = (Join-Path $PSScriptRoot "editor\$Name") -replace '\\', '/'
+    # As in launch.ps1: the open editor's MCP server keeps its port.
+    $Editor = Start-Process (Join-Path $EngineDir 'Engine\Binaries\Win64\UnrealEditor.exe') -PassThru -ArgumentList "`"$ProjectFile`"",
+        '-unattended', '-nosteam', '-nosound', '-NoSplash', '-RenderOffscreen', 'LOG=CreateMetaSound.log',
+        '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False',
+        "-ExecCmds=`"py $Script`""
+    try {
+        Wait-Program $Name $Editor $Log -Minutes 5 -QuietMinutes 2 -Until 'METASOUND READY|RuntimeError|Traceback'
+    }
+    finally {
+        if (-not $Editor.HasExited) { Stop-Process -Id $Editor.Id -Force }
+    }
+    if (-not (Select-String $Log -Pattern 'METASOUND READY' -Quiet) -or -not (Test-Path $Asset)) {
+        if ($Before) { [IO.File]::WriteAllBytes($Asset, $Before) }
+        throw "$Name failed, and $($Sounds[$Name]) is as it was. See $Log."
+    }
+    Write-Output "Made $($Sounds[$Name])"
+}

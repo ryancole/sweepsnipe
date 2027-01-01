@@ -195,8 +195,8 @@ USweepSnipeSettings::USweepSnipeSettings()
 	{
 		DeathCrySounds.Add(Sound(*FString::Printf(TEXT("S_DeathCry%d"), Index)));
 		BodyThudSounds.Add(Sound(*FString::Printf(TEXT("S_BodyThud%d"), Index)));
-		FootstepSounds.Add(Sound(*FString::Printf(TEXT("S_Footstep%d"), Index)));
 	}
+	FootstepSounds = { Sound(TEXT("MS_Footstep")) };
 	for (int32 Index = 1; Index <= 3; ++Index)
 	{
 		FallScreamSounds.Add(Sound(*FString::Printf(TEXT("S_FallScream%d"), Index)));

@@ -1071,7 +1071,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> BodyThudSounds;
 
-	/** Footsteps, cycled through step by step. How far they carry is set by the sounds' attenuation. */
+	/** Footsteps, cycled through step by step. One is enough if it's a MetaSound that varies by itself. How far they carry is set by the sounds' attenuation. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	TArray<FSoftObjectPath> FootstepSounds;
 

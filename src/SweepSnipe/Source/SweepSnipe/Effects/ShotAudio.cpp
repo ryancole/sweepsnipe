@@ -1,12 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Effects/ShotAudio.h"
+#include "AudioDevice.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "Game/SweepSnipeMenuGameMode.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "MetasoundOperatorCacheSubsystem.h"
+#include "MetasoundSource.h"
 #include "Player/LocalPlayer.h"
 #include "Replay/SweepSnipeReplayController.h"
 #include "Settings/SweepSnipeSettings.h"
@@ -18,6 +21,9 @@ namespace
 {
 	/** How far ClearOfSurface moves a sound (cm): enough to be off the surface also when it's seen at a shallow angle. */
 	constexpr double SurfaceMargin = 10.0;
+
+	/** How many of each MetaSound are ready to play: eight players' steps can overlap, two each. They're used again. */
+	constexpr int32 MetaSoundsAtOnce = 16;
 
 	USoundBase* LoadSound(const FSoftObjectPath& Path)
 	{
@@ -109,6 +115,15 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			continue;
 		}
 		Sounds.AddUnique(Sound);
+		if (UMetaSoundSource* MetaSound = Cast<UMetaSoundSource>(Sound))
+		{
+			// Made while it plays, and the engine would only start to build what makes it at that moment: the sound would be late.
+			if (UMetaSoundCacheSubsystem* Cache = FAudioDevice::GetSubsystem<UMetaSoundCacheSubsystem>(InWorld.GetAudioDevice()))
+			{
+				Cache->TouchOrPrecacheMetaSound(MetaSound, MetaSoundsAtOnce);
+			}
+			continue;
+		}
 		if (USoundWave* Wave = Cast<USoundWave>(Sound))
 		{
 			// Uncooked runs (the editor binary) build a wave's compressed audio from editor data the first time it's

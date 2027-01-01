@@ -59,6 +59,10 @@
 			]
 		},
 		{
+			"Name": "Metasound",
+			"Enabled": true
+		},
+		{
 			"Name": "BinauralAudio",
 			"Enabled": true,
 			"TargetDenyList": [
