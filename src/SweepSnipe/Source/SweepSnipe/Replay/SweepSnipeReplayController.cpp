@@ -8,6 +8,7 @@
 #include "Containers/Ticker.h"
 #include "Effects/Blood.h"
 #include "Effects/Corpse.h"
+#include "Effects/ParticleEffects.h"
 #include "Effects/PlasmaSmoke.h"
 #include "Effects/ShellCasing.h"
 #include "Effects/ShotEffects.h"
@@ -599,6 +600,10 @@ void ASweepSnipeReplayController::ClearEffects() const
 		{
 			It->Destroy();
 		}
+	}
+	if (UParticleEffectsSubsystem* Effects = GetWorld()->GetSubsystem<UParticleEffectsSubsystem>())
+	{
+		Effects->Clear();
 	}
 }
 

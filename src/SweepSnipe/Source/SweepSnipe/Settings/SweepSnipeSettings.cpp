@@ -136,6 +136,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	FPlayableMap& Spillway = Maps[3];
 	Spillway.AmbienceBed = AudioPath(TEXT("S_SpillwayBed"));
 	Spillway.Reverb = { 2.5f, 0.12f, 1.f, 0.9f, 0.5f }; // A gorge of rock and concrete.
+	// Down in the drains, under every walkway.
+	FMapEffect& DrainMist = Spillway.Effects.AddDefaulted_GetRef();
+	DrainMist.Effect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_DrainMist.NS_DrainMist"));
+	DrainMist.Places = { FVector(-1900.0, 1300.0, -1100.0), FVector(1900.0, -1300.0, -1100.0) };
 	Spillway.Ambience = {
 		// Water going down the drains.
 		MakeLoop(TEXT("S_SpillwayFalls"), 1.f, { FVector(-1900.0, 1300.0, -1100.0) }),
@@ -167,6 +171,10 @@ USweepSnipeSettings::USweepSnipeSettings()
 	LauncherRocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Rocket.SM_Launcher_Rocket"));
 	RocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rocket.SM_Rocket"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));
+	BulletImpactEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_BulletImpact.NS_BulletImpact"));
+	ShieldHitEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ShieldHit.NS_ShieldHit"));
+	ShieldBreakEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ShieldBreak.NS_ShieldBreak"));
+	VentSprayEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_VentSpray.NS_VentSpray"));
 	BulletMarkMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BulletMark.M_BulletMark"));
 	BloodDropMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodDrop.M_BloodDrop"));
 	BloodMistMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_BloodMist.M_BloodMist"));

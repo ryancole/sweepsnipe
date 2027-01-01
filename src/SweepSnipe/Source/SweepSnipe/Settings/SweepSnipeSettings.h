@@ -111,6 +111,20 @@ struct FAmbientSource
 	bool IsLoop() const { return MaxWaitSeconds <= 0.f; }
 };
 
+/** An effect that a map has all the time. */
+USTRUCT()
+struct FMapEffect
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Effect", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath Effect;
+
+	/** World space (cm). */
+	UPROPERTY(EditAnywhere, Category = "Effect")
+	TArray<FVector> Places;
+};
+
 /** What a map does to the sounds in it. Measure a change against footsteps: see etc/design/ambience.md. */
 USTRUCT()
 struct FMapReverb
@@ -168,6 +182,10 @@ struct FPlayableMap
 
 	UPROPERTY(EditAnywhere, Category = "Map")
 	TArray<FAmbientSource> Ambience;
+
+	/** UParticleEffectsSubsystem. */
+	UPROPERTY(EditAnywhere, Category = "Map")
+	TArray<FMapEffect> Effects;
 
 	/** UReverbSubsystem. */
 	UPROPERTY(EditAnywhere, Category = "Map")
@@ -850,6 +868,22 @@ public:
 	/** What the smoke and explosions of grenades and rockets are drawn with. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	FSoftObjectPath GrenadeSmokeMaterial;
+
+	/** Sparks and dust where a bullet hits or bounces off the world. This and the next three are made by scripts/create-effects.ps1. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath BulletImpactEffect;
+
+	/** A shield that's hit and holds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath ShieldHitEffect;
+
+	/** A shield that breaks. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath ShieldBreakEffect;
+
+	/** A vent throwing someone. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath VentSprayEffect;
 
 	/** The decal a bullet leaves on what it hits. Made by scripts/editor/create_bullet_mark_material.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))

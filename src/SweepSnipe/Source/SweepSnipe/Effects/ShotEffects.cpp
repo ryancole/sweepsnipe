@@ -2,21 +2,17 @@
 
 #include "Effects/ShotEffects.h"
 #include "Components/PointLightComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "Effects/BulletMark.h"
+#include "Effects/ParticleEffects.h"
 #include "Effects/PlasmaSmoke.h"
 #include "Effects/ShotTrail.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Settings/SweepSnipeSettings.h"
 
 namespace
 {
-	const TCHAR* SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-	const TCHAR* ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	const TCHAR* TrailMaterialPath = TEXT("/Game/SweepSnipe/Effects/M_ShotTrail.M_ShotTrail");
 
 	// Next to the shooter's eye a full-size trail would fill the view, so its first stretch stays thin.
@@ -69,9 +65,6 @@ namespace
 
 	/** Slow enough to stay by the muzzle. */
 	constexpr float MuzzleFlashSpeedCm = 450.f;
-
-	/** Engine basic shapes are 100 cm across. */
-	constexpr float ShapeSize = 100.f;
 }
 
 AShotEffectActor::AShotEffectActor()
@@ -79,39 +72,21 @@ AShotEffectActor::AShotEffectActor()
 	PrimaryActorTick.bCanEverTick = true;
 	SetReplicates(false);
 
-	MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	MeshComponent->SetCastShadow(false);
-	MeshComponent->SetGenerateOverlapEvents(false);
-	RootComponent = MeshComponent;
-
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
-	Light->SetupAttachment(MeshComponent);
+	RootComponent = Light;
 	Light->SetCastShadows(false);
 	Light->SetIntensity(0.f);
 	Light->SetVisibility(false);
 }
 
-void AShotEffectActor::Setup(UStaticMesh* Mesh, const FLinearColor& Color, float InLifetime, bool bInShrinkWidthOnly, float LightIntensity, float LightRadius)
+void AShotEffectActor::Setup(const FLinearColor& Color, float InLifetime, float LightIntensity, float LightRadius)
 {
-	MeshComponent->SetStaticMesh(Mesh);
-	if (UMaterialInterface* Base = LoadCached<UMaterialInterface>(ShapeMaterialPath))
-	{
-		Material = UMaterialInstanceDynamic::Create(Base, this);
-		Material->SetVectorParameterValue(TEXT("Color"), Color);
-		MeshComponent->SetMaterial(0, Material);
-	}
 	Lifetime = FMath::Max(InLifetime, 0.01f);
-	bShrinkWidthOnly = bInShrinkWidthOnly;
-	StartScale = GetActorScale3D();
 	StartLightIntensity = LightIntensity;
-	if (LightIntensity > 0.f)
-	{
-		Light->SetVisibility(true);
-		Light->SetIntensity(LightIntensity);
-		Light->SetLightColor(Color);
-		Light->SetAttenuationRadius(LightRadius);
-	}
+	Light->SetVisibility(true);
+	Light->SetIntensity(LightIntensity);
+	Light->SetLightColor(Color);
+	Light->SetAttenuationRadius(LightRadius);
 	SetLifeSpan(Lifetime);
 }
 
@@ -119,17 +94,7 @@ void AShotEffectActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	const float Remaining = FMath::Clamp(1.f - Age / Lifetime, 0.f, 1.f);
-	FVector Scale = StartScale * Remaining;
-	if (bShrinkWidthOnly)
-	{
-		Scale.Z = StartScale.Z;
-	}
-	SetActorScale3D(Scale.ComponentMax(FVector(UE_KINDA_SMALL_NUMBER)));
-	if (StartLightIntensity > 0.f)
-	{
-		Light->SetIntensity(StartLightIntensity * Remaining);
-	}
+	Light->SetIntensity(StartLightIntensity * FMath::Clamp(1.f - Age / Lifetime, 0.f, 1.f));
 }
 
 namespace ShotEffects
@@ -202,10 +167,7 @@ namespace ShotEffects
 		{
 			return;
 		}
-		if (AShotEffectActor* Effect = SpawnEffect(World, FTransform(FQuat::Identity, Location, FVector(12.f / ShapeSize))))
-		{
-			Effect->Setup(LoadCached<UStaticMesh>(SpherePath), FLinearColor(0.8f, 0.8f, 0.7f), 0.4f, false, 0.f);
-		}
+		ParticleEffects::PlayImpact(World, Location, Normal);
 		ABulletMark::Place(World, Location, Normal);
 	}
 
@@ -217,7 +179,7 @@ namespace ShotEffects
 		}
 		if (AShotEffectActor* Light = SpawnEffect(World, FTransform(Location)))
 		{
-			Light->Setup(nullptr, FLinearColor(1.f, 0.7f, 0.2f), 0.06f, false, 8000.f);
+			Light->Setup(FLinearColor(1.f, 0.7f, 0.2f), 0.06f, 8000.f);
 		}
 		FRandomStream Random(FMath::Rand32());
 		SpawnSmoke(World, Location, SweepSnipe::PlasmaSmoke::BuildMuzzleFlash(FVector3f(Direction), MuzzleFlashSpeedCm, Random));
@@ -229,10 +191,9 @@ namespace ShotEffects
 		{
 			return;
 		}
-		// The flash's light: an effect with nothing to show but that.
 		if (AShotEffectActor* Flash = SpawnEffect(World, FTransform(Location)))
 		{
-			Flash->Setup(nullptr, FMath::Lerp(Color, FLinearColor::White, 0.3f), 0.35f, false, 60000.f, Radius * 4.f);
+			Flash->Setup(FMath::Lerp(Color, FLinearColor::White, 0.3f), 0.35f, 60000.f, Radius * 4.f);
 		}
 		FRandomStream Random(FMath::Rand32());
 		SpawnSmoke(World, Location, SweepSnipe::PlasmaSmoke::BuildExplosion(Radius, Seconds, Color, Random));

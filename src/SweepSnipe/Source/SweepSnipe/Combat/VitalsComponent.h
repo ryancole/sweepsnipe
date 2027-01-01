@@ -131,7 +131,7 @@ private:
 	UFUNCTION()
 	void OnRep_Dead();
 
-	/** Hit sound where the hit landed; the shooter also hears it 2D. Whoever watches a replay gets the hit marker from it. Cosmetic, so unreliable. */
+	/** Hit sound where the hit landed, and what the shield does; the shooter also hears it 2D. Whoever watches a replay gets the hit marker from it. Cosmetic, so unreliable. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_HitCue(uint8 Cue, FVector_NetQuantize Location, APawn* Shooter, bool bKilled);
 

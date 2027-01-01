@@ -92,7 +92,7 @@ namespace
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AShotEffectActor* Light = World.SpawnActor<AShotEffectActor>(AShotEffectActor::StaticClass(), FTransform(Location), Params))
 		{
-			Light->Setup(nullptr, FLinearColor(1.f, 0.6f, 0.25f), 0.09f, false, 6000.f);
+			Light->Setup(FLinearColor(1.f, 0.6f, 0.25f), 0.09f, 6000.f);
 		}
 	}
 

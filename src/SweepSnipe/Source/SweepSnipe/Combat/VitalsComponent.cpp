@@ -2,6 +2,7 @@
 
 #include "Combat/VitalsComponent.h"
 #include "Effects/Blood.h"
+#include "Effects/ParticleEffects.h"
 #include "Effects/ShotAudio.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
@@ -227,6 +228,10 @@ void UVitalsComponent::Multicast_HitCue_Implementation(uint8 Cue, FVector_NetQua
 		ASweepSnipeReplayController::NoteHit(*GetWorld(), Shooter, bKilled, static_cast<EHitCue>(Cue) == EHitCue::Headshot);
 	}
 	ShotAudio::PlayHit(GetWorld(), static_cast<EHitCue>(Cue), Location, Shooter);
+	if (const EHitCue What = static_cast<EHitCue>(Cue); What == EHitCue::ShieldHit || What == EHitCue::ShieldBreak)
+	{
+		ParticleEffects::PlayShield(*GetOwner(), Location, What == EHitCue::ShieldBreak);
+	}
 }
 
 void UVitalsComponent::Multicast_Blood_Implementation(FVector_NetQuantize Location, FVector_NetQuantizeNormal Direction)

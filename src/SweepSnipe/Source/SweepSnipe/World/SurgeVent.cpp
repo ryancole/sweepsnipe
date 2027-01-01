@@ -3,6 +3,7 @@
 #include "World/SurgeVent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/ParticleEffects.h"
 #include "Effects/ShotAudio.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
@@ -88,4 +89,5 @@ void ASurgeVent::Multicast_Thrown_Implementation(const ACharacter* Who)
 void ASurgeVent::PlayThrow() const
 {
 	ShotAudio::PlayAt(GetWorld(), USweepSnipeSettings::Get().VentSound, GetActorLocation(), 1.f, FMath::FRandRange(0.96f, 1.04f));
+	ParticleEffects::PlayVent(GetWorld(), GetActorLocation(), GetThrow(GetActorLocation(), -GetWorld()->GetGravityZ()).GetSafeNormal());
 }

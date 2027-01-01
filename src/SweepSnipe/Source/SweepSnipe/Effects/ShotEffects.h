@@ -6,11 +6,9 @@
 #include "GameFramework/Actor.h"
 #include "ShotEffects.generated.h"
 
-class UStaticMeshComponent;
-class UMaterialInstanceDynamic;
 class UPointLightComponent;
 
-/** A placeholder effect: a coloured engine shape that shrinks and fades out. No collision. Client-only. */
+/** The light of a flash, which fades out. Client-only. */
 UCLASS(NotPlaceable, Transient)
 class SWEEPSNIPE_API AShotEffectActor : public AActor
 {
@@ -19,28 +17,20 @@ class SWEEPSNIPE_API AShotEffectActor : public AActor
 public:
 	AShotEffectActor();
 
-	void Setup(UStaticMesh* Mesh, const FLinearColor& Color, float InLifetime, bool bShrinkWidthOnly, float LightIntensity, float LightRadius = 600.f);
+	void Setup(const FLinearColor& Color, float InLifetime, float LightIntensity, float LightRadius = 600.f);
 
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
 	UPROPERTY(VisibleAnywhere)
-	TObjectPtr<UStaticMeshComponent> MeshComponent;
-
-	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UPointLightComponent> Light;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> Material;
-
-	FVector StartScale = FVector::OneVector;
 	float Lifetime = 0.1f;
 	float Age = 0.f;
 	float StartLightIntensity = 0.f;
-	bool bShrinkWidthOnly = false;
 };
 
-/** Placeholder shot effects. Each does nothing on a dedicated server. */
+/** Shot effects. Each does nothing on a dedicated server. */
 namespace ShotEffects
 {
 	/**
@@ -56,7 +46,7 @@ namespace ShotEffects
 	 * of a projectile's flight, past the hitscan range.
 	 */
 	SWEEPSNIPE_API void SpawnTrail(UWorld* World, TConstArrayView<FVector> Path, const TOptional<FVector>& Muzzle = {});
-	/** A puff where a bullet hits or bounces off the world, and the mark it leaves there (see BulletMark.h). */
+	/** Sparks and dust where a bullet hits or bounces off the world, and the mark it leaves there (see BulletMark.h). */
 	SWEEPSNIPE_API void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal);
 	SWEEPSNIPE_API void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction);
 
