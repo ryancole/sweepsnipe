@@ -17,13 +17,21 @@
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeShotAudio, Log, All);
+
 namespace
 {
 	/** How far ClearOfSurface moves a sound (cm): enough to be off the surface also when it's seen at a shallow angle. */
 	constexpr double SurfaceMargin = 10.0;
 
-	/** How many of each MetaSound are ready to play: eight players' steps can overlap, two each. They're used again. */
-	constexpr int32 MetaSoundsAtOnce = 16;
+	/**
+	 * How many of each MetaSound are ready to play. They're used again. Eight players' steps can overlap, two each, and so can
+	 * their shots, which are long; the rest are short, and come after those.
+	 */
+	constexpr int32 MostAtOnce = 16;
+	constexpr int32 OthersAtOnce = 8;
+	/** The engine keeps no more than this (FOperatorPoolSettings), and drops the oldest without a word. */
+	constexpr int32 MostReady = 64;
 
 	USoundBase* LoadSound(const FSoftObjectPath& Path)
 	{
@@ -107,6 +115,7 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			Paths.Add(&Line);
 		}
 	}
+	int32 NumReady = 0;
 	for (const FSoftObjectPath* Path : Paths)
 	{
 		USoundBase* Sound = LoadSound(*Path);
@@ -121,13 +130,16 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			ShotAudio::PrepareWaves(*MetaSound);
 			if (UMetaSoundCacheSubsystem* Cache = FAudioDevice::GetSubsystem<UMetaSoundCacheSubsystem>(InWorld.GetAudioDevice()))
 			{
-				Cache->TouchOrPrecacheMetaSound(MetaSound, MetaSoundsAtOnce);
+				const int32 Num = Settings.FootstepSounds.Contains(*Path) || Settings.FireSounds.Contains(*Path) ? MostAtOnce : OthersAtOnce;
+				Cache->TouchOrPrecacheMetaSound(MetaSound, Num);
+				NumReady += Num;
 			}
 			continue;
 		}
 		ShotAudio::PrepareWaves(*Sound);
 		UGameplayStatics::PrimeSound(Sound);
 	}
+	UE_CLOG(NumReady > MostReady, LogSweepSnipeShotAudio, Warning, TEXT("%d MetaSounds can't all be ready: the engine keeps %d, and the others start late"), NumReady, MostReady);
 }
 
 USoundAttenuation* UShotAudioSubsystem::GetPanned(const USoundBase& Sound)

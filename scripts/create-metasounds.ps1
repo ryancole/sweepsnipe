@@ -34,7 +34,14 @@ if (-not $EngineDir) {
 }
 
 # What each script makes.
-$Sounds = [ordered] @{ 'create_footstep.py' = 'MS_Footstep'; 'create_rifle_report.py' = 'MS_RifleReport'; 'create_ricochet.py' = 'MS_Ricochet' }
+$Sounds = [ordered] @{
+    'create_footstep.py' = 'MS_Footstep'
+    'create_rifle_report.py' = 'MS_RifleReport'
+    'create_rifle_cycle.py' = 'MS_RifleCycle'
+    'create_ricochet.py' = 'MS_Ricochet'
+    'create_world_impact.py' = 'MS_WorldImpact'
+    'create_near_miss.py' = 'MS_NearMiss'
+}
 $Only = @($Only -split ',' | Where-Object { $_ }) # A list from another shell comes as one string.
 $Unknown = $Only | Where-Object { $_ -notin $Sounds.Values }
 if ($Unknown) { throw "No such MetaSound: $($Unknown -join ', '). There are: $($Sounds.Values -join ', ')" }

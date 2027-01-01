@@ -628,7 +628,9 @@ bool FSweepSnipeVariedShotsTest::RunTest(const FString& Parameters)
 	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	// A player's own shot is heard in both ears, so it's in stereo. A ricochet always comes from somewhere.
-	for (const FVaried& Varied : { FVaried{ TEXT("Shot"), Settings.FireSounds[0], 2, 3.0, 3.8 }, FVaried{ TEXT("Ricochet"), Settings.RicochetSound, 1, 0.5, 1.2 } })
+	for (const FVaried& Varied : { FVaried{ TEXT("Shot"), Settings.FireSounds[0], 2, 3.0, 3.8 }, FVaried{ TEXT("Ricochet"), Settings.RicochetSound, 1, 0.5, 1.2 },
+		FVaried{ TEXT("Impact"), Settings.WorldImpactSounds[0], 1, 0.25, 0.5 }, FVaried{ TEXT("Bolt"), Settings.CycleSounds[0], 1, 0.3, 0.45 },
+		FVaried{ TEXT("NearMiss"), Settings.NearMissSound, 1, 0.3, 0.5 } })
 	{
 		USoundWave* Made = Cast<USoundWave>(Varied.Path.TryLoad());
 		if (!TestTrue(*FString::Printf(TEXT("%s is made while it plays"), Varied.Name), Made && Made->bProcedural))

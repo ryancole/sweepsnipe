@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy", "scipy", "soundfile"]
 # ///
-"""The shots and ricochets the game varies while playing (MS_RifleReport, MS_Ricochet) against the recordings they're made from.
+"""The shots, and what else a bullet makes heard, as the game varies them while playing, against the recordings they're made from.
 
     uv run --script scripts/audio/check_shots.py
 
@@ -20,7 +20,7 @@ from make_ambience import FAR_STEP, MARGIN, OCTAVES, STEP_GAIN, db, loudness
 
 SAVED = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "SweepSnipe", "Saved")
 # How much louder or quieter an octave may be than any of the recordings is, and how much longer a step may be hidden, in seconds.
-MOST_DB = {"Shot": 3.0, "Ricochet": 6.0}
+MOST_DB = {"Shot": 3.0, "Bolt": 3.0, "Ricochet": 6.0, "Impact": 6.0, "NearMiss": 6.0}
 LONGER = 0.12
 
 
@@ -34,7 +34,8 @@ def main():
     steps = np.array([[db(loudness(*soundfile.read(path), hz).max() * STEP_GAIN) for hz in OCTAVES]
                       for path in sorted(glob.glob(os.path.join(SAVED, "PlaceholderAudio", "S_Footstep*.wav")))])
     good = True
-    for name, recordings in (("Shot", "PlaceholderAudio/S_RifleReport[1-4].wav"), ("Ricochet", "EffectMonody/Picked/S_Ricochet.wav")):
+    for name, recordings in (("Shot", "PlaceholderAudio/S_RifleReport[1-4].wav"), ("Bolt", "EffectMonody/Picked/S_RifleCycle[1-4].wav"), ("Ricochet", "EffectMonody/Picked/S_Ricochet.wav"),
+                             ("Impact", "EffectMonody/Picked/S_WorldImpact[1-4].wav"), ("NearMiss", "EffectMonody/Picked/S_NearMiss.wav")):
         before = [over_time(path) for path in sorted(glob.glob(os.path.join(SAVED, recordings)))]
         after = [over_time(path) for path in sorted(glob.glob(os.path.join(SAVED, "Shots", f"{name}*.wav")))]
         if not before or not after or not len(steps):
