@@ -6,6 +6,7 @@
 
 - **Everything from a place:** footsteps, reloads, shots, impacts, grenades, rockets, vents, death cries, nearby voices, and the ambience that [comes from places](ambience.md).
 - **Not:** music, the announcer, the menus, the stereo beds and a player's own sounds. Those play in 2D, except a player's own footsteps, which are panned with a copy of the attenuation (`UShotAudioSubsystem::GetPanned`).
+- **Mono or stereo.** The rifle's shots are in stereo, and both sides come from the same place. Until 2027-01-01 the plugin took mono only, so others' shots were panned.
 - **Walls, distance and reverb work as without it.** The engine fades and muffles a sound before the filter, and mixes it and sends it to the map's reverb after.
 
 ## How it works

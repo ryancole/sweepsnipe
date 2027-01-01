@@ -55,6 +55,7 @@ void FBinauralSpatialization::Initialize(const FAudioPluginInitializationParams 
 			Source.Effect = nullptr;
 		}
 		Source.Ears.SetNumZeroed(2 * NumFrames);
+		Source.Mono.SetNumZeroed(NumFrames);
 	}
 	UE_LOG(LogBinauralAudio, Log, TEXT("Ready for %d sounds of %d frames, in %.0f ms"), Sources.Num(), NumFrames, 1000.0 * (FPlatformTime::Seconds() - Start));
 }
@@ -84,7 +85,7 @@ void FBinauralSpatialization::ProcessAudio(const FAudioPluginSourceInputData& In
 	float* In = Input.AudioBuffer->GetData();
 	float* Out = Output.AudioBuffer.GetData();
 	FSource* Source = Sources.IsValidIndex(Input.SourceId) ? &Sources[Input.SourceId] : nullptr;
-	if (!Source || !Source->Effect || Input.NumChannels != 1 || Input.AudioBuffer->Num() != NumFrames || Output.AudioBuffer.Num() != 2 * NumFrames)
+	if (!Source || !Source->Effect || Input.NumChannels < 1 || Input.NumChannels > 2 || Input.AudioBuffer->Num() != Input.NumChannels * NumFrames || Output.AudioBuffer.Num() != 2 * NumFrames)
 	{
 		// From straight ahead, rather than silence.
 		for (int32 Frame = 0; Frame < Input.AudioBuffer->Num() / Input.NumChannels && 2 * Frame + 1 < Output.AudioBuffer.Num(); ++Frame)
@@ -92,6 +93,16 @@ void FBinauralSpatialization::ProcessAudio(const FAudioPluginSourceInputData& In
 			Out[2 * Frame] = Out[2 * Frame + 1] = 0.5f * In[Frame * Input.NumChannels];
 		}
 		return;
+	}
+
+	if (Input.NumChannels == 2)
+	{
+		// From one place. Both at full level, as the engine pans them.
+		for (int32 Frame = 0; Frame < NumFrames; ++Frame)
+		{
+			Source->Mono[Frame] = In[2 * Frame] + In[2 * Frame + 1];
+		}
+		In = Source->Mono.GetData();
 	}
 
 	// The engine gives (up, right, back), and Steam Audio wants (right, up, back).

@@ -7,7 +7,7 @@
 #include "phonon.h"
 
 /**
- * Turns each mono sound into what reaches the two ears from its direction, through a measured head (an HRTF). The engine has
+ * Turns each sound, in mono or stereo, into what reaches the two ears from its direction, through a measured head (an HRTF). The engine has
  * faded it with distance and muffled it behind walls before this, and mixes the result and sends it to the reverb after it.
  */
 class FBinauralSpatialization : public IAudioSpatialization
@@ -28,6 +28,8 @@ private:
 		IPLBinauralEffect Effect = nullptr;
 		/** What the left ear hears, then the right. */
 		TArray<float> Ears;
+		/** A stereo sound's two sides together. */
+		TArray<float> Mono;
 		/** How far the last block was turned down to stay within the ceiling. */
 		float Limit = 1.f;
 	};
@@ -44,6 +46,6 @@ class FBinauralSpatializationFactory : public IAudioSpatializationFactory
 public:
 	virtual FString GetDisplayName() override { return TEXT("Binaural Audio"); }
 	virtual bool SupportsPlatform(const FString& PlatformName) override { return PlatformName == TEXT("Windows"); }
-	virtual int32 GetMaxSupportedChannels() override { return 1; }
+	virtual int32 GetMaxSupportedChannels() override { return 2; }
 	virtual TAudioSpatializationPtr CreateNewSpatializationPlugin(FAudioDevice* Device) override;
 };
