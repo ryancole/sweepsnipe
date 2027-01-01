@@ -93,6 +93,11 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Graphics()
 		.Value(FText::GetEmpty())
 		.OnClicked_Lambda([Window]() { Window->ApplyWindow(); });
 	Apply->SetEnabled(TAttribute<bool>::CreateLambda([Window]() { return Window->HasWindowChanges(); }));
+	// Always there, so that players whose screen has it find out what it takes.
+	const TSharedRef<SMenuButton> Hdr = SNew(SMenuButton).Label(LOCTEXT("Hdr", "HDR")).Detail(LOCTEXT("HdrDetail", "For screens that have it, turned on in Windows too"))
+		.Value_Static(&FGraphicsSettings::GetHdrText)
+		.OnStep_Lambda([](int32) { FGraphicsSettings::SetHdr(!FGraphicsSettings::IsHdrOn()); });
+	Hdr->SetEnabled(TAttribute<bool>::CreateStatic(&FGraphicsSettings::HasHdr));
 	TArray<TSharedRef<SMenuButton>> Rows = {
 		SNew(SMenuButton).Label(LOCTEXT("Quality", "Quality"))
 			.Value_Static(&FGraphicsSettings::GetQualityText)
@@ -111,6 +116,7 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Graphics()
 			.OnStep_Lambda([](int32 Direction) { FGraphicsSettings::SetLowLatency(FGraphicsSettings::StepLowLatency(UPlayerSettings::Get().GetLowLatency(), Direction)); }));
 	}
 	Rows.Append({
+		Hdr,
 		SNew(SMenuButton).Label(LOCTEXT("Display", "Display"))
 			.Value_Lambda([Window]() { return Window->GetModeText(); })
 			.OnStep_Lambda([Window](int32 Direction) { Window->StepMode(Direction); }),

@@ -6,7 +6,9 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
+#include "HDRHelper.h"
 #include "ISubmixBufferListener.h"
 #include "Misc/App.h"
 #include "Misc/Paths.h"
@@ -24,6 +26,18 @@
 #include "Windows/HideWindowsPlatformTypes.h"
 #endif
 
+namespace
+{
+	/** Whether the screen gets HDR now. What the player chose stays. */
+	void SetHdrOutput(bool bOn)
+	{
+		if (IConsoleVariable* Output = IConsoleManager::Get().FindConsoleVariable(TEXT("r.HDR.EnableHDROutput")))
+		{
+			Output->Set(int32(bOn), ECVF_SetByGameSetting);
+		}
+	}
+}
+
 /** What the rendering and audio threads use. It lives until both are done with it. */
 class FVideoExport::FRecorder : public ISubmixBufferListener
 {
@@ -37,7 +51,7 @@ public:
 	{
 		CollectPictures(false);
 		FRHITexture* BackBuffer = Viewport.GetBackBufferResource();
-		if (bStopped || &Window != GameWindow || !BackBuffer || Writer.IsBehind())
+		if (bStopped || &Window != GameWindow || !BackBuffer || Window.GetIsHDR() || Writer.IsBehind()) // HDR takes a moment to go.
 		{
 			return;
 		}
@@ -165,6 +179,13 @@ FVideoExport::FVideoExport(UWorld& InWorld, const FString& InFile) : File(InFile
 	}
 	PictureHandle = FSlateApplication::Get().GetRenderer()->OnBackBufferReadyToPresent().AddLambda([Recorder = Recorder](SWindow& Drawn, ISlateViewportProvider& Provider) { Recorder->OnPicture(Drawn, Provider); });
 
+	// The video is as screens without HDR show it. Pictures for HDR are in other colors, and would come out pale.
+	bOldHdr = IsHDREnabled();
+	if (bOldHdr)
+	{
+		SetHdrOutput(false);
+	}
+
 	// Pictures as even as can be, and sound also while the player does something else.
 	OldMaxFps = GEngine->GetMaxFPS();
 	GEngine->SetMaxFPS(float(FramesPerSecond));
@@ -191,6 +212,10 @@ void FVideoExport::Stop()
 		Audio->UnregisterSubmixBufferListener(Recorder.ToSharedRef(), Audio->GetMainSubmixObject());
 	}
 	GEngine->SetMaxFPS(OldMaxFps);
+	if (bOldHdr)
+	{
+		SetHdrOutput(true);
+	}
 	FApp::SetUnfocusedVolumeMultiplier(OldUnfocusedVolume);
 	ENQUEUE_RENDER_COMMAND(SweepSnipeFinishVideo)([Recorder = Recorder](FRHICommandListImmediate&) { Recorder->FinishPictures(); });
 }

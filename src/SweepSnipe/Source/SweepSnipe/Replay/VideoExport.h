@@ -43,6 +43,8 @@ private:
 	TWeakObjectPtr<UWorld> World;
 	FDelegateHandle PictureHandle;
 	float OldMaxFps = 0.f;
+	/** Turned off meanwhile. */
+	bool bOldHdr = false;
 	float OldUnfocusedVolume = 0.f;
 	bool bStopped = false;
 };

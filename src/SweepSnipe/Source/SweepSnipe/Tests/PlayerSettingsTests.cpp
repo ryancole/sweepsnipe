@@ -3,6 +3,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Performance/MaxTickRateHandlerModule.h"
+#include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Settings/GraphicsSettings.h"
 #include "Settings/PlayerSettings.h"
 
@@ -109,6 +111,20 @@ bool FSweepSnipeLowLatencyTest::RunTest(const FString& Parameters)
 
 	FGraphicsSettings::SetLowLatency(Before);
 	IModularFeatures::Get().UnregisterModularFeature(IMaxTickRateHandlerModule::GetModularFeatureName(), &Handler);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeHdrTest, "SweepSnipe.Settings.Hdr", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeHdrTest::RunTest(const FString& Parameters)
+{
+	// Tests run in the editor, which never has it, whatever the screen.
+	const IConsoleVariable* Allowed = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AllowHDR"));
+	TestTrue(TEXT("The game allows it"), Allowed && Allowed->GetBool());
+	TestFalse(TEXT("The editor doesn't have it"), FGraphicsSettings::HasHdr());
+	FGraphicsSettings::SetHdr(true);
+	TestFalse(TEXT("So it can't be turned on"), FGraphicsSettings::IsHdrOn());
+	TestFalse(TEXT("And isn't kept"), UGameUserSettings::GetGameUserSettings()->IsHDREnabled());
+	TestFalse(TEXT("It says so"), FGraphicsSettings::GetHdrText().IsEmpty());
 	return true;
 }
 

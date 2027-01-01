@@ -226,7 +226,7 @@ Not checked:
 - **Real Steam accounts** in *Past matches*.
 - **Two people playing.** The viewer was also tried on matches between a bot and a scripted stand-in for a person, on a client of its own on the same machine: their view plays back smoothly, and files are a third larger. Real mice and networks are still to come.
 - **An Azure server,** whose processor is slower.
-- **Making a video on a slow machine,** or with several screens or HDR.
+- **Making a video on a slow machine,** or with several screens.
 
 To measure again, give a server `-MeasureTicks`: after each match it prints `SWEEPSNIPE TICKS`.
 

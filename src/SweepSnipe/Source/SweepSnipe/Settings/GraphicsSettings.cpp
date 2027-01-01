@@ -6,6 +6,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "HDRHelper.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "LegacyScreenPercentageDriver.h"
 #include "Misc/CoreDelegates.h"
@@ -204,6 +205,28 @@ float FGraphicsSettings::StepFrameRateLimit(float Limit, int32 Step)
 		++Index;
 	}
 	return FrameRateLimits[Wrap(Index + Step, UE_ARRAY_COUNT(FrameRateLimits))];
+}
+
+bool FGraphicsSettings::HasHdr()
+{
+	return !GIsEditor && IsHDRAllowed() && Engine().SupportsHDRDisplayOutput();
+}
+
+bool FGraphicsSettings::IsHdrOn()
+{
+	return HasHdr() && Engine().IsHDREnabled();
+}
+
+void FGraphicsSettings::SetHdr(bool bOn)
+{
+	Engine().SetHDREnabled(bOn && HasHdr());
+	ApplyAndSave();
+	UE_LOG(LogSweepSnipeGraphics, Log, TEXT("HDR: %s"), IsHdrOn() ? TEXT("on") : TEXT("off"));
+}
+
+FText FGraphicsSettings::GetHdrText()
+{
+	return !HasHdr() ? LOCTEXT("HdrNone", "Not available") : IsHdrOn() ? LOCTEXT("HdrOn", "On") : LOCTEXT("HdrOff", "Off");
 }
 
 bool FGraphicsSettings::HasLowLatency()

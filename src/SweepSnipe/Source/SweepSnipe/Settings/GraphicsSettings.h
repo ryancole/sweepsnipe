@@ -9,7 +9,7 @@ enum class ELowLatency : uint8;
 
 /**
  * The player's graphics choices, on top of the engine's UGameUserSettings, which keeps and applies them. Quality, vertical
- * sync and the frame rate limit count at once. The window's mode and resolution wait for ApplyWindow, as changing them can
+ * sync, the frame rate limit and HDR count at once. The window's mode and resolution wait for ApplyWindow, as changing them can
  * make the screen flicker and passing through each one would do so every time.
  */
 class SWEEPSNIPE_API FGraphicsSettings
@@ -38,6 +38,14 @@ public:
 	static FText GetFrameRateLimitText();
 	/** 0 is none. */
 	static float StepFrameRateLimit(float Limit, int32 Step);
+
+	/** Whether a screen here takes HDR, and it's turned on in Windows, which can change while the game runs. Never in the editor itself, which would change too. */
+	static bool HasHdr();
+	/** Whether the player has it on, and it's there. */
+	static bool IsHdrOn();
+	/** Counts at once, and is saved. */
+	static void SetHdr(bool bOn);
+	static FText GetHdrText();
 
 	/** Whether this graphics card and its driver have NVIDIA Reflex. Never in the editor itself. */
 	static bool HasLowLatency();
