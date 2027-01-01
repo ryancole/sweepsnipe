@@ -171,7 +171,6 @@ USweepSnipeSettings::USweepSnipeSettings()
 	LauncherRocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Launcher_Rocket.SM_Launcher_Rocket"));
 	RocketMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Weapons/SM_Rocket.SM_Rocket"));
 	GrenadeSmokeMaterial = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/M_PlasmaSmoke.M_PlasmaSmoke"));
-	BulletImpactEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_BulletImpact.NS_BulletImpact"));
 	ShieldHitEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ShieldHit.NS_ShieldHit"));
 	ShieldBreakEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ShieldBreak.NS_ShieldBreak"));
 	VentSprayEffect = FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_VentSpray.NS_VentSpray"));
@@ -185,7 +184,12 @@ USweepSnipeSettings::USweepSnipeSettings()
 	auto Sound = [](const TCHAR* Name) { return AudioPath(Name); };
 	FireSounds = { Sound(TEXT("MS_RifleReport")) };
 	CycleSounds = { Sound(TEXT("MS_RifleCycle")) };
-	WorldImpactSounds = { Sound(TEXT("MS_WorldImpact")) };
+	BulletImpacts = {
+		{ ESurface::Stone, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_BulletImpact.NS_BulletImpact")), { Sound(TEXT("MS_WorldImpact")) } } },
+		{ ESurface::Metal, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactMetal.NS_ImpactMetal")), { Sound(TEXT("MS_ImpactMetal")) } } },
+		{ ESurface::Wood, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactWood.NS_ImpactWood")), { Sound(TEXT("MS_ImpactWood")) } } },
+		{ ESurface::Earth, { FSoftObjectPath(TEXT("/Game/SweepSnipe/Effects/NS_ImpactEarth.NS_ImpactEarth")), { Sound(TEXT("MS_ImpactEarth")) } } },
+	};
 	for (int32 Index = 1; Index <= 4; ++Index)
 	{
 		ShieldHitSounds.Add(Sound(*FString::Printf(TEXT("S_ShieldHit%d"), Index)));

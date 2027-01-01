@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Effects/ShotAudio.h"
+#include "Effects/Surface.h"
 #include "AudioDevice.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
@@ -26,10 +27,11 @@ namespace
 
 	/**
 	 * How many of each MetaSound are ready to play. They're used again. Eight players' steps can overlap, two each, and so can
-	 * their shots, which are long; the rest are short, and come after those.
+	 * their shots, which are long; then comes the bolt after each. The rest are short, and seldom heard together.
 	 */
 	constexpr int32 MostAtOnce = 16;
-	constexpr int32 OthersAtOnce = 8;
+	constexpr int32 BoltsAtOnce = 8;
+	constexpr int32 OthersAtOnce = 4;
 	/** The engine keeps no more than this (FOperatorPoolSettings), and drops the oldest without a word. */
 	constexpr int32 MostReady = 64;
 
@@ -100,10 +102,17 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		&Settings.RocketFlightSound, &Settings.RocketExplosionSound,
 		&Settings.CasingBounceSound, &Settings.VentSound, &Settings.MeleeSwingSound, &Settings.MeleeHitSound, &Settings.LobbyJoinSound, &Settings.LobbyReadySound,
 	};
-	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds,
+	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds,
 		&Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds, &Settings.BodyThudSounds, &Settings.FootstepSounds })
 	{
 		for (const FSoftObjectPath& Variation : *Variations)
+		{
+			Paths.Add(&Variation);
+		}
+	}
+	for (const TPair<ESurface, FSurfaceImpact>& Impact : Settings.BulletImpacts)
+	{
+		for (const FSoftObjectPath& Variation : Impact.Value.Sounds)
 		{
 			Paths.Add(&Variation);
 		}
@@ -130,7 +139,8 @@ void UShotAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			ShotAudio::PrepareWaves(*MetaSound);
 			if (UMetaSoundCacheSubsystem* Cache = FAudioDevice::GetSubsystem<UMetaSoundCacheSubsystem>(InWorld.GetAudioDevice()))
 			{
-				const int32 Num = Settings.FootstepSounds.Contains(*Path) || Settings.FireSounds.Contains(*Path) ? MostAtOnce : OthersAtOnce;
+				const int32 Num = Settings.FootstepSounds.Contains(*Path) || Settings.FireSounds.Contains(*Path) ? MostAtOnce
+					: Settings.CycleSounds.Contains(*Path) ? BoltsAtOnce : OthersAtOnce;
 				Cache->TouchOrPrecacheMetaSound(MetaSound, Num);
 				NumReady += Num;
 			}
@@ -251,11 +261,10 @@ namespace ShotAudio
 		PlayAttached(bFell ? NextVariation(Settings.FallScreamSounds, ScreamPlace) : NextVariation(Settings.DeathCrySounds, CryPlace), Body, Head);
 	}
 
-	void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet)
+	void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet, ESurface Surface)
 	{
 		static int32 Place = 0;
-		const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-		PlayAt(World, bRicochet ? Settings.RicochetSound : NextVariation(Settings.WorldImpactSounds, Place), Location);
+		PlayAt(World, bRicochet ? USweepSnipeSettings::Get().RicochetSound : NextVariation(SweepSnipe::GetBulletImpact(Surface).Sounds, Place), Location);
 	}
 
 	void PlayHit(UWorld* World, SweepSnipe::EHitCue Cue, const FVector& Location, const AActor* Shooter)

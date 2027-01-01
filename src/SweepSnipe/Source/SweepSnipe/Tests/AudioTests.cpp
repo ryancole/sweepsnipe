@@ -3,6 +3,7 @@
 #include "AudioPluginUtilities.h"
 #include "Effects/ReverbSubsystem.h"
 #include "Effects/ShotAudio.h"
+#include "Effects/Surface.h"
 #include "Game/MatchMusicSubsystem.h"
 #include "IAudioExtensionPlugin.h"
 #include "Misc/App.h"
@@ -96,7 +97,7 @@ bool FSweepSnipeSoundVariationsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Nothing to play"), ShotAudio::NextVariation({}, Place).IsNull());
 
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.WorldImpactSounds, &Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds })
+	for (const TArray<FSoftObjectPath>* Variations : { &Settings.FireSounds, &Settings.CycleSounds, &Settings.ShieldHitSounds, &Settings.DeathCrySounds, &Settings.FallScreamSounds })
 	{
 		const USoundWave* First = Variations->IsEmpty() ? nullptr : Cast<USoundWave>((*Variations)[0].TryLoad());
 		if (First && First->bProcedural)
@@ -629,7 +630,9 @@ bool FSweepSnipeVariedShotsTest::RunTest(const FString& Parameters)
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	// A player's own shot is heard in both ears, so it's in stereo. A ricochet always comes from somewhere.
 	for (const FVaried& Varied : { FVaried{ TEXT("Shot"), Settings.FireSounds[0], 2, 3.0, 3.8 }, FVaried{ TEXT("Ricochet"), Settings.RicochetSound, 1, 0.5, 1.2 },
-		FVaried{ TEXT("Impact"), Settings.WorldImpactSounds[0], 1, 0.25, 0.5 }, FVaried{ TEXT("Bolt"), Settings.CycleSounds[0], 1, 0.3, 0.45 },
+		FVaried{ TEXT("Impact"), SweepSnipe::GetBulletImpact(ESurface::Stone).Sounds[0], 1, 0.25, 0.5 }, FVaried{ TEXT("MetalImpact"), SweepSnipe::GetBulletImpact(ESurface::Metal).Sounds[0], 1, 0.25, 0.5 },
+		FVaried{ TEXT("WoodImpact"), SweepSnipe::GetBulletImpact(ESurface::Wood).Sounds[0], 1, 0.25, 0.5 }, FVaried{ TEXT("EarthImpact"), SweepSnipe::GetBulletImpact(ESurface::Earth).Sounds[0], 1, 0.25, 0.5 },
+		 FVaried{ TEXT("Bolt"), Settings.CycleSounds[0], 1, 0.3, 0.45 },
 		FVaried{ TEXT("NearMiss"), Settings.NearMissSound, 1, 0.3, 0.5 } })
 	{
 		USoundWave* Made = Cast<USoundWave>(Varied.Path.TryLoad());

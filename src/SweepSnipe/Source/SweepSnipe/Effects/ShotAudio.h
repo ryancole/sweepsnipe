@@ -8,6 +8,7 @@
 #include "ShotAudio.generated.h"
 
 class AActor;
+enum class ESurface : uint8;
 class UAudioComponent;
 class USceneComponent;
 class USoundAttenuation;
@@ -73,7 +74,7 @@ namespace ShotAudio
 	SWEEPSNIPE_API void PlayDeathCry(USceneComponent* Body, FName Head, bool bFell);
 
 	/** A bullet hitting the world, or bouncing off it. */
-	SWEEPSNIPE_API void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet);
+	SWEEPSNIPE_API void PlayImpact(UWorld* World, const FVector& Location, bool bRicochet, ESurface Surface);
 
 	/** A hit on a player, where it happened; the shooter, if they're the local player, also hears it 2D. */
 	SWEEPSNIPE_API void PlayHit(UWorld* World, SweepSnipe::EHitCue Cue, const FVector& Location, const AActor* Shooter);

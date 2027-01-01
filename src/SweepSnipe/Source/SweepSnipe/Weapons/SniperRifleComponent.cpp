@@ -7,6 +7,7 @@
 #include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
+#include "Effects/Surface.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
@@ -349,8 +350,9 @@ void USniperRifleComponent::Multicast_ShotCosmetic_Implementation(const FShotCos
 	ACorpse::PushAlongPath(World, Path);
 	for (const FShotImpact& Impact : Cosmetic.Impacts)
 	{
-		ShotEffects::SpawnWorldImpact(World, Impact.Location, Impact.Normal);
-		ShotAudio::PlayImpact(World, Impact.Location, Impact.bRicochet);
+		const ESurface Surface = SweepSnipe::FindSurface(*World, Impact.Location, Impact.Normal);
+		ShotEffects::SpawnWorldImpact(World, Impact.Location, Impact.Normal, Surface);
+		ShotAudio::PlayImpact(World, Impact.Location, Impact.bRicochet, Surface);
 	}
 
 	if (Cosmetic.bContinues)

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Effects/ParticleEffects.h"
+#include "Effects/Surface.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "NiagaraComponent.h"
@@ -36,7 +37,12 @@ void UParticleEffectsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		return;
 	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
-	for (const FSoftObjectPath& Path : { Settings.BulletImpactEffect, Settings.ShieldHitEffect, Settings.ShieldBreakEffect, Settings.VentSprayEffect })
+	TArray<FSoftObjectPath> Paths = { Settings.ShieldHitEffect, Settings.ShieldBreakEffect, Settings.VentSprayEffect };
+	for (const TPair<ESurface, FSurfaceImpact>& Impact : Settings.BulletImpacts)
+	{
+		Paths.Add(Impact.Value.Effect);
+	}
+	for (const FSoftObjectPath& Path : Paths)
 	{
 		Systems.Add(Cast<UNiagaraSystem>(Path.TryLoad()));
 	}
@@ -93,11 +99,11 @@ void UParticleEffectsSubsystem::Clear()
 
 namespace ParticleEffects
 {
-	void PlayImpact(const UWorld* World, const FVector& Location, const FVector& Normal)
+	void PlayImpact(const UWorld* World, const FVector& Location, const FVector& Normal, ESurface Surface)
 	{
 		if (UParticleEffectsSubsystem* Effects = Get(World))
 		{
-			Effects->Play(USweepSnipeSettings::Get().BulletImpactEffect, Location, TEXT("User.Normal"), Normal);
+			Effects->Play(SweepSnipe::GetBulletImpact(Surface).Effect, Location, TEXT("User.Normal"), Normal);
 		}
 	}
 

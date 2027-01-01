@@ -40,6 +40,33 @@ struct FAnnouncerLines
 };
 
 /** Which kind of damage section a capsule is. Damage depends only on this. */
+/** What the map is made of at a place: see Effects/Surface.h. The numbers are the engine's physical surfaces in DefaultEngine.ini. */
+UENUM()
+enum class ESurface : uint8
+{
+	/** Concrete, brick, plaster and rock, and whatever doesn't say. */
+	Stone = 1,
+	Metal = 2,
+	Wood = 3,
+	/** Soil and grass. */
+	Earth = 4,
+};
+
+/** What's seen and heard of a bullet that hits a surface. */
+USTRUCT()
+struct FSurfaceImpact
+{
+	GENERATED_BODY()
+
+	/** Sparks, dust and so on. Made by scripts/create-effects.ps1. */
+	UPROPERTY(Config, EditAnywhere, Category = "Surface", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath Effect;
+
+	/** Cycled through hit by hit. */
+	UPROPERTY(Config, EditAnywhere, Category = "Surface", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TArray<FSoftObjectPath> Sounds;
+};
+
 UENUM(BlueprintType)
 enum class EDamageSection : uint8
 {
@@ -873,11 +900,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	FSoftObjectPath GrenadeSmokeMaterial;
 
-	/** Sparks and dust where a bullet hits or bounces off the world. This and the next three are made by scripts/create-effects.ps1. */
-	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
-	FSoftObjectPath BulletImpactEffect;
+	/** A bullet hitting the map. One that bounces off has the same effect, but its own sound. A surface that isn't here is as stone. */
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TMap<ESurface, FSurfaceImpact> BulletImpacts;
 
-	/** A shield that's hit and holds. */
+	/** A shield that's hit and holds. This and the next two are made by scripts/create-effects.ps1. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
 	FSoftObjectPath ShieldHitEffect;
 
@@ -1039,10 +1066,6 @@ public:
 	/** How close another player's bullet has to pass your head for the near-miss crack. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "cm"))
 	float NearMissRadiusCm = 250.f;
-
-	/** A bullet hitting the map, cycled through hit by hit. */
-	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
-	TArray<FSoftObjectPath> WorldImpactSounds;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (AllowedClasses = "/Script/Engine.SoundBase"))
 	FSoftObjectPath RicochetSound;

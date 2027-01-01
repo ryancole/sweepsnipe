@@ -40,6 +40,9 @@ $Sounds = [ordered] @{
     'create_rifle_cycle.py' = 'MS_RifleCycle'
     'create_ricochet.py' = 'MS_Ricochet'
     'create_world_impact.py' = 'MS_WorldImpact'
+    'create_metal_impact.py' = 'MS_ImpactMetal'
+    'create_wood_impact.py' = 'MS_ImpactWood'
+    'create_earth_impact.py' = 'MS_ImpactEarth'
     'create_near_miss.py' = 'MS_NearMiss'
 }
 $Only = @($Only -split ',' | Where-Object { $_ }) # A list from another shell comes as one string.

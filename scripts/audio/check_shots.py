@@ -21,6 +21,8 @@ from make_ambience import FAR_STEP, MARGIN, OCTAVES, STEP_GAIN, db, loudness
 SAVED = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "SweepSnipe", "Saved")
 # How much louder or quieter an octave may be than any of the recordings is, and how much longer a step may be hidden, in seconds.
 MOST_DB = {"Shot": 3.0, "Bolt": 3.0, "Ricochet": 6.0, "Impact": 6.0, "NearMiss": 6.0}
+# Other surfaces are to sound unlike the recordings, which are of stone. They may have less of anything, but not much more.
+OTHERS = {"MetalImpact": 12.0, "WoodImpact": 9.0, "EarthImpact": 9.0}
 LONGER = 0.12
 
 
@@ -35,7 +37,8 @@ def main():
                       for path in sorted(glob.glob(os.path.join(SAVED, "PlaceholderAudio", "S_Footstep*.wav")))])
     good = True
     for name, recordings in (("Shot", "PlaceholderAudio/S_RifleReport[1-4].wav"), ("Bolt", "EffectMonody/Picked/S_RifleCycle[1-4].wav"), ("Ricochet", "EffectMonody/Picked/S_Ricochet.wav"),
-                             ("Impact", "EffectMonody/Picked/S_WorldImpact[1-4].wav"), ("NearMiss", "EffectMonody/Picked/S_NearMiss.wav")):
+                             ("Impact", "EffectMonody/Picked/S_WorldImpact[1-4].wav"), ("NearMiss", "EffectMonody/Picked/S_NearMiss.wav"),
+                             *((other, "EffectMonody/Picked/S_WorldImpact[1-4].wav") for other in OTHERS)):
         before = [over_time(path) for path in sorted(glob.glob(os.path.join(SAVED, recordings)))]
         after = [over_time(path) for path in sorted(glob.glob(os.path.join(SAVED, "Shots", f"{name}*.wav")))]
         if not before or not after or not len(steps):
@@ -49,7 +52,7 @@ def main():
             return 0.04 * (np.nonzero(~clear)[0][-1] + 1 if (~clear).any() else 0)
 
         longest = {when: max(map(hidden, sounds)) for when, sounds in (("before", before), ("after", after))}
-        fits = low.min() >= -MOST_DB[name] and high.max() <= MOST_DB[name] and longest["after"] <= longest["before"] + LONGER
+        fits = (name in OTHERS or low.min() >= -MOST_DB[name]) and high.max() <= {**MOST_DB, **OTHERS}[name] and longest["after"] <= longest["before"] + LONGER
         good &= bool(fits)
         print(f"{name}: {len(after)} of them, octaves {OCTAVES}")
         print(f"  recorded  {np.round(tops['before'].mean(axis=0), 1)}, give or take {np.round(tops['before'].std(axis=0), 1)}")

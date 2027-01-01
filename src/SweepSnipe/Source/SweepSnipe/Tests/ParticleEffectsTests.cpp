@@ -29,7 +29,11 @@ bool FSweepSnipeParticleEffectsTest::RunTest(const FString& Parameters)
 			TestTrue(*(Name + TEXT(" takes ") + Parameter), Variables.ContainsByPredicate([Parameter](const FNiagaraVariable& Variable) { return Variable.GetName() == FName(Parameter); }));
 		}
 	};
-	Check(Settings.BulletImpactEffect, TEXT("User.Normal"));
+	TestEqual(TEXT("An effect for each surface"), Settings.BulletImpacts.Num(), 4);
+	for (const TPair<ESurface, FSurfaceImpact>& Impact : Settings.BulletImpacts)
+	{
+		Check(Impact.Value.Effect, TEXT("User.Normal"));
+	}
 	Check(Settings.ShieldHitEffect, TEXT("User.Normal"));
 	Check(Settings.ShieldBreakEffect, nullptr);
 	Check(Settings.VentSprayEffect, TEXT("User.Direction"));

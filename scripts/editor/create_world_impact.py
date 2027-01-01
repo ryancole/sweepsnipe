@@ -1,4 +1,4 @@
-"""Makes /Game/SweepSnipe/Audio/MS_WorldImpact, a MetaSound: a bullet hitting the ground or a wall, different each time. Run it with
+"""Makes /Game/SweepSnipe/Audio/MS_WorldImpact, a MetaSound: a bullet hitting stone or concrete, different each time. Run it with
 scripts/create-metasounds.ps1.
 
 It plays one of the four recordings, S_WorldImpact1 to 4, up to one and a half semitones higher or lower and with more or less weight and

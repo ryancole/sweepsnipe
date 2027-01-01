@@ -7,6 +7,7 @@
 #include "ParticleEffects.generated.h"
 
 class AActor;
+enum class ESurface : uint8;
 class UNiagaraComponent;
 class UNiagaraSystem;
 
@@ -40,7 +41,7 @@ private:
 namespace ParticleEffects
 {
 	/** Where a bullet hit the world or bounced off it. */
-	SWEEPSNIPE_API void PlayImpact(const UWorld* World, const FVector& Location, const FVector& Normal);
+	SWEEPSNIPE_API void PlayImpact(const UWorld* World, const FVector& Location, const FVector& Normal, ESurface Surface);
 
 	/** A shield taking a hit at Location, or with bBreaks bursting. Not for whoever looks out through it: it would be in their eyes. */
 	SWEEPSNIPE_API void PlayShield(const AActor& Who, const FVector& Location, bool bBreaks);

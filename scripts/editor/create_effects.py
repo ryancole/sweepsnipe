@@ -1,6 +1,7 @@
 """Makes the Niagara effects in /Game/SweepSnipe/Effects, and their materials. Rerunning replaces them. See etc/design/effects.md.
 
-- NS_BulletImpact: sparks, a glint and a little dust where a bullet hits or bounces off the world. User.Normal: out of the surface.
+- NS_BulletImpact: where a bullet hits stone or concrete: a few sparks, a glint and dust. User.Normal: out of the surface.
+- NS_ImpactMetal, NS_ImpactWood, NS_ImpactEarth: the same on those: many sparks, splinters, and soil thrown up.
 - NS_ShieldHit: a shield crackling where it's hit, while it holds. User.Normal: back along the shot.
 - NS_ShieldBreak: the shield bursting off the whole body. At the middle of the body.
 - NS_VentSpray: water thrown up as a vent throws someone. User.Direction: the way they go.
@@ -163,23 +164,42 @@ def effects(materials):
         return {"Particles.Position": "Engine.Owner.Position", "Particles.Velocity": "float3(0, 0, 0)", "Particles.Lifetime": str(seconds), "Particles.Tint:color": tint,
                 "Particles.StartSize": str(size), "Particles.EndSize": str(grow or size), "Particles.MaterialRandom": "rand(1.0)", "Particles.SpriteRotation": "rand(360.0)"}
 
-    yield "NS_BulletImpact", {"Normal": "vec3"}, [
-        dict(name="Glint", burst=1, material=glow, renderer=FLAT, spawn=once(5, 0.05, "float4(9, 6, 3, 1)", 13), update=[growing(), fading()]),
-        dict(name="Sparks", burst=14, material=spark, renderer=STREAK, spawn=[
+    def sparks(count, fastest, longest):
+        return dict(name="Sparks", burst=count, material=spark, renderer=STREAK, spawn=[
             {"Particles.Position": "Engine.Owner.Position + User.Normal * 1.5",
-             "Particles.Velocity": f"normalize(User.Normal + {UNIT} * 0.85) * lerp(140.0, 950.0, pow(rand(1.0), 2.0))",
-             "Particles.Lifetime": "lerp(0.1, 0.38, rand(1.0))",
+             "Particles.Velocity": f"normalize(User.Normal + {UNIT} * 0.85) * lerp(140.0, {fastest}, pow(rand(1.0), 2.0))",
+             "Particles.Lifetime": f"lerp(0.1, {longest}, rand(1.0))",
              "Particles.Tint:color": "float4(float3(9, 4.2, 1.3) * lerp(0.5, 1.3, rand(1.0)), 1)",
              "Particles.Width": "lerp(0.35, 0.8, rand(1.0))"}],
-            update=moving(980, 3.5) + [fading(0.6), {"Particles.SpriteSize": "float2(Particles.Width, clamp(length(Particles.Velocity) * 0.018, 0.8, 12.0))"}]),
-        dict(name="Dust", burst=6, material=puff, renderer=FLAT, spawn=[
+            update=moving(980, 3.5) + [fading(0.6), {"Particles.SpriteSize": "float2(Particles.Width, clamp(length(Particles.Velocity) * 0.018, 0.8, 12.0))"}])
+
+    def dust(count, color, opacity, largest=34.0):
+        return dict(name="Dust", burst=count, material=puff, renderer=FLAT, spawn=[
             {"Particles.Position": "Engine.Owner.Position + User.Normal * 3.0",
              "Particles.Velocity": f"(User.Normal + {UNIT} * 0.6) * lerp(30.0, 170.0, rand(1.0))",
-             "Particles.Lifetime": "lerp(0.35, 0.8, rand(1.0))", "Particles.Tint:color": "float4(float3(0.42, 0.4, 0.37) * lerp(0.8, 1.15, rand(1.0)), 0.4)",
-             "Particles.StartSize": "lerp(4.0, 8.0, rand(1.0))", "Particles.EndSize": "lerp(18.0, 34.0, rand(1.0))",
+             "Particles.Lifetime": "lerp(0.35, 0.8, rand(1.0))", "Particles.Tint:color": f"float4({color} * lerp(0.8, 1.15, rand(1.0)), {opacity})",
+             "Particles.StartSize": "lerp(4.0, 8.0, rand(1.0))", "Particles.EndSize": f"lerp(18.0, {largest}, rand(1.0))",
              "Particles.MaterialRandom": "rand(1.0)", "Particles.SpriteRotation": "rand(360.0)"}],
-            update=moving(-15, 5.0) + [growing(), fading(1.4)]),
-    ]
+            update=moving(-15, 5.0) + [growing(), fading(1.4)])
+
+    def bits(count, color, width, length, fastest):
+        """What's knocked out, and falls."""
+        return dict(name="Bits", burst=count, material=puff, renderer=STREAK, spawn=[
+            {"Particles.Position": "Engine.Owner.Position + User.Normal * 2.0",
+             "Particles.Velocity": f"normalize(User.Normal + {UNIT} * 0.75) * lerp(90.0, {fastest}, rand(1.0))",
+             "Particles.Lifetime": "lerp(0.3, 0.65, rand(1.0))", "Particles.Tint:color": f"float4({color} * lerp(0.6, 1.2, rand(1.0)), 1)",
+             "Particles.Width": f"lerp({0.5 * width}, {width}, rand(1.0))", "Particles.Long": f"lerp({0.4 * length}, {length}, rand(1.0))", "Particles.MaterialRandom": "rand(1.0)"}],
+            update=moving(980, 1.2) + [fading(0.4), {"Particles.SpriteSize": "float2(Particles.Width, Particles.Long)"}])
+
+    # Where a bullet hits: what it's made of (ESurface) shows in what comes off it.
+    yield "NS_BulletImpact", {"Normal": "vec3"}, [
+        dict(name="Glint", burst=1, material=glow, renderer=FLAT, spawn=once(5, 0.05, "float4(9, 6, 3, 1)", 13), update=[growing(), fading()]),
+        sparks(7, 800.0, 0.3), dust(8, "float3(0.42, 0.4, 0.37)", 0.45)]
+    yield "NS_ImpactMetal", {"Normal": "vec3"}, [
+        dict(name="Glint", burst=1, material=glow, renderer=FLAT, spawn=once(7, 0.06, "float4(12, 8, 4, 1)", 20), update=[growing(), fading()]),
+        sparks(28, 1250.0, 0.5), dust(2, "float3(0.3, 0.3, 0.31)", 0.18, 24.0)]
+    yield "NS_ImpactWood", {"Normal": "vec3"}, [bits(14, "float3(0.5, 0.33, 0.17)", 1.6, 9.0, 480.0), dust(5, "float3(0.45, 0.35, 0.24)", 0.35, 28.0)]
+    yield "NS_ImpactEarth", {"Normal": "vec3"}, [bits(28, "float3(0.1, 0.07, 0.04)", 6.0, 7.5, 430.0), dust(8, "float3(0.24, 0.185, 0.125)", 0.45)]
 
     yield "NS_ShieldHit", {"Normal": "vec3"}, [
         dict(name="Ring", burst=2, material=ring, renderer=FLAT, spawn=once(14, "lerp(0.16, 0.26, rand(1.0))", f"float4({shield} * 1.6, 1)", 58), update=[WITH_OWNER, growing(), fading(1.3)]),

@@ -161,13 +161,13 @@ namespace ShotEffects
 		}
 	}
 
-	void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal)
+	void SpawnWorldImpact(UWorld* World, const FVector& Location, const FVector& Normal, ESurface Surface)
 	{
 		if (!ShouldSpawn(World))
 		{
 			return;
 		}
-		ParticleEffects::PlayImpact(World, Location, Normal);
+		ParticleEffects::PlayImpact(World, Location, Normal, Surface);
 		ABulletMark::Place(World, Location, Normal);
 	}
 

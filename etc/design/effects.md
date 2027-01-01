@@ -4,7 +4,8 @@ Most effects are C++ (`Effects/`): trails, smoke, blood, flashes. These are Niag
 
 | Effect | When | |
 |---|---|---|
-| `NS_BulletImpact` | A bullet hits or bounces off the world | A glint, sparks, a little dust. The same on every surface: the maps don't say what theirs are made of |
+| `NS_BulletImpact` | A bullet hits or bounces off stone or concrete | A glint, a few sparks, dust |
+| `NS_ImpactMetal`, `NS_ImpactWood`, `NS_ImpactEarth` | The same, on [other surfaces](surfaces.md) | Many sparks; splinters; soil |
 | `NS_ShieldHit` | A shield takes a hit and holds | A small ring and arcs along it, where it was hit |
 | `NS_ShieldBreak` | A shield breaks | A ring as tall as the body, and shards |
 | `NS_VentSpray` | A vent throws someone, on [Spillway](spillway.md) | Water, the way they go |

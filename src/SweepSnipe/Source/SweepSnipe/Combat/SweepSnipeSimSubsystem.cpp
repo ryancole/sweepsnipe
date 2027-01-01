@@ -8,6 +8,7 @@
 #include "Effects/Corpse.h"
 #include "Effects/ShotAudio.h"
 #include "Effects/ShotEffects.h"
+#include "Effects/Surface.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
@@ -406,8 +407,9 @@ void USweepSnipeSimSubsystem::SpawnTracerSegments(const FShotRecord& Record, int
 			const FShotEvent& Event = Record.Events[Index];
 			if (Event.Type == EShotEventType::WorldImpact || Event.Type == EShotEventType::Ricochet)
 			{
-				ShotEffects::SpawnWorldImpact(World, Event.Location, Event.Normal);
-				ShotAudio::PlayImpact(World, Event.Location, Event.Type == EShotEventType::Ricochet);
+				const ESurface Surface = SweepSnipe::FindSurface(*World, Event.Location, Event.Normal);
+				ShotEffects::SpawnWorldImpact(World, Event.Location, Event.Normal, Surface);
+				ShotAudio::PlayImpact(World, Event.Location, Event.Type == EShotEventType::Ricochet, Surface);
 			}
 		}
 	}
