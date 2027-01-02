@@ -72,6 +72,9 @@ private:
 	void CopyPose(const USkeletalMeshComponent& Source);
 	void Push(const FVector& Velocity, const FDeathBlow& Blow);
 
+	/** The body part a killing bullet hit. */
+	FBodyInstance* FindShotBody(const FDeathBlow& Blow) const;
+
 	/** Have the muscles fold the body round the hit for a moment, from the pose Source died in. */
 	void Tense(const USkeletalMeshComponent& Source, const FDeathBlow& Blow);
 

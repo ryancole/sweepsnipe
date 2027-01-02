@@ -17,7 +17,7 @@ namespace SweepSnipe::Ballistics
 		 */
 		bool HandleSectionHit(const FSectionHit& Hit, bool bHitscan, const FBallisticsParams& Params, IShotEnvironment& Env, FBulletState& Bullet, FShotRecord& Record)
 		{
-			const FHitOutcome Outcome = Env.ApplyHit(Hit.TargetIndex, Hit.Type, Bullet.DamageScale, Hit.Location, Bullet.Direction);
+			const FHitOutcome Outcome = Env.ApplyHit(Hit, Bullet.DamageScale, Bullet.Direction);
 			Bullet.HitTargets.Add(Hit.TargetIndex);
 			const bool bPasses = PassesThrough(Outcome.ShieldAtImpact, Bullet.Penetrations, Params.MaxPenetrations);
 

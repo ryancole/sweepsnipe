@@ -294,16 +294,65 @@ void ACorpse::Push(const FVector& Velocity, const FDeathBlow& Blow)
 	}
 	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
 	const FVector Direction = FVector(Blow.Direction).GetSafeNormal();
+	if (Blow.Weapon == EWeaponKind::Rifle)
+	{
+		// A bullet only hits one part. The joints drag the rest after it.
+		Mesh->SetAllPhysicsLinearVelocity(Velocity);
+		if (FBodyInstance* HitBody = FindShotBody(Blow))
+		{
+			HitBody->SetLinearVelocity(Direction * Settings.CorpseBulletSpeed, true);
+		}
+		Mesh->WakeAllRigidBodies();
+		return;
+	}
+	// Explosions and melee attacks throw all of it, and the nearest part harder.
 	Mesh->SetAllPhysicsLinearVelocity(Velocity + Direction * Settings.CorpsePushSpeed + FVector::UpVector * Settings.CorpseLiftSpeed);
 
-	// The part that was hit is thrown harder. The hit was found on rewound targets, so a moving body may be a little
-	// away from it: a headshot always takes the head, anything else the nearest bone.
-	const FName HitBone = Blow.Section == EDamageSection::Head ? HeadBone() : Mesh->FindClosestBone(Blow.Location, nullptr, 0.f, true);
-	if (FBodyInstance* HitBody = Mesh->GetBodyInstance(HitBone))
+	if (FBodyInstance* HitBody = Mesh->GetBodyInstance(Mesh->FindClosestBone(Blow.Location, nullptr, 0.f, true)))
 	{
 		HitBody->SetLinearVelocity(Direction * Settings.CorpseHitSpeed, true);
 	}
 	Mesh->WakeAllRigidBodies();
+}
+
+FBodyInstance* ACorpse::FindShotBody(const FDeathBlow& Blow) const
+{
+	if (Blow.Section == EDamageSection::Head)
+	{
+		return Mesh->GetBodyInstance(HeadBone());
+	}
+	// The hit was found on rewound targets, so a moving body may be well away from it. So only look along the section that
+	// was hit, from its second bone up to its first: the torso's has several bodies.
+	const TArray<FDamageSectionDef>& Sections = USweepSnipeSettings::Get().DamageSections;
+	const FReferenceSkeleton& Skeleton = Mesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+	TArray<FName, TInlineAllocator<8>> Bones;
+	if (Sections.IsValidIndex(Blow.Part))
+	{
+		const FDamageSectionDef& Section = Sections[Blow.Part];
+		const int32 First = Skeleton.FindBoneIndex(Section.BoneA);
+		int32 Bone = Section.BoneB.IsNone() ? First : Skeleton.FindBoneIndex(Section.BoneB);
+		for (; Bone != INDEX_NONE && Bone != First; Bone = Skeleton.GetParentIndex(Bone))
+		{
+			Bones.Add(Skeleton.GetBoneName(Bone));
+		}
+		Bones.Add(Section.BoneA);
+	}
+	FBodyInstance* Nearest = nullptr;
+	double NearestDistance = TNumericLimits<double>::Max();
+	for (FBodyInstance* Body : Mesh->Bodies)
+	{
+		if (!Body || !Body->IsValidBodyInstance() || (!Bones.IsEmpty() && !Bones.Contains(Mesh->GetBoneName(Body->InstanceBoneIndex))))
+		{
+			continue;
+		}
+		const double Distance = FVector::DistSquared(Body->GetCOMPosition(), Blow.Location);
+		if (Distance < NearestDistance)
+		{
+			Nearest = Body;
+			NearestDistance = Distance;
+		}
+	}
+	return Nearest;
 }
 
 void ACorpse::Tense(const USkeletalMeshComponent& Source, const FDeathBlow& Blow)

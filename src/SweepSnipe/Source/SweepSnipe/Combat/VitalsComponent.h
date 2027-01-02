@@ -15,6 +15,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnVitalsDeath, AController* /*Killer*/);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnVitalsHurt, const FVector& /*Location*/, const FVector& /*Direction*/);
 
 /** What someone was killed with. */
+UENUM()
 enum class EWeaponKind : uint8
 {
 	None,
@@ -40,6 +41,15 @@ struct FDeathBlow
 	UPROPERTY()
 	EDamageSection Section = EDamageSection::None;
 
+	/** What with. */
+	UPROPERTY()
+	EWeaponKind Weapon = EWeaponKind::None;
+
+	/** The damage section a bullet hit, as an index into the settings' DamageSections; NoPart if unknown. */
+	UPROPERTY()
+	uint8 Part = NoPart;
+	static constexpr uint8 NoPart = MAX_uint8;
+
 	/** They fell off the map: nothing hit them just now. */
 	UPROPERTY()
 	bool bFell = false;
@@ -55,9 +65,6 @@ struct FDeathBlow
 
 	/** Server: a grenade that was stuck to them. */
 	bool bStuck = false;
-
-	/** Server: what with. */
-	EWeaponKind Weapon = EWeaponKind::None;
 
 	/** Who fired, threw or swung it; null if they have no pawn any more. */
 	UPROPERTY()
@@ -79,8 +86,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Server: apply a damage-section hit at Location from a bullet flying along Direction, and play its hit cue on every client. bNoScope is for the death blow. */
-	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction, bool bNoScope = false);
+	/** Server: apply a damage-section hit at Location from a bullet flying along Direction, and play its hit cue on every client. bNoScope and Part (which section, an index into the settings' DamageSections) are for the death blow. */
+	SweepSnipe::FHitOutcome ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction, bool bNoScope = false, int32 Part = INDEX_NONE);
 
 	/** Server: apply an explosion at Center that throws this target along Direction. Lethal ones ignore Damage and any shield. bStuck is for the death blow. */
 	SweepSnipe::FHitOutcome ApplyBlast(float Damage, bool bLethal, AController* Instigator, const FVector& Center, const FVector& Direction, EWeaponKind Weapon, bool bStuck = false);

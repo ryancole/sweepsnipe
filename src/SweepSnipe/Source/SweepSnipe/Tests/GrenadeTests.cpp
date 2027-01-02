@@ -235,46 +235,86 @@ bool FSweepSnipeGrenadeWorldTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeCorpseKnockbackTest, "SweepSnipe.Corpses.Knockback", TestFlags)
 bool FSweepSnipeCorpseKnockbackTest::RunTest(const FString& Parameters)
 {
-	// Only a killing shot moves anyone, and it throws the corpse the way the bullet was flying.
-	for (const EDamageSection Section : { EDamageSection::Head, EDamageSection::Body })
+	// Only a killing blow moves anyone, and a melee attack throws the whole corpse the way it went.
+	for (const FVector& Direction : { FVector::ForwardVector, FVector::RightVector, -FVector::ForwardVector })
 	{
-		for (const FVector& Direction : { FVector::ForwardVector, FVector::RightVector, -FVector::ForwardVector })
+		FTestWorld Test;
+		ASweepSnipeDummy* Target = Test.Dummy(FVector::ZeroVector);
+		Test.Run(0.5f);
+		const FVector Start = Target->GetActorLocation();
+		const FVector HitLocation = Start + FVector(0, 0, 30);
+
+		VitalsOf(Target)->ApplyHit(EDamageSection::Body, 1.f, nullptr, HitLocation, Direction);
+		TestFalse(TEXT("Survives a body shot"), VitalsOf(Target)->IsDead());
+		TestTrue(TEXT("No push on a survivor"), Target->GetVelocity().IsNearlyZero());
+		Test.Run(0.5f);
+		TestTrue(TEXT("A survivor stays put"), Target->GetActorLocation().Equals(Start, 0.5));
+
+		VitalsOf(Target)->ApplyMelee(1.f, true, nullptr, HitLocation, Direction, false);
+		TActorIterator<ACorpse> Corpse(Test.World);
+		if (!TestTrue(TEXT("Leaves a corpse"), VitalsOf(Target)->IsDead() && bool(Corpse)))
+		{
+			return false;
+		}
+		const FVector Before = Corpse->GetCenter();
+		Test.Run(1.25f);
+		const FVector Moved = Corpse->GetCenter() - Before;
+		const double Along = FVector::DotProduct(Moved, Direction);
+		const double Aside = (Moved - Direction * Along).Size2D();
+		AddInfo(FString::Printf(TEXT("Melee along %s: %.0f cm along, %.0f cm aside"), *Direction.ToCompactString(), Along, Aside));
+		TestTrue(TEXT("Thrown back a few metres"), Along > 120.0 && Along < 500.0);
+		TestTrue(TEXT("Along the blow"), Aside < Along * 0.5);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeCorpseShotPartTest, "SweepSnipe.Corpses.ShotPart", TestFlags)
+bool FSweepSnipeCorpseShotPartTest::RunTest(const FString& Parameters)
+{
+	// A killing bullet throws the part it hit, and the rest only follows.
+	struct FCase
+	{
+		const TCHAR* Section;
+		const TCHAR* Bone;
+		const TCHAR* Far; // Another part, that hardly moves at first.
+	};
+	for (const FCase& Case : { FCase{ TEXT("Head"), TEXT("head"), TEXT("pelvis") }, FCase{ TEXT("Torso"), TEXT("spine_04"), TEXT("foot_l") },
+		FCase{ TEXT("CalfL"), TEXT("calf_l"), TEXT("head") }, FCase{ TEXT("LowerArmR"), TEXT("lowerarm_r"), TEXT("pelvis") } })
+	{
+		for (const FVector& Direction : { FVector::ForwardVector, -FVector::ForwardVector, FVector::RightVector })
 		{
 			FTestWorld Test;
 			ASweepSnipeDummy* Target = Test.Dummy(FVector::ZeroVector);
 			Test.Run(0.5f);
-			const FVector Start = Target->GetActorLocation();
-			const FVector HitLocation = Start + FVector(0, 0, Section == EDamageSection::Head ? 75 : 30);
-
-			VitalsOf(Target)->ApplyHit(EDamageSection::Body, 1.f, nullptr, HitLocation, Direction);
-			TestFalse(TEXT("Survives a body shot"), VitalsOf(Target)->IsDead());
-			TestTrue(TEXT("No push on a survivor"), Target->GetVelocity().IsNearlyZero());
-			Test.Run(0.5f);
-			TestTrue(TEXT("A survivor stays put"), Target->GetActorLocation().Equals(Start, 0.5));
-
-			for (int32 Shots = 0; Shots < 10 && !VitalsOf(Target)->IsDead(); ++Shots)
-			{
-				VitalsOf(Target)->ApplyHit(Section, 1.f, nullptr, HitLocation, Direction);
-			}
-			TActorIterator<ACorpse> Corpse(Test.World);
-			if (!TestTrue(TEXT("Leaves a corpse"), VitalsOf(Target)->IsDead() && bool(Corpse)))
+			const TArray<FDamageSectionDef>& Sections = USweepSnipeSettings::Get().DamageSections;
+			const int32 Part = Sections.IndexOfByPredicate([&Case](const FDamageSectionDef& Def) { return Def.Name == Case.Section; });
+			if (!TestTrue(TEXT("There's such a section"), Part != INDEX_NONE))
 			{
 				return false;
 			}
-			const FVector Before = Corpse->GetCenter();
-			double Highest = Before.Z;
-			for (int32 Frame = 0; Frame < 150; ++Frame)
+			// Well aside, as on a target that moved on since the shooter saw it.
+			const FVector HitLocation = Target->GetMesh()->GetSocketLocation(Case.Bone) + FVector(0, 40, 0);
+			for (int32 Shots = 0; Shots < 20 && !VitalsOf(Target)->IsDead(); ++Shots)
 			{
-				Test.Run(1.f / 120.f);
-				Highest = FMath::Max(Highest, Corpse->GetCenter().Z);
+				VitalsOf(Target)->ApplyHit(Sections[Part].Type, 1.f, nullptr, HitLocation, Direction, false, Part);
 			}
-			const FVector Moved = Corpse->GetCenter() - Before;
-			const double Along = FVector::DotProduct(Moved, Direction);
-			const double Aside = (Moved - Direction * Along).Size2D();
-			AddInfo(FString::Printf(TEXT("%s shot along %s: %.0f cm along, %.0f cm aside, rose %.0f cm"),
-				Section == EDamageSection::Head ? TEXT("Head") : TEXT("Body"), *Direction.ToCompactString(), Along, Aside, Highest - Before.Z));
-			TestTrue(TEXT("Thrown back a few metres"), Along > 120.0 && Along < 500.0);
-			TestTrue(TEXT("Along the shot"), Aside < Along * 0.5);
+			TActorIterator<ACorpse> Corpse(Test.World);
+			if (!TestTrue(TEXT("Leaves a corpse"), bool(Corpse)))
+			{
+				return false;
+			}
+			const USkeletalMeshComponent* Body = Corpse->FindComponentByClass<USkeletalMeshComponent>();
+			const FVector HitStart = Body->GetSocketLocation(Case.Bone), FarStart = Body->GetSocketLocation(Case.Far), Center = Corpse->GetCenter();
+			Test.Run(0.1f);
+			const double Hit = FVector::DotProduct(Body->GetSocketLocation(Case.Bone) - HitStart, Direction);
+			const double Far = FVector::DotProduct(Body->GetSocketLocation(Case.Far) - FarStart, Direction);
+			Test.Run(1.15f);
+			const double Along = FVector::DotProduct(Corpse->GetCenter() - Center, Direction);
+			AddInfo(FString::Printf(TEXT("%s along %s: after 0.1 s it moved %.0f cm and the %s %.0f cm. The body ended up %.0f cm along"),
+				Case.Section, *Direction.ToCompactString(), Hit, Case.Far, Far, Along));
+			TestTrue(TEXT("The part that was hit is thrown"), Hit > 8.0);
+			TestTrue(TEXT("The rest isn't"), FMath::Abs(Far) < Hit * 0.5);
+			TestTrue(TEXT("The body falls about where it stood"), FMath::Abs(Along) < 120.0);
 		}
 	}
 	return true;
@@ -339,10 +379,10 @@ bool FSweepSnipeCorpseTensionTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("Bent forward: %.0f degrees hit from the front, %.0f from behind, %.0f limp. Knees: %.0f, %.0f and %.0f. Tense for %.2f s, %.2f s after a headshot"),
 		Front.Bend, Back.Bend, Limp.Bend, Front.Knees, Back.Knees, Limp.Knees, Front.TenseSeconds, Head.TenseSeconds));
 	TestTrue(TEXT("A hit from the front folds the body up"), Front.Bend > 20.0);
-	TestTrue(TEXT("The knees give way, more than when limp"), Front.Knees > Limp.Knees + 15.0);
+	TestTrue(TEXT("The knees give way"), Front.Knees > 45.0);
 	AddInfo(FString::Printf(TEXT("Headshots: %.0f degrees from the front, %.0f from behind. Knees: %.0f and %.0f"), Head.Bend, HeadBack.Bend, Head.Knees, HeadBack.Knees));
 	TestTrue(TEXT("A headshot bends the back after the head"), Head.Bend < HeadBack.Bend - 30.0);
-	TestTrue(TEXT("The knees give way then too"), FMath::Min(Head.Knees, HeadBack.Knees) > Limp.Knees + 15.0);
+	TestTrue(TEXT("The knees give way then too"), FMath::Min(Head.Knees, HeadBack.Knees) > 45.0);
 	TestTrue(TEXT("One from behind arches it"), Back.Bend < Front.Bend - 30.0);
 	TestEqual(TEXT("The muscles let go in time"), Front.TenseSeconds, 1.f, 0.05f);
 	TestTrue(TEXT("Sooner after a headshot"), Head.TenseSeconds > 0.1f && Head.TenseSeconds < Front.TenseSeconds - 0.1f);

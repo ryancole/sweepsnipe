@@ -115,7 +115,7 @@ void UVitalsComponent::TickShieldCues(float DeltaTime)
 	}
 }
 
-FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction, bool bNoScope)
+FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale, AController* Instigator, const FVector& Location, const FVector& Direction, bool bNoScope, int32 Part)
 {
 	check(GetOwner()->HasAuthority());
 	const FHitOutcome Outcome = State.ApplyHit(Section, GetParams(), DamageScale);
@@ -125,6 +125,7 @@ FHitOutcome UVitalsComponent::ApplyHit(EDamageSection Section, float DamageScale
 	Blow.Section = Section;
 	Blow.Weapon = EWeaponKind::Rifle;
 	Blow.bNoScope = bNoScope;
+	Blow.Part = Part >= 0 && Part < FDeathBlow::NoPart ? uint8(Part) : FDeathBlow::NoPart;
 	FinishHit(Outcome, Blow, Instigator, Location);
 	return Outcome;
 }

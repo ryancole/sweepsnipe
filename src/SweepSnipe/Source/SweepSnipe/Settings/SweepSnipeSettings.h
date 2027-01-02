@@ -658,15 +658,19 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "s"))
 	float CorpseSeconds = 10.f;
 
-	/** Speed the killing hit adds to the whole body, along the bullet's flight or away from the explosion. */
+	/** Speed a killing bullet gives the part of the body it hits. The rest only gets what the joints pass on. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
+	float CorpseBulletSpeed = 900.f;
+
+	/** Speed a killing explosion or melee attack adds to the whole body, away from it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpsePushSpeed = 350.f;
 
-	/** Upward speed the killing hit adds as well, so the body leaves the ground instead of friction stopping it at once. */
+	/** Upward speed that adds as well, so the body leaves the ground instead of friction stopping it at once. */
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpseLiftSpeed = 180.f;
 
-	/** Extra speed for the part of the body that was hit. */
+	/** Extra speed for the part of the body nearest to it. Also how fast explosions throw those already dead. */
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpseHitSpeed = 600.f;
 

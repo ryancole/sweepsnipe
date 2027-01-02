@@ -47,8 +47,8 @@ namespace SweepSnipe::Ballistics
 		/** Damage sections of every target, at the moment currently being simulated. */
 		virtual TConstArrayView<FSectionCapsule> GetCapsules() = 0;
 
-		/** Apply a hit at Location, by a bullet flying along Direction, to a target and report its shield at impact. A prediction-only environment applies nothing. */
-		virtual FHitOutcome ApplyHit(int32 TargetIndex, EDamageSection Section, float DamageScale, const FVector& Location, const FVector& Direction) = 0;
+		/** Apply a hit by a bullet flying along Direction to its target and report that one's shield at impact. A prediction-only environment applies nothing. */
+		virtual FHitOutcome ApplyHit(const FSectionHit& Hit, float DamageScale, const FVector& Direction) = 0;
 	};
 
 	enum class EShotEventType : uint8
