@@ -10,6 +10,7 @@
 class UBoxComponent;
 class UCapsuleComponent;
 class UPhysicalMaterial;
+class UPhysicsControlComponent;
 class UStaticMeshComponent;
 struct FDeathBlow;
 
@@ -26,6 +27,9 @@ class SWEEPSNIPE_API ACorpse : public AActor
 
 public:
 	ACorpse();
+
+	/** Lets the muscles go. Only ticks until they have. */
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** Falls on past the Kill Z, for the death camera to watch, and goes once it's far below. */
 	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
@@ -48,6 +52,9 @@ public:
 	/** The middle of the body as it lies now, without the rifle. */
 	FVector GetCenter() const;
 
+	/** Whether the muscles still hold anything. */
+	bool IsTense() const { return TensionSeconds > 0.f; }
+
 	/** Knock whatever corpses and dropped rifles a bullet flies through on this path. The bullet carries on. */
 	static void PushAlongPath(UWorld* World, TConstArrayView<FVector> Path);
 
@@ -64,10 +71,18 @@ private:
 
 	void CopyPose(const USkeletalMeshComponent& Source);
 	void Push(const FVector& Velocity, const FDeathBlow& Blow);
+
+	/** Have the muscles fold the body round the hit for a moment, from the pose Source died in. */
+	void Tense(const USkeletalMeshComponent& Source, const FDeathBlow& Blow);
+
 	void DropRifle(const UStaticMeshComponent& Source, const FVector& Velocity);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USkeletalMeshComponent> Mesh;
+
+	/** The muscles: pull each joint towards the pose they want (Tense). */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPhysicsControlComponent> Muscles;
 
 	/** Physics shape of the dropped rifle: the rifle mesh has no simple collision of its own. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -88,6 +103,9 @@ private:
 		bool bThudded = false;
 	};
 	TMap<FName, FContact> Contacts;
+
+	/** How long the muscles take to let go; 0 once they have. */
+	float TensionSeconds = 0.f;
 
 	double LastThudTime = -1.0;
 	int32 LastThudIndex = INDEX_NONE;

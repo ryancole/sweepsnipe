@@ -13,6 +13,6 @@ A living player is jolted by a hit: the chest is knocked the way the hit went an
 
 - `Player/FlinchAnimation`: the jolt, keyframed in code as the rifle's kick is. Hits that come together add up, to a limit.
 - `UVitalsComponent::OnHurt` comes with the blood, on every client, and `UBodyMeshComponent::AddHit` takes it. The mesh then works out its pose twice while it flinches: with it, which is drawn, and without, which `GetHitTransform` gives the damage sections. **Anything that decides a hit must ask `GetHitTransform`,** not the sockets.
-- **Not Unreal's Physics Control,** which would hand the body to the physics simulation. The body's pose is finished in code and the damage sections read it, so the two would have to be kept apart, and a simulated flinch can't be tested frame by frame.
+- **Not Unreal's Physics Control,** which [the dead](corpses.md) have. It would hand the body to the physics simulation. The body's pose is finished in code and the damage sections read it, so the two would have to be kept apart, and a simulated flinch can't be tested frame by frame.
 - **Range dummies don't flinch:** their body isn't a `UBodyMeshComponent`.
 - The numbers are initial values, to tune by play.

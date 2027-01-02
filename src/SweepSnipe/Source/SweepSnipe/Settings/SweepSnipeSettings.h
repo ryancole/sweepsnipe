@@ -674,6 +674,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "cm/s"))
 	float CorpseShotSpeed = 500.f;
 
+	/** How long the muscles take to let go, so that the body folds round the hit instead of going limp at once. Shorter after a headshot. 0 for limp at once. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0", Units = "s"))
+	float CorpseTensionSeconds = 1.f;
+
+	/** How hard they pull at first: how many times a second a joint would swing to where they want it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Corpses", meta = (ClampMin = "0"))
+	float CorpseTension = 6.f;
+
 	// ---- Spent casings ----
 	// Thrown out of the rifle after each shot; cosmetic. Initial values, to tune by eye.
 

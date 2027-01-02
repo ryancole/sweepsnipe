@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Effects/Corpse.h"
+#include "Algo/AnyOf.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Combat/Explosion.h"
 #include "Combat/Knock.h"
@@ -17,7 +18,9 @@
 #include "Effects/ShotAudio.h"
 #include "EngineUtils.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
+#include "PhysicsControlComponent.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/ConstraintInstance.h"
 #include "Settings/SweepSnipeSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeCorpse, Log, All);
@@ -61,6 +64,31 @@ namespace
 	/** A corpse this far under the Kill Z is out of anyone's sight (cm). */
 	constexpr double FallenDepth = 10000.0;
 
+	/** Shares of CorpseTension in the limbs. Less than in the back, or the legs stay up in the air and the arms still hold a rifle that's gone. */
+	constexpr float LegTensionFraction = 0.6f;
+	constexpr float ArmTensionFraction = 0.35f;
+
+	/** Share of CorpseTensionSeconds after a headshot. */
+	constexpr float HeadshotTensionFraction = 0.7f;
+
+	/** How far a headshot bends the back, as a share of what a body shot does, and the other way: after the head, along the shot. */
+	constexpr float HeadshotBackFraction = -0.8f;
+
+	const FName MuscleSet(TEXT("Muscles"));
+
+	/**
+	 * How far the muscles bend each joint from the pose the body died in, in degrees: the top of it forward, or the knee and foot back.
+	 * Forward is how far the back folds up (1) or arches (-1).
+	 */
+	float GetFold(const FString& Bone, float Forward)
+	{
+		if (Bone.StartsWith(TEXT("spine_")) || Bone.StartsWith(TEXT("neck_")) || Bone == TEXT("head"))
+		{
+			return 14.f * Forward;
+		}
+		return Bone.StartsWith(TEXT("thigh_")) ? -35.f : Bone.StartsWith(TEXT("calf_")) ? 65.f : 0.f;
+	}
+
 	/** The bone the head damage section sits on. */
 	FName HeadBone()
 	{
@@ -72,7 +100,8 @@ namespace
 
 ACorpse::ACorpse()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false; // Only while the muscles let go (Tense).
 
 	// The Ragdoll profile is a PhysicsBody; shots only trace world geometry, so it doesn't stop them. It meets pawns only
 	// through their pushers (ConfigurePusher).
@@ -83,6 +112,9 @@ ACorpse::ACorpse()
 	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Mesh->OnComponentHit.AddDynamic(this, &ACorpse::OnHit);
 	SetRootComponent(Mesh);
+
+	Muscles = CreateDefaultSubobject<UPhysicsControlComponent>(TEXT("Muscles"));
+	Muscles->PrimaryComponentTick.bStartWithTickEnabled = false;
 
 	RifleBox = CreateDefaultSubobject<UBoxComponent>(TEXT("RifleBox"));
 	RifleBox->SetupAttachment(Mesh);
@@ -97,6 +129,24 @@ ACorpse::ACorpse()
 	Material->Friction = GroundFriction;
 	Material->bOverrideFrictionCombineMode = true;
 	Material->FrictionCombineMode = EFrictionCombineMode::Max;
+}
+
+void ACorpse::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const float Left = IsTense() ? 1.f - GetGameTimeSinceCreation() / TensionSeconds : 0.f;
+	if (Left <= 0.f)
+	{
+		TensionSeconds = 0.f;
+		Muscles->DestroyControlsInSet(MuscleSet);
+		Muscles->SetComponentTickEnabled(false);
+		SetActorTickEnabled(false);
+		return;
+	}
+	FPhysicsControlMultiplier Multiplier;
+	Multiplier.AngularStrengthMultiplier = Left;
+	Muscles->SetControlMultipliersInSet(MuscleSet, Multiplier);
 }
 
 void ACorpse::FellOutOfWorld(const UDamageType& DamageType)
@@ -132,6 +182,7 @@ ACorpse* ACorpse::Spawn(const USkeletalMeshComponent& Body, const UStaticMeshCom
 	Corpse->SetLifeSpan(Lifetime);
 	Corpse->CopyPose(Body);
 	Corpse->Push(Velocity, Blow);
+	Corpse->Tense(Body, Blow);
 	if (Rifle && Rifle->GetStaticMesh())
 	{
 		Corpse->DropRifle(*Rifle, Velocity);
@@ -253,6 +304,64 @@ void ACorpse::Push(const FVector& Velocity, const FDeathBlow& Blow)
 		HitBody->SetLinearVelocity(Direction * Settings.CorpseHitSpeed, true);
 	}
 	Mesh->WakeAllRigidBodies();
+}
+
+void ACorpse::Tense(const USkeletalMeshComponent& Source, const FDeathBlow& Blow)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	const bool bHeadshot = !Blow.bFell && Blow.Section == EDamageSection::Head;
+	TensionSeconds = Settings.CorpseTensionSeconds * (bHeadshot ? HeadshotTensionFraction : 1.f);
+	if (TensionSeconds <= 0.f || Settings.CorpseTension <= 0.f)
+	{
+		TensionSeconds = 0.f;
+		return;
+	}
+
+	const USkeletalMesh* Asset = Source.GetSkeletalMeshAsset();
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	// The character's right: its mesh faces along Y.
+	const FVector ToRight = -Source.GetComponentTransform().GetUnitAxis(EAxis::X);
+	const FVector Front = Source.GetComponentTransform().GetUnitAxis(EAxis::Y);
+	// A hit on the body from the front folds it up, and one from behind arches it. One on the head does the opposite.
+	const float Forward = -FVector::DotProduct(FVector(Blow.Direction).GetSafeNormal(), Front) * (bHeadshot ? HeadshotBackFraction : 1.f);
+	auto IsOn = [&Skeleton](int32 Bone, const TCHAR* Left, const TCHAR* Right)
+	{
+		return Algo::AnyOf(TArray<int32, TInlineAllocator<2>>{ Skeleton.FindBoneIndex(Left), Skeleton.FindBoneIndex(Right) },
+			[&](int32 Limb) { return Limb != INDEX_NONE && (Bone == Limb || Skeleton.BoneIsChildOf(Bone, Limb)); });
+	};
+	for (const FConstraintInstance* Joint : Mesh->Constraints)
+	{
+		const FName Child = Joint ? Joint->ConstraintBone1 : NAME_None;
+		const FName Parent = Joint ? Joint->ConstraintBone2 : NAME_None;
+		const int32 ChildIndex = Skeleton.FindBoneIndex(Child);
+		if (ChildIndex == INDEX_NONE || !Mesh->GetBodyInstance(Child) || !Mesh->GetBodyInstance(Parent))
+		{
+			continue;
+		}
+		// The physics asset also ties the shins to the hips. Only the joints between neighbours have muscles.
+		int32 Neighbour = Skeleton.GetParentIndex(ChildIndex);
+		while (Neighbour != INDEX_NONE && !Mesh->GetBodyInstance(Skeleton.GetBoneName(Neighbour)))
+		{
+			Neighbour = Skeleton.GetParentIndex(Neighbour);
+		}
+		if (Neighbour == INDEX_NONE || Skeleton.GetBoneName(Neighbour) != Parent)
+		{
+			continue;
+		}
+		const float Share = IsOn(ChildIndex, TEXT("thigh_l"), TEXT("thigh_r")) ? LegTensionFraction
+			: IsOn(ChildIndex, TEXT("upperarm_l"), TEXT("upperarm_r")) ? ArmTensionFraction : 1.f;
+		FPhysicsControlData Muscle;
+		Muscle.AngularStrength = Settings.CorpseTension * Share;
+		Muscle.bUseSkeletalAnimation = false; // That's only the animation. What was seen had more done to it in code.
+		Muscle.bDisableCollision = true; // Between the two, as the joint has it.
+		FPhysicsControlTarget Pose;
+		const FQuat ParentRotation = Source.GetSocketTransform(Parent, RTS_World).GetRotation();
+		const float Fold = Blow.bFell ? 0.f : GetFold(Child.ToString(), Forward); // After a fall there's nothing to fold round.
+		Pose.TargetOrientation = (ParentRotation.Inverse() * FQuat(ToRight, FMath::DegreesToRadians(Fold)) * Source.GetSocketTransform(Child, RTS_World).GetRotation()).Rotator();
+		Muscles->CreateControl(Mesh, Parent, Mesh, Child, Muscle, Pose, MuscleSet);
+	}
+	Muscles->SetComponentTickEnabled(true);
+	SetActorTickEnabled(true);
 }
 
 void ACorpse::DropRifle(const UStaticMeshComponent& Source, const FVector& Velocity)

@@ -280,6 +280,76 @@ bool FSweepSnipeCorpseKnockbackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeCorpseTensionTest, "SweepSnipe.Corpses.Tension", TestFlags)
+bool FSweepSnipeCorpseTensionTest::RunTest(const FString& Parameters)
+{
+	USweepSnipeSettings& Settings = *GetMutableDefault<USweepSnipeSettings>();
+	const TGuardValue<float> Restore(Settings.CorpseTensionSeconds, 1.f);
+
+	// How far the back is bent forward and the knees are bent 0.3 s after death (degrees), and how long the muscles held.
+	struct FDeath
+	{
+		double Bend = 0.0;
+		double Knees = 0.0;
+		float TenseSeconds = 0.f;
+	};
+	auto Die = [this](EDamageSection Section, const FVector& Direction)
+	{
+		FDeath Death;
+		FTestWorld Test;
+		ASweepSnipeDummy* Target = Test.Dummy(FVector::ZeroVector); // Faces along X.
+		Test.Run(0.5f);
+		for (int32 Shots = 0; Shots < 10 && !VitalsOf(Target)->IsDead(); ++Shots)
+		{
+			VitalsOf(Target)->ApplyHit(Section, 1.f, nullptr, Target->GetActorLocation() + FVector(0, 0, 30), Direction);
+		}
+		TActorIterator<ACorpse> Corpse(Test.World);
+		if (!TestTrue(TEXT("Leaves a corpse"), bool(Corpse)))
+		{
+			return Death;
+		}
+		const USkeletalMeshComponent* Body = Corpse->FindComponentByClass<USkeletalMeshComponent>();
+		for (int32 Frame = 1; Frame <= 120; ++Frame)
+		{
+			Test.Run(1.f / 120.f); // One frame, of a 60th.
+			Death.TenseSeconds += Corpse->IsTense() ? 1.f / 60.f : 0.f;
+			if (Frame == 18)
+			{
+				const FVector Low = Body->GetSocketLocation(TEXT("spine_02")) - Body->GetSocketLocation(TEXT("pelvis"));
+				const FVector High = Body->GetSocketLocation(TEXT("neck_01")) - Body->GetSocketLocation(TEXT("spine_04"));
+				Death.Bend = FMath::RadiansToDegrees(FMath::Atan2(High.X, High.Z) - FMath::Atan2(Low.X, Low.Z));
+				for (const TCHAR* Side : { TEXT("l"), TEXT("r") })
+				{
+					auto Bone = [&](const TCHAR* Name) { return Body->GetSocketLocation(*FString::Printf(TEXT("%s_%s"), Name, Side)); };
+					const FVector Thigh = (Bone(TEXT("calf")) - Bone(TEXT("thigh"))).GetSafeNormal();
+					const FVector Shin = (Bone(TEXT("foot")) - Bone(TEXT("calf"))).GetSafeNormal();
+					Death.Knees += 0.5 * FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Thigh, Shin)));
+				}
+			}
+		}
+		return Death;
+	};
+
+	const FDeath Front = Die(EDamageSection::Body, -FVector::ForwardVector);
+	const FDeath Back = Die(EDamageSection::Body, FVector::ForwardVector);
+	const FDeath Head = Die(EDamageSection::Head, -FVector::ForwardVector);
+	const FDeath HeadBack = Die(EDamageSection::Head, FVector::ForwardVector);
+	Settings.CorpseTensionSeconds = 0.f;
+	const FDeath Limp = Die(EDamageSection::Body, -FVector::ForwardVector);
+	AddInfo(FString::Printf(TEXT("Bent forward: %.0f degrees hit from the front, %.0f from behind, %.0f limp. Knees: %.0f, %.0f and %.0f. Tense for %.2f s, %.2f s after a headshot"),
+		Front.Bend, Back.Bend, Limp.Bend, Front.Knees, Back.Knees, Limp.Knees, Front.TenseSeconds, Head.TenseSeconds));
+	TestTrue(TEXT("A hit from the front folds the body up"), Front.Bend > 20.0);
+	TestTrue(TEXT("The knees give way, more than when limp"), Front.Knees > Limp.Knees + 15.0);
+	AddInfo(FString::Printf(TEXT("Headshots: %.0f degrees from the front, %.0f from behind. Knees: %.0f and %.0f"), Head.Bend, HeadBack.Bend, Head.Knees, HeadBack.Knees));
+	TestTrue(TEXT("A headshot bends the back after the head"), Head.Bend < HeadBack.Bend - 30.0);
+	TestTrue(TEXT("The knees give way then too"), FMath::Min(Head.Knees, HeadBack.Knees) > Limp.Knees + 15.0);
+	TestTrue(TEXT("One from behind arches it"), Back.Bend < Front.Bend - 30.0);
+	TestEqual(TEXT("The muscles let go in time"), Front.TenseSeconds, 1.f, 0.05f);
+	TestTrue(TEXT("Sooner after a headshot"), Head.TenseSeconds > 0.1f && Head.TenseSeconds < Front.TenseSeconds - 0.1f);
+	TestEqual(TEXT("Never tense when that's off"), Limp.TenseSeconds, 0.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeGrenadeStepTest, "SweepSnipe.Grenades.SteppedOn", TestFlags)
 bool FSweepSnipeGrenadeStepTest::RunTest(const FString& Parameters)
 {
