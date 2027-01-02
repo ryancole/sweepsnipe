@@ -224,6 +224,11 @@ void AMenuSkirmish::BeginScene(int32 Index)
 		{
 			Character->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 			Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+			const int32 DuelistIndex = Duelists.Num();
+			if (Scene().Shots.ContainsByPredicate([DuelistIndex](const FMenuShot& Shot) { return Shot.Shooter == DuelistIndex; }))
+			{
+				Character->ShowAiming();
+			}
 			if (Duelist.bCrouched)
 			{
 				Character->Crouch();

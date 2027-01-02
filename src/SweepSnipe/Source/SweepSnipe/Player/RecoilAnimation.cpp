@@ -41,13 +41,16 @@ namespace SweepSnipe::RecoilAnimation
 			{ 0.32f, FVector::ZeroVector },
 		};
 
-		// ---- On the body the stock is against the shoulder, which carries the gun back as the chest turns. ----
+		// ---- On the body the stock is against the shoulder, which gives as far as the gun comes back, and the chest turns with it.
+		// Further than a real one, to be seen across a map. ----
 
 		const TKey<FVector> BodyOffset[] = {
 			{ 0.f, FVector::ZeroVector },
-			{ 0.04f, FVector(-1.5f, 0.f, 0.5f) },
-			{ 0.09f, FVector(-1.f, 0.f, 0.5f) },
-			{ 0.2f, FVector::ZeroVector },
+			{ 0.05f, FVector(-4.5f, 0.f, 0.5f) },
+			{ 0.11f, FVector(-4.f, 0.f, 0.6f) },
+			{ 0.22f, FVector(-1.3f, 0.f, 0.1f) },
+			{ 0.32f, FVector(0.3f, 0.f, 0.f) },
+			{ RecoilSeconds, FVector::ZeroVector },
 		};
 		const TKey<float> BodyTwist[] = { { 0.f, 0.f }, { 0.05f, 9.f, EEase::Out }, { 0.09f, 8.5f }, { 0.28f, -1.f }, { RecoilSeconds, 0.f } };
 	}

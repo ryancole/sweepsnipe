@@ -85,6 +85,8 @@ public:
 	UGunComponent* GetHeldGun() const;
 	/** The rifle in the body's hands, as others see it. */
 	UStaticMeshComponent* GetWorldRifle() const { return WorldRifle; }
+	/** Holds the rifle at the eye without the scope, for a staged fight. */
+	void ShowAiming() { bShowAiming = true; }
 	/** How far through a reload the hands are shown, 0..1; 0 for none. */
 	float GetShownReload() const;
 
@@ -131,7 +133,7 @@ private:
 	void PoseBodyHeight();
 	float GetStandingHeight() const;
 	/** Puts the gun to show in the hands. */
-	void UpdateShownGun();
+	void UpdateShownGun(float DeltaSeconds);
 	/** Puts the other gun, if there is one, on the back, and the grenades not in the hand on the belt. */
 	void UpdateCarried();
 	void UpdateRifle();
@@ -329,6 +331,20 @@ private:
 	/** Where the body holds the rifle, from where its stance has the hands: far enough forward for the stock's pad to rest on the shoulder. */
 	UPROPERTY(EditAnywhere, Category = "Body")
 	FVector RifleHoldOffset = FVector(8.f, 0.f, 0.f);
+
+	/** How far from there the body carries the rifle out of the scope: at the chest, from the body, X forward, Y right, Z up. It still points where the player aims. */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	FVector RifleCarryOffset = FVector(4.f, 2.f, -22.f);
+
+	/** From there up to the eye, or back. */
+	UPROPERTY(EditAnywhere, Category = "Body", meta = (ClampMin = "0.01"))
+	float RaiseSeconds = 0.2f;
+
+	/** How far the rifle is on its way up to the eye (0..1). */
+	float RaiseAlpha = 0.f;
+
+	/** See ShowAiming. */
+	bool bShowAiming = false;
 
 	/** Where the body holds the rocket launcher, from where its stance has the hands: beside the head, which it would go through. */
 	UPROPERTY(EditAnywhere, Category = "Body")

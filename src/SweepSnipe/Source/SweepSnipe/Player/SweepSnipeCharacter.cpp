@@ -479,7 +479,7 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	// On the server too: the rifle's view origin (GetPawnViewLocation) eases the same way there.
 	CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, 0.f, DeltaSeconds, CrouchEyeInterpSpeed);
 	UpdateDuck(DeltaSeconds);
-	UpdateShownGun();
+	UpdateShownGun(DeltaSeconds);
 	UpdateCarried();
 	if (SweepSnipe::IsFirstPerson(this))
 	{
@@ -712,7 +712,7 @@ void ASweepSnipeCharacter::ShowLauncherShot()
 	LastShotSeconds = 0.f;
 }
 
-void ASweepSnipeCharacter::UpdateShownGun()
+void ASweepSnipeCharacter::UpdateShownGun(float DeltaSeconds)
 {
 	const bool bShowLauncher = WeaponSlots->GetShown() == EHeldWeapon::Launcher;
 	if (bShowLauncher != bLauncherShown)
@@ -733,6 +733,12 @@ void ASweepSnipeCharacter::UpdateShownGun()
 	// On the server too: the damage sections follow the arms.
 	const SweepSnipe::LauncherAnimation::FSwitchPose Switch = SweepSnipe::LauncherAnimation::EvaluateSwitch(WeaponSlots->GetSwitchFraction());
 	BodyMesh->SetSwitch(Switch.Offset, Switch.Turn);
+
+	// The launcher is only ever held at the shoulder.
+	const bool bRaised = bLauncherShown || bShowAiming || Rifle->IsScoped();
+	RaiseAlpha = FMath::FInterpConstantTo(RaiseAlpha, bRaised ? 1.f : 0.f, DeltaSeconds, 1.f / RaiseSeconds);
+	const float Carried = 1.f - FMath::SmoothStep(0.f, 1.f, RaiseAlpha);
+	BodyMesh->SetCarry(RifleCarryOffset * Carried, Carried);
 }
 
 void ASweepSnipeCharacter::UpdateCarried()

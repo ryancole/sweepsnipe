@@ -17,8 +17,8 @@ class UStaticMeshComponent;
 
 /**
  * The body other players see, with a rifle in its hands. On top of whatever it's playing, it:
- * - holds the rifle at the shoulder as in the standing stance, pointed where the player looks, with the chest turned to stand
- *   behind it, and turns the head with it:
+ * - holds the rifle at the shoulder as in the standing stance, or lower when told to, pointed where the player looks, with the
+ *   chest turned to stand behind it, and turns the head with it:
  *   the running animations carry it low, and the crouched ones have empty hands;
  * - keeps its feet planted as it turns on the spot, twisting at the waist, until they step after it;
  * - stoops under a height, so a crouched player is no taller moving than still;
@@ -49,6 +49,12 @@ public:
 	 * rifle's handguard (see ForeEndGrip.h); without, it's as the stance has it.
 	 */
 	void SetHeldGun(UStaticMeshComponent* Gun, const FVector& InHoldOffset, bool bInForeEndGrip);
+
+	/**
+	 * How far from there the gun is carried when it isn't at the eye: X forward, Y right, Z up from the body, however it's aimed (cm).
+	 * HeadUp (0..1) holds the head upright, rather than bent to the gun as the animations have it. Shown from the next time the pose updates.
+	 */
+	void SetCarry(const FVector& Offset, float InHeadUp) { CarryOffset = Offset; HeadUp = InHeadUp; }
 
 	/** The body sinks at the knees, then leans forward, to stay under this (cm above its feet). 0 for no limit. */
 	void SetMaxHeight(float InMaxHeight) { MaxHeight = InMaxHeight; }
@@ -146,6 +152,8 @@ private:
 	FName RifleHandBone;
 	FTransform RifleInHand = FTransform::Identity;
 	FVector HoldOffset = FVector::ZeroVector;
+	FVector CarryOffset = FVector::ZeroVector;
+	float HeadUp = 0.f;
 	bool bForeEndGrip = false;
 
 	/** The standing stance, in component space. */

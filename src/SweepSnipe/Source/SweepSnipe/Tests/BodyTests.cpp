@@ -9,6 +9,7 @@
 #include "Misc/AutomationTest.h"
 #include "Player/SweepSnipeCharacter.h"
 #include "Tests/TestWorld.h"
+#include "Weapons/SniperRifleComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -376,9 +377,15 @@ bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 	const FVector LeftHand = OnRifle(TEXT("hand_l"));
 	const FVector RightHand = OnRifle(TEXT("hand_r"));
 	const double Pad = CastChecked<UStaticMeshComponent>(*Rifle)->GetStaticMesh()->GetBoundingBox().Min.X; // The back of the stock.
-	for (const bool bCrouched : { false, true })
+	for (const int32 Case : { 0, 1, 2, 3 })
 	{
+		const bool bCrouched = (Case & 1) != 0;
+		const bool bScoped = Case >= 2;
 		bCrouched ? Player->Crouch() : Player->UnCrouch();
+		if (bScoped != Player->GetRifle()->IsScoped())
+		{
+			Player->GetRifle()->CycleZoom();
+		}
 		for (const FVector& Move : { FVector::ZeroVector, FVector::ForwardVector, FVector::RightVector, -FVector::RightVector })
 		{
 			for (const float Pitch : { -70.f, -30.f, 0.f, 30.f, 70.f })
@@ -403,14 +410,53 @@ bool FSweepSnipeBodyAimTest::RunTest(const FString& Parameters)
 						PadAway = FMath::Max(PadAway, FromShoulder.Size());
 					}
 				}
-				AddInfo(FString::Printf(TEXT("AIM %s moving %s aim %.0f: barrel off by %.1f pitch %.1f yaw, hands off by %.1f left %.1f right, stock at least %.1f ahead of the shoulder and up to %.1f from it"),
-					bCrouched ? TEXT("crouched") : TEXT("standing"), *Move.ToCompactString(), Pitch, WorstPitch, WorstYaw, WorstLeft, WorstRight, PadNearest, PadAway));
+				AddInfo(FString::Printf(TEXT("AIM %s %s moving %s aim %.0f: barrel off by %.1f pitch %.1f yaw, hands off by %.1f left %.1f right, stock at least %.1f ahead of the shoulder and up to %.1f from it"),
+					bScoped ? TEXT("scoped") : TEXT("carried"), bCrouched ? TEXT("crouched") : TEXT("standing"), *Move.ToCompactString(), Pitch, WorstPitch, WorstYaw, WorstLeft, WorstRight, PadNearest, PadAway));
 				TestTrue(TEXT("The rifle points where the player looks"), WorstPitch < 3.0 && WorstYaw < 3.0 / FMath::Cos(FMath::DegreesToRadians(Pitch)));
 				TestTrue(TEXT("Both hands stay on it"), WorstLeft < 3.0 && WorstRight < 3.0);
-				TestTrue(TEXT("The stock rests on the front of the shoulder, not through it"), PadNearest > 0.0 && (FMath::Abs(Pitch) > 45.f || PadAway < 16.0));
+				TestTrue(TEXT("The stock rests on the front of the shoulder, not through it"), !bScoped || (PadNearest > 0.0 && (FMath::Abs(Pitch) > 45.f || PadAway < 16.0)));
 			}
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeCarryTest, "SweepSnipe.Combat.BodyCarry", TestFlags)
+bool FSweepSnipeCarryTest::RunTest(const FString& Parameters)
+{
+	SweepSnipeTests::FTestWorld Test;
+	ASweepSnipeCharacter* Player = Test.World->SpawnActor<ASweepSnipeCharacter>(FVector(0, 0, 91), FRotator::ZeroRotator);
+	Test.Run(0.5f);
+	// The bone's X runs up through the head.
+	auto HeadLeans = [Player]() { return FMath::RadiansToDegrees(FMath::Acos(Player->GetMesh()->GetSocketTransform(TEXT("head")).GetUnitAxis(EAxis::X).Z)); };
+	auto BelowEye = [Player]() { return Player->GetPawnViewLocation().Z - Player->GetWorldRifle()->GetComponentLocation().Z; };
+	const double Carried = BelowEye();
+	const double Upright = HeadLeans();
+	const double TopUpright = HitboxTop(*Player);
+	const FVector HeadBefore = Player->GetHeadCenter();
+
+	Player->GetRifle()->CycleZoom();
+	double Last = Carried, Jump = 0.0, HeadJump = 0.0;
+	FVector LastHead = HeadBefore;
+	for (int32 Frame = 0; Frame < 18; ++Frame)
+	{
+		Test.Run(1.f / 60.f);
+		Jump = FMath::Max(Jump, FMath::Abs(BelowEye() - Last));
+		HeadJump = FMath::Max(HeadJump, FVector::Dist(Player->GetHeadCenter(), LastHead));
+		LastHead = Player->GetHeadCenter();
+		Last = BelowEye();
+	}
+	AddInfo(FString::Printf(TEXT("CARRY %.1f cm below the eye, %.1f in the scope, at most %.1f a frame; head leans %.1f, then %.1f degrees, moves %s, at most %.1f a frame, and reaches %.1f, then %.1f cm"),
+		Carried, Last, Jump, Upright, HeadLeans(), *(LastHead - HeadBefore).ToCompactString(), HeadJump, TopUpright, HitboxTop(*Player)));
+	TestTrue(TEXT("At the chest out of the scope"), Carried - Last > 15.0);
+	TestTrue(TEXT("It comes up smoothly"), Jump < 5.0);
+	TestTrue(TEXT("The head is upright until it bends to the scope"), Upright < 12.0 && HeadLeans() > Upright + 5.0);
+	TestTrue(TEXT("Smoothly too, as others aim at it"), HeadJump < 2.0);
+	TestTrue(TEXT("No taller for it"), FMath::IsNearlyEqual(TopUpright, HitboxTop(*Player), 1.0));
+
+	Player->GetRifle()->LeaveScope();
+	Test.Run(0.3f);
+	TestTrue(TEXT("And back down"), FMath::Abs(BelowEye() - Carried) < 1.0);
 	return true;
 }
 

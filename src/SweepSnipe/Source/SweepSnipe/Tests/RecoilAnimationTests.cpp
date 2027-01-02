@@ -61,8 +61,8 @@ bool FSweepSnipeRecoilBodyTest::RunTest(const FString& Parameters)
 		Slipped = FMath::Max3(Slipped, FVector::Dist(OnRifle(TEXT("hand_l")), Left), FVector::Dist(OnRifle(TEXT("hand_r")), Right));
 	}
 	AddInfo(FString::Printf(TEXT("RECOIL hand back %.1f cm, shoulder %.1f, head moved %.2f, hands slip %.2f"), Back, Shoulder, Head, Slipped));
-	TestTrue(TEXT("The gun comes back"), Back > 2.0);
-	TestTrue(TEXT("Into a shoulder that gives"), Shoulder > 1.0);
+	TestTrue(TEXT("The gun comes back"), Back > 5.0);
+	TestTrue(TEXT("Into a shoulder that gives, enough to see"), Shoulder > 4.0 && Shoulder < 8.0);
 	TestTrue(TEXT("With both hands on it"), Slipped < 1.0);
 	TestTrue(TEXT("The head, which others aim at, stays put"), Head < 0.1);
 	TestTrue(TEXT("Then it's still again"), Moved(TEXT("hand_r")).Size() < 0.1);

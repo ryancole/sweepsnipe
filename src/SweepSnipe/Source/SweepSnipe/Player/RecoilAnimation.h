@@ -17,7 +17,7 @@ namespace SweepSnipe::RecoilAnimation
 
 	struct FPose
 	{
-		/** Added to the rifle's place (camera axes in first person, along the aim on the body: X forward, Y right, Z up). It turns about the grip. */
+		/** Added to the rifle's place (camera axes in first person, along the aim on the body: X forward, Y right, Z up). It turns about the grip. On the body the right shoulder goes along. */
 		FVector RifleOffset = FVector::ZeroVector;
 		FRotator RifleTurn = FRotator::ZeroRotator;
 

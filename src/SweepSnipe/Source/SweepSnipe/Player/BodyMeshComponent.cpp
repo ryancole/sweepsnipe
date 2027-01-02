@@ -2,6 +2,7 @@
 
 #include "Player/BodyMeshComponent.h"
 #include "Animation/AnimationAsset.h"
+#include "AnimationRuntime.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Misc/ScopeExit.h"
@@ -264,15 +265,31 @@ void UBodyMeshComponent::AimHead(TArray<FTransform>& Pose)
 {
 	const USkeletalMesh* Asset = GetSkeletalMeshAsset();
 	const int32 Neck = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("neck_01")) : INDEX_NONE;
-	if (Neck == INDEX_NONE || Pose.Num() != Asset->GetRefSkeleton().GetNum() || AimPitch == 0.f)
+	const int32 Head = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) : INDEX_NONE;
+	if (Neck == INDEX_NONE || Head == INDEX_NONE || Pose.Num() != Asset->GetRefSkeleton().GetNum() || (AimPitch == 0.f && HeadUp <= 0.f))
 	{
 		return;
+	}
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	if (HeadUp > 0.f)
+	{
+		// Upright is how the mesh stands in its reference pose, looking straight ahead.
+		const FQuat Upright = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Head).GetRotation();
+		const float Top = HeadTop(Skeleton, Pose);
+		FTransform NewHead = Pose[Head];
+		NewHead.SetRotation(FQuat::Slerp(NewHead.GetRotation(), Upright, HeadUp));
+		SweepSnipe::LimbPose::FMoves Straighten;
+		Straighten.Add(Head, Pose[Head].Inverse() * NewHead);
+		SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Straighten);
+		// No taller for it, or more of a player would show over cover than they can see over.
+		Straighten[Head] = FTransform(FVector(0.f, 0.f, Top - HeadTop(Skeleton, Pose)));
+		SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Straighten);
 	}
 	const FVector Base = Pose[Neck].GetLocation();
 	const FQuat Turn = PitchTurn(FMath::Clamp(AimPitch, -HeadPitchLimit, HeadPitchLimit));
 	SweepSnipe::LimbPose::FMoves Moves;
 	Moves.Add(Neck, FTransform(Turn, Base - Turn.RotateVector(Base)));
-	SweepSnipe::LimbPose::MoveBones(Asset->GetRefSkeleton(), Pose, Moves);
+	SweepSnipe::LimbPose::MoveBones(Skeleton, Pose, Moves);
 }
 
 void UBodyMeshComponent::Lower(TArray<FTransform>& Pose)
@@ -455,6 +472,7 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose, const SweepSnipe::F
 	const FVector Pivot = Pose[RightArm.Upper].GetLocation() + Shoulders(Stance) - Stance[RightArm.Upper].GetLocation();
 	FTransform NewRifle(Aim * StanceRifle.GetRotation(), Pivot + Aim.RotateVector(StanceRifle.GetLocation() - Shoulders(Stance)));
 	NewRifle = FTransform(HoldOffset) * NewRifle;
+	NewRifle.AddToTranslation(FVector(-CarryOffset.Y, CarryOffset.X, CarryOffset.Z)); // To mesh space.
 
 	// Where each hand is on the gun.
 	const FTransform LeftOnGun = bForeEndGrip ? ForeEndGrip::Hand() : Stance[LeftArm.End].GetRelativeTransform(StanceRifle);
@@ -502,7 +520,11 @@ void UBodyMeshComponent::PoseRifle(TArray<FTransform>& Pose, const SweepSnipe::F
 
 		// A running torso twists the shoulders away from the rifle: one pushes forward when its arm is too short.
 		const FVector ToHand = Hand.GetLocation() - Shoulder;
-		const FVector Push = ToHand.GetSafeNormal() * FMath::Clamp(ToHand.Size() - LimbLength(Pose, Arm) * StraightestArm, 0.0, FurthestShoulderPush);
+		FVector Push = ToHand.GetSafeNormal() * FMath::Clamp(ToHand.Size() - LimbLength(Pose, Arm) * StraightestArm, 0.0, FurthestShoulderPush);
+		if (&Arm == &RightArm)
+		{
+			Push += AimSpace.TransformVectorNoScale(Recoil.RifleOffset); // The stock drives this one back.
+		}
 		Moves.Add(Skeleton.GetParentIndex(Arm.Upper), FTransform(Push * 0.5)); // The collarbone, halfway.
 		LimbPose::Reach(Pose, Arm, Shoulder + Push, Elbow + Push, Hand, Moves);
 	};
