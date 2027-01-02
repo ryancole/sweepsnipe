@@ -39,6 +39,10 @@ def make_attenuation(name, inner_radius, falloff_distance, far_hz):
 near = make_attenuation("SA_AmbienceNear", 3 * M, 25 * M, 4000.0)
 far = make_attenuation("SA_AmbienceFar", 6 * M, 80 * M, 2000.0)
 
+# Not ambience, though it's made with it: what a vent does to a player is heard at once, so it's kept in memory and
+# uncompressed, as in import_effects.py. The rest is streamed.
+EFFECTS = ("S_VentThrow",)
+
 LOOPS = ("Bed", "Larch", "Dish", "Hum", "Water", "Lamp", "Rope", "Wheel", "Falls", "Vent")
 
 tasks = []
@@ -67,6 +71,9 @@ for task in tasks:
     sound.set_editor_property("priority", 0.1)
     if loops:
         sound.set_editor_property("virtualization_mode", unreal.VirtualizationMode.RESTART)
+    if name in EFFECTS:
+        sound.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
+        sound.set_editor_property("sound_asset_compression_type", unreal.SoundAssetCompressionType.PCM)
     if not unreal.EditorAssetLibrary.save_loaded_asset(sound, only_if_is_dirty=False):
         raise RuntimeError(f"Couldn't save {PACKAGE}/{name}")
 

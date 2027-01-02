@@ -63,6 +63,23 @@ namespace
 	}
 }
 
+/** An effect that's streamed isn't in memory when it's first played, and the packaged game logs an error for it: see ShotAudio::PrepareWaves. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeEffectsInMemoryTest, "SweepSnipe.Effects.SoundsInMemory", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FSweepSnipeEffectsInMemoryTest::RunTest(const FString& Parameters)
+{
+	const USweepSnipeSettings& Settings = USweepSnipeSettings::Get();
+	for (const FSoftObjectPath* Path : { &Settings.VentSound, &Settings.CasingBounceSound, &Settings.ZoomInSound, &Settings.MeleeHitSound, &Settings.GrenadeExplosionSound,
+		&Settings.RocketExplosionSound, &Settings.LobbyJoinSound })
+	{
+		const USoundWave* Wave = Cast<USoundWave>(Path->TryLoad());
+		if (TestNotNull(Path->ToString(), Wave) && !Wave->bProcedural)
+		{
+			TestEqual(Path->ToString(), Wave->LoadingBehavior, ESoundWaveLoadingBehavior::ForceInline);
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSweepSnipeShotDistanceTest, "SweepSnipe.Effects.ShotDistance", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FSweepSnipeShotDistanceTest::RunTest(const FString& Parameters)
 {
