@@ -10,9 +10,10 @@ namespace PlayerDeletion;
 /// <param name="Matches">All they played. They stay for their opponents, without the player's account.</param>
 /// <param name="LastMatch">UTC. Null if they have none.</param>
 /// <param name="Files">In the storage: replays of those matches.</param>
-public record PlayerSummary(int Matches, DateTime? LastMatch, int? Rating, int Replays, int OwnClips, int OthersClips, IReadOnlyList<string> Files)
+/// <param name="Crashes">In the storage: reports of when their game crashed.</param>
+public record PlayerSummary(int Matches, DateTime? LastMatch, int? Rating, int Replays, int OwnClips, int OthersClips, IReadOnlyList<string> Files, IReadOnlyList<string> Crashes)
 {
-	public bool IsEmpty => Matches == 0 && Rating is null && OwnClips == 0;
+	public bool IsEmpty => Matches == 0 && Rating is null && OwnClips == 0 && Crashes.Count == 0;
 }
 
 /// <summary>
@@ -22,7 +23,8 @@ public record PlayerSummary(int Matches, DateTime? LastMatch, int? Rating, int R
 /// </summary>
 /// <param name="database">Not opened here for longer than each step, so it can be anyone's who may change the tables.</param>
 /// <param name="files">The container replays are in.</param>
-public class PlayerData(Func<DbConnection> database, BlobContainerClient files, long account, TimeProvider time)
+/// <param name="crashes">The one crash reports are in.</param>
+public class PlayerData(Func<DbConnection> database, BlobContainerClient files, BlobContainerClient crashes, long account, TimeProvider time)
 {
 	const int MaxAtOnce = 8;
 
@@ -38,7 +40,8 @@ public class PlayerData(Func<DbConnection> database, BlobContainerClient files, 
 			await TheirMatches(db).Join(db.Replays, match => match, replay => replay.MatchId, (match, replay) => match).CountAsync(cancel),
 			await db.Clips.CountAsync(clip => clip.AccountId == account, cancel),
 			await db.Clips.CountAsync(clip => clip.AccountId != account && TheirMatches(db).Contains(clip.MatchId), cancel),
-			await FindFilesAsync([.. matches.Select(match => match.MatchId)], cancel));
+			await FindFilesAsync([.. matches.Select(match => match.MatchId)], cancel),
+			await FindCrashesAsync(cancel));
 	}
 
 	/// <returns>When it can be done, if it can't now: until then a server may still send the replay of their last match.</returns>
@@ -66,6 +69,11 @@ public class PlayerData(Func<DbConnection> database, BlobContainerClient files, 
 			throw new InvalidOperationException($"{left.Count} files are still there, such as {left[0]}. The account isn't cleared yet: run this again.");
 		}
 
+		foreach (var crash in await FindCrashesAsync(cancel))
+		{
+			await crashes.GetBlobClient(crash).DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancel);
+		}
+
 		await using (var db = Open())
 		{
 			await using var transaction = await db.Database.BeginTransactionAsync(cancel);
@@ -76,6 +84,9 @@ public class PlayerData(Func<DbConnection> database, BlobContainerClient files, 
 	}
 
 	IQueryable<Guid> TheirMatches(StatsDb db) => db.MatchPlayers.Where(player => player.AccountId == account).Select(player => player.MatchId);
+
+	async Task<IReadOnlyList<string>> FindCrashesAsync(CancellationToken cancel) =>
+		[.. (await BlobCrashStore.ListAsync(crashes, account, cancel)).Select(crash => crash.Name)];
 
 	/// <summary>Also those the database doesn't know of, as when a server sent one but never said so.</summary>
 	async Task<IReadOnlyList<string>> FindFilesAsync(IReadOnlyCollection<Guid> matches, CancellationToken cancel)

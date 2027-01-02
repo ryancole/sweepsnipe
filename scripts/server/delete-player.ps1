@@ -3,7 +3,7 @@
     Deletes a player's data, given their Steam ID: from this machine's database and replays, or with -Azure from the real ones.
 
 .DESCRIPTION
-    Shows what there is, asks, and deletes: their rating and clips, the replays of all their matches with everyone's clips of
+    Shows what there is, asks, and deletes: their rating, crash reports and clips, the replays of all their matches with everyone's clips of
     those, and their account in the results of those matches. The matches stay, so their opponents' stats don't change.
     See etc\design\player-stats.md. Needs the .NET 11 SDK.
 

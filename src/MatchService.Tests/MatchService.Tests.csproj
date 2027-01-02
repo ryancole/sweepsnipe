@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MatchService\MatchService.csproj" />
     <ProjectReference Include="..\PlayerDeletion\PlayerDeletion.csproj" />
+    <ProjectReference Include="..\CrashReader\CrashReader.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 

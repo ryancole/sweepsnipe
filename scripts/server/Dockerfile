@@ -14,6 +14,10 @@ RUN /home/ue4/UnrealEngine/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
 		-build -cook -stage -pak -iostore -compressed -nodebuginfo \
 		-archive -archivedirectory=/home/ue4/dist
 
+# For reading where it crashed, on this machine only: build.ps1 takes them out.
+FROM scratch AS symbols
+COPY --from=build /home/ue4/project/Binaries/Linux/SweepSnipeServer*.debug /home/ue4/project/Binaries/Linux/SweepSnipeServer*.sym /
+
 FROM ubuntu:22.04
 # Unreal refuses to run as root.
 RUN useradd --create-home --uid 1000 server

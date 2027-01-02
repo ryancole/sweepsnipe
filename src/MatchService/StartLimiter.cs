@@ -1,9 +1,9 @@
 namespace MatchService;
 
-/// <summary>How many matches each player may start in an hour. Kept in memory: a restart forgets it.</summary>
-public class StartLimiter(int perHour, TimeProvider time)
+/// <summary>How many matches, or other things, each player may start in an hour, or another time. Kept in memory: a restart forgets it.</summary>
+public class StartLimiter(int most, TimeProvider time, TimeSpan? per = null)
 {
-	static readonly TimeSpan Window = TimeSpan.FromHours(1);
+	readonly TimeSpan window = per ?? TimeSpan.FromHours(1);
 	readonly Dictionary<string, List<DateTimeOffset>> starts = [];
 
 	/// <summary>Counts a start, unless the player has none left.</summary>
@@ -14,7 +14,7 @@ public class StartLimiter(int perHour, TimeProvider time)
 			var now = time.GetUtcNow();
 			foreach (var (other, times) in starts)
 			{
-				times.RemoveAll(at => now - at >= Window);
+				times.RemoveAll(at => now - at >= window);
 				if (times.Count == 0)
 				{
 					starts.Remove(other);
@@ -24,7 +24,7 @@ public class StartLimiter(int perHour, TimeProvider time)
 			{
 				starts[player] = mine = [];
 			}
-			if (mine.Count >= perHour)
+			if (mine.Count >= most)
 			{
 				return false;
 			}

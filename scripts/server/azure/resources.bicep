@@ -202,6 +202,13 @@ resource replays 'Microsoft.Storage/storageAccounts/blobServices/containers@2025
   properties: { publicAccess: 'None' }
 }
 
+// Crash reports of players' games: etc/design/crash-reports.md. Only the service writes them, and only whoever deploys reads them.
+resource crashes 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {
+  parent: blobs
+  name: 'crashes'
+  properties: { publicAccess: 'None' }
+}
+
 resource replaysExpire 'Microsoft.Storage/storageAccounts/managementPolicies@2025-01-01' = {
   parent: storage
   name: 'default'
@@ -215,6 +222,16 @@ resource replaysExpire 'Microsoft.Storage/storageAccounts/managementPolicies@202
           definition: {
             filters: { blobTypes: ['blockBlob'], prefixMatch: ['${replays.name}/recent/'] }
             // As the service has it: Replays.Kept.
+            actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 30 } } }
+          }
+        }
+        {
+          name: 'delete-old-crash-reports'
+          type: 'Lifecycle'
+          enabled: true
+          definition: {
+            filters: { blobTypes: ['blockBlob'], prefixMatch: ['${crashes.name}/'] }
+            // As the service has it: Crashes.Kept. The crash client's window promises it.
             actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 30 } } }
           }
         }
@@ -237,6 +254,26 @@ resource serviceMayUseReplays 'Microsoft.Authorization/roleAssignments@2022-04-0
 resource deployerMayDeleteReplays 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(replays.id, deployerId, storageBlobDataContributor)
   scope: replays
+  properties: {
+    principalId: deployerId
+    roleDefinitionId: storageBlobDataContributor
+  }
+}
+
+resource serviceMayStoreCrashes 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(crashes.id, serviceIdentity.id, storageBlobDataContributor)
+  scope: crashes
+  properties: {
+    principalId: serviceIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: storageBlobDataContributor
+  }
+}
+
+// For read-crash.ps1 and delete-player.ps1.
+resource deployerMayUseCrashes 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(crashes.id, deployerId, storageBlobDataContributor)
+  scope: crashes
   properties: {
     principalId: deployerId
     roleDefinitionId: storageBlobDataContributor
@@ -285,7 +322,7 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
 resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceImage)) {
   name: serviceName
   location: location
-  dependsOn: [serviceMayPull, serviceMayReadKey, serviceMayRunServers, serviceMayAssign, serverMayPull, serviceMayUseReplays, serviceMayMakeLinks]
+  dependsOn: [serviceMayPull, serviceMayReadKey, serviceMayRunServers, serviceMayAssign, serverMayPull, serviceMayUseReplays, serviceMayMakeLinks, serviceMayStoreCrashes]
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: { '${serviceIdentity.id}': {} }
@@ -337,6 +374,7 @@ resource service 'Microsoft.App/containerApps@2025-07-01' = if (!empty(serviceIm
             // Not a secret: it signs in as its identity.
             { name: 'Stats__ConnectionString', value: 'Server=${sqlServer.properties.fullyQualifiedDomainName};Database=${statsDatabase.name};Authentication=Active Directory Managed Identity;User Id=${serviceIdentity.properties.clientId};Connect Timeout=30' }
             { name: 'Replays__AccountUrl', value: storage.properties.primaryEndpoints.blob }
+            { name: 'Crashes__AccountUrl', value: storage.properties.primaryEndpoints.blob }
             { name: 'Steam__ApiKey', secretRef: steamKeySecret }
             { name: 'Steam__AppId', value: string(steamAppId) }
             { name: 'Steam__AllowedHosts', value: allowedHosts }

@@ -14,7 +14,7 @@
     It also needs a Steam Web API key, as stats belong to Steam accounts: https://steamcommunity.com/dev/apikey while the
     game uses Valve's test app, and a publisher's key once it has its own (etc\design\steam.md).
     It asks for one, or takes it from the environment variable STEAM_WEB_API_KEY. Hosting and joining then need Steam.
-    Replays of those matches are kept in Azurite, Microsoft's stand-in for Azure's storage: the container
+    Replays of those matches, and crash reports of games that send them here, are kept in Azurite, Microsoft's stand-in for Azure's storage: the container
     sweepsnipe-storage, with a volume of the same name, on port 10000. It gets a new key each time.
 
     See what it does:  docker logs -f sweepsnipe-match-service
@@ -117,7 +117,7 @@ GRANT SELECT, INSERT, UPDATE ON dbo.PlayRegions TO [$Login];
 "@ | Out-Null
     $StatsArguments = '--env', 'Stats__ConnectionString', '--env', 'Steam__ApiKey', '--env', "Steam__AppId=$(& (Join-Path $PSScriptRoot '..\get-steam-app-id.ps1'))",
         '--env', "Docker__ServiceUrl=http://host.docker.internal:$Port",
-        '--env', 'Replays__ConnectionString', '--env', "Replays__PlayerUrl=http://${PublicHost}:$StoragePort"
+        '--env', 'Replays__ConnectionString', '--env', 'Crashes__ConnectionString', '--env', "Replays__PlayerUrl=http://${PublicHost}:$StoragePort"
 }
 
 if ($Stats) {
@@ -152,7 +152,7 @@ if ($Stats) {
     # Through the environment, as other programs can see a command line.
     $env:Stats__ConnectionString = "Server=host.docker.internal,$SqlPort;Database=$Database;User Id=$Login;Password=$Password;TrustServerCertificate=true"
     $env:Steam__ApiKey = $SteamKey
-    $env:Replays__ConnectionString = "DefaultEndpointsProtocol=http;AccountName=sweepsnipe;AccountKey=$StorageKey;BlobEndpoint=http://host.docker.internal:$StoragePort/sweepsnipe"
+    $env:Crashes__ConnectionString = $env:Replays__ConnectionString = "DefaultEndpointsProtocol=http;AccountName=sweepsnipe;AccountKey=$StorageKey;BlobEndpoint=http://host.docker.internal:$StoragePort/sweepsnipe"
 }
 docker run --detach --name $Name --user root --publish "${Bind}:${Port}:8080" @StatsArguments `
     --volume /var/run/docker.sock:/var/run/docker.sock `
@@ -160,7 +160,7 @@ docker run --detach --name $Name --user root --publish "${Bind}:${Port}:8080" @S
     --env "Docker__MaxServers=$MaxServers" --env "Docker__EmptyExitSeconds=$EmptyExitSeconds" $Name | Out-Null
 $Failed = $LASTEXITCODE
 if ($Stats) {
-    $env:Stats__ConnectionString = $env:Steam__ApiKey = $env:Replays__ConnectionString = $null
+    $env:Stats__ConnectionString = $env:Steam__ApiKey = $env:Replays__ConnectionString = $env:Crashes__ConnectionString = $null
 }
 if ($Failed -ne 0) {
     throw "Starting the match service failed (exit code $Failed)."

@@ -134,7 +134,7 @@ After raising `Replay::Version`, with the code as it will be released:
 
 ## Storage
 
-A new storage account, `sweepsnipest<suffix>` (cut to 24 characters), with one private container, `replays`. Nothing in it can be read without a link from the service.
+A new storage account, `sweepsnipest<suffix>` (cut to 24 characters), with one private container, `replays`. [Crash reports](crash-reports.md) have another, `crashes`. Nothing in it can be read without a link from the service.
 
 - **Files never go through the service.** It's small, and takes requests of at most 4 KB. It hands out links to a single file (user delegation SAS), good for 10 minutes: to a match's server for writing, to a player for reading.
 - **Servers get no rights in Azure,** [as now](azure-matches.md#azure-resources). Someone who took one over could upload rubbish for its own matches, and nothing else.

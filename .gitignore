@@ -18,8 +18,9 @@ shadertoolsconfig.json
 Plugins/**/Binaries/
 Plugins/**/Intermediate/
 
-# Packaged builds / staging
+# Packaged builds / staging, and the symbols of each (package.ps1)
 Packaged/
+/Symbols/
 Archive/
 StagedBuilds/
 *.pak

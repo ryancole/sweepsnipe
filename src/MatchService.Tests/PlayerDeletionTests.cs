@@ -26,7 +26,8 @@ public class PlayerDeletionTests(Database database) : IClassFixture<Database>
 
 	SqlResultStore Store => new(new StatsOptions { ConnectionString = database.ConnectionString }, clock);
 	static BlobContainerClient Files(BlobClientOptions? options = null) => new(DeletionFactAttribute.Storage, BlobReplayStore.ContainerName, options);
-	PlayerData Player(long account, BlobContainerClient? files = null) => new(() => new SqlConnection(database.ConnectionString), files ?? Files(), account, clock);
+	static BlobContainerClient Crashes => new(DeletionFactAttribute.Storage, BlobCrashStore.ContainerName);
+	PlayerData Player(long account, BlobContainerClient? files = null) => new(() => new SqlConnection(database.ConnectionString), files ?? Files(), Crashes, account, clock);
 
 	/// <summary>Two matches of Ann and Bob, and one of Bob and Cid, with replays and clips.</summary>
 	async Task<(Guid First, Guid Second, Guid Others)> PlayAsync()
@@ -88,8 +89,13 @@ public class PlayerDeletionTests(Database database) : IClassFixture<Database>
 		var cidsClips = await store.GetClipsAsync(cid, default);
 		Assert.True(await CountRowsNamingAsync(ann) > 0); // The search works.
 
+		var reports = BlobCrashStore.Open(new CrashOptions { ConnectionString = DeletionFactAttribute.Storage! }, null, clock);
+		await reports.AddAsync([1], new CrashReport([], ann), default);
+		await reports.AddAsync([1], new CrashReport([], bob), default);
+
 		var player = Player(ann);
 		var found = await player.FindAsync(default);
+		Assert.Single(found.Crashes);
 		Assert.Equal((2, 1, 1, 1), (found.Matches, found.Replays, found.OwnClips, found.OthersClips));
 		Assert.Equal((await store.GetStatsAsync(ann, default)).Rating, (long)found.Rating!);
 		Assert.Equal(new HashSet<string> { $"kept/{first}", $"recent/{first}", $"recent/{second}" }, found.Files.ToHashSet());
@@ -99,6 +105,7 @@ public class PlayerDeletionTests(Database database) : IClassFixture<Database>
 
 		Assert.Equal(0, await CountRowsNamingAsync(ann));
 		Assert.True((await player.FindAsync(default)).IsEmpty);
+		Assert.Single((await Player(bob).FindAsync(default)).Crashes);
 		Assert.Equal(("", ""), (await FilesOfAsync(first), await FilesOfAsync(second)));
 		Assert.Equal(PlayerStats.None, await store.GetStatsAsync(ann, default));
 		Assert.Empty(await store.GetHistoryAsync(ann, default));

@@ -35,7 +35,7 @@ It does nothing with the test app, with `-nosteam`, or with `steam_appid.txt` be
 .\scripts\upload-steam.ps1 -Account <build account> -Branch testing
 ```
 
-It packages the game, writes Steam's build script to `Packaged/Steam/app_build.vdf` and runs Valve's `steamcmd`, which asks for the password itself the first time. `-WhatIf` uploads nothing.
+It packages the game, keeping its [symbols](crash-reports.md#symbols), writes Steam's build script to `Packaged/Steam/app_build.vdf` and runs Valve's `steamcmd`, which asks for the password itself the first time. `-WhatIf` uploads nothing.
 
 - **The build's description is its commit.** Client and server must come from the same one, so it refuses to upload uncommitted changes. Deploy that commit's server at the same time as the build goes live.
 - **It can't change the default branch,** which is what players get: Steam only allows that by hand, in Steamworks.

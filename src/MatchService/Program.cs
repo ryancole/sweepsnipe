@@ -30,6 +30,9 @@
 //   GET /search/<id>  ->  200, the same. Its status becomes "starting" or "full", then "ready", with a match's code and address, or
 //     "failed". The game must keep asking, or the search ends. 404 if there's no such search
 //   DELETE /search/<id>  ->  204, or 404
+//   POST /crashes, what Unreal's crash client sends: see CrashReport  ->  204. From a player's machine after the game crashed, and
+//     from anyone else who likes, as the crash client can't say who it is. 400 it isn't one, 404 there's no storage for them,
+//     413 it's too large, 429 too many from there, or from everyone today, 503 the storage isn't available
 //   DELETE /matches/7K3M-Q2XP  ->  204, or 404 if it isn't starting any more. Only the host knows the code until then.
 //
 // "ServerHost" says where servers run: "Docker", this machine, for developers, or "Azure". On Azure the service faces the
@@ -55,6 +58,8 @@ const string StatsLimit = "stats";
 const string SearchLimit = "search";
 const string SearchStarts = "searches";
 const string ClipChanges = "clips";
+const string CrashLimit = "crash";
+const string CrashesPerDay = "crashes";
 const string SignatureHeader = "X-SweepSnipe-Signature";
 
 var builder = WebApplication.CreateBuilder(args);
@@ -65,6 +70,8 @@ builder.Services.ConfigureHttpJsonOptions(json =>
 	json.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
 });
 builder.Services.AddSingleton(TimeProvider.System);
+// It would log each request's address in full, and the crash client puts IDs of the player's machine in there.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 var steam = builder.Configuration.GetSection("Steam").Get<SteamOptions>() ?? new SteamOptions();
 var limits = builder.Configuration.GetSection("Limits").Get<LimitOptions>() ?? new LimitOptions();
@@ -112,6 +119,18 @@ if (stats.ConnectionString.Length > 0)
 			services.GetRequiredService<TimeProvider>()));
 	}
 }
+var crashes = builder.Configuration.GetSection("Crashes").Get<CrashOptions>() ?? new CrashOptions();
+if (crashes.IsEnabled)
+{
+	var identity = builder.Configuration["Azure:ServiceIdentityClientId"];
+	builder.Services.AddSingleton<ICrashStore>(services => crashes.Folder.Length > 0
+		? new FolderCrashStore(crashes.Folder, services.GetRequiredService<TimeProvider>())
+		: BlobCrashStore.Open(crashes, identity is { Length: > 0 } ? new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(identity)) : new AzureCliCredential(),
+			services.GetRequiredService<TimeProvider>()));
+}
+builder.Services.AddKeyedSingleton(CrashesPerDay, (services, _) => new StartLimiter(limits.CrashesPerDay, services.GetRequiredService<TimeProvider>(), TimeSpan.FromDays(1)));
+// Each takes up to 40 MB of memory while it's read, and the service has little.
+var crashReaders = new SemaphoreSlim(2);
 builder.Services.AddSingleton(builder.Configuration.GetSection("Places").Get<PlaceOptions>() ?? new PlaceOptions());
 builder.Services.AddSingleton<IPlaceFinder, PlaceFinder>();
 builder.Services.AddSingleton<PlayerPlaces>();
@@ -136,6 +155,7 @@ builder.Services.AddRateLimiter(limiter =>
 	limiter.AddPolicy(ResultLimit, context => PerAddress(context, limits.ResultsPerAddressPerMinute));
 	limiter.AddPolicy(StatsLimit, context => PerAddress(context, limits.StatsPerAddressPerMinute));
 	limiter.AddPolicy(SearchLimit, context => PerAddress(context, limits.SearchLookupsPerAddressPerMinute));
+	limiter.AddPolicy(CrashLimit, context => PerAddress(context, limits.CrashesPerAddressPerHour, TimeSpan.FromHours(1)));
 });
 if (isPublic)
 {
@@ -460,6 +480,56 @@ app.MapDelete("/search/{id}", (string id, Matchmaker matchmaker, [FromKeyedServi
 	return Results.NoContent();
 }).RequireRateLimiting(SearchLimit);
 
+// Nobody has to be anyone for this. So it only keeps what reads as a report, and not many.
+app.MapPost("/crashes", async (HttpRequest http, IServiceProvider services, [FromKeyedServices(CrashesPerDay)] StartLimiter today, ILogger<Program> log, CancellationToken cancel) =>
+{
+	if (services.GetService<ICrashStore>() is not { } store)
+	{
+		return Results.NotFound();
+	}
+	if (http.ContentLength > CrashReport.MaxBytes)
+	{
+		return Results.Problem("That's too large for a crash report.", statusCode: 413);
+	}
+	using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+	deadline.CancelAfter(TimeSpan.FromMinutes(1));
+	try
+	{
+		await crashReaders.WaitAsync(deadline.Token);
+		try
+		{
+			using var body = new MemoryStream();
+			await http.Body.CopyToAsync(body, deadline.Token);
+			var sent = body.ToArray();
+			var report = CrashReport.Read(sent);
+			if (!today.TryTake("everyone"))
+			{
+				log.LogWarning("Refused a crash report: there have been too many today");
+				return Results.Problem("Too many crash reports today.", statusCode: 429);
+			}
+			log.LogInformation("Stored the crash report {Name}, {Bytes} bytes", await store.AddAsync(sent, report, deadline.Token), sent.Length);
+			return Results.NoContent();
+		}
+		finally
+		{
+			crashReaders.Release();
+		}
+	}
+	catch (InvalidDataException error)
+	{
+		log.LogWarning("Refused a crash report: {Problem}", error.Message);
+		return Results.Problem("Not a crash report.", statusCode: 400);
+	}
+	catch (StoreUnavailableException error)
+	{
+		return Unavailable(error, log);
+	}
+	catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+	{
+		return Results.Problem("That took too long.", statusCode: 408);
+	}
+}).RequireRateLimiting(CrashLimit).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CrashReport.MaxBytes));
+
 app.MapDelete("/matches/{code}", async (string code, IServerHost host, CancellationToken cancel) =>
 	JoinCode.IsValid(code) && await host.CancelAsync(code, cancel) ? Results.NoContent() : Results.NotFound())
 	.RequireRateLimiting(LookupLimit);
@@ -544,7 +614,7 @@ static IResult Unavailable(StoreUnavailableException error, ILogger log)
 	return Results.Problem("The database or the storage isn't available. Try again soon.", statusCode: 503);
 }
 
-static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute)
+static RateLimitPartition<string> PerAddress(HttpContext context, int permits, TimeSpan? window = null)
 {
 	var address = context.Connection.RemoteIpAddress ?? IPAddress.None;
 	if (address.IsIPv4MappedToIPv6)
@@ -553,7 +623,7 @@ static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute)
 	}
 	// One household has a whole /64 of IPv6 addresses to choose from.
 	var key = address.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(address.GetAddressBytes(), 0, 8) : address.ToString();
-	return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1) });
+	return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window ?? TimeSpan.FromMinutes(1) });
 }
 
 public class LimitOptions
@@ -574,4 +644,8 @@ public class LimitOptions
 	public int ClipChangesPerPlayerPerHour { get; set; } = 60;
 	/// <summary>A game asks 30 times a minute while it searches, and several players can share an address.</summary>
 	public int SearchLookupsPerAddressPerMinute { get; set; } = 120;
+	/// <summary>A game that crashes whenever it starts is worth a few reports, not one each time.</summary>
+	public int CrashesPerAddressPerHour { get; set; } = 10;
+	/// <summary>Of everyone together. At the largest size, and kept for 30 days, that's 48 GB: about a dollar a month.</summary>
+	public int CrashesPerDay { get; set; } = 200;
 }

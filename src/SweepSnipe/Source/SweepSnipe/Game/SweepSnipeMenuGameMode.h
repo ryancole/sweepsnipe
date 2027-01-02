@@ -14,4 +14,6 @@ class SWEEPSNIPE_API ASweepSnipeMenuGameMode : public AGameModeBase
 
 public:
 	ASweepSnipeMenuGameMode();
+
+	virtual void StartPlay() override;
 };

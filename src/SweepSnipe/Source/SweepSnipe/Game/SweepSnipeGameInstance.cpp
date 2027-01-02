@@ -8,6 +8,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/PackageName.h"
+#include "Online/CrashReports.h"
 #include "Replay/SweepSnipeReplayController.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSweepSnipeStart, Log, All);
@@ -61,6 +62,7 @@ void USweepSnipeGameInstance::StartGameInstance()
 		FPlatformMisc::RequestExitWithStatus(true, 1); // At once: a normal exit loses the status, and nothing has started yet.
 		return;
 	}
+	SweepSnipe::NamePlayerInCrashReports();
 	Super::StartGameInstance();
 #if UE_BUILD_SHIPPING // Others do this themselves.
 	if (FString Replay; FParse::Value(FCommandLine::Get(), TEXT("Replay="), Replay))

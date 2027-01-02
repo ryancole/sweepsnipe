@@ -12,6 +12,7 @@
         every zip there but the newest.
       - Logs, crash reports and match containers that have ended, once they're old enough.
     The editor's build stays, so the editor can be open and the game still launches.
+    Symbols\ stays: players' crash reports can't be read without it, and it can't be made again.
     Saved\ also holds sounds being worked on, screenshots and autosaves. Those are never touched.
 
 .EXAMPLE

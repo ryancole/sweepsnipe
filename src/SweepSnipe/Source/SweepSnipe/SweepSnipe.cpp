@@ -3,6 +3,7 @@
 
 #include "SweepSnipe.h"
 #include "Modules/ModuleManager.h"
+#include "Online/CrashReports.h"
 #include "Online/SteamLaunch.h"
 #include "Settings/GraphicsSettings.h"
 #include "UI/HudStyle.h"
@@ -15,6 +16,7 @@ public:
 		if (!IsRunningDedicatedServer())
 		{
 			SweepSnipe::RestartInSteamIfNeeded();
+			SweepSnipe::CrashIfAskedTo(TEXT("Start"));
 			SweepSnipe::HudStyle::Initialize();
 			FGraphicsSettings::Initialize();
 		}

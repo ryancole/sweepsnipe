@@ -153,11 +153,12 @@ The service uses Entity Framework Core, and its migrations are the versions of t
 | `Players`, `Clips` | Their rows are deleted |
 | `Replays`, and everyone's `Clips` of them | Deleted for every match they played, [as those show them](replays.md#privacy) |
 | `recent/<match id>`, `kept/<match id>` | The same, also if the database doesn't know of a file |
+| [Crash reports](crash-reports.md#privacy) | Those that name their Steam ID are deleted |
 
 - **The account is cleared last,** once the files are seen to be gone. Until then it says which matches they're of, so after failing halfway, run it again.
 - **The match service is stopped meanwhile,** and started again also if it fails. It remembers what it has read for up to a day (`CachedResultStore`), and could show the player still, or save a clip of a replay that's gone. Restarting makes it forget without giving anyone a way to tell it to. It takes a minute or so on Azure: nobody can host, join or search, but matches go on, and servers try for 3 minutes to send results.
 - **Not within 25 minutes of their last match,** as its server may have a link to upload its replay with. It says when to try again. If they play again later, there's new data.
-- **It runs as the administrator,** and the service gets no more rights than it had. On Azure that's whoever ran `deploy.ps1`: the database's administrator, and since the storage takes no keys, Storage Blob Data Contributor on `replays`, which `resources.bicep` gives them.
+- **It runs as the administrator,** and the service gets no more rights than it had. On Azure that's whoever ran `deploy.ps1`: the database's administrator, and since the storage takes no keys, Storage Blob Data Contributor on `replays` and `crashes`, which `resources.bicep` gives them.
 - **What it can't reach:** Azure's backups of the database, kept for 7 days by default, the service's logs, kept for 30, copies of a replay on the opponent's machine, and videos.
 - `src/PlayerDeletion` does the work (`PlayerData`), with tests in `MatchService.Tests`. It isn't part of the service.
 

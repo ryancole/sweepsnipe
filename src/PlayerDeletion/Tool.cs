@@ -64,9 +64,12 @@ static class Tool
 		var sql = new SqlConnectionStringBuilder(Get("PLAYER_SQL")) { Pooling = false }.ConnectionString;
 		if (Environment.GetEnvironmentVariable("PLAYER_AZURE") != "1")
 		{
-			return new PlayerData(() => new SqlConnection(sql), new BlobContainerClient(Get("PLAYER_STORAGE"), BlobReplayStore.ContainerName), account, TimeProvider.System);
+			var local = new BlobServiceClient(Get("PLAYER_STORAGE"));
+			return new PlayerData(() => new SqlConnection(sql), local.GetBlobContainerClient(BlobReplayStore.ContainerName), local.GetBlobContainerClient(BlobCrashStore.ContainerName),
+				account, TimeProvider.System);
 		}
 		var signIn = new AzureCliCredential();
+		var storage = new BlobServiceClient(new Uri(Get("PLAYER_STORAGE")), signIn);
 		return new PlayerData(() => new SqlConnection(sql)
 		{
 			AccessTokenCallback = async (_, cancel) =>
@@ -74,7 +77,7 @@ static class Tool
 				var token = await signIn.GetTokenAsync(new TokenRequestContext(["https://database.windows.net/.default"]), cancel);
 				return new SqlAuthenticationToken(token.Token, token.ExpiresOn);
 			},
-		}, new BlobServiceClient(new Uri(Get("PLAYER_STORAGE")), signIn).GetBlobContainerClient(BlobReplayStore.ContainerName), account, TimeProvider.System);
+		}, storage.GetBlobContainerClient(BlobReplayStore.ContainerName), storage.GetBlobContainerClient(BlobCrashStore.ContainerName), account, TimeProvider.System);
 	}
 
 	static void Show(long account, PlayerSummary found)
@@ -87,6 +90,7 @@ static class Tool
 			  Files of those            {found.Files.Count}: deleted
 			  Their clips               {found.OwnClips}: deleted
 			  Others' clips of those    {found.OthersClips}: deleted
+			  Crash reports             {found.Crashes.Count}: deleted
 			""");
 	}
 }

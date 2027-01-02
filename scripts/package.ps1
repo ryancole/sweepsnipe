@@ -4,7 +4,9 @@
 
 .DESCRIPTION
     Builds, cooks and stages the game with the engine's BuildCookRun, then writes Packaged\SweepSnipe-<commit>.zip.
-    Everyone in a match needs the same zip.
+    Everyone in a match needs the same zip. Unreal's crash client goes with the game, to send reports to the match service.
+    What those need to be readable stays here, in Symbols\<commit>: keep that for as long as anyone may have the build. See
+    etc\design\crash-reports.md. Needs the .NET 11 SDK.
     The engine is found from the project's EngineAssociation in the registry unless -EngineDir is given.
 
 .EXAMPLE
@@ -70,7 +72,7 @@ if (Test-Path $OutputDir) {
 $UatArgs = @(
     'BuildCookRun', "-project=$ProjectFile", '-noP4', '-utf8output', '-unattended',
     '-platform=Win64', "-clientconfig=$Configuration", '-build', '-cook', '-stage', '-pak', '-iostore', '-compressed',
-    '-prereqs', '-nodebuginfo', '-archive', "-archivedirectory=$OutputDir"
+    '-prereqs', '-crashreporter', '-nodebuginfo', '-archive', "-archivedirectory=$OutputDir"
 )
 if ($SkipEditorBuild) {
     $UatArgs += '-nocompileeditor'
@@ -91,6 +93,17 @@ if ($LASTEXITCODE -ne 0) { throw "Git can't read $Root." }
 if (git -C $Root status --porcelain) {
     $Commit += '-modified'
 }
+
+# The crash client can't start without its own files, and says nothing then.
+foreach ($File in 'Engine\Binaries\Win64\CrashReportClient.exe', 'Engine\Programs\CrashReportClient\Content\Paks\CrashReportClient.pak') {
+    if (-not (Test-Path (Join-Path $GameDir $File))) { throw "The crash client isn't packaged: there's no $File." }
+}
+if (Get-ChildItem $GameDir -Recurse -Filter '*.pdb') { throw "There are symbols in $GameDir, which players shouldn't get." }
+$Exe = Get-ChildItem $ExeDir -Filter 'SweepSnipe*.exe' | Select-Object -First 1
+$Pdb = Join-Path $ProjectDir "Binaries\Win64\$($Exe.BaseName).pdb"
+$Symbols = dotnet run --project (Join-Path $Root 'src\CrashReader') --verbosity quiet -- keep (Join-Path $Root 'Symbols') $Exe.FullName $Pdb $Commit $Configuration
+if ($LASTEXITCODE -ne 0) { throw "Keeping the build's symbols failed. Without them, its crash reports can't be read." }
+Write-Host "Symbols: $($Symbols | Select-Object -Last 1)"
 
 if ($Steam) {
     Remove-Item (Join-Path $GameDir 'Manifest_*.txt')
