@@ -247,6 +247,10 @@ FVector ACorpse::GetCenter() const
 void ACorpse::CopyPose(const USkeletalMeshComponent& Source)
 {
 	Mesh->SetSkeletalMesh(Source.GetSkeletalMeshAsset());
+	for (int32 Index = 0; Index < Source.GetNumMaterials(); ++Index)
+	{
+		Mesh->SetMaterial(Index, Source.GetMaterial(Index)); // In their team's colors.
+	}
 	// Still warm on rifle thermal screens.
 	Mesh->SetRenderCustomDepth(Source.bRenderCustomDepth);
 	Mesh->SetCustomDepthStencilValue(Source.CustomDepthStencilValue);

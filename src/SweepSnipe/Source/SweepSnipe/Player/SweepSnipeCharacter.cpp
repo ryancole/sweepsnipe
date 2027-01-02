@@ -19,6 +19,7 @@
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Game/SweepSnipeGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -111,6 +112,27 @@ namespace
 		const FVector Barrel(FMath::Sin(Across) * FMath::Cos(Out), -FMath::Sin(Out), -FMath::Cos(Across) * FMath::Cos(Out));
 		const FQuat Rotation = FRotationMatrix::MakeFromXY(Barrel, FVector(0.f, -1.f, 0.f)).ToQuat();
 		return FTransform(Rotation, Middle - Rotation.RotateVector(GunMiddle));
+	}
+
+	/** Null for the mesh's own colors. */
+	void SetTeamColors(USkeletalMeshComponent& Mesh, const FTeamColors* Colors)
+	{
+		Mesh.EmptyOverrideMaterials(); // Not recolored, as a corpse may still wear them.
+		if (!Colors)
+		{
+			return;
+		}
+		const TPair<const TCHAR*, FLinearColor> Slots[] = {
+			{ TEXT("Plate"), Colors->Plates }, { TEXT("Accent"), Colors->Markings }, { TEXT("Suit"), Colors->Suit }, { TEXT("Glow"), Colors->Lights } };
+		for (const TPair<const TCHAR*, FLinearColor>& Slot : Slots)
+		{
+			const int32 Index = Mesh.GetMaterialIndex(Slot.Key);
+			if (UMaterialInstanceDynamic* Material = Index != INDEX_NONE ? Mesh.CreateDynamicMaterialInstance(Index) : nullptr)
+			{
+				Material->SetVectorParameterValue(TEXT("Color"), Slot.Value);
+				Material->SetVectorParameterValue(TEXT("PaintColor"), Colors->Markings);
+			}
+		}
 	}
 
 	void SetupMesh(USkeletalMeshComponent* Mesh, USkeletalMesh* Asset)
@@ -493,6 +515,22 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 	UpdateRifle();
 	UpdateBodyThrow();
 	UpdateBodyMelee();
+	UpdateTeamColors();
+}
+
+void ASweepSnipeCharacter::UpdateTeamColors()
+{
+	const ASweepSnipePlayerState* State = GetPlayerState<ASweepSnipePlayerState>();
+	if (!State || State->GetTeam() == ShownTeam || GetNetMode() == NM_DedicatedServer)
+	{
+		return; // Without a player state it's someone who is leaving, or whose state is still on its way.
+	}
+	ShownTeam = State->GetTeam();
+	const TArray<FTeamColors>& Colors = USweepSnipeSettings::Get().TeamColors;
+	for (USkeletalMeshComponent* Part : TArray<USkeletalMeshComponent*>{ GetMesh(), OwnerBody, ViewArms })
+	{
+		SetTeamColors(*Part, Colors.IsValidIndex(ShownTeam) ? &Colors[ShownTeam] : nullptr);
+	}
 }
 
 void ASweepSnipeCharacter::UpdateDuck(float DeltaSeconds)
@@ -1048,6 +1086,7 @@ void ASweepSnipeCharacter::HandleDeadChanged()
 	DamageSections->SetHittable(!bDead);
 	if (bDead)
 	{
+		UpdateTeamColors(); // For the corpse, if nothing has ticked yet.
 		SplitWorldRifle(false); // It drops whole.
 		StopReload();
 		if (HasAuthority() && Launcher->IsCarried())

@@ -1,14 +1,18 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Combat/VitalsComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Corpse.h"
 #include "Engine/Player.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 #include "Game/DuelRules.h"
 #include "Game/SweepSnipeDuelGameMode.h"
 #include "Game/SweepSnipeGameState.h"
 #include "GameFramework/PlayerStart.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
 #include "Net/OnlineEngineInterface.h"
 #include "Player/SweepSnipeCharacter.h"
@@ -264,6 +268,24 @@ bool FSweepSnipeTeamMatchTest::RunTest(const FString& Parameters)
 	}
 	const float RespawnSeconds = USweepSnipeSettings::Get().RespawnSeconds + 0.5f;
 	Teams.Kill(1, 2);
+	auto Plates = [](const USkeletalMeshComponent* Mesh)
+	{
+		const UMaterialInterface* Material = Mesh ? Mesh->GetMaterial(Mesh->GetMaterialIndex(TEXT("Plate"))) : nullptr;
+		FLinearColor Color = FLinearColor::Transparent;
+		return Material && Material->GetVectorParameterValue(FName(TEXT("Color")), Color) ? Color : FLinearColor::Transparent;
+	};
+	const TArray<FTeamColors>& Colors = USweepSnipeSettings::Get().TeamColors;
+	for (const int32 Index : { 0, 2 })
+	{
+		TInlineComponentArray<USkeletalMeshComponent*> Meshes(Teams.Players[Index]->GetPawn());
+		TestEqual(TEXT("The body, the owner's own and their arms"), Meshes.Num(), 3);
+		for (const USkeletalMeshComponent* Mesh : Meshes)
+		{
+			TestEqual(TEXT("Red wears red"), Plates(Mesh), Colors[0].Plates);
+		}
+	}
+	TActorIterator<ACorpse> Corpse(Teams.Test.World);
+	TestTrue(TEXT("A corpse keeps its team's colors"), Corpse && Plates(Corpse->FindComponentByClass<USkeletalMeshComponent>()) == Colors[1].Plates);
 	TestTrue(TEXT("A kill is the team's"), Teams.State->GetTeamScore(0) == 1 && Teams.StateOf(2)->GetKills() == 1 && Teams.StateOf(0)->GetKills() == 0);
 	Teams.Kill(0, 2);
 	TestTrue(TEXT("A teammate costs a point, and isn't a kill"), Teams.State->GetTeamScore(0) == 0 && Teams.StateOf(2)->GetKills() == 1 && Teams.StateOf(0)->GetDeaths() == 1);

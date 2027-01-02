@@ -86,6 +86,27 @@ struct FSurfaceFootsteps
 	TArray<FSoftObjectPath> Sounds;
 };
 
+/** What a team's players wear, over the soldier's materials (scripts/editor/create_soldier.py). */
+USTRUCT()
+struct FTeamColors
+{
+	GENERATED_BODY()
+
+	/** The armor, most of what one sees. */
+	UPROPERTY(EditAnywhere, Category = "Team")
+	FLinearColor Plates = FLinearColor::White;
+
+	/** The crest, and what's painted on the armor. */
+	UPROPERTY(EditAnywhere, Category = "Team")
+	FLinearColor Markings = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, Category = "Team")
+	FLinearColor Suit = FLinearColor::Black;
+
+	UPROPERTY(EditAnywhere, Category = "Team")
+	FLinearColor Lights = FLinearColor::White;
+};
+
 UENUM(BlueprintType)
 enum class EDamageSection : uint8
 {
@@ -834,6 +855,13 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.SkeletalMesh"))
 	FSoftObjectPath CharacterMesh;
+
+	/**
+	 * Red's and Blue's, in that order. Whoever has no team, like the dummies, keeps the mesh's own colors. Keep the plates
+	 * about equally bright, or one team is easier to see than the other.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TArray<FTeamColors> TeamColors;
 
 	/** Standing pose. */
 	UPROPERTY(Config, EditAnywhere, Category = "Content", meta = (AllowedClasses = "/Script/Engine.AnimationAsset"))

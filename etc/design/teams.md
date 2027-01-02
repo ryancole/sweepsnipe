@@ -20,12 +20,13 @@ In the [lobby](match-service.md#the-lobby), the teams are listed one above the o
 
 ## Telling them apart
 
-Everyone wears the same. Red is red and Blue is blue for everyone, in the lobby, scores and replays (`HudStyle::TeamColor`). Your own row is the lighter one, and your team's score has an arrow. Living teammates have their name and a mark over their head, also behind walls. Scoped, it's only the mark. The crosshair turns green on a teammate and red on an opponent, whatever your team.
+Red wears red armor and Blue blue, both with bone markings, and their corpses and the arms you see in front of you do too. Red is red and Blue is blue for everyone, also in the lobby, scores and replays (`HudStyle::TeamColor`). Your own row is the lighter one, and your team's score has an arrow. Living teammates have their name and a mark over their head, also behind walls. Scoped, it's only the mark. The crosshair turns green on a teammate and red on an opponent, whatever your team.
 
 ## How it works
 
 - `FDuelRules` counts by team. `ASweepSnipeDuelGameMode` runs every match, whatever its size.
 - **Team and slot are different things.** The team is 0 or 1 (`GetTeam`). The slot (`GetDuelSlot`) is a number nobody else in the match has, for [replays](replays.md) and [results](player-stats.md). It isn't given to anyone else in the same match after its player leaves.
+- **The armor's colors** are `TeamColors` in the game settings, put over the one soldier's materials by each client once it knows a player's team (`ASweepSnipeCharacter::UpdateTeamColors`). The two are about equally bright, so neither team is easier to see. Whoever has no team, like the dummies and the main menu's soldiers, wears the model's own bone and rust.
 - **Replays from before there were teams** only have the slot, which was the team as well. `GetTeam`, `GetTeamScore` and the property `WinnerSlot` see to it that they still play.
 - **Each map has one starting point per team,** tagged `Slot0` and `Slot1`. Teammates start beside the first (`FindSpotBesideStart`).
 

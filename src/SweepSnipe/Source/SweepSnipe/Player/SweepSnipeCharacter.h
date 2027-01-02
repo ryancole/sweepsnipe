@@ -141,6 +141,8 @@ private:
 	SweepSnipe::ReloadAnimation::FPose UpdateLauncher(float ReloadFraction, FVector& OutBodyOffset);
 	void UpdateBodyThrow();
 	void UpdateBodyMelee();
+	/** Dresses the body, and the owner's own body and arms, in the team's colors once the team is known, and again if it changes. */
+	void UpdateTeamColors();
 
 	/** Keeps the crouched eye and head, which are above the capsule, out of low ceilings. */
 	void UpdateDuck(float DeltaSeconds);
@@ -406,6 +408,9 @@ private:
 	/** Kept loaded, so the first shot doesn't stall on it. */
 	UPROPERTY(Transient)
 	TObjectPtr<UObject> CasingAsset;
+
+	/** Whose colors the body wears; INDEX_NONE for its own. */
+	int32 ShownTeam = INDEX_NONE;
 
 	FDeathCamera DeathCamera;
 

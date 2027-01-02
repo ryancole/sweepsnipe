@@ -150,6 +150,11 @@ USweepSnipeSettings::USweepSnipeSettings()
 	};
 
 	CharacterMesh = FSoftObjectPath(TEXT("/Game/SweepSnipe/Characters/SKM_Soldier.SKM_Soldier"));
+	const FLinearColor Bone(0.36f, 0.33f, 0.275f);
+	TeamColors = {
+		{ FLinearColor(0.42f, 0.035f, 0.025f), Bone, FLinearColor(0.045f, 0.01f, 0.01f), FLinearColor(1.f, 0.06f, 0.03f) },
+		{ FLinearColor(0.03f, 0.12f, 0.45f), Bone, FLinearColor(0.008f, 0.015f, 0.05f), FLinearColor(0.05f, 0.3f, 1.f) },
+	};
 	IdleAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"));
 	MoveBlendSpace = FSoftObjectPath(TEXT("/Game/SweepSnipe/Animation/BS_Rifle_Move.BS_Rifle_Move"));
 	FallAnimation = FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/Jump/MM_Rifle_Jump_Fall_Loop.MM_Rifle_Jump_Fall_Loop"));
