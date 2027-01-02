@@ -19,6 +19,9 @@ public:
 
 	void Construct(const FArguments& InArgs);
 
+	/** What to focus to select it. */
+	TSharedRef<SWidget> GetFocusTarget() const;
+
 private:
 	TSharedPtr<SPlateButton> Button;
 };

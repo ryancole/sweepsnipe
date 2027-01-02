@@ -10,6 +10,7 @@
 #include "Player/KeyBinds.h"
 #include "Replay/ReplayDownloads.h"
 #include "Settings/SweepSnipeSettings.h"
+#include "UI/HudStyle.h"
 #include "UI/LeaderboardTable.h"
 #include "UI/MatchHistory.h"
 #include "UI/MenuStyle.h"
@@ -19,7 +20,6 @@
 #include "UI/SGlobe.h"
 #include "UI/SJoinCodeBox.h"
 #include "UI/StatsTable.h"
-#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -47,6 +47,31 @@ void SMainMenu::Construct(const FArguments& InArgs)
 	Travel = InArgs._Travel;
 	PlayerName = FSteamLobby::GetPlayerName();
 
+	const TSharedRef<SWidget> Sections = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, MenuStyle::TopButtonGap, 0.f)
+		[
+			SAssignNew(MatchmakingButton, SMenuButton).Look(EMenuButtonLook::Tab).Label(LOCTEXT("Matchmaking", "Matchmaking")).IsCurrent(IsIn(ESection::Matchmaking))
+			.OnClicked(WhenIdle([this]() { ShowPage(EPage::Matchmaking); }))
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SAssignNew(CustomGamesButton, SMenuButton).Look(EMenuButtonLook::Tab).Label(LOCTEXT("CustomGames", "Custom games")).IsCurrent(IsIn(ESection::CustomGames))
+			.OnClicked(WhenIdle([this]() { ShowPage(EPage::CustomGames); }))
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f)
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			SAssignNew(ProfileButton, SProfileButton).Name(FText::FromString(PlayerName))
+			.Rating_Lambda([this]() { return Rating; })
+			.IsCurrent(IsIn(ESection::Profile))
+			.OnClicked(WhenIdle([this]() { LoadStats(); }))
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(MenuStyle::TopButtonGap, 0.f, 0.f, 0.f)
+		[
+			SAssignNew(SettingsButton, SSettingsButton)
+			.IsCurrent(IsIn(ESection::Settings))
+			.OnClicked(WhenIdle([this]() { ShowPage(EPage::Controls); }))
+		];
 	ChildSlot
 	[
 		SNew(SOverlay)
@@ -68,56 +93,40 @@ void SMainMenu::Construct(const FArguments& InArgs)
 				MenuStyle::SideFade()
 			]
 		]
-		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
+		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(MenuStyle::Side, MenuStyle::Top, MenuStyle::Side, 0.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SBox).WidthOverride(460.f)
+				SNew(SBox).WidthOverride(MenuStyle::CardWidth)
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(STextBlock).Text(LOCTEXT("Title", "SWEEP SNIPE")).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
-					[
-						// As high without a heading, for the rows to stay where they are.
-						SNew(SBox).HeightOverride(26.f)
-						[
-							SNew(STextBlock).Text_Lambda([this]() { return Heading; }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
-						]
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SAssignNew(Rows, SVerticalBox)
-					]
+					SAssignNew(Rows, SVerticalBox)
 				]
 			]
-			// As in the lobby.
-			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 16.f, 0.f, 0.f)
+			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 0.f, 0.f, 0.f)
 			[
-				SNew(SBox).WidthOverride(460.f)
+				SNew(SBox).WidthOverride(MenuStyle::ColumnWidth)
+				.Visibility_Lambda([this]() { return SideRows->NumSlots() > 0 ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 				[
-					SAssignNew(SideRows, SVerticalBox)
+					MenuStyle::MakePanel(SAssignNew(SideRows, SVerticalBox))
 				]
 			]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 60.f, 80.f, 0.f)
+		+ SOverlay::Slot()[ MenuStyle::TopBar(Sections) ]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(MenuStyle::Side, 0.f, 0.f, MenuStyle::Bottom)
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
+			SNew(SBox).MinDesiredWidth(150.f)
 			[
-				SAssignNew(ProfileButton, SProfileButton).Name(FText::FromString(PlayerName))
-				.Rating_Lambda([this]() { return Rating; })
-				.IsCurrent_Lambda([this]() { return Page == EPage::Stats || Page == EPage::History || Page == EPage::Clips || Page == EPage::Clip; })
-				.OnClicked(WhenIdle([this]() { LoadStats(); }))
-			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(MenuStyle::TopButtonGap, 0.f, 0.f, 0.f)
-			[
-				SNew(SSettingsButton)
-				.IsCurrent_Lambda([this]() { return Page == EPage::Settings; })
-				.OnClicked(WhenIdle([this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); }))
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, MenuStyle::CardGap)
+				[
+					SNew(SMenuButton).Look(EMenuButtonLook::Exit).Label(LOCTEXT("Back", "Back")).OnClicked(WhenIdle([this]() { GoBack(); }))
+					.Visibility_Lambda([this]() { return Page == EPage::Matchmaking ? EVisibility::Hidden : EVisibility::Visible; })
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SMenuButton).Look(EMenuButtonLook::Exit).Label(LOCTEXT("Quit", "Quit")).OnClicked(WhenIdle([this]() { Quit(); }))
+				]
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(80.f, 40.f)
@@ -136,9 +145,9 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		]
 	];
 
-	MenuStyle::LinkColumn(Rows.ToSharedRef(), EUINavigation::Right, [this]() { return FirstSetting.IsValid() ? FirstSetting.Pin() : ProfileButton->GetFocusTarget().ToSharedPtr(); });
-	MenuStyle::LinkColumn(SideRows.ToSharedRef(), EUINavigation::Left, [this]() { return FirstButton.Pin(); });
-	MenuStyle::LinkColumn(ProfileButton.ToSharedRef(), EUINavigation::Left, [this]() { return FirstButton.Pin(); });
+	MenuStyle::LinkColumn(Rows.ToSharedRef(), EUINavigation::Right, [this]() { return FirstSetting.Pin(); });
+	MenuStyle::LinkColumn(SideRows.ToSharedRef(), EUINavigation::Left, [this]() { return GetPageFocus(); });
+	MenuStyle::LinkColumn(Sections, EUINavigation::Down, [this]() { return GetPageFocus(); });
 
 	LoadRating();
 
@@ -148,7 +157,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 	}
 	else
 	{
-		ShowPage(EPage::Root);
+		ShowPage(EPage::Matchmaking);
 	}
 }
 
@@ -173,6 +182,7 @@ FText SMainMenu::GetMessage() const
 
 void SMainMenu::ShowPage(EPage NewPage)
 {
+	LastPage = Page;
 	Page = NewPage;
 	Message = FText::GetEmpty();
 	PageInfo = FText::GetEmpty();
@@ -186,89 +196,119 @@ void SMainMenu::ShowPage(EPage NewPage)
 	}
 	Rows->ClearChildren();
 	SideRows->ClearChildren();
-	AddTo = Rows;
 	AddressBox.Reset();
 	FirstFocus.Reset();
 	FirstButton.Reset();
 	FirstSetting.Reset();
+	PageButton.Reset();
 	Binding.Reset();
+	OpenClip.Reset();
 
-	switch (Page)
+	AddTo = Rows;
+	AddPageButtons();
+	AddTo = SideRows;
+	AddPage();
+
+	if (const TSharedPtr<SWidget> Focus = FirstFocus.Pin())
 	{
-	case EPage::Root:
-		Heading = FText::GetEmpty();
-		AddButton(LOCTEXT("Matchmaking", "Matchmaking"),
-			TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("MatchmakingSearching", "Searching. Open to stop") : LOCTEXT("MatchmakingDetail", "Rated duels and the leaderboard"); }),
-			[this]() { ShowPage(EPage::Matchmaking); });
-		AddButton(LOCTEXT("CustomGames", "Custom games"), LOCTEXT("CustomGamesDetail", "Unrated, with people you invite"), [this]() { ShowPage(EPage::CustomGames); });
-		AddButton(LOCTEXT("Quit", "Quit"), FText::GetEmpty(), [this]() { Quit(); });
+		// Nothing happens here before the menu is on screen; it then gets the focus and passes it on.
+		FSlateApplication::Get().SetAllUserFocus(Focus, EFocusCause::SetDirectly);
+	}
+}
+
+void SMainMenu::AddPageButtons()
+{
+	switch (GetSection(Page))
+	{
+	case ESection::Matchmaking:
+		AddPageButton(EPage::Searching,
+			TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("Searching", "Searching") : LOCTEXT("Find", "Find a match"); }),
+			TAttribute<FText>::CreateLambda([this]()
+			{
+				return !IsSearching() ? LOCTEXT("FindDetail", "Against someone near your level")
+					: Page == EPage::Searching ? LOCTEXT("SearchingOpen", "It goes on while you look around") : LOCTEXT("SearchingDetail", "Open to see how it's going, or to stop");
+			}),
+			[this]()
+			{
+				if (!IsSearching())
+				{
+					Travel->FindOpponent();
+				}
+				ShowPage(EPage::Searching);
+			});
+		AddPageButton(EPage::Leaderboard, LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
 		break;
 
+	case ESection::CustomGames:
+		AddPageButton(EPage::Host, LOCTEXT("Host", "Host a game"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
+		AddPageButton(EPage::Join, LOCTEXT("Join", "Join a game"), LOCTEXT("JoinDetail", "With the join code from the host"), [this]() { ShowPage(EPage::Join); });
+		break;
+
+	case ESection::Profile:
+		AddPageButton(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From matches against other players"), [this]() { LoadStats(); });
+		AddPageButton(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last matches again"), [this]() { LoadHistory(); });
+		AddPageButton(EPage::Clips, LOCTEXT("Clips", "Clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
+		break;
+
+	case ESection::Settings:
+		AddPageButton(EPage::Controls, LOCTEXT("Controls", "Controls"), LOCTEXT("ControlsDetail", "Mouse and key binds"), [this]() { ShowPage(EPage::Controls); });
+		AddPageButton(EPage::Sound, LOCTEXT("Sound", "Sound"), LOCTEXT("SoundDetail", "Volume and voice chat"), [this]() { ShowPage(EPage::Sound); });
+		AddPageButton(EPage::Graphics, LOCTEXT("Graphics", "Graphics"), LOCTEXT("GraphicsDetail", "Quality and display"), [this]() { ShowPage(EPage::Graphics); });
+		break;
+	}
+}
+
+void SMainMenu::AddPageButton(EPage Opens, const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action)
+{
+	TAttribute<FText> Call, CallDetail;
+	const bool bMain = Opens == EPage::Searching;
+	if (bMain)
+	{
+		Call = TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? GetSearchTime() : LOCTEXT("Search", "Search"); });
+		CallDetail = LOCTEXT("RatedDuel", "Rated duel");
+	}
+	const TSharedRef<SMenuButton> Button = AddRow(SNew(SMenuButton).Look(EMenuButtonLook::Card).Label(Label).Detail(Detail).IsCurrent(Page == Opens)
+		.Picture(bMain ? HudStyle::Picture("FindMatch") : nullptr).Call(Call).CallDetail(CallDetail).OnClicked(WhenIdle(MoveTemp(Action))));
+	if (Rows->NumSlots() == 1)
+	{
+		// The sections aren't straight above, so Slate might not find them by itself.
+		MenuStyle::LinkColumn(Button, EUINavigation::Up, [this]() { return GetSectionFocus(); });
+	}
+	const bool bNoneOpen = Page == EPage::Matchmaking || Page == EPage::CustomGames;
+	if (Page == Opens || (bNoneOpen && LastPage == Opens))
+	{
+		FirstFocus = Button->GetFocusTarget();
+		PageButton = Button->GetFocusTarget();
+	}
+}
+
+void SMainMenu::AddPage()
+{
+	switch (Page)
+	{
 	case EPage::Matchmaking:
-		AddMatchmakingRows();
+	case EPage::CustomGames:
 		break;
 
 	case EPage::Searching:
-		if (!bAskedForDots)
-		{
-			bAskedForDots = true;
-			DotsService.GetDots([this](const FText& Error, const FGlobeDots& New)
-			{
-				bAskedForDots = Error.IsEmpty(); // The globe does without them, until next time.
-				bHasDots = !New.Dots.IsEmpty();
-				Globe->SetDots(New.Dots);
-			});
-		}
-		Heading = LOCTEXT("MatchmakingHeading", "Matchmaking");
-		// On a panel of its own: the fade other pages have at the right would hide the globe.
-		SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)
-		[
-			SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(MenuStyle::Background.CopyWithNewOpacity(0.6f)).Padding(FMargin(20.f, 14.f))
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Text(this, &SMainMenu::GetSearchStatus).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Text(this, &SMainMenu::GetSearchTime).Font(MenuStyle::Font(44, false)).ColorAndOpacity(MenuStyle::Accent)
-				]
-			]
-		];
-		AddButton(LOCTEXT("StopSearch", "Stop searching"), FText::GetEmpty(), [this]()
-		{
-			Travel->StopSearch();
-			ShowPage(EPage::Matchmaking);
-		});
-		break;
-
-	case EPage::CustomGames:
-		Heading = LOCTEXT("CustomGamesHeading", "Custom games");
-		AddButton(LOCTEXT("Host", "Host a game"), LOCTEXT("HostDetail", "Pick a map and share the join code"), [this]() { ShowPage(EPage::Host); });
-		AddButton(LOCTEXT("Join", "Join a game"), LOCTEXT("JoinDetail", "With the join code from the host"), [this]() { ShowPage(EPage::Join); });
+		AddSearch();
 		break;
 
 	case EPage::Host:
-		Heading = LOCTEXT("HostHeading", "Host a custom game");
-		AddTo = SideRows;
 		AddSection(LOCTEXT("MapSection", "CHOOSE A MAP TO START"));
 		AddMapButtons([this](const FSoftObjectPath& Map) { Travel->Host(Map); });
-		AddTo = Rows;
 		break;
 
 	case EPage::Join:
 	{
-		Heading = LOCTEXT("JoinHeading", "Join a custom game");
 		FString LastAddress;
 		GConfig->GetString(ConfigSection, LastAddressKey, LastAddress, GGameUserSettingsIni);
-		AddTo = SideRows;
 		AddSection(LOCTEXT("CodeSection", "JOIN CODE"));
-		SideRows->AddSlot().AutoHeight().Padding(20.f, 6.f, 0.f, 10.f)
+		SideRows->AddSlot().AutoHeight().Padding(MenuStyle::RowPadding, 16.f, MenuStyle::RowPadding, 12.f)
 		[
 			SAssignNew(AddressBox, SJoinCodeBox).Code(LastAddress).OnEnter(FSimpleDelegate::CreateLambda([this]() { JoinTyped(); }))
 		];
-		SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 14.f)
+		SideRows->AddSlot().AutoHeight().Padding(MenuStyle::RowPadding, 0.f, MenuStyle::RowPadding, 14.f)
 		[
 			SNew(STextBlock)
 			.Text(LOCTEXT("CodeHelp", "8 letters and numbers, such as 7K3M-Q2XP, shown in the host's lobby. Ask the host for it: it isn't a Steam friend code.\n\nInvited on Steam? Accept the invite there, and you won't need a code."))
@@ -277,15 +317,13 @@ void SMainMenu::ShowPage(EPage NewPage)
 		FirstFocus = AddressBox;
 		FirstSetting = AddressBox;
 		AddButton(LOCTEXT("Connect", "Connect"), FText::GetEmpty(), [this]() { JoinTyped(); });
-		AddTo = Rows;
 		break;
 	}
 
 	case EPage::Stats:
-		AddProfileTabs();
 		if (Stats && Stats->Matches > 0)
 		{
-			SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ StatsTable::Make(*Stats) ];
+			SideRows->AddSlot().AutoHeight()[ StatsTable::Make(*Stats) ];
 		}
 		else if (Stats || StatsService.IsBusy())
 		{
@@ -293,12 +331,11 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else
 		{
-			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadStats(); });
+			AddTryAgain([this]() { LoadStats(); });
 		}
 		break;
 
 	case EPage::History:
-		AddProfileTabs();
 		if (History && !History->Matches.IsEmpty())
 		{
 			AddMatches();
@@ -309,12 +346,11 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else
 		{
-			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadHistory(); });
+			AddTryAgain([this]() { LoadHistory(); });
 		}
 		break;
 
 	case EPage::Clips:
-		AddProfileTabs();
 		if (Clips && !Clips->Clips.IsEmpty())
 		{
 			AddClips();
@@ -325,21 +361,14 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else
 		{
-			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadClips(); });
+			AddTryAgain([this]() { LoadClips(); });
 		}
 		break;
 
-	case EPage::Clip:
-		Heading = MatchHistory::Title(Chosen);
-		AddButton(LOCTEXT("WatchClip", "Watch"), MatchHistory::Detail(Chosen, FDateTime::UtcNow()), [this]() { WatchClip(); });
-		AddButton(LOCTEXT("DeleteClip", "Delete this clip"), LOCTEXT("DeleteDetail", "This can't be undone"), [this]() { DeleteClip(); });
-		break;
-
 	case EPage::Leaderboard:
-		AddMatchmakingRows();
 		if (Leaderboard && !Leaderboard->Top.IsEmpty())
 		{
-			SideRows->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)[ LeaderboardTable::Make(*Leaderboard) ];
+			SideRows->AddSlot().AutoHeight()[ LeaderboardTable::Make(*Leaderboard) ];
 		}
 		else if (Leaderboard || StatsService.IsBusy())
 		{
@@ -347,128 +376,133 @@ void SMainMenu::ShowPage(EPage NewPage)
 		}
 		else
 		{
-			AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), [this]() { LoadLeaderboard(); });
+			AddTryAgain([this]() { LoadLeaderboard(); });
 		}
 		break;
 
-	case EPage::Settings:
-		Heading = LOCTEXT("SettingsHeading", "Settings");
-		AddTab(ESettingsTab::Controls, LOCTEXT("Controls", "Controls"), LOCTEXT("ControlsDetail", "Mouse and key binds"));
-		AddTab(ESettingsTab::Sound, LOCTEXT("Sound", "Sound"), LOCTEXT("SoundDetail", "Volume and voice chat"));
-		AddTab(ESettingsTab::Graphics, LOCTEXT("Graphics", "Graphics"), LOCTEXT("GraphicsDetail", "Quality and display"));
-		AddTo = SideRows;
-		switch (Tab)
+	case EPage::Controls:
+		AddRows(SettingsRows::MouseTitle(), SettingsRows::Mouse());
+		AddSection(LOCTEXT("KeyBindsSection", "KEY BINDS"));
+		AddKeyBinds();
+		AddSetting(LOCTEXT("ResetKeys", "Reset key binds"), FText::GetEmpty(), FText::GetEmpty(), [this]()
 		{
-		case ESettingsTab::Controls:
-			AddRows(SettingsRows::MouseTitle(), SettingsRows::Mouse());
-			AddSection(LOCTEXT("KeyBindsSection", "KEY BINDS"));
-			AddKeyBinds();
-			AddTo = Rows;
-			AddButton(LOCTEXT("ResetKeys", "Reset key binds"), FText::GetEmpty(), [this]()
-			{
-				Binding.Reset();
-				Message = FText::GetEmpty();
-				UKeyBinds::Get().ResetToDefaults();
-				UKeyBinds::Get().SaveConfig();
-			});
-			break;
-		case ESettingsTab::Sound:
-			AddRows(SettingsRows::SoundTitle(), SettingsRows::Sound());
-			break;
-		case ESettingsTab::Graphics:
-			AddRows(SettingsRows::GraphicsTitle(), SettingsRows::Graphics());
-			break;
-		}
-		AddTo = Rows;
+			Binding.Reset();
+			Message = FText::GetEmpty();
+			UKeyBinds::Get().ResetToDefaults();
+			UKeyBinds::Get().SaveConfig();
+		});
+		break;
+
+	case EPage::Sound:
+		AddRows(SettingsRows::SoundTitle(), SettingsRows::Sound());
+		break;
+
+	case EPage::Graphics:
+		AddRows(SettingsRows::GraphicsTitle(), SettingsRows::Graphics());
 		break;
 	}
+}
 
-	if (Page != EPage::Root)
+void SMainMenu::AddSearch()
+{
+	if (!bAskedForDots)
 	{
-		AddButton(LOCTEXT("Back", "Back"), Page == EPage::Searching ? LOCTEXT("BackSearching", "The search goes on") : FText::GetEmpty(), [this]() { GoBack(); });
+		bAskedForDots = true;
+		DotsService.GetDots([this](const FText& Error, const FGlobeDots& New)
+		{
+			bAskedForDots = Error.IsEmpty(); // The globe does without them, until next time.
+			bHasDots = !New.Dots.IsEmpty();
+			Globe->SetDots(New.Dots);
+		});
 	}
-	if (const TSharedPtr<SWidget> Focus = FirstFocus.Pin())
+	const TSharedRef<SMenuButton> Stop = SNew(SMenuButton).Label(LOCTEXT("StopSearch", "Stop searching")).OnClicked(WhenIdle([this]()
 	{
-		// Nothing happens here before the menu is on screen; it then gets the focus and passes it on.
-		FSlateApplication::Get().SetAllUserFocus(Focus, EFocusCause::SetDirectly);
-	}
+		Travel->StopSearch();
+		ShowPage(EPage::Matchmaking);
+	}));
+	FirstSetting = Stop->GetFocusTarget();
+	AddSection(LOCTEXT("SearchSection", "SEARCH"));
+	SideRows->AddSlot().AutoHeight().Padding(MenuStyle::RowPadding, 14.f, MenuStyle::RowPadding, 0.f)
+	[
+		SNew(STextBlock).Text(this, &SMainMenu::GetSearchStatus).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
+	];
+	SideRows->AddSlot().AutoHeight().Padding(MenuStyle::RowPadding, 0.f, MenuStyle::RowPadding, 8.f)
+	[
+		SNew(STextBlock).Text(this, &SMainMenu::GetSearchTime).Font(MenuStyle::Font(44, false)).ColorAndOpacity(MenuStyle::Accent)
+	];
+	SideRows->AddSlot().AutoHeight()[ Stop ];
+}
+
+void SMainMenu::AddTryAgain(TFunction<void()> Load)
+{
+	AddButton(LOCTEXT("TryAgain", "Try again"), FText::GetEmpty(), MoveTemp(Load));
 }
 
 bool SMainMenu::HasSide() const
 {
-	return Page != EPage::Root && Page != EPage::Matchmaking && Page != EPage::Searching && Page != EPage::CustomGames && Page != EPage::Clip;
+	return Page != EPage::Matchmaking && Page != EPage::Searching && Page != EPage::CustomGames;
+}
+
+SMainMenu::ESection SMainMenu::GetSection(EPage OfPage)
+{
+	switch (OfPage)
+	{
+	case EPage::CustomGames:
+	case EPage::Host:
+	case EPage::Join: return ESection::CustomGames;
+	case EPage::Stats:
+	case EPage::History:
+	case EPage::Clips: return ESection::Profile;
+	case EPage::Controls:
+	case EPage::Sound:
+	case EPage::Graphics: return ESection::Settings;
+	default: return ESection::Matchmaking;
+	}
+}
+
+TAttribute<bool> SMainMenu::IsIn(ESection Section) const
+{
+	return TAttribute<bool>::CreateLambda([this, Section]() { return GetSection(Page) == Section; });
+}
+
+TSharedPtr<SWidget> SMainMenu::GetSectionFocus() const
+{
+	switch (GetSection(Page))
+	{
+	case ESection::CustomGames: return CustomGamesButton->GetFocusTarget();
+	case ESection::Profile: return ProfileButton->GetFocusTarget();
+	case ESection::Settings: return SettingsButton->GetFocusTarget();
+	default: return MatchmakingButton->GetFocusTarget();
+	}
+}
+
+TSharedPtr<SWidget> SMainMenu::GetPageFocus() const
+{
+	return PageButton.IsValid() ? PageButton.Pin() : FirstButton.Pin();
 }
 
 SMainMenu::EPage SMainMenu::GetPageAbove() const
 {
-	switch (Page)
-	{
-	case EPage::Host:
-	case EPage::Join: return EPage::CustomGames;
-	case EPage::Clip: return EPage::Clips;
-	case EPage::Searching: return EPage::Matchmaking;
-	default: return EPage::Root;
-	}
+	return Page == EPage::Host || Page == EPage::Join ? EPage::CustomGames : EPage::Matchmaking;
 }
 
 void SMainMenu::GoBack()
 {
+	if (OpenClip)
+	{
+		OpenClip.Reset();
+		if (const TSharedPtr<SWidget> Row = OpenClipRow.Pin())
+		{
+			FSlateApplication::Get().SetAllUserFocus(Row, EFocusCause::SetDirectly); // It may be on a row that goes away.
+		}
+		return;
+	}
 	ShowPage(GetPageAbove());
 }
 
 bool SMainMenu::IsSearching() const
 {
 	return Travel.IsValid() && Travel->IsSearching();
-}
-
-void SMainMenu::AddMatchmakingRows()
-{
-	Heading = LOCTEXT("MatchmakingHeading", "Matchmaking");
-	AddButton(
-		TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("Searching", "Searching") : LOCTEXT("Find", "Find a match"); }),
-		TAttribute<FText>::CreateLambda([this]() { return IsSearching() ? LOCTEXT("SearchingDetail", "Open to see how it's going, or to stop") : LOCTEXT("FindDetail", "Against someone near your level"); }),
-		[this]()
-		{
-			if (!IsSearching())
-			{
-				Travel->FindOpponent();
-			}
-			ShowPage(EPage::Searching);
-		});
-	const TSharedRef<SMenuButton> Button = AddButton(LOCTEXT("Leaderboard", "Leaderboard"), LOCTEXT("LeaderboardDetail", "Your place among all players"), [this]() { LoadLeaderboard(); });
-	if (Page == EPage::Leaderboard)
-	{
-		FirstFocus = Button->GetFocusTarget();
-	}
-}
-
-void SMainMenu::AddProfileTabs()
-{
-	Heading = LOCTEXT("ProfileHeading", "Profile");
-	auto Add = [this](EPage TabPage, const FText& Label, const FText& Detail, TFunction<void()> Load)
-	{
-		const TSharedRef<SMenuButton> Button = AddButton(Label, Detail, MoveTemp(Load));
-		if (Page == TabPage)
-		{
-			FirstFocus = Button->GetFocusTarget();
-		}
-	};
-	Add(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From matches against other players"), [this]() { LoadStats(); });
-	Add(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last matches again"), [this]() { LoadHistory(); });
-	Add(EPage::Clips, LOCTEXT("Clips", "Clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
-}
-
-void SMainMenu::AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail)
-{
-	const TSharedRef<SMenuButton> Button = AddButton(Label, Detail, [this, NewTab]()
-	{
-		Tab = NewTab;
-		ShowPage(EPage::Settings);
-	});
-	if (Tab == NewTab)
-	{
-		FirstFocus = Button->GetFocusTarget();
-	}
 }
 
 void SMainMenu::AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows)
@@ -492,7 +526,7 @@ TSharedRef<SMenuButton> SMainMenu::AddSetting(const FText& Label, const TAttribu
 
 TSharedRef<SMenuButton> SMainMenu::AddRow(const TSharedRef<SMenuButton>& Row)
 {
-	AddTo->AddSlot().AutoHeight()[ Row ];
+	AddTo->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, AddTo == Rows ? MenuStyle::CardGap : 0.f)[ Row ];
 	if (!FirstFocus.IsValid())
 	{
 		FirstFocus = Row->GetFocusTarget();
@@ -521,18 +555,15 @@ FSimpleDelegate SMainMenu::WhenIdle(TFunction<void()> Action)
 
 void SMainMenu::AddSection(const FText& Title)
 {
-	// Lines up with the rows' text; the first section follows the page heading closely.
-	AddTo->AddSlot().AutoHeight().Padding(20.f, AddTo->NumSlots() > 0 ? 26.f : 0.f, 0.f, 6.f)
-	[
-		MenuStyle::Section(Title)
-	];
+	AddTo->AddSlot().AutoHeight()[ MenuStyle::Section(Title) ];
 }
 
 void SMainMenu::AddMapButtons(TFunction<void(const FSoftObjectPath&)> Action)
 {
 	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
 	{
-		AddButton(Map.DisplayName, Map.Description, [Action, Path = Map.Map]() { Action(Path); });
+		AddRow(SNew(SMenuButton).Label(Map.DisplayName).Detail(Map.Description).Picture(HudStyle::MapPicture(Map.Map))
+			.OnClicked(WhenIdle([Action, Path = Map.Map]() { Action(Path); })));
 	}
 }
 
@@ -674,7 +705,6 @@ void SMainMenu::LoadHistory()
 
 void SMainMenu::BeginList(const FText& Title)
 {
-	AddTo = SideRows;
 	AddSection(Title);
 	TSharedPtr<SVerticalBox> List;
 	SideRows->AddSlot().AutoHeight()
@@ -689,7 +719,7 @@ void SMainMenu::BeginList(const FText& Title)
 			]
 		]
 	];
-	AddTo = List;
+	AddTo = List; // Until the next page.
 }
 
 void SMainMenu::AddMatches()
@@ -700,7 +730,6 @@ void SMainMenu::AddMatches()
 	{
 		AddSetting(MatchHistory::Title(Match), MatchHistory::Detail(Match, Now), MatchHistory::Replay(Match.ReplayVersion), [this, Match]() { Watch(Match); });
 	}
-	AddTo = Rows;
 }
 
 void SMainMenu::Watch(const FPastMatch& Match)
@@ -747,33 +776,50 @@ void SMainMenu::AddClips()
 	const FDateTime Now = FDateTime::UtcNow();
 	for (const FSavedClip& Clip : Clips->Clips)
 	{
-		AddSetting(MatchHistory::Title(Clip), MatchHistory::Detail(Clip, Now), MatchHistory::Replay(Clip.ReplayVersion), [this, Clip]()
+		const FGuid Id = Clip.Clip.Id;
+		const TSharedRef<SMenuButton> Row = AddRow(SNew(SMenuButton).Label(MatchHistory::Title(Clip)).Detail(MatchHistory::Detail(Clip, Now)).Value(MatchHistory::WhyNot(Clip.ReplayVersion).IsEmpty() ? FText::GetEmpty() : MatchHistory::Replay(Clip.ReplayVersion))
+			.IsCurrent_Lambda([this, Id]() { return OpenClip == Id; }));
+		Row->SetOnClicked(WhenIdle([this, Id, WeakRow = TWeakPtr<SWidget>(Row->GetFocusTarget())]()
 		{
-			Chosen = Clip;
-			ShowPage(EPage::Clip);
-		});
+			Message = FText::GetEmpty();
+			OpenClip = OpenClip == Id ? TOptional<FGuid>() : Id;
+			OpenClipRow = WeakRow;
+		}));
+		AddTo->AddSlot().AutoHeight().Padding(20.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SVerticalBox).Visibility_Lambda([this, Id]() { return OpenClip == Id ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SMenuButton).Label(LOCTEXT("WatchClip", "Watch")).IsCurrent(false).OnClicked(WhenIdle([this, Clip]() { WatchClip(Clip); }))
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SMenuButton).Label(LOCTEXT("DeleteClip", "Delete this clip")).Detail(LOCTEXT("DeleteDetail", "This can't be undone")).IsCurrent(false)
+				.OnClicked(WhenIdle([this, Clip]() { DeleteClip(Clip); }))
+			]
+		];
 	}
-	AddTo = Rows;
 }
 
-void SMainMenu::WatchClip()
+void SMainMenu::WatchClip(const FSavedClip& Clip)
 {
-	Message = MatchHistory::WhyNot(Chosen.ReplayVersion);
+	Message = MatchHistory::WhyNot(Clip.ReplayVersion);
 	UReplayDownloads* Replays = GetReplays();
 	if (!Message.IsEmpty() || !Replays)
 	{
 		return;
 	}
 	Travel->StopSearch();
+	StatsService.Cancel(); // New clips in the list mustn't stop it.
 	PageInfo = LOCTEXT("Opening", "Getting the replay.");
-	Replays->Open(Chosen.Clip, WhenOpened());
+	Replays->Open(Clip.Clip, WhenOpened());
 }
 
-void SMainMenu::DeleteClip()
+void SMainMenu::DeleteClip(const FSavedClip& Clip)
 {
-	// Whatever comes of it, the page of all of them shows it.
+	// Whatever comes of it, the list shows it.
 	Clips.Reset();
-	StatsService.DeleteClip(Chosen.Clip.Id, [this](const FText& Error, const FSavedClips& NewClips) { ShowClips(Error, NewClips); });
+	StatsService.DeleteClip(Clip.Clip.Id, [this](const FText& Error, const FSavedClips& NewClips) { ShowClips(Error, NewClips); });
 	ShowPage(EPage::Clips);
 }
 
@@ -853,7 +899,7 @@ FReply SMainMenu::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 		return FReply::Handled(); // Still held from binding it; it would work the menu.
 	}
 	LastBound = EKeys::Invalid;
-	if (InKeyEvent.GetKey() == EKeys::Escape && Page != EPage::Root)
+	if (InKeyEvent.GetKey() == EKeys::Escape && Page != EPage::Matchmaking)
 	{
 		GoBack();
 		return FReply::Handled();

@@ -22,7 +22,7 @@
 
 ## The search screen
 
-*Find a match* leads to a page of its own (`SMainMenu`, `EPage::Searching`): how the search is going, for how long, and *Stop searching*. Behind it the fight fades into a dark blue Earth that turns once in four minutes (`UI/SGlobe`), as opponents can be anywhere. *Back* leaves the search running, and other pages show it at the bottom.
+*Find a match* opens how the search is going at the right of the menu (`SMainMenu`, `EPage::Searching`): for how long, and *Stop searching*. Behind it the fight fades into a dark blue Earth that turns once in four minutes (`UI/SGlobe`), as opponents can be anywhere. *Back* leaves the search running, and other pages show it at the bottom.
 
 - **The globe is a material for Slate,** `M_Globe`, which works out the whole sphere in its shader. `scripts/editor/create_globe.py` makes it.
 - **Its map is our own,** drawn by `scripts/blender/create_globe_map.py` from two files in the public domain: Natural Earth's outlines of land, and NASA's Blue Marble for the relief. The script says where to get them.

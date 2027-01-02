@@ -8,6 +8,7 @@
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -53,7 +54,7 @@ namespace SweepSnipe::LeaderboardTable
 		TSharedRef<SWidget> MakeRow(const FLeaderboardEntry& Entry)
 		{
 			const bool bNamed = !Entry.Name.IsEmpty();
-			return SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(Entry.bYou ? OwnPlate : FLinearColor::Transparent).Padding(8.f, 3.f)
+			return SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(Entry.bYou ? OwnPlate : FLinearColor::Transparent).Padding(MenuStyle::RowPadding, 3.f)
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
@@ -91,12 +92,13 @@ namespace SweepSnipe::LeaderboardTable
 	TSharedRef<SWidget> Make(const FLeaderboard& Leaderboard)
 	{
 		const TSharedRef<SVerticalBox> Table = SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)[ MakeOwn(Leaderboard) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(MenuStyle::RowPadding, 14.f)[ MakeOwn(Leaderboard) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("Top", "BEST PLAYERS")) ];
 		for (const FLeaderboardEntry& Entry : Leaderboard.Top)
 		{
 			Table->AddSlot().AutoHeight()[ MakeRow(Entry) ];
 		}
+		Table->AddSlot().AutoHeight()[ SNew(SSpacer).Size(FVector2D(0.0, 8.0)) ];
 		return Table;
 	}
 }

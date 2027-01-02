@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "UI/SMatchMenu.h"
 
-/** The in-match menu: resume, leave and ways to get an opponent in. The match goes on behind it. Escape goes back. */
+/** The in-match menu: resume, ways to get an opponent in, settings and leaving. The match goes on behind it. Escape goes back. */
 class SPauseMenu : public SMatchMenu
 {
 public:

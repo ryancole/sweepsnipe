@@ -12,9 +12,10 @@ class ASweepSnipePlayerState;
 class SRatingChange;
 
 /**
- * Before and after a match: getting ready and ways to leave in a column like the main menu's, and at the right, level with
- * its title, the two teams, one above the other, each with a way to join it. In a column just left of them the host picks the
- * map and sets bots and the score, and the player's own settings take its place while they're open. What it's waiting for is at the bottom. It's all over a view of the map. The match starts once everyone is ready.
+ * Before and after a match: getting ready and what there is to open in a column like the main menu's, and at the right the two
+ * teams, one above the other, each with a way to join it. Just left of them is what's open: for the host the match options,
+ * which are the map, bots and the score, unless they open their settings or invite someone. What it's waiting for is at the
+ * bottom. It's all over a view of the map. The match starts once everyone is ready.
  * A matchmade match has only the two players, and nothing to pick.
  *
  * It stays up while the map changes, hiding the level until the new one is there. The player gets a new controller on the way.
@@ -78,6 +79,8 @@ private:
 	TSharedPtr<SWidget> GetTeamFocus() const;
 	/** The same for the column beside them. */
 	TSharedPtr<SWidget> GetOptionFocus() const;
+	/** The row at the left that what's in that column belongs to. */
+	TSharedPtr<SWidget> GetOptionRowFocus() const;
 	bool IsHost() const;
 	/** The map, the score to reach and the join code, if there is one. */
 	FText GetMatchText() const;
@@ -96,6 +99,7 @@ private:
 	/** What takes the focus when it comes over from another column. */
 	TWeakPtr<SWidget> JoinRows[SweepSnipe::NumTeams];
 	TWeakPtr<SWidget> FirstMap;
+	TWeakPtr<SWidget> OptionsRow;
 	/** What the last match did to this player's rating and rank, in the middle of the screen. */
 	TSharedPtr<SRatingChange> RatingChange;
 };

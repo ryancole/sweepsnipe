@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/SoftObjectPath.h"
 
 struct FSlateBrush;
 
@@ -43,6 +44,11 @@ namespace SweepSnipe::HudStyle
 
 	/** Rifle, Launcher, Grenade, Cartridge, Rocket, Speaker, Arrow, Cog or Disc, white to tint; SelectedBox, a panel outlined in Main; or an FPlayerRank's Icon, in its own colours. */
 	const FSlateBrush* Brush(FName Name);
+
+	/** The menus' pictures, also in Content/SweepSnipe/UI: scripts/art/make_menu_art.ps1 makes them. Logo or FindMatch. */
+	const FSlateBrush* Picture(FName Name);
+	/** A map's, by its asset's name: Map<Name>.png. Null without one. */
+	SWEEPSNIPE_API const FSlateBrush* MapPicture(const FSoftObjectPath& Map);
 
 	/** Swings between A and B, for warnings. */
 	FLinearColor Flash(double Time, const FLinearColor& A, const FLinearColor& B);

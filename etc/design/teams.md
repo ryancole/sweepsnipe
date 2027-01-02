@@ -12,7 +12,7 @@ A match is between two teams, *Red* and *Blue*, of one to four players each. The
 
 ## Picking a team
 
-In the [lobby](match-service.md#the-lobby), the teams are listed one above the other. The host's options for the match are in a column just left of them, and the player's own *Settings* open there too.
+In the [lobby](match-service.md#the-lobby), the teams are listed one above the other. Just left of them is a column for what's open: the host's *Match options* to begin with, or the player's own *Settings* or the friends to invite.
 
 - **Newcomers go to the smaller team,** counting its bots. Everyone can change to the other while it has fewer than four people. Whoever changes has to get ready again.
 - **The host sets bots for each team,** how well they play, and the kills to win. Everyone has to get ready again for that.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 120 120" width="1024" height="1024">
+<!-- Rendered by scripts/art/make_menu_art.ps1: Slate's own SVG drawing has no clipping or blur. -->
+<defs>
+<path id="S" d="M110 16L44 16L20 40L20 58L38 73L80 73L85 78L85 83L80 88L12 88L26 112L93 112L114 91L114 70L95 53L53 53L48 49L48 45L54 40L97 40Z"/>
+<path id="Beam" d="M4 117L113 23L123 16L117 26Z"/>
+<clipPath id="InS"><use href="#S"/></clipPath>
+<clipPath id="Above"><path d="M-10 -10H138V4L-10 116Z"/></clipPath>
+<clipPath id="Below"><path d="M138 15V138H-10V127Z"/></clipPath>
+<radialGradient id="Planet" gradientUnits="userSpaceOnUse" cx="64" cy="190" r="150"><stop offset=".66" stop-color="#0a1230"/><stop offset=".8" stop-color="#2746b8"/><stop offset=".86" stop-color="#8fd6ff"/><stop offset=".89" stop-color="#3a55c9"/><stop offset="1" stop-color="#101738"/></radialGradient>
+<filter id="Glow" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>
+<g fill="url(#Planet)" stroke="#a9c4ff" stroke-width="2"><g clip-path="url(#Above)"><use href="#S"/></g><g clip-path="url(#Below)"><use href="#S"/></g></g>
+<g clip-path="url(#InS)" fill="#fff"><circle cx="58" cy="26" r="1.5"/><circle cx="74" cy="33" r="1"/><circle cx="92" cy="22" r="1.3"/><circle cx="30" cy="42" r="1.5"/><circle cx="40" cy="31" r="1"/></g>
+<use href="#Beam" fill="#fff" filter="url(#Glow)"/><use href="#Beam" fill="#fff"/>
+</svg>

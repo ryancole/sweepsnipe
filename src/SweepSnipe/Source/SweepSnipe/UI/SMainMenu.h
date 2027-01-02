@@ -14,11 +14,16 @@ class SGlobe;
 class SJoinCodeBox;
 class SMenuButton;
 class SProfileButton;
+class SSettingsButton;
 class SVerticalBox;
 class UReplayDownloads;
 class USweepSnipeTravelSubsystem;
 
-/** The main menu: matchmaking and its leaderboard, custom games to host or join by code, quit, and at the top right your profile with stats, past matches and clips, and a cog for the settings. Escape goes back a page, or stops hosting or joining. */
+/**
+ * The main menu. Its sections are along the top and always there: matchmaking and custom games at the left, and at the right
+ * your profile and a cog for the settings. The open section's pages are at the left, and stay there while one is open at the
+ * right. Back and Quit are at the bottom left. Escape goes back too, or stops hosting or joining.
+ */
 class SMainMenu : public SCompoundWidget
 {
 public:
@@ -39,47 +44,57 @@ public:
 	virtual FReply OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 private:
+	enum class ESection : uint8
+	{
+		Matchmaking,
+		CustomGames,
+		Profile,
+		Settings,
+	};
+
 	enum class EPage : uint8
 	{
-		Root,
-		/** To find an opponent, or go to the leaderboard. */
+		/** The section with none of its pages open. The menu opens with it, and it has nothing above it. */
 		Matchmaking,
 		/** How the search is going, in front of the globe. */
 		Searching,
-		/** To host or join one. */
+		Leaderboard,
+		/** The section with none of its pages open. */
 		CustomGames,
 		Host,
 		Join,
 		Stats,
 		History,
 		Clips,
-		/** One of them. */
-		Clip,
-		Leaderboard,
-		Settings,
-	};
-
-	/** What the settings page shows at the right. */
-	enum class ESettingsTab : uint8
-	{
 		Controls,
 		Sound,
 		Graphics,
 	};
 
 	void ShowPage(EPage NewPage);
+	static ESection GetSection(EPage OfPage);
+	/** For a section's button, whether it's the open one. */
+	TAttribute<bool> IsIn(ESection Section) const;
+	/** The open section's button, at the top. */
+	TSharedPtr<SWidget> GetSectionFocus() const;
+	/** The open page's row at the left, or the first. */
+	TSharedPtr<SWidget> GetPageFocus() const;
 	/** Whether the right of the page is darkened for what it has there, also while that's still loading. */
 	bool HasSide() const;
 	/** Where Back and Escape go from this page. */
 	EPage GetPageAbove() const;
+	/** Closes the open clip, or else the page. */
 	void GoBack();
-	/** The settings page's button for a tab. */
-	void AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail);
-	/** At the left of the matchmaking page and the leaderboard. */
-	void AddMatchmakingRows();
+	/** The open section's pages, at the left. */
+	void AddPageButtons();
+	void AddPageButton(EPage Opens, const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	bool IsSearching() const;
-	/** The profile's pages, at the left of each: stats, past matches and clips. */
-	void AddProfileTabs();
+	/** The open page, at the right. */
+	void AddPage();
+	/** The search's status and time, and the way to stop it. */
+	void AddSearch();
+	/** At the right, for a page that couldn't be loaded. */
+	void AddTryAgain(TFunction<void()> Load);
 	void AddRows(const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows);
 	TSharedRef<SMenuButton> AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, TFunction<void()> Action);
 	/** A button for each map. */
@@ -115,9 +130,10 @@ private:
 	void LoadClips();
 	/** What the service said of them, for that page. */
 	void ShowClips(const FText& Error, const FSavedClips& NewClips);
+	/** A row for each, with what can be done with it under it once it's chosen. */
 	void AddClips();
-	void WatchClip();
-	void DeleteClip();
+	void WatchClip(const FSavedClip& Clip);
+	void DeleteClip(const FSavedClip& Clip);
 	/** At the right, for rows that may not fit: they go there until AddTo is set back. */
 	void BeginList(const FText& Title);
 	/** What to do once a replay has been opened or not. */
@@ -133,8 +149,9 @@ private:
 
 	TWeakObjectPtr<APlayerController> PlayerController;
 	TWeakObjectPtr<USweepSnipeTravelSubsystem> Travel;
+	/** The open section's pages. */
 	TSharedPtr<SVerticalBox> Rows;
-	/** At the right of the screen, for a page's input, settings, stats or leaderboard. */
+	/** At the right of the screen, for what's on the open page. */
 	TSharedPtr<SVerticalBox> SideRows;
 	/** Which of the two new rows go in. */
 	TSharedPtr<SVerticalBox> AddTo;
@@ -144,13 +161,17 @@ private:
 	/** The first row of each column. */
 	TWeakPtr<SWidget> FirstButton;
 	TWeakPtr<SWidget> FirstSetting;
-	FText Heading;
+	/** The open page's row. */
+	TWeakPtr<SWidget> PageButton;
+	TSharedPtr<SMenuButton> MatchmakingButton;
+	TSharedPtr<SMenuButton> CustomGamesButton;
 	/** What the page has to say, at the bottom of the screen. */
 	FText PageInfo;
 	/** What went wrong, under it. */
 	mutable FText Message;
-	EPage Page = EPage::Root;
-	ESettingsTab Tab = ESettingsTab::Controls;
+	EPage Page = EPage::Matchmaking;
+	/** The one before, whose row takes the focus when it's closed. */
+	EPage LastPage = EPage::Matchmaking;
 	/** The action that waits for a key. */
 	TOptional<EKeyBind> Binding;
 	/** Until it's released, or another key is pressed. */
@@ -162,6 +183,7 @@ private:
 	/** The same, for the rating on the profile button. */
 	FStatsService ProfileService;
 	TSharedPtr<SProfileButton> ProfileButton;
+	TSharedPtr<SSettingsButton> SettingsButton;
 	/** On Steam. */
 	FString PlayerName;
 	/** This player's, once it's known. */
@@ -174,6 +196,7 @@ private:
 	TOptional<FLeaderboard> Leaderboard;
 	TOptional<FMatchHistory> History;
 	TOptional<FSavedClips> Clips;
-	/** The one whose page it is. */
-	FSavedClip Chosen;
+	/** The clip that's open in the list. */
+	TOptional<FGuid> OpenClip;
+	TWeakPtr<SWidget> OpenClipRow;
 };

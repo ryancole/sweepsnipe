@@ -37,29 +37,29 @@ void SLobby::Construct(const FArguments& InArgs)
 	PlayerController = InArgs._PlayerController;
 	const TSharedRef<SWidget> Menu = MakeRows();
 	const TSharedRef<SWidget> Teams = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ MakeTeam(0) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)[ MakeTeam(1) ];
-	// What the host sets for the match, or the player's own settings.
+		+ SVerticalBox::Slot().AutoHeight()[ MenuStyle::MakePanel(MakeTeam(0)) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, MenuStyle::CardGap, 0.f, 0.f)[ MenuStyle::MakePanel(MakeTeam(1)) ];
+	// What the host sets for the match, or what's open instead.
 	const TSharedRef<SWidget> Options = SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
 			SNew(SVerticalBox)
-			.Visibility_Lambda([this]() { return IsHost() && !HasSettingsOpen() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-			+ SVerticalBox::Slot().AutoHeight()[ MakeMaps() ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 26.f, 0.f, 0.f)[ MakeRules() ]
+			.Visibility_Lambda([this]() { return IsHost() && !IsSideOpen() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+			+ SVerticalBox::Slot().AutoHeight()[ MenuStyle::MakePanel(MakeMaps()) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, MenuStyle::CardGap, 0.f, 0.f)[ MenuStyle::MakePanel(MakeRules()) ]
 		]
-		+ SOverlay::Slot()[ MakeSettingRows() ];
+		+ SOverlay::Slot()[ MakeSideRows() ];
 	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]()
 	{
 		const TSharedPtr<SWidget> Option = GetOptionFocus();
 		return Option ? Option : GetTeamFocus();
 	});
-	MenuStyle::LinkColumn(Options, EUINavigation::Left, [this]() { return GetFirstFocus(); });
+	MenuStyle::LinkColumn(Options, EUINavigation::Left, [this]() { return GetOptionRowFocus(); });
 	MenuStyle::LinkColumn(Options, EUINavigation::Right, [this]() { return GetTeamFocus(); });
 	MenuStyle::LinkColumn(Teams, EUINavigation::Left, [this]()
 	{
 		const TSharedPtr<SWidget> Option = GetOptionFocus();
-		return Option ? Option : GetFirstFocus();
+		return Option ? Option : GetRowFocus();
 	});
 	SAssignNew(RatingChange, SRatingChange)
 		.Rating_Lambda([this]() { return GetMine() ? GetMine()->GetRating().Get(0) : 0; })
@@ -78,40 +78,32 @@ void SLobby::Construct(const FArguments& InArgs)
 	Build(InArgs._Travel, Tell(&ASweepSnipePlayerController::Leave),
 		SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity_Lambda([this]() { return GetCover(); }) ]
-		+ SOverlay::Slot()[ MenuStyle::SideFade(990.f) ]
-		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
+		+ SOverlay::Slot()[ MenuStyle::SideFade(1030.f) ]
+		+ SOverlay::Slot()
 		[
-			// One row, so the players stay level with the title as the menu under it changes height.
+			MenuStyle::TopBar(MenuStyle::Title(
+				TAttribute<FText>::CreateSPLambda(this, [this]() { return IsMatchmade() ? LOCTEXT("LobbyTitle", "DUEL LOBBY") : LOCTEXT("MatchLobbyTitle", "LOBBY"); }),
+				TAttribute<FText>::CreateSP(this, &SLobby::GetMatchText)))
+		]
+		+ SOverlay::Slot().VAlign(VAlign_Top).Padding(MenuStyle::Side, MenuStyle::Top, MenuStyle::Side, 0.f)
+		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SBox).WidthOverride(460.f)
-				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(STextBlock).Text_Lambda([this]() { return IsMatchmade() ? LOCTEXT("LobbyTitle", "DUEL LOBBY") : LOCTEXT("MatchLobbyTitle", "LOBBY"); }).Font(MenuStyle::Font(52)).ColorAndOpacity(MenuStyle::Text)
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 26.f)
-					[
-						SNew(STextBlock).Text_Lambda([this]() { return GetTitle(GetMatchText()); }).Font(MenuStyle::Font(16, false)).ColorAndOpacity(MenuStyle::Accent)
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						Menu
-					]
-				]
+				SNew(SBox).WidthOverride(MenuStyle::CardWidth)[ Menu ]
 			]
-			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(40.f, 16.f, 0.f, 0.f) // The title has room above its letters.
+			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(20.f, 0.f, 0.f, 0.f)
 			[
-				SNew(SBox).WidthOverride(890.f)
+				SNew(SBox).WidthOverride(930.f)
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f)[ Options ]
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(20.f, 0.f, 0.f, 0.f)[ Teams ]
+					// Half the room there is, but for 4:3 screens, where the teams give way: their rows have space to spare.
+					+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(459.f)[ Options ] ]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(MenuStyle::CardGap, 0.f, 0.f, 0.f)[ Teams ]
 				]
 			]
 		]
+		+ SOverlay::Slot()[ MakeExits() ]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[ RatingChange.ToSharedRef() ]
 		+ SOverlay::Slot()
 		[
@@ -126,13 +118,11 @@ void SLobby::Construct(const FArguments& InArgs)
 
 TSharedRef<SWidget> SLobby::MakeTeam(int32 Team)
 {
-	// Rows that can be pressed start with a mark, 20 wide, before the text.
-	constexpr float Mark = 20.f;
 	const TSharedRef<SVerticalBox> Column = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(Mark, 0.f, 0.f, 6.f)[ MenuStyle::Section(ASweepSnipeGameState::GetTeamText(Team).ToUpper(), HudStyle::TeamColor(Team)) ];
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)[ MenuStyle::Section(ASweepSnipeGameState::GetTeamText(Team).ToUpper(), HudStyle::TeamColor(Team)) ];
 	for (int32 Row = 0; Row < MaxTeamSize; ++Row)
 	{
-		Column->AddSlot().AutoHeight().Padding(Mark, 2.f, 0.f, 2.f)
+		Column->AddSlot().AutoHeight().Padding(0.f, 2.f)
 		[
 			SNew(SBox)
 			.Visibility_Lambda([this, Row]() { return Row > 0 && IsMatchmade() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
@@ -143,7 +133,6 @@ TSharedRef<SWidget> SLobby::MakeTeam(int32 Team)
 	}
 	const TSharedRef<SMenuButton> Join = SNew(SMenuButton)
 		.Label(FText::Format(LOCTEXT("JoinTeam", "Join {0}"), ASweepSnipeGameState::GetTeamText(Team)))
-		.IsCurrent(false)
 		// Hidden rather than collapsed, so nothing below moves.
 		.Visibility_Lambda([this, Team]() { return IsMatchmade() ? EVisibility::Collapsed : CanJoin(Team) ? EVisibility::Visible : EVisibility::Hidden; })
 		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this, Team]()
@@ -159,7 +148,7 @@ TSharedRef<SWidget> SLobby::MakeTeam(int32 Team)
 			}
 		}));
 	JoinRows[Team] = Join->GetFocusTarget();
-	Column->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[ Join ];
+	Column->AddSlot().AutoHeight()[ Join ];
 	return Column;
 }
 
@@ -200,7 +189,7 @@ TSharedRef<SWidget> SLobby::MakeRules()
 			}
 		});
 	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("RulesSection", "MATCH")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MenuStyle::Section(LOCTEXT("RulesSection", "MATCH")) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Kills ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeBotRow(0) ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeBotRow(1) ]
@@ -234,7 +223,7 @@ TSharedRef<SWidget> SLobby::MakeMaps()
 	for (const FPlayableMap& Map : USweepSnipeSettings::Get().Maps)
 	{
 		const FString Path = Map.Map.GetLongPackageName();
-		const TSharedRef<SMenuButton> Row = SNew(SMenuButton).Label(Map.DisplayName).Detail(Map.Description)
+		const TSharedRef<SMenuButton> Row = SNew(SMenuButton).Label(Map.DisplayName).Detail(Map.Description).Picture(HudStyle::MapPicture(Map.Map))
 			.IsCurrent_Lambda([this, Path]() { return GetMap() == Path; })
 			.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this, Path]() { ChangeMap(Path); }));
 		Maps->AddSlot().AutoHeight()[ Row ];
@@ -244,7 +233,7 @@ TSharedRef<SWidget> SLobby::MakeMaps()
 		}
 	}
 	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(20.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("MapsSection", "MAP")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MenuStyle::Section(LOCTEXT("MapsSection", "MAP")) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Maps ];
 }
 
@@ -255,7 +244,7 @@ TSharedRef<SWidget> SLobby::MakePlayerRow(FPlace Place) const
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			[
-				SNew(SBorder).BorderImage(MenuStyle::White()).Padding(14.f, 0.f).VAlign(VAlign_Center)
+				SNew(SBorder).BorderImage(MenuStyle::White()).Padding(MenuStyle::RowPadding, 0.f, 14.f, 0.f).VAlign(VAlign_Center)
 				.BorderBackgroundColor_Lambda([this, Place]()
 				{
 					const ASweepSnipePlayerState* Player = GetPlayer(Place);
@@ -390,16 +379,25 @@ int32 SLobby::GetRatingChange(FPlace Place) const
 
 void SLobby::AddMainRows()
 {
-	AddButton(
-		TAttribute<FText>::CreateSPLambda(this, [this]() { return GetMine() && GetMine()->IsReady() ? LOCTEXT("CancelReady", "Cancel ready") : LOCTEXT("ReadyUp", "Ready up"); }),
-		FText::GetEmpty(),
-		FSimpleDelegate::CreateSPLambda(this, [this]()
+	AddRow(SNew(SMenuButton).Look(EMenuButtonLook::Card)
+		.Label_Lambda([this]() { return GetMine() && GetMine()->IsReady() ? LOCTEXT("CancelReady", "Cancel ready") : LOCTEXT("ReadyUp", "Ready up"); })
+		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this]()
 		{
 			if (PlayerController.IsValid() && !IsChangingMap())
 			{
 				PlayerController->Server_SetReady(!GetMine()->IsReady());
 			}
+		})));
+	const TSharedRef<SMenuButton> Options = SNew(SMenuButton).Look(EMenuButtonLook::Card).Label(LOCTEXT("MatchOptions", "Match options"))
+		.IsCurrent_Lambda([this]() { return !IsSideOpen(); })
+		.Visibility_Lambda([this]() { return IsHost() ? EVisibility::Visible : EVisibility::Collapsed; })
+		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this]()
+		{
+			CloseSide();
+			FSlateApplication::Get().SetAllUserFocus(OptionsRow.Pin(), EFocusCause::SetDirectly);
 		}));
+	OptionsRow = Options->GetFocusTarget();
+	AddRow(Options);
 }
 
 FText SLobby::GetMatchText() const
@@ -514,9 +512,14 @@ TSharedPtr<SWidget> SLobby::GetTeamFocus() const
 	return CanJoin(0) ? JoinRows[0].Pin() : CanJoin(1) ? JoinRows[1].Pin() : nullptr;
 }
 
+TSharedPtr<SWidget> SLobby::GetOptionRowFocus() const
+{
+	return !IsSideOpen() && IsHost() ? OptionsRow.Pin() : GetRowFocus();
+}
+
 TSharedPtr<SWidget> SLobby::GetOptionFocus() const
 {
-	return HasSettingsOpen() ? GetSettingFocus() : IsHost() ? FirstMap.Pin() : nullptr;
+	return IsSideOpen() ? GetSideFocus() : IsHost() ? FirstMap.Pin() : nullptr;
 }
 
 const ASweepSnipePlayerState* SLobby::GetMine() const

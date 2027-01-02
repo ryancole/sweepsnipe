@@ -18,6 +18,7 @@ using namespace SweepSnipe;
 void SProfileButton::Construct(const FArguments& InArgs)
 {
 	const TAttribute<TOptional<int64>> Rating = InArgs._Rating;
+	const TAttribute<bool> IsCurrent = InArgs._IsCurrent;
 	ChildSlot
 	[
 		SAssignNew(Button, SPlateButton).OnClicked(InArgs._OnClicked)
@@ -25,56 +26,48 @@ void SProfileButton::Construct(const FArguments& InArgs)
 			SNew(SBox).WidthOverride(MenuStyle::ProfileButtonWidth).HeightOverride(MenuStyle::PlayerRowHeight)
 			[
 				SNew(SHorizontalBox)
-				// The mark that rows have.
+				// A mark, for when it's lit.
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
 					SNew(SBox).WidthOverride(4.f)
 					[
 						SNew(SImage).Image(MenuStyle::White())
-						.ColorAndOpacity_Lambda([this, IsCurrent = InArgs._IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Current : IsLit() ? MenuStyle::Accent : MenuStyle::MyPlate); })
+						.ColorAndOpacity_Lambda([this, IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Text : IsLit() ? MenuStyle::Accent : MenuStyle::MyPlate); })
 					]
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f)
 				[
-					SNew(SBorder).BorderImage(MenuStyle::White()).Padding(FMargin(14.f, 0.f)).VAlign(VAlign_Center)
-					.BorderBackgroundColor_Lambda([this]() { return FSlateColor(IsLit() ? MenuStyle::MyLitPlate : MenuStyle::MyPlate); })
+					SNew(SBorder).BorderImage(MenuStyle::White()).Padding(FMargin(8.f, 0.f, 10.f, 0.f)).VAlign(VAlign_Center)
+					.BorderBackgroundColor_Lambda([this, IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Text : IsLit() ? MenuStyle::MyLitPlate : MenuStyle::MyPlate); })
 					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)
 						[
-							SNew(STextBlock).Text(InArgs._Name.IsEmpty() ? LOCTEXT("Profile", "Profile") : InArgs._Name).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
-							.OverflowPolicy(ETextOverflowPolicy::Ellipsis) // Names can be long.
-						]
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							SNew(STextBlock).Font(MenuStyle::Font(11, false)).ColorAndOpacity(MenuStyle::PlateLabel)
-							.Text_Lambda([Rating]()
-							{
-								const TOptional<int64> Known = Rating.Get();
-								return Known ? FPlayerRank::Of(*Known).Name : LOCTEXT("Unknown", "Stats, past matches and clips");
-							})
-						]
-					]
-				]
-				+ SHorizontalBox::Slot().AutoWidth()
-				[
-					SNew(SBox).WidthOverride(MenuStyle::RatingWidth)
-					.Visibility_Lambda([Rating]() { return Rating.Get() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-					[
-						SNew(SBorder).BorderImage(MenuStyle::White()).BorderBackgroundColor(MenuStyle::RatingPlate).Padding(FMargin(10.f, 0.f)).VAlign(VAlign_Center)
-						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							SNew(SBox).WidthOverride(MenuStyle::RankIconSize).HeightOverride(MenuStyle::RankIconSize)
+							.Visibility_Lambda([Rating]() { return Rating.Get() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							[
-								SNew(SBox).WidthOverride(MenuStyle::RankIconSize).HeightOverride(MenuStyle::RankIconSize)
+								// Ranks' icons are made for dark backgrounds.
+								SNew(SBorder).BorderImage(MenuStyle::White()).Padding(0.f)
+								.BorderBackgroundColor_Lambda([IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::RatingPlate : FLinearColor::Transparent); })
 								[
 									SNew(SImage).Image_Lambda([Rating]() { return Rating.Get() ? HudStyle::Brush(FPlayerRank::Of(*Rating.Get()).Icon) : FStyleDefaults::GetNoBrush(); })
 								]
 							]
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
 							[
-								SNew(STextBlock).Font(MenuStyle::Font(16)).ColorAndOpacity(MenuStyle::Text)
-								.Text_Lambda([Rating]() { return Rating.Get() ? FText::AsNumber(*Rating.Get()) : FText::GetEmpty(); })
+								SNew(STextBlock).Text(InArgs._Name.IsEmpty() ? LOCTEXT("Profile", "Profile") : InArgs._Name).Font(MenuStyle::Font(15))
+								.ColorAndOpacity_Lambda([IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Background : MenuStyle::Text); })
+								.OverflowPolicy(ETextOverflowPolicy::Ellipsis) // Names can be long.
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock).Font(MenuStyle::Font(12, false))
+								.ColorAndOpacity_Lambda([IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Background : MenuStyle::PlateLabel); })
+								.Text_Lambda([Rating]() { return Rating.Get() ? FText::AsNumber(*Rating.Get()) : LOCTEXT("Unknown", "Stats and clips"); })
 							]
 						]
 					]

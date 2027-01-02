@@ -26,7 +26,14 @@ This project is written entirely by AI agents, so **all gameplay logic is C++**.
 
 ## Menus
 
-Navigation goes on the left, and input and settings on the right, on every menu page: the left column has the title and the buttons that lead from page to page, the right one what the player types, picks or reads there. The one exception is the main menu's two buttons at the top right: the one with the player's name and rank leads to their profile, and the cog beside it to the settings. Both start at a fixed height (`MenuStyle::Top`), never centered, so that nothing moves when a page's content changes. `UI/MenuStyle` has the shared look.
+**Opening something never replaces the buttons that led to it.** They stay where they are, and the open one is marked. Every menu has the same places:
+
+- **Top bar:** the logo, then the menu's title. In the main menu its sections take the title's place, *Matchmaking* and *Custom games*, and at the right are two more: the button with the player's name and rating, which leads to their profile, and the cog beside it, for the settings. All four are always there, and the open one is white.
+- **Left column:** the buttons that open something, such as the open section's pages. They're cards (`EMenuButtonLook::Card`).
+- **Right column:** what's open, on a panel (`MenuStyle::MakePanel`): whatever the player types, picks or reads there, and what can be done with it. Something in a list opens under its own row.
+- **Bottom left:** the ways back and out, *Back* above *Quit* or *Leave to main menu*. *Back* and Escape do the same. *Back* is hidden when there's nothing to go back from, and keeps its place.
+
+Both columns start at a fixed height (`MenuStyle::Top`), never centered, so that nothing moves when a page's content changes. `UI/MenuStyle` has the shared look: use its buttons, panels and sections rather than bare text over the level. The logo and the other pictures are in `Content/SweepSnipe/UI`, made by `scripts/art/make_menu_art.ps1` from `etc/art/logo`. **A new map needs one too,** `Map<Name>.png`, cut by that script from a screenshot of its lobby view.
 
 ## Repository layout
 

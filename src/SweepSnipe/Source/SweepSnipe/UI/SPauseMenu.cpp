@@ -17,32 +17,29 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 {
 	OnResume = InArgs._OnResume;
 	const FString Code = InArgs._Travel.IsValid() ? InArgs._Travel->GetJoinCode() : FString();
+	const TSharedRef<SWidget> Menu = MakeRows();
+	const TSharedRef<SWidget> Open = MakeSideRows();
+	MenuStyle::LinkColumn(Menu, EUINavigation::Right, [this]() { return GetSideFocus(); });
+	MenuStyle::LinkColumn(Open, EUINavigation::Left, [this]() { return GetRowFocus(); });
 	Build(InArgs._Travel, InArgs._OnLeave,
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
 			SNew(SImage).Image(MenuStyle::White()).ColorAndOpacity(MenuStyle::Background.CopyWithNewOpacity(0.75f))
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(80.f, MenuStyle::Top, 80.f, 0.f)
+		+ SOverlay::Slot()
 		[
-			SNew(SBox).WidthOverride(460.f)
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Text_Lambda([this]() { return GetTitle(LOCTEXT("PauseTitle", "Menu")); }).Font(MenuStyle::Font(40)).ColorAndOpacity(MenuStyle::Text)
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 20.f)
-				[
-					SNew(STextBlock).Font(MenuStyle::Font(14, false)).ColorAndOpacity(MenuStyle::Accent)
-					.Text(Code.IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Code", "Join code {0}"), FText::FromString(Code)))
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					MakeRows()
-				]
-			]
+			MenuStyle::TopBar(MenuStyle::Title(LOCTEXT("PauseTitle", "MENU"), Code.IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Code", "Join code {0}"), FText::FromString(Code))))
 		]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(MenuStyle::Side, MenuStyle::Top, 0.f, 0.f)
+		[
+			SNew(SBox).WidthOverride(MenuStyle::CardWidth)[ Menu ]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, MenuStyle::Top, MenuStyle::Side, 0.f)
+		[
+			SNew(SBox).WidthOverride(MenuStyle::ColumnWidth)[ Open ]
+		]
+		+ SOverlay::Slot()[ MakeExits() ]
 		+ SOverlay::Slot()
 		[
 			MenuStyle::Info({ { TAttribute<FText>::CreateSPLambda(this, [this]() { return GetNotice(); }) } })
@@ -51,12 +48,12 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 
 void SPauseMenu::AddMainRows()
 {
-	AddButton(LOCTEXT("Resume", "Resume"), FText::GetEmpty(), OnResume);
+	AddRow(SNew(SMenuButton).Look(EMenuButtonLook::Card).Label(LOCTEXT("Resume", "Resume")).OnClicked(KeepingAlive(OnResume)));
 }
 
 FReply SPauseMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (IsOnMainPage() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
+	if (!IsSideOpen() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
 	{
 		OnResume.ExecuteIfBound();
 		return FReply::Handled();

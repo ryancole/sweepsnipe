@@ -6,6 +6,7 @@
 #include "UI/MenuStyle.h"
 #include "UI/PlayerRank.h"
 #include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -70,7 +71,7 @@ namespace SweepSnipe::StatsTable
 	{
 		const FPlayerRank& Rank = FPlayerRank::Of(Stats.Rating);
 		const TSharedRef<SVerticalBox> Table = SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+			+ SVerticalBox::Slot().AutoHeight().Padding(MenuStyle::RowPadding, 14.f)
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth()[ SNew(SImage).Image(HudStyle::Brush(Rank.Icon)) ]
@@ -89,7 +90,7 @@ namespace SweepSnipe::StatsTable
 		{
 			for (const FLine& Line : Lines)
 			{
-				Table->AddSlot().AutoHeight().Padding(0.f, 3.f)
+				Table->AddSlot().AutoHeight().Padding(MenuStyle::RowPadding, 3.f)
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f)[ SNew(STextBlock).Text(Line.Label).Font(MenuStyle::Font(14, false)).ColorAndOpacity(LabelColor) ]
@@ -97,10 +98,11 @@ namespace SweepSnipe::StatsTable
 				];
 			}
 		};
-		Table->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)[ MenuStyle::Section(LOCTEXT("Overall", "OVERALL")) ];
+		Table->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("Overall", "OVERALL")) ];
 		AddLines(Overall(Stats));
-		Table->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[ MenuStyle::Section(LOCTEXT("ByWeapon", "KILLS BY WEAPON")) ];
+		Table->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 6.f)[ MenuStyle::Section(LOCTEXT("ByWeapon", "KILLS BY WEAPON")) ];
 		AddLines(KillsByWeapon(Stats));
+		Table->AddSlot().AutoHeight()[ SNew(SSpacer).Size(FVector2D(0.0, 10.0)) ];
 		return Table;
 	}
 }

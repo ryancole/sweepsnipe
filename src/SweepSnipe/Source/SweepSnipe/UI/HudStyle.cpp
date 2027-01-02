@@ -3,6 +3,7 @@
 #include "UI/HudStyle.h"
 #include "UI/PlayerRank.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 #include "Styling/SlateStyle.h"
 #include "Styling/SlateStyleMacros.h"
@@ -41,6 +42,16 @@ void HudStyle::Initialize()
 	{
 		Style->Set(Rank.Icon, new IMAGE_BRUSH_SVG(Rank.Icon.ToString(), FVector2f(96.f, 96.f)));
 	}
+	Style->Set("Logo", new IMAGE_BRUSH("Logo", FVector2f(64.f, 64.f)));
+	Style->Set("FindMatch", new IMAGE_BRUSH("FindMatch", FVector2f(420.f, 190.f)));
+	// Every map's. Here rather than when they're first shown: Slate only loads the pictures of a style as it's registered.
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Style->GetContentRootDir() / TEXT("Map*.png")), true, false);
+	for (const FString& File : Files)
+	{
+		const FString Name = FPaths::GetBaseFilename(File);
+		Style->Set(*Name, new IMAGE_BRUSH(Name, FVector2f(460.f, 92.f)));
+	}
 #undef RootToContentDir
 
 	// Without a radius, a rounded box is round at the ends.
@@ -61,6 +72,16 @@ void HudStyle::Shutdown()
 const FSlateBrush* HudStyle::Brush(FName Name)
 {
 	return Style.IsValid() ? Style->GetBrush(Name) : FStyleDefaults::GetNoBrush();
+}
+
+const FSlateBrush* HudStyle::Picture(FName Name)
+{
+	return Brush(Name);
+}
+
+const FSlateBrush* HudStyle::MapPicture(const FSoftObjectPath& Map)
+{
+	return Style.IsValid() && !Map.IsNull() ? Style->GetOptionalBrush(*(TEXT("Map") + Map.GetAssetName()), nullptr, nullptr) : nullptr;
 }
 
 FLinearColor HudStyle::Flash(double Time, const FLinearColor& A, const FLinearColor& B)

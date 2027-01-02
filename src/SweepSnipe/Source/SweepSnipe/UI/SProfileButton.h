@@ -8,8 +8,8 @@
 class SPlateButton;
 
 /**
- * Who the player is, at the top right of the main menu: their name and rank, like their row in the lobby, with its icon and their rating at the
- * right once that's known. Leads to their profile.
+ * Who the player is, at the top right of the main menu: their rank's icon, their name and their rating, once
+ * that's known. Leads to their profile. White while that's open, like the sections beside it.
  */
 class SProfileButton : public SCompoundWidget
 {

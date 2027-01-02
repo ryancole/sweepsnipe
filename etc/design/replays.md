@@ -87,7 +87,7 @@ They mark the timeline. *Highlight* (**G**) goes through the player's own best f
 
 ## Clips
 
-A clip has a match, a start and end, a camera and who made it (`Replay::FClip`). It lasts from 1 to 60 s. Only its player sees it, under *Profile*, *Clips*, where they can also delete it.
+A clip has a match, a start and end, a camera and who made it (`Replay::FClip`). It lasts from 1 to 60 s. Only its player sees it, under *Profile*, *Clips*, where choosing it shows *Watch* and *Delete this clip* under it.
 
 | Key | |
 |---|---|

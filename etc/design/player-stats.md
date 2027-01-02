@@ -63,7 +63,7 @@ Every recorded [matchmade](matchmaking.md) match changes both players' rating, b
 - **It changes in the same transaction that stores the match,** so a result sent twice can't count twice. The player's row is locked meanwhile, so two results at once can't lose a change either.
 - **Each match also keeps its change** (`RatingChange`), as a record. The rating isn't worked out from it.
 - **Changing the numbers above** affects only later matches. Unrated matches have no change and don't count toward the 30: those by code or invite, those beyond the limit for one opponent, and those from before there were ratings. Between ratings and matchmaking, for a day in December 2026, every match was rated.
-- **Players see their own rating** in their *Profile*, on the button that leads there at the top right of the main menu (`UI/SProfileButton`), and everyone's in the lobby, both with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
+- **Players see their own rating** in their *Profile*, on the button that leads there at the top right of the main menu (`UI/SProfileButton`), and everyone's in the lobby, all with the icon of [the rank](#ranks). [Matchmaking](matchmaking.md) uses it to find opponents.
 - **After a match the lobby shows what it did:** `+20` or `-20` under each player's rating, and for your own an animation with the icon of your rank. See [below](#showing-changes).
 
 ### Ranks

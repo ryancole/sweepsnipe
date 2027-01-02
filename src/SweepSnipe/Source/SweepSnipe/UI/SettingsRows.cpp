@@ -94,7 +94,7 @@ TArray<TSharedRef<SMenuButton>> SettingsRows::Graphics()
 		.OnClicked_Lambda([Window]() { Window->ApplyWindow(); });
 	Apply->SetEnabled(TAttribute<bool>::CreateLambda([Window]() { return Window->HasWindowChanges(); }));
 	// Always there, so that players whose screen has it find out what it takes.
-	const TSharedRef<SMenuButton> Hdr = SNew(SMenuButton).Label(LOCTEXT("Hdr", "HDR")).Detail(LOCTEXT("HdrDetail", "For screens that have it, turned on in Windows too"))
+	const TSharedRef<SMenuButton> Hdr = SNew(SMenuButton).Label(LOCTEXT("Hdr", "HDR")).Detail(LOCTEXT("HdrDetail", "For screens that have it, if it's on in Windows"))
 		.Value_Static(&FGraphicsSettings::GetHdrText)
 		.OnStep_Lambda([](int32) { FGraphicsSettings::SetHdr(!FGraphicsSettings::IsHdrOn()); });
 	Hdr->SetEnabled(TAttribute<bool>::CreateStatic(&FGraphicsSettings::HasHdr));

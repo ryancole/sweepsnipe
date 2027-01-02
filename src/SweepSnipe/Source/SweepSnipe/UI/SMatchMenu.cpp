@@ -17,63 +17,78 @@
 
 #define LOCTEXT_NAMESPACE "SweepSnipeMenu"
 
+using namespace SweepSnipe;
+
 void SMatchMenu::Build(TWeakObjectPtr<USweepSnipeTravelSubsystem> InTravel, FSimpleDelegate InOnLeave, const TSharedRef<SWidget>& Layout)
 {
 	Travel = InTravel;
 	OnLeave = InOnLeave;
 	ChildSlot[ Layout ];
-	ShowMain();
+
+	AddMainRows();
+	// Steam's lobby can come after the menu.
+	const TSharedRef<SMenuButton> Invite = SNew(SMenuButton).Look(EMenuButtonLook::Card).Label(LOCTEXT("InviteFriend", "Invite a Steam friend"))
+		.IsCurrent_Lambda([this]() { return Side == ESide::Friends; })
+		.Visibility_Lambda([this]() { return Travel.IsValid() && Travel->CanInvite() ? EVisibility::Visible : EVisibility::Collapsed; })
+		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this]() { OpenSide(ESide::Friends); }));
+	FriendsRow = Invite->GetFocusTarget();
+	AddRow(Invite);
+	AddRow(SNew(SMenuButton).Look(EMenuButtonLook::Card).Label(LOCTEXT("CopyCode", "Copy join code"))
+		.Visibility_Lambda([this]() { return Travel.IsValid() && !Travel->GetJoinCode().IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })
+		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this]()
+		{
+			if (Travel.IsValid())
+			{
+				FPlatformApplicationMisc::ClipboardCopy(*Travel->GetJoinCode());
+				Notice = LOCTEXT("Copied", "Join code copied.");
+			}
+		})));
+	const TSharedRef<SMenuButton> Settings = SNew(SMenuButton).Look(EMenuButtonLook::Card).Label(LOCTEXT("Settings", "Settings"))
+		.IsCurrent_Lambda([this]() { return Side == ESide::Settings; })
+		.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this]() { OpenSide(ESide::Settings); }));
+	SettingsRow = Settings->GetFocusTarget();
+	AddRow(Settings);
 }
 
 TSharedRef<SWidget> SMatchMenu::MakeRows()
 {
-	return SNew(SBox).MaxDesiredHeight(520.f)
+	return SAssignNew(Rows, SVerticalBox);
+}
+
+TSharedRef<SWidget> SMatchMenu::MakeSideRows()
+{
+	return SNew(SBox).MaxDesiredHeight(740.f).Visibility_Lambda([this]() { return IsSideOpen() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 		[
 			// Long friend lists scroll; moving the focus with the keyboard scrolls along.
-			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+			MenuStyle::MakePanel(SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
 			+ SScrollBox::Slot()
 			[
-				SAssignNew(Rows, SVerticalBox)
-			]
+				SAssignNew(SideRows, SVerticalBox)
+			])
 		];
 }
 
-TSharedRef<SWidget> SMatchMenu::MakeSettingRows()
+TSharedRef<SWidget> SMatchMenu::MakeExits()
 {
-	return SNew(SBox).MaxDesiredHeight(740.f)
+	return SNew(SBox).HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(MenuStyle::Side, 0.f, 0.f, MenuStyle::Bottom)
 		[
-			SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
-			+ SScrollBox::Slot()
+			SNew(SBox).MinDesiredWidth(150.f)
 			[
-				SAssignNew(SettingRows, SVerticalBox)
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, MenuStyle::CardGap)
+				[
+					// Hidden rather than collapsed, to keep its place.
+					SNew(SMenuButton).Look(EMenuButtonLook::Exit).Label(LOCTEXT("Back", "Back"))
+					.Visibility_Lambda([this]() { return IsSideOpen() ? EVisibility::Visible : EVisibility::Hidden; })
+					.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this]() { CloseSide(); }))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SMenuButton).Look(EMenuButtonLook::Exit).Label(LOCTEXT("Leave", "Leave to main menu"))
+					.OnClicked(KeepingAlive(FSimpleDelegate::CreateSPLambda(this, [this]() { OnLeave.ExecuteIfBound(); })))
+				]
 			]
 		];
-}
-
-FText SMatchMenu::GetTitle(const FText& MainTitle) const
-{
-	return IsOnMainPage() ? MainTitle : PageTitle;
-}
-
-void SMatchMenu::ClearPage()
-{
-	Rows->ClearChildren();
-	if (SettingRows.IsValid())
-	{
-		SettingRows->ClearChildren();
-	}
-	FirstSetting.Reset();
-	FirstFocus.Reset();
-	Notice = FText::GetEmpty();
-}
-
-void SMatchMenu::FocusFirst()
-{
-	if (const TSharedPtr<SWidget> Focus = FirstFocus.Pin())
-	{
-		// Nothing happens here before the menu is on screen; it then gets the focus and passes it on.
-		FSlateApplication::Get().SetAllUserFocus(Focus, EFocusCause::SetDirectly);
-	}
 }
 
 FSimpleDelegate SMatchMenu::KeepingAlive(FSimpleDelegate OnClicked)
@@ -86,104 +101,98 @@ FSimpleDelegate SMatchMenu::KeepingAlive(FSimpleDelegate OnClicked)
 	});
 }
 
-TSharedRef<SMenuButton> SMatchMenu::AddRow(const TSharedRef<SMenuButton>& Row)
+void SMatchMenu::AddRow(const TSharedRef<SMenuButton>& Row)
 {
-	Rows->AddSlot().AutoHeight()[ Row ];
+	// A hidden row's slot takes no room.
+	Rows->AddSlot().AutoHeight()
+	[
+		SNew(SBox).Padding(0.f, 0.f, 0.f, MenuStyle::CardGap)
+		.Visibility_Lambda([WeakRow = TWeakPtr<SWidget>(Row)]() { return WeakRow.IsValid() && WeakRow.Pin()->GetVisibility() != EVisibility::Collapsed ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+		[
+			Row
+		]
+	];
 	if (!FirstFocus.IsValid())
 	{
 		FirstFocus = Row->GetFocusTarget();
 	}
-	return Row;
 }
 
-TSharedRef<SMenuButton> SMatchMenu::AddButton(const TAttribute<FText>& Label, const TAttribute<FText>& Detail, FSimpleDelegate OnClicked)
+TSharedPtr<SWidget> SMatchMenu::GetRowFocus() const
 {
-	return AddRow(SNew(SMenuButton).Label(Label).Detail(Detail).OnClicked(KeepingAlive(OnClicked)));
+	return Side == ESide::Friends ? FriendsRow.Pin() : Side == ESide::Settings ? SettingsRow.Pin() : FirstFocus.Pin();
 }
 
-void SMatchMenu::ShowMain()
+void SMatchMenu::OpenSide(ESide NewSide)
 {
-	PageTitle = FText::GetEmpty();
-	ClearPage();
-	AddMainRows();
-	if (Travel.IsValid() && Travel->CanInvite())
+	Side = NewSide;
+	SideRows->ClearChildren();
+	FirstSide.Reset();
+	Notice = FText::GetEmpty();
+	switch (Side)
 	{
-		AddButton(LOCTEXT("InviteFriend", "Invite a Steam friend"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowFriends));
+	case ESide::Friends: AddFriends(); break;
+	case ESide::Settings: AddSettings(); break;
+	default: break;
 	}
-	if (Travel.IsValid() && !Travel->GetJoinCode().IsEmpty())
+}
+
+void SMatchMenu::CloseSide()
+{
+	// Before its rows go away, as one of them, or Back, may have the focus.
+	if (const TSharedPtr<SWidget> Focus = GetRowFocus())
 	{
-		AddButton(LOCTEXT("CopyCode", "Copy join code"), FText::GetEmpty(), FSimpleDelegate::CreateSPLambda(this, [this]()
-		{
-			if (Travel.IsValid())
-			{
-				FPlatformApplicationMisc::ClipboardCopy(*Travel->GetJoinCode());
-				Notice = LOCTEXT("Copied", "Join code copied.");
-			}
-		}));
+		FSlateApplication::Get().SetAllUserFocus(Focus, EFocusCause::SetDirectly);
 	}
-	AddButton(LOCTEXT("Settings", "Settings"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowSettings));
-	AddButton(LOCTEXT("Leave", "Leave to main menu"), FText::GetEmpty(), OnLeave);
-	FocusFirst();
+	OpenSide(ESide::None);
 }
 
-void SMatchMenu::ShowPage(const FText& NewTitle, TFunctionRef<void()> AddRows)
+void SMatchMenu::AddSideSection(const FText& Title)
 {
-	PageTitle = NewTitle;
-	ClearPage();
-	AddButton(LOCTEXT("Back", "Back"), FText::GetEmpty(), FSimpleDelegate::CreateSP(this, &SMatchMenu::ShowMain));
-	AddRows();
-	FocusFirst();
+	SideRows->AddSlot().AutoHeight()[ MenuStyle::Section(Title) ];
 }
 
-void SMatchMenu::ShowFriends()
+void SMatchMenu::AddSideRow(const TSharedRef<SMenuButton>& Row)
 {
-	ShowPage(LOCTEXT("InviteTitle", "Invite a friend"), [this]()
+	SideRows->AddSlot().AutoHeight()[ Row ];
+	if (!FirstSide.IsValid())
 	{
-		const TArray<FSteamFriend> Friends = Travel.IsValid() ? Travel->GetOnlineSteamFriends() : TArray<FSteamFriend>();
-		for (const FSteamFriend& Friend : Friends)
-		{
-			const FText Name = FText::FromString(Friend.Name);
-			AddButton(Name, Friend.bInThisGame ? LOCTEXT("InGame", "In game") : FText::GetEmpty(), FSimpleDelegate::CreateSPLambda(this, [this, Name, Id = Friend.Id]()
+		FirstSide = Row->GetFocusTarget();
+	}
+}
+
+void SMatchMenu::AddFriends()
+{
+	AddSideSection(LOCTEXT("FriendsSection", "INVITE A FRIEND"));
+	const TArray<FSteamFriend> Friends = Travel.IsValid() ? Travel->GetOnlineSteamFriends() : TArray<FSteamFriend>();
+	for (const FSteamFriend& Friend : Friends)
+	{
+		const FText Name = FText::FromString(Friend.Name);
+		AddSideRow(SNew(SMenuButton).Label(Name).Detail(Friend.bInThisGame ? LOCTEXT("InGame", "In game") : FText::GetEmpty()).IsCurrent(false)
+			.OnClicked(FSimpleDelegate::CreateSPLambda(this, [this, Name, Id = Friend.Id]()
 			{
 				Notice = FText::Format(Travel.IsValid() && Travel->InviteSteamFriend(Id) ? LOCTEXT("Invited", "Invited {0}.") : LOCTEXT("InviteFailed", "Steam couldn't invite {0}."), Name);
-			}));
-		}
-		if (Friends.IsEmpty())
-		{
-			Notice = LOCTEXT("NoFriends", "None of your Steam friends are online. You can still send them the join code.");
-		}
-	});
+			})));
+	}
+	if (Friends.IsEmpty())
+	{
+		Notice = LOCTEXT("NoFriends", "None of your Steam friends are online. You can still send them the join code.");
+	}
 }
 
-void SMatchMenu::ShowSettings()
+void SMatchMenu::AddSettings()
 {
-	using namespace SweepSnipe;
-	ShowPage(LOCTEXT("SettingsTitle", "Settings"), [this]()
+	auto Add = [this](const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows)
 	{
-		auto AddRows = [this](const FText& Title, const TArray<TSharedRef<SMenuButton>>& NewRows)
+		AddSideSection(Title);
+		for (const TSharedRef<SMenuButton>& Row : NewRows)
 		{
-			const bool bOwnColumn = SettingRows.IsValid();
-			SVerticalBox& Column = bOwnColumn ? *SettingRows : *Rows;
-			// The first is level with what's beside the column.
-			Column.AddSlot().AutoHeight().Padding(20.f, bOwnColumn && !FirstSetting.IsValid() ? 0.f : 16.f, 0.f, 6.f)[ MenuStyle::Section(Title) ];
-			for (const TSharedRef<SMenuButton>& Row : NewRows)
-			{
-				if (!bOwnColumn)
-				{
-					AddRow(Row);
-					continue;
-				}
-				Column.AddSlot().AutoHeight()[ Row ];
-				if (!FirstSetting.IsValid())
-				{
-					FirstSetting = Row->GetFocusTarget();
-				}
-			}
-		};
-		AddRows(SettingsRows::MouseTitle(), SettingsRows::Mouse());
-		AddRows(SettingsRows::SoundTitle(), SettingsRows::Sound());
-		AddRows(SettingsRows::GraphicsTitle(), SettingsRows::Graphics());
-	});
+			AddSideRow(Row);
+		}
+	};
+	Add(SettingsRows::MouseTitle(), SettingsRows::Mouse());
+	Add(SettingsRows::SoundTitle(), SettingsRows::Sound());
+	Add(SettingsRows::GraphicsTitle(), SettingsRows::Graphics());
 }
 
 FReply SMatchMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
@@ -197,9 +206,9 @@ FReply SMatchMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEven
 
 FReply SMatchMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (!IsOnMainPage() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
+	if (IsSideOpen() && (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F10))
 	{
-		ShowMain();
+		CloseSide();
 		return FReply::Handled();
 	}
 	if (IsTalkKey(InKeyEvent.GetKey()))

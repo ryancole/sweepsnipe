@@ -78,7 +78,7 @@ void SLoadingScreen::Construct(const FArguments& InArgs)
 		[
 			SNew(SBox).Visibility(InArgs._CancelVisibility).WidthOverride(140.f)
 			[
-				SNew(SMenuButton).Label(NSLOCTEXT("SweepSnipeMenu", "CancelJoin", "Cancel")).OnClicked(InArgs._OnCancel)
+				SNew(SMenuButton).Look(EMenuButtonLook::Exit).Label(NSLOCTEXT("SweepSnipeMenu", "CancelJoin", "Cancel")).OnClicked(InArgs._OnCancel)
 			]
 		]
 	];

@@ -20,24 +20,30 @@ void SSettingsButton::Construct(const FArguments& InArgs)
 			SNew(SBox).WidthOverride(MenuStyle::SettingsButtonWidth).HeightOverride(MenuStyle::PlayerRowHeight)
 			[
 				SNew(SHorizontalBox)
-				// The mark that rows have.
+				// A mark, for when it's lit.
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
 					SNew(SBox).WidthOverride(4.f)
 					[
 						SNew(SImage).Image(MenuStyle::White())
-						.ColorAndOpacity_Lambda([this, IsCurrent = InArgs._IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Current : Button->IsLit() ? MenuStyle::Accent : MenuStyle::MyPlate); })
+						.ColorAndOpacity_Lambda([this, IsCurrent = InArgs._IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Text : Button->IsLit() ? MenuStyle::Accent : MenuStyle::MyPlate); })
 					]
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f)
 				[
 					SNew(SBorder).BorderImage(MenuStyle::White()).Padding(FMargin(0.f, 0.f, 4.f, 0.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
-					.BorderBackgroundColor_Lambda([this]() { return FSlateColor(Button->IsLit() ? MenuStyle::MyLitPlate : MenuStyle::MyPlate); })
+					.BorderBackgroundColor_Lambda([this, IsCurrent = InArgs._IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Text : Button->IsLit() ? MenuStyle::MyLitPlate : MenuStyle::MyPlate); })
 					[
-						SNew(SImage).Image(HudStyle::Brush("Cog")).ColorAndOpacity(MenuStyle::Text)
+						SNew(SImage).Image(HudStyle::Brush("Cog"))
+						.ColorAndOpacity_Lambda([IsCurrent = InArgs._IsCurrent]() { return FSlateColor(IsCurrent.Get(false) ? MenuStyle::Background : MenuStyle::Text); })
 					]
 				]
 			]
 		]
 	];
+}
+
+TSharedRef<SWidget> SSettingsButton::GetFocusTarget() const
+{
+	return Button.ToSharedRef();
 }
