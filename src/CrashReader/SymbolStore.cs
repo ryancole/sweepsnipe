@@ -59,22 +59,13 @@ public class SymbolStore(string root)
 		return folder;
 	}
 
-	public (KeptBuild Build, string Folder)? Find(BuildId id)
-	{
-		if (!Directory.Exists(root))
-		{
-			return null;
-		}
-		foreach (var commit in Directory.GetDirectories(root))
-		{
-			var folder = Path.Combine(commit, id.ToString());
-			if (File.Exists(Path.Combine(folder, InfoName)))
-			{
-				return (JsonSerializer.Deserialize<KeptBuild>(File.ReadAllText(Path.Combine(folder, InfoName)))!, folder);
-			}
-		}
-		return null;
-	}
+	/// <summary>Newest first. Commits that don't change the program have the same one, and then there are several.</summary>
+	public IReadOnlyList<(KeptBuild Build, string Folder)> Find(BuildId id) => !Directory.Exists(root) ? [] :
+		[.. Directory.GetDirectories(root)
+			.Select(commit => Path.Combine(commit, id.ToString()))
+			.Where(folder => File.Exists(Path.Combine(folder, InfoName)))
+			.Select(folder => (JsonSerializer.Deserialize<KeptBuild>(File.ReadAllText(Path.Combine(folder, InfoName)))!, folder))
+			.OrderByDescending(kept => kept.Item1.Made)];
 
 	/// <summary>Unpacks a build's symbols into a folder, unless they're there.</summary>
 	public static string Unpack(string folder, BuildId id, string into)

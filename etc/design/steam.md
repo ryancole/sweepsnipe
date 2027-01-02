@@ -37,6 +37,7 @@ It does nothing with the test app, with `-nosteam`, or with `steam_appid.txt` be
 
 It packages the game, keeping its [symbols](crash-reports.md#symbols), writes Steam's build script to `Packaged/Steam/app_build.vdf` and runs Valve's `steamcmd`, which asks for the password itself the first time. `-WhatIf` uploads nothing.
 
+- **Test it first:** `.\scripts\test-package.ps1` ([what that does](package-tests.md)).
 - **The build's description is its commit.** Client and server must come from the same one, so it refuses to upload uncommitted changes. Deploy that commit's server at the same time as the build goes live.
 - **It can't change the default branch,** which is what players get: Steam only allows that by hand, in Steamworks.
 - **The depot** is taken to be the app id plus one. If Steamworks shows another, pass `-DepotId`.

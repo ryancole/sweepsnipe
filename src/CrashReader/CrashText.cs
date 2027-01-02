@@ -118,10 +118,10 @@ public static partial class CrashText
 			var missing = new List<string>();
 			foreach (var name in stack.Select(frame => frame.Module).Distinct(StringComparer.OrdinalIgnoreCase).Where(modules.ContainsKey))
 			{
-				if (symbols.Find(modules[name]) is { } kept)
+				if (symbols.Find(modules[name]) is { Count: > 0 } kept)
 				{
-					open[name] = new Symbols(SymbolStore.Unpack(kept.Folder, modules[name], unpackInto));
-					builds.Add($"{kept.Build.Commit} ({kept.Build.Configuration})");
+					open[name] = new Symbols(SymbolStore.Unpack(kept[0].Folder, modules[name], unpackInto));
+					builds.Add($"{string.Join(" or ", kept.Select(build => build.Build.Commit))} ({kept[0].Build.Configuration})");
 				}
 				else if (name.StartsWith("SweepSnipe", StringComparison.OrdinalIgnoreCase))
 				{

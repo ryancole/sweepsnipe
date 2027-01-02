@@ -17,6 +17,17 @@
 				"Server",
 				"Editor"
 			]
+		},
+		{
+			"Name": "SweepSnipeGauntlet",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"TargetAllowList": [
+				"Game"
+			],
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
 		}
 	],
 	"Plugins": [
@@ -69,6 +80,16 @@
 		{
 			"Name": "AESGCMHandlerComponent",
 			"Enabled": true
+		},
+		{
+			"Name": "Gauntlet",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Game"
+			],
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
 		},
 		{
 			"Name": "BinauralAudio",

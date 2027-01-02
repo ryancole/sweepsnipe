@@ -32,6 +32,9 @@ param(
     # Package for upload to Steam: a Shipping build without steam_appid.txt, as Steam tells the game its app id.
     [switch] $Steam,
 
+    # Don't zip it, as for testing: test-package.ps1.
+    [switch] $NoZip,
+
     # Engine root (the folder containing Engine\). Found from the registry when omitted.
     [string] $EngineDir
 )
@@ -63,6 +66,8 @@ $RunUat = Join-Path $EngineDir 'Engine\Build\BatchFiles\RunUAT.bat'
 if (-not (Test-Path $RunUat)) {
     throw "RunUAT.bat not found under $EngineDir."
 }
+
+$Source = & (Join-Path $PSScriptRoot 'get-source-id.ps1')
 
 # Start clean, so files from an earlier build don't end up in the zip.
 if (Test-Path $OutputDir) {
@@ -99,11 +104,15 @@ foreach ($File in 'Engine\Binaries\Win64\CrashReportClient.exe', 'Engine\Program
     if (-not (Test-Path (Join-Path $GameDir $File))) { throw "The crash client isn't packaged: there's no $File." }
 }
 if (Get-ChildItem $GameDir -Recurse -Filter '*.pdb') { throw "There are symbols in $GameDir, which players shouldn't get." }
+# Nobody should be told it's from that, then.
+if ((& (Join-Path $PSScriptRoot 'get-source-id.ps1')) -ne $Source) { throw "src\SweepSnipe changed while it was being packaged. Run this again." }
 $Exe = Get-ChildItem $ExeDir -Filter 'SweepSnipe*.exe' | Select-Object -First 1
 $Pdb = Join-Path $ProjectDir "Binaries\Win64\$($Exe.BaseName).pdb"
 $Symbols = dotnet run --project (Join-Path $Root 'src\CrashReader') --verbosity quiet -- keep (Join-Path $Root 'Symbols') $Exe.FullName $Pdb $Commit $Configuration
 if ($LASTEXITCODE -ne 0) { throw "Keeping the build's symbols failed. Without them, its crash reports can't be read." }
 Write-Host "Symbols: $($Symbols | Select-Object -Last 1)"
+# Beside the game, not in it: test-package.ps1 reads which code this is.
+Set-Content -Path (Join-Path $OutputDir 'source.txt') -Value $Source -NoNewline -Encoding ascii
 
 if ($Steam) {
     Remove-Item (Join-Path $GameDir 'Manifest_*.txt')
@@ -115,6 +124,11 @@ if ($Steam) {
 
 # Started outside Steam, the game learns its app id from this file. Only non-Shipping builds write it themselves.
 Set-Content -Path (Join-Path $ExeDir 'steam_appid.txt') -Value "$AppId" -NoNewline -Encoding ascii
+
+if ($NoZip) {
+    Write-Host "Done: $GameDir"
+    return
+}
 
 $Suffix = if ($Configuration -eq 'Shipping') { '' } else { "-$Configuration" }
 $Zip = Join-Path $Root "Packaged\SweepSnipe-$Commit$Suffix.zip"
