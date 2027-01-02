@@ -208,6 +208,47 @@ public sealed class CrashTests : IDisposable
 		Assert.Contains($"no symbols for SweepSnipe-Win64-Shipping {Build:N}-7", text);
 	}
 
+	static byte[] LinuxSymbolsOf(params (ulong Address, uint Line, string File, string Function)[] lines)
+	{
+		var (records, texts) = (new List<byte>(BitConverter.GetBytes(lines.Length)), new List<byte>());
+		uint Text(string text)
+		{
+			var at = (uint)texts.Count;
+			texts.AddRange(Encoding.UTF8.GetBytes(text + "\n"));
+			return text.Length == 0 ? uint.MaxValue : at;
+		}
+		foreach (var (address, line, file, function) in lines)
+		{
+			records.AddRange([.. BitConverter.GetBytes(address), .. BitConverter.GetBytes(line), .. BitConverter.GetBytes(Text(file)), .. BitConverter.GetBytes(Text(function))]);
+		}
+		return [.. records, .. texts];
+	}
+
+	[Fact]
+	public void ReadsALinuxServersLines()
+	{
+		var bytes = LinuxSymbolsOf((0x100, 10, "A.cpp", "First()"), (0x120, 11, "A.cpp", "First()"), (0x200, 0, "", "Second()"), (0x300, uint.MaxValue, "", ""));
+		var symbols = new LinuxSymbols(bytes);
+		Assert.Empty(symbols.Find(0xff));
+		Assert.Equal([new SourceFrame("First()", "A.cpp", 10, false)], symbols.Find(0x11f));
+		Assert.Equal([new SourceFrame("First()", "A.cpp", 11, false)], symbols.Find(0x120));
+		Assert.Equal([new SourceFrame("Second()", null, 0, false)], symbols.Find(0x2ff));
+		Assert.Empty(symbols.Find(0x300));
+		Assert.Throws<InvalidDataException>(() => new LinuxSymbols(bytes[..50]));
+
+		// Kept as build.ps1 does, and found by what the server says of itself.
+		Directory.CreateDirectory(folder);
+		var file = Path.Combine(folder, "SweepSnipeServer-Linux-Shipping.sym");
+		File.WriteAllBytes(file, bytes);
+		var store = new SymbolStore(Path.Combine(folder, "kept"));
+		var id = store.KeepServer(file, "abc1234", "Shipping");
+		var context = $"<A><PCallStack>\nSweepSnipeServer-Linux-Shipping 0x0000000000200000 + 110\n</PCallStack><GameData><ServerBuild>{id}</ServerBuild></GameData></A>";
+		var text = CrashText.Describe(CrashReport.Read(Sent((CrashReport.ContextName, Encoding.UTF8.GetBytes(context)))), store, Path.Combine(folder, "unpacked"));
+		Assert.Contains("abc1234 (Shipping)", text);
+		Assert.Contains("First()  A.cpp:10", text);
+		Assert.DoesNotContain("abc1234", CrashText.Describe(CrashReport.Read(Sent((CrashReport.ContextName, Encoding.UTF8.GetBytes(context.Replace(id, "../abc1234"))))), store, folder));
+	}
+
 	class AzuriteFactAttribute : FactAttribute
 	{
 		public AzuriteFactAttribute() => Skip = string.IsNullOrEmpty(DeletionFactAttribute.Storage) ? "Needs SWEEPSNIPE_TEST_STORAGE" : null;

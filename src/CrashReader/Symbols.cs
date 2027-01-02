@@ -7,7 +7,7 @@ namespace CrashReader;
 public record SourceFrame(string Function, string? File, int Line, bool IsInlined);
 
 /// <summary>Functions and lines of a build, from its .pdb alone, with Windows' dbghelp.dll.</summary>
-public sealed class Symbols : IDisposable
+public sealed class Symbols : ISymbols
 {
 	/// <summary>Any address does: what's asked for is relative to it.</summary>
 	const ulong Base = 0x140000000;
@@ -27,7 +27,6 @@ public sealed class Symbols : IDisposable
 
 	public void Dispose() => SymCleanup(session);
 
-	/// <summary>What was running there: first the innermost of the functions that were inlined, last the one they're in.</summary>
 	public IReadOnlyList<SourceFrame> Find(ulong offset)
 	{
 		var address = Base + offset;

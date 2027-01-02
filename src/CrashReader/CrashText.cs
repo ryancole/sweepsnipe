@@ -18,6 +18,10 @@ public static partial class CrashText
 	[GeneratedRegex(@"^\s*(\S+)\s+0x([0-9a-fA-F]{1,16}) \+ ([0-9a-fA-F]{1,16})\s*$", RegexOptions.CultureInvariant)]
 	private static partial Regex Frame();
 
+	/// <summary>What SymbolStore.KeepServer gave. It becomes part of a path.</summary>
+	[GeneratedRegex(@"\A[0-9a-f]{32}\z", RegexOptions.CultureInvariant)]
+	private static partial Regex ServerBuild();
+
 	public static XDocument ReadContext(CrashReport report)
 	{
 		try
@@ -109,9 +113,17 @@ public static partial class CrashText
 			}
 		}
 
-		var modules = report.Find(CrashReport.DumpName) is { } dump ? ReadModules(dump) : new Dictionary<string, BuildId>();
+		var modules = report.Find(CrashReport.DumpName) is { } dump
+			? ReadModules(dump).ToDictionary(module => module.Key, module => module.Value.ToString(), StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase);
 		var stack = ReadStack(context);
-		var open = new Dictionary<string, Symbols>(StringComparer.OrdinalIgnoreCase);
+		if (ServerBuild().IsMatch(Get(context, "ServerBuild")))
+		{
+			foreach (var frame in stack.Where(frame => frame.Module.StartsWith("SweepSnipeServer", StringComparison.Ordinal)))
+			{
+				modules[frame.Module] = Get(context, "ServerBuild");
+			}
+		}
+		var open = new Dictionary<string, ISymbols>(StringComparer.OrdinalIgnoreCase);
 		try
 		{
 			var builds = new List<string>();
@@ -120,7 +132,7 @@ public static partial class CrashText
 			{
 				if (symbols.Find(modules[name]) is { Count: > 0 } kept)
 				{
-					open[name] = new Symbols(SymbolStore.Unpack(kept[0].Folder, modules[name], unpackInto));
+					open[name] = SymbolStore.Open(kept[0], unpackInto);
 					builds.Add($"{string.Join(" or ", kept.Select(build => build.Build.Commit))} ({kept[0].Build.Configuration})");
 				}
 				else if (name.StartsWith("SweepSnipe", StringComparison.OrdinalIgnoreCase))
@@ -157,7 +169,7 @@ public static partial class CrashText
 			}
 			if (missing.Count > 0)
 			{
-				text.AppendLine().AppendLine($"There are no symbols for {Clean(string.Join(", ", missing))}. They're on the machine that packaged it, in Symbols.");
+				text.AppendLine().AppendLine($"There are no symbols for {Clean(string.Join(", ", missing))}. They're on the machine that built it, in Symbols.");
 			}
 			return text.ToString();
 		}

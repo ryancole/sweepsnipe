@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/CrashReports.h"
 #include "Online/MatchEncryption.h"
 #include "Online/ReplayUploader.h"
 #include "Online/ResultReporter.h"
@@ -292,6 +293,7 @@ void ASweepSnipeGameMode::StartPlay()
 	if (IsRunningDedicatedServer())
 	{
 		TellMatchService("READY"); // It waits for this.
+		SweepSnipe::CrashIfAskedTo(TEXT("Ready"));
 	}
 }
 

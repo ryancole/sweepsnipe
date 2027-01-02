@@ -13,8 +13,13 @@ class FSweepSnipeModule : public FDefaultGameModuleImpl
 public:
 	virtual void StartupModule() override
 	{
-		if (!IsRunningDedicatedServer())
+		if (IsRunningDedicatedServer())
 		{
+			SweepSnipe::NameServerBuildInCrashReports();
+		}
+		else
+		{
+			SweepSnipe::OnlyReportWhenAsked();
 			SweepSnipe::RestartInSteamIfNeeded();
 			SweepSnipe::CrashIfAskedTo(TEXT("Start"));
 			SweepSnipe::HudStyle::Initialize();

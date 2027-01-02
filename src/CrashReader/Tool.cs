@@ -5,8 +5,9 @@ using MatchService;
 namespace CrashReader;
 
 /// <summary>
-/// For scripts/package.ps1 and scripts/read-crash.ps1:
+/// For scripts/package.ps1, scripts/server/build.ps1 and scripts/read-crash.ps1:
 ///   CrashReader keep &lt;symbols folder&gt; &lt;program&gt; &lt;.pdb&gt; &lt;commit&gt; &lt;configuration&gt;
+///   CrashReader keep-server &lt;symbols folder&gt; &lt;.sym&gt; &lt;commit&gt; &lt;configuration&gt;, which prints the build's ID
 ///   CrashReader list
 ///   CrashReader read &lt;symbols folder&gt; &lt;folder for what it unpacks&gt; &lt;report's name, "latest", or a file&gt;
 /// Where the reports are, it's told in the environment: CRASH_STORAGE, a connection string, or with CRASH_AZURE=1 the address of a
@@ -22,6 +23,9 @@ static class Tool
 			{
 				case ["keep", var root, var program, var pdb, var commit, var configuration]:
 					Console.WriteLine(new SymbolStore(root).Keep(program, pdb, commit, configuration));
+					return 0;
+				case ["keep-server", var root, var symbols, var commit, var configuration]:
+					Console.WriteLine(new SymbolStore(root).KeepServer(symbols, commit, configuration));
 					return 0;
 				case ["list"]:
 					var all = await BlobCrashStore.ListAsync(Open(), null, default);

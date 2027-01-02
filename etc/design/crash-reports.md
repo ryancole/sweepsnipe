@@ -28,7 +28,7 @@ Only our own code has lines: Epic's installed engine has just names for its func
 - **Without an address it sends nothing, to anyone.** Tried with the setting empty and with it missing: the client's log says *DataRouter disabled*. Epic's own address is only built into the editor's client, `CrashReportClientEditor.exe`.
 - **The editor's crashes still go to Epic,** as in any project: `DefaultEditor.ini` says so.
 - **The client can't say who it is,** or send anything we add, so the service takes reports from anyone.
-- **It doesn't check the service's certificate.** Epic's settings for it turn that off (`n.VerifyPeer=false`), and they're packed in with it. Someone between the player and us could read a report. Changing it means repacking the client's `.pak` after packaging, and trying that against the real service.
+- **It checks the service's certificate.** As Epic ships it, it takes any (`n.VerifyPeer=false` in its own settings, which are packed in with it), and someone between the player and us could read a report. `package.ps1` and the server's `Dockerfile` add a small pak, `CrashReportClient_0_P.pak`, whose settings win over those. It has root certificates too, as the server's image has none and Windows may lack one.
 
 ## Why our own service
 
@@ -56,7 +56,7 @@ If there are ever too many to read one by one, changing is one address and uploa
 | What the player writes | |
 
 - **No logs.** Shipping builds have none, and for others `bSendLogFile` is off.
-- **The player is asked each time,** in a window that says all this (`CrashReportClientRichText`, at most 511 letters). Development builds are different: an ensure sends a report without asking, so tell whoever gets such a build.
+- **The player is asked each time,** in a window that says all this (`CrashReportClientRichText`, at most 511 letters). Left to itself, the engine reports an ensure in a Development build without asking, as it doesn't stop the game. So those aren't reported at all (`OnlyReportWhenAsked`), only logged. That's from when our module starts: one before it would still be sent.
 - **Kept for 30 days.** The storage account deletes them (`resources.bicep`). The number is also in `Crashes.Kept` and in that window: change all three.
 - **Deleting a player's data** deletes the reports with their Steam ID. One sent without Steam can't be found, and someone else's may have their name in its memory. Those go after the 30 days.
 - **The player's own machine** keeps the folder until they delete it.
@@ -75,22 +75,25 @@ If there are ever too many to read one by one, changing is one address and uploa
 
 `package.ps1` keeps each build's `.pdb`, compressed, in `Symbols\<commit>\<build ID>`, about 108 MB. The ID is the one the linker gives a program and its symbols, and it's in every report. So a report can only be read with its own build's symbols, also if a commit was packaged twice.
 
+- **The server's** are there too, from `server/build.ps1`, about 13 MB a build.
 - **Players never get them:** `package.ps1` stops if there's a `.pdb` in the game.
 - **They're only on the machine that packaged the build,** and Git ignores them. `cleanup.ps1` leaves them alone. Without them, reports of that build can't be read, and building the commit again doesn't make the same ones. So back up those of every build players get, and delete those of builds nobody has.
 
 ## The Linux server
 
-A server that crashes leaves no report: without a crash client in its image, the engine only prints `Signal 11 caught`. And its container is soon gone.
+A server that crashes reports it too, to the service that started it, and `read-crash.ps1` reads it the same way.
 
-`build.ps1` already keeps its symbols, in `Symbols\<commit>\server`, as those can't be made later. What's missing:
+1. The image has Epic's crash client for Linux. The engine waits for it, for up to 8 minutes, before the server's process ends, so the container lives until the report is sent.
+2. `entrypoint.sh` writes where to send it: `SWEEPSNIPE_SERVICE_URL`, which the service gives each of its servers. Without that, as for a server started by hand or by `run-service.ps1` without `-Stats`, it sends nothing. The address in `DefaultEngine.ini` is the real service's, and isn't for developers' servers.
+3. Linux reports don't say which build they're of. So `build.ps1` keeps the symbols first and gives the image their ID (`SWEEPSNIPE_BUILD`), which the server puts in its reports.
 
-1. The Linux crash client in the image (`-crashreporter` in the `Dockerfile`), allowed to send (`bAgreeToCrashUpload` in a `LinuxEngine.ini`).
-2. The container has to live until it's sent, though the crashed server is its main process.
-3. `CrashReader` must read what Linux writes, which has other symbols (ELF, not `.pdb`) and no build ID of the kind above.
+- **There's no minidump,** only the call stacks. What was inlined isn't shown.
+- **Nobody is asked,** as it's our machine. The report has no Steam IDs.
+- **Its symbols** are a `.sym`, which the engine makes of each Linux build. `CrashReader` reads that itself (`LinuxSymbols`).
 
 ## Trying it
 
-Set the environment variable `SWEEPSNIPE_TEST_CRASH` to `Menu`, and the game crashes three seconds after the main menu opens. `Start` does so as it starts. Shipping builds have this too. No player sets that by accident, and it isn't on the command line because a link can start the game with one.
+Set the environment variable `SWEEPSNIPE_TEST_CRASH` to `Menu`, and the game crashes three seconds after the main menu opens. `Start` does so as it starts, and `Ready` when a server is ready for players. Shipping builds have this too. No player sets that by accident, and it isn't on the command line because a link can start the game with one.
 
 To send the report to this machine instead, in PowerShell 7:
 
@@ -104,9 +107,9 @@ To send the report to this machine instead, in PowerShell 7:
 
 ## The pieces
 
-- `Online/CrashReports`, in the game: the Steam ID, and the crash for testing.
+- `Online/CrashReports`, in the game: the Steam ID, the server's build, ensures, and the crash for testing.
 - `CrashReport` and `CrashStore`, in the match service.
 - `src/CrashReader`: keeps symbols and reads reports, for `package.ps1` and `read-crash.ps1`.
-- **Tests:** `CrashTests` in `MatchService.Tests`, and `SweepSnipe.Game.CrashReports`.
+- **Tests:** `CrashTests` in `MatchService.Tests`, `SweepSnipe.Game.CrashReports`, and with real crashes, [`test-package.ps1`](package-tests.md).
 
-Not checked: Azure, a report with a Steam ID from a real game, and pressing the window's own *Send* buttons. The tries above sent without asking (`-unattended`).
+Not checked: Azure, though the service's certificate there is one the client accepts; a report with a Steam ID from a real game, and pressing the window's own *Send* buttons. The tries above sent without asking (`-unattended`).

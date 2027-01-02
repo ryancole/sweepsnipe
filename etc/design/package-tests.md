@@ -16,7 +16,9 @@ It stops at the first thing that's wrong, and only returns 0 if everything was r
 | Boot | Development | The main menu comes up, with no crash, fatal error or ensure. Every map in the settings is in the game |
 | Match | Development, and the server | From the menu, the game joins a server, gets ready, plays a duel against a bot until someone has won, goes back to the lobby and leaves. Then the server ends by itself, with status 0 |
 | Shipping | Shipping | It opens a window, is still there and answering after 25 s, and closes with status 0 when asked |
-| Crash | Shipping | It's crashed at the main menu, and its [report](crash-reports.md) arrives at a match service on this machine and names the line |
+| Crash | Shipping | It's crashed at the main menu, and its [report](crash-reports.md) arrives at a match service on this machine and names the line. It isn't sent to one with a certificate nobody trusts |
+| Ensure | Development | An ensure doesn't stop the game, and isn't reported without asking |
+| Server | The server | It's crashed once it's ready, and its report arrives and names the line |
 
 **Shipping has no log or console,** so it's watched from outside. Crash shows that it gets to the main menu: that's where it's told to.
 
@@ -25,7 +27,7 @@ It stops at the first thing that's wrong, and only returns 0 if everything was r
 - **Boot and Match run through Gauntlet,** the engine's tool for this, with its own `DefaultTest`. It starts the game, watches its log and looks for crashes and ensures. There's no C# of ours.
 - **The game plays itself** with a `UGauntletTestController` in a module of its own, `SweepSnipeGauntlet`. It walks forward and shoots by pressing keys, and the bot is expected to win.
 - **That module and the Gauntlet plugin are only in Development builds of the game.** `SweepSnipe.uproject` leaves them out of Shipping, and so of what players get.
-- **Shipping and Crash don't use Gauntlet,** which can only tell how a game is from its log.
+- **The others don't use Gauntlet,** which can only tell how a game is from its log, and takes an ensure for a failure.
 - **The same code:** `package.ps1` and `server/build.ps1` note an ID of `src/SweepSnipe` as it was, uncommitted changes too (`get-source-id.ps1`). The script refuses to test a game and a server that differ.
 - **Nothing outside is touched.** The game runs with `-nosteam`, a folder of its own for its settings (`-UserDir`), and nobody at the match service's address. Crash reports go nowhere, or to the script's own service.
 
@@ -40,7 +42,6 @@ The one in Docker, a Shipping build for Linux: it's what matches run on. An inst
 - **Maps other than the one the match is on** (`-Map`, Drydock if not given), beyond being there.
 - **How anything looks or sounds.**
 - **The zip, and the build for Steam.** They have the same files as what's tested, but for `steam_appid.txt`.
-- **The server's crashes:** see [there](crash-reports.md#the-linux-server).
 
 ## Breaking it on purpose
 
@@ -54,4 +55,4 @@ To see that it fails when it should, as tried on 1 January 2027:
 
 Errors in the game's log that aren't fatal are shown as a note, and don't fail the test: the engine has some of its own.
 
-With everything to build, it took 12.5 minutes on a developer's machine, and 2.5 with `-SkipPackage`.
+With everything to build, it took about 13 minutes on a developer's machine, and 2.5 with `-SkipPackage`.

@@ -99,6 +99,27 @@ if (git -C $Root status --porcelain) {
     $Commit += '-modified'
 }
 
+# Epic's crash client takes any certificate, so anyone between a player and the service could read a report. Its settings are
+# packed in with it, but those in a pak whose name ends in _P win. The root certificates are for Windows that lack the service's.
+$CrashPaks = Join-Path $GameDir 'Engine\Programs\CrashReportClient\Content\Paks'
+$Safer = Join-Path ([IO.Path]::GetTempPath()) "sweepsnipe-crash-client-$PID"
+try {
+    New-Item -ItemType Directory -Force $Safer | Out-Null
+    $Settings = (Get-Content (Join-Path $EngineDir 'Engine\Programs\CrashReportClient\Config\DefaultEngine.ini')) -replace '^n\.VerifyPeer=.*', 'n.VerifyPeer=true'
+    if ($Settings -notcontains 'n.VerifyPeer=true') { throw "Epic's settings for the crash client aren't as they were: n.VerifyPeer is gone." }
+    Set-Content "$Safer\DefaultEngine.ini" $Settings
+    Set-Content "$Safer\files.txt" @(
+        "`"$Safer\DefaultEngine.ini`" `"../../../Engine/Programs/CrashReportClient/Config/DefaultEngine.ini`""
+        "`"$(Join-Path $EngineDir 'Engine\Content\Certificates\ThirdParty\cacert.pem')`" `"../../../Engine/Content/Certificates/ThirdParty/cacert.pem`""
+    )
+    $UnrealPak = Join-Path $EngineDir 'Engine\Binaries\Win64\UnrealPak.exe'
+    $Output = & $UnrealPak "$CrashPaks\CrashReportClient_0_P.pak" "-Create=$Safer\files.txt" 2>&1
+    if ($LASTEXITCODE -ne 0 -or -not ($Output -match 'Added 2 files')) { throw "Packing the crash client's settings failed: $($Output | Select-Object -Last 5)" }
+}
+finally {
+    Remove-Item $Safer -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # The crash client can't start without its own files, and says nothing then.
 foreach ($File in 'Engine\Binaries\Win64\CrashReportClient.exe', 'Engine\Programs\CrashReportClient\Content\Paks\CrashReportClient.pak') {
     if (-not (Test-Path (Join-Path $GameDir $File))) { throw "The crash client isn't packaged: there's no $File." }

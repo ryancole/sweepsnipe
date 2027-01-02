@@ -3,6 +3,8 @@
 #include "Online/CrashReports.h"
 #include "GenericPlatform/GenericPlatformCrashContext.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/App.h"
+#include "Misc/ConfigCacheIni.h"
 
 #if WITH_SWEEPSNIPE_STEAM
 #include "OnlineSubsystem.h"
@@ -29,6 +31,31 @@ void SweepSnipe::NamePlayerInCrashReports()
 	{
 		FGenericCrashContext::SetGameData(TEXT("SteamId"), LexToString(SteamUser()->GetSteamID().ConvertToUint64()));
 	}
+#endif
+}
+
+void SweepSnipe::NameServerBuildInCrashReports()
+{
+	FGenericCrashContext::SetGameData(TEXT("ServerBuild"), FPlatformMisc::GetEnvironmentVariable(TEXT("SWEEPSNIPE_BUILD")));
+}
+
+void SweepSnipe::OnlyReportWhenAsked()
+{
+#if !WITH_EDITOR
+	if (FApp::IsUnattended())
+	{
+		return;
+	}
+	// The engine reads this from the editor's settings also in a game, which has none, and takes a missing one for a yes.
+	if (GEditorSettingsIni.IsEmpty())
+	{
+		GEditorSettingsIni = TEXT("EditorSettings.ini"); // Without the ending, only files the engine knows are found.
+	}
+	if (!GConfig->Find(GEditorSettingsIni))
+	{
+		GConfig->Add(GEditorSettingsIni, FConfigFile()).NoSave = true;
+	}
+	GConfig->SetBool(TEXT("/Script/UnrealEd.CrashReportsPrivacySettings"), TEXT("bSendUnattendedBugReports"), false, GEditorSettingsIni);
 #endif
 }
 
