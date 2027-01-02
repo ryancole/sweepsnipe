@@ -26,7 +26,7 @@ Red wears red armor and Blue blue, both with bone markings, and their corpses an
 
 - `FDuelRules` counts by team. `ASweepSnipeDuelGameMode` runs every match, whatever its size.
 - **Team and slot are different things.** The team is 0 or 1 (`GetTeam`). The slot (`GetDuelSlot`) is a number nobody else in the match has, for [replays](replays.md) and [results](player-stats.md). It isn't given to anyone else in the same match after its player leaves.
-- **The armor's colors** are `TeamColors` in the game settings, put over the one soldier's materials by each client once it knows a player's team (`ASweepSnipeCharacter::UpdateTeamColors`). The two are about equally bright, so neither team is easier to see. Whoever has no team, like the dummies and the main menu's soldiers, wears the model's own bone and rust.
+- **The armor's colors** are `TeamColors` in the game settings, put over the one soldier's materials by each client once it knows a player's team (`ASweepSnipeCharacter::UpdateTeamColors`). The two are about equally bright, so neither team is easier to see. Whoever has no team, like the dummies, wears the model's own bone and rust. The soldiers behind the main menu fight red against blue, and swap sides from scene to scene.
 - **Replays from before there were teams** only have the slot, which was the team as well. `GetTeam`, `GetTeamScore` and the property `WinnerSlot` see to it that they still play.
 - **Each map has one starting point per team,** tagged `Slot0` and `Slot1`. Teammates start beside the first (`FindSpotBesideStart`).
 

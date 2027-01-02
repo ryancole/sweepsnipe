@@ -17,6 +17,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/DuelPhase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -225,6 +226,7 @@ void AMenuSkirmish::BeginScene(int32 Index)
 			Character->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 			Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 			const int32 DuelistIndex = Duelists.Num();
+			Character->ShowTeam((DuelistIndex + SceneIndex) % SweepSnipe::NumTeams); // The first one tends to win: not always the same team.
 			if (Scene().Shots.ContainsByPredicate([DuelistIndex](const FMenuShot& Shot) { return Shot.Shooter == DuelistIndex; }))
 			{
 				Character->ShowAiming();

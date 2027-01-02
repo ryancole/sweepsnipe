@@ -87,6 +87,8 @@ public:
 	UStaticMeshComponent* GetWorldRifle() const { return WorldRifle; }
 	/** Holds the rifle at the eye without the scope, for a staged fight. */
 	void ShowAiming() { bShowAiming = true; }
+	/** Dresses the body, and the owner's own body and arms, in a team's colors; INDEX_NONE for the model's own. Players get their team's by themselves, a staged fight has to say. */
+	void ShowTeam(int32 Team);
 	/** How far through a reload the hands are shown, 0..1; 0 for none. */
 	float GetShownReload() const;
 
@@ -141,7 +143,7 @@ private:
 	SweepSnipe::ReloadAnimation::FPose UpdateLauncher(float ReloadFraction, FVector& OutBodyOffset);
 	void UpdateBodyThrow();
 	void UpdateBodyMelee();
-	/** Dresses the body, and the owner's own body and arms, in the team's colors once the team is known, and again if it changes. */
+	/** Shows the player's team once it's known, and again if it changes. */
 	void UpdateTeamColors();
 
 	/** Keeps the crouched eye and head, which are above the capsule, out of low ceilings. */

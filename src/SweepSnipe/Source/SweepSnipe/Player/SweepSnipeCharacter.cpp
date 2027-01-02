@@ -521,11 +521,19 @@ void ASweepSnipeCharacter::Tick(float DeltaSeconds)
 void ASweepSnipeCharacter::UpdateTeamColors()
 {
 	const ASweepSnipePlayerState* State = GetPlayerState<ASweepSnipePlayerState>();
-	if (!State || State->GetTeam() == ShownTeam || GetNetMode() == NM_DedicatedServer)
+	if (State) // Without one it's someone who is leaving, or whose state is still on its way.
 	{
-		return; // Without a player state it's someone who is leaving, or whose state is still on its way.
+		ShowTeam(State->GetTeam());
 	}
-	ShownTeam = State->GetTeam();
+}
+
+void ASweepSnipeCharacter::ShowTeam(int32 Team)
+{
+	if (Team == ShownTeam || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	ShownTeam = Team;
 	const TArray<FTeamColors>& Colors = USweepSnipeSettings::Get().TeamColors;
 	for (USkeletalMeshComponent* Part : TArray<USkeletalMeshComponent*>{ GetMesh(), OwnerBody, ViewArms })
 	{

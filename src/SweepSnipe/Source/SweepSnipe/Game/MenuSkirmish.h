@@ -98,7 +98,7 @@ struct FMenuScene
 };
 
 /**
- * The view behind the main menu: soldiers sniping at each other in slow motion, one staged scene after another, with a
+ * The view behind the main menu: red and blue soldiers sniping at each other in slow motion, one staged scene after another, with a
  * fade between. The soldiers are ordinary characters without controllers, and what they leave behind (ragdolls, blood,
  * casings, trails) is the game's own; only the bullets are this actor's. It slows the whole world, but not the menu,
  * which doesn't run on the world's time. The scenes are in DefaultGame.ini, placed on the map the menu level shows.
