@@ -15,6 +15,7 @@
 #include "UI/MenuStyle.h"
 #include "UI/SettingsRows.h"
 #include "UI/SProfileButton.h"
+#include "UI/SSettingsButton.h"
 #include "UI/SGlobe.h"
 #include "UI/SJoinCodeBox.h"
 #include "UI/StatsTable.h"
@@ -104,10 +105,20 @@ void SMainMenu::Construct(const FArguments& InArgs)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 60.f, 80.f, 0.f)
 		[
-			SAssignNew(ProfileButton, SProfileButton).Name(FText::FromString(PlayerName))
-			.Rating_Lambda([this]() { return Rating; })
-			.IsCurrent_Lambda([this]() { return Page == EPage::Stats || Page == EPage::History || Page == EPage::Clips || Page == EPage::Clip || Page == EPage::Settings; })
-			.OnClicked(WhenIdle([this]() { LoadStats(); }))
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SAssignNew(ProfileButton, SProfileButton).Name(FText::FromString(PlayerName))
+				.Rating_Lambda([this]() { return Rating; })
+				.IsCurrent_Lambda([this]() { return Page == EPage::Stats || Page == EPage::History || Page == EPage::Clips || Page == EPage::Clip; })
+				.OnClicked(WhenIdle([this]() { LoadStats(); }))
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(MenuStyle::TopButtonGap, 0.f, 0.f, 0.f)
+			[
+				SNew(SSettingsButton)
+				.IsCurrent_Lambda([this]() { return Page == EPage::Settings; })
+				.OnClicked(WhenIdle([this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); }))
+			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(80.f, 40.f)
 		[
@@ -396,22 +407,13 @@ SMainMenu::EPage SMainMenu::GetPageAbove() const
 	case EPage::Join: return EPage::CustomGames;
 	case EPage::Clip: return EPage::Clips;
 	case EPage::Searching: return EPage::Matchmaking;
-	case EPage::Settings: return EPage::Stats;
 	default: return EPage::Root;
 	}
 }
 
 void SMainMenu::GoBack()
 {
-	const EPage Above = GetPageAbove();
-	if (Above == EPage::Stats)
-	{
-		LoadStats(); // Leaving that page stopped asking for them.
-	}
-	else
-	{
-		ShowPage(Above);
-	}
+	ShowPage(GetPageAbove());
 }
 
 bool SMainMenu::IsSearching() const
@@ -454,7 +456,6 @@ void SMainMenu::AddProfileTabs()
 	Add(EPage::Stats, LOCTEXT("Stats", "Stats"), LOCTEXT("StatsDetail", "From matches against other players"), [this]() { LoadStats(); });
 	Add(EPage::History, LOCTEXT("History", "Past matches"), LOCTEXT("HistoryDetail", "Watch your last matches again"), [this]() { LoadHistory(); });
 	Add(EPage::Clips, LOCTEXT("Clips", "Clips"), LOCTEXT("ClipsDetail", "Saved while watching a match"), [this]() { LoadClips(); });
-	AddButton(LOCTEXT("Settings", "Settings"), LOCTEXT("SettingsDetail", "Controls, sound and graphics"), [this]() { Tab = ESettingsTab::Controls; ShowPage(EPage::Settings); });
 }
 
 void SMainMenu::AddTab(ESettingsTab NewTab, const FText& Label, const FText& Detail)

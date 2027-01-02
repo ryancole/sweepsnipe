@@ -36,6 +36,7 @@ void HudStyle::Initialize()
 	Style->Set("Rocket", new IMAGE_BRUSH_SVG("Rocket", FVector2f(18.f, 36.f)));
 	Style->Set("Speaker", new IMAGE_BRUSH_SVG("Speaker", FVector2f(20.f, 20.f)));
 	Style->Set("Arrow", new IMAGE_BRUSH_SVG("Arrow", FVector2f(16.f, 16.f)));
+	Style->Set("Cog", new IMAGE_BRUSH_SVG("Cog", FVector2f(28.f, 28.f)));
 	for (const FPlayerRank& Rank : FPlayerRank::GetAll())
 	{
 		Style->Set(Rank.Icon, new IMAGE_BRUSH_SVG(Rank.Icon.ToString(), FVector2f(96.f, 96.f)));

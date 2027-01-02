@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 
+class SPlateButton;
+
 /**
  * Who the player is, at the top right of the main menu: their name and rank, like their row in the lobby, with its icon and their rating at the
  * right once that's known. Leads to their profile.
@@ -24,10 +26,10 @@ public:
 	void Construct(const FArguments& InArgs);
 
 	/** What to focus to select it. */
-	TSharedRef<SWidget> GetFocusTarget() const { return Button.ToSharedRef(); }
+	TSharedRef<SWidget> GetFocusTarget() const;
 
 private:
 	bool IsLit() const;
 
-	TSharedPtr<SWidget> Button;
+	TSharedPtr<SPlateButton> Button;
 };

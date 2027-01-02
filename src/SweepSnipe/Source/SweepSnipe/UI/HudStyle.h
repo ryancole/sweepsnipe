@@ -41,7 +41,7 @@ namespace SweepSnipe::HudStyle
 	void Initialize();
 	void Shutdown();
 
-	/** Rifle, Launcher, Grenade, Cartridge, Rocket, Speaker, Arrow or Disc, white to tint; SelectedBox, a panel outlined in Main; or an FPlayerRank's Icon, in its own colours. */
+	/** Rifle, Launcher, Grenade, Cartridge, Rocket, Speaker, Arrow, Cog or Disc, white to tint; SelectedBox, a panel outlined in Main; or an FPlayerRank's Icon, in its own colours. */
 	const FSlateBrush* Brush(FName Name);
 
 	/** Swings between A and B, for warnings. */
